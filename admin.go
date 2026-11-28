@@ -297,6 +297,7 @@ var flashText = map[string]string{
 	"unpaid":               "Marked as not paid.",
 	"loggedin":             "",
 	"discarded":            "Draft discarded.",
+	"reused":               "Copied into the draft below.",
 	"drafted":              "An email about the newsletter is ready below. Check it, send yourself a test, then send it.",
 	"kit-drafted":          "The kit email is ready below, with each member’s own order link as a button. Pick who gets it, send yourself a test, then send it.",
 	"kit-saved":            "Saved.",
@@ -439,6 +440,7 @@ var errorText = map[string]string{
 	"kit-pay":           "The pay link should start with https://, like https://paypal.me/paxvelo.",
 	"kit-amount":        "Enter prices in dollars, like 70 or 69.50.",
 	"kit-photo":         "That photo couldn’t be used. Try a JPG or PNG.",
+	"reuse-draft":       "There’s already an unsent email here, so the old one didn’t replace it. Send it, or press Discard draft, then try again.",
 	"kit-draft":         "There’s already an unsent email here, so the kit email didn’t replace it. Send it, or press Discard draft, then try again.",
 	"test-to":           "Type the email address to send the test to.",
 	"test-failed":       "The test didn’t send. Email → Sent log says why.",
@@ -1056,6 +1058,32 @@ func (a *App) resumeCampaign(w http.ResponseWriter, r *http.Request) {
 	a.store.ResumeCampaign(id)
 	a.mailer.Wake()
 	back(w, r, "/admin/email?ok=resumed")
+}
+
+// reuseCampaign copies a sent email's subject and text into the draft, to
+// change and send again. It never writes over an unsent draft.
+func (a *App) reuseCampaign(w http.ResponseWriter, r *http.Request) {
+	id, _ := strconv.Atoi(r.PathValue("id"))
+	var c *Campaign
+	for _, x := range a.store.Campaigns() {
+		if x.ID == id {
+			c = &x
+			break
+		}
+	}
+	if c == nil {
+		http.NotFound(w, r)
+		return
+	}
+	if d := a.store.Draft(); d.Subject != "" || d.Body != "" {
+		back(w, r, "/admin/email?err=reuse-draft")
+		return
+	}
+	if err := a.store.SetDraft(EmailDraft{Subject: c.Subject, Body: c.Body}); err != nil {
+		back(w, r, "/admin/email?err=save")
+		return
+	}
+	back(w, r, "/admin/email?ok=reused")
 }
 
 // saveDraft keeps the email being written, a couple of seconds after each

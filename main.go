@@ -359,6 +359,7 @@ func (a *App) routes() http.Handler {
 	mux.Handle("POST /admin/email/send", a.auth(a.sendAll))
 	mux.Handle("POST /admin/email/{id}/stop", a.auth(a.stopCampaign))
 	mux.Handle("POST /admin/email/{id}/resume", a.auth(a.resumeCampaign))
+	mux.Handle("POST /admin/email/{id}/reuse", a.auth(a.reuseCampaign))
 	mux.Handle("POST /admin/email/discard", a.auth(a.discardDraft))
 	mux.Handle("POST /admin/email/draft", a.auth(a.saveDraft))
 	mux.Handle("GET /admin/email/log", a.boardOnly(a.sentLogPage))

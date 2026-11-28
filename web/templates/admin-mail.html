@@ -96,7 +96,7 @@
     <td>{{or .Audience "Everyone"}}</td>
     <td class="prog nowrap">{{progress .}}</td>
     <td class="st">{{statusLabel .Status}}{{with .LastError}}<span class="small err-text">{{.}}</span>{{end}}</td>
-    <td class="right act acts-cell">{{if eq .Status "sending"}}<form method="post" action="/admin/email/{{.ID}}/stop"><button class="link danger">{{icon "pause"}}Stop</button></form>{{else if eq .Status "paused"}}<form method="post" action="/admin/email/{{.ID}}/resume"><button class="link">{{icon "play"}}Resume</button></form>{{end}}</td>
+    <td class="right act acts-cell">{{if eq .Status "sending"}}<form method="post" action="/admin/email/{{.ID}}/stop"><button class="link danger">{{icon "pause"}}Stop</button></form>{{else if eq .Status "paused"}}<form method="post" action="/admin/email/{{.ID}}/resume"><button class="link">{{icon "play"}}Resume</button></form>{{else}}<form method="post" action="/admin/email/{{.ID}}/reuse"><button class="link" title="Copy into the draft">{{icon "copy"}}Use again</button></form>{{end}}</td>
   </tr>
   {{else}}<tr><td colspan="6" class="empty">Nothing sent yet.</td></tr>
   {{end}}

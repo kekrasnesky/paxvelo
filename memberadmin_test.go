@@ -1,7 +1,9 @@
 package main
 
 import (
+	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -69,6 +71,35 @@ func TestMarkPaidMany(t *testing.T) {
 	ct, body = form(url.Values{"paid": {"1"}, "return": {"/admin/members/" + ids[2]}})
 	if loc := do(t, h, c, "POST", "/admin/members/"+ids[2]+"/paid", ct, body).Header().Get("Location"); loc != "/admin/members/"+ids[2]+"?ok=paid" {
 		t.Errorf("marking paid from the member page went to %q", loc)
+	}
+}
+
+// Use again copies a sent email into the draft, but never over an unsent one.
+func TestEmailUseAgain(t *testing.T) {
+	a, h, c := testApp(t)
+	if err := a.store.RecordSent("Club meeting", "Meet at **7pm**.", "Everyone", 3); err != nil {
+		t.Fatal(err)
+	}
+	id := strconv.Itoa(a.store.Campaigns()[0].ID)
+	if page := do(t, h, c, "GET", "/admin/email", "", nil).Body.String(); !strings.Contains(page, `action="/admin/email/`+id+`/reuse"`) {
+		t.Error("a sent email should have a Use again button")
+	}
+	a.store.SetDraft(EmailDraft{Subject: "Half-written"})
+	if loc := do(t, h, c, "POST", "/admin/email/"+id+"/reuse", "", nil).Header().Get("Location"); !strings.Contains(loc, "err=reuse-draft") || a.store.Draft().Subject != "Half-written" {
+		t.Errorf("Use again wrote over an unsent draft (went to %q)", loc)
+	}
+	a.store.SetDraft(EmailDraft{})
+	if loc := do(t, h, c, "POST", "/admin/email/"+id+"/reuse", "", nil).Header().Get("Location"); !strings.Contains(loc, "ok=reused") {
+		t.Errorf("Use again went to %q", loc)
+	}
+	if d := a.store.Draft(); d.Subject != "Club meeting" || d.Body != "Meet at **7pm**." {
+		t.Errorf("draft = %+v", d)
+	}
+	if w := do(t, h, c, "POST", "/admin/email/999/reuse", "", nil); w.Code != http.StatusNotFound {
+		t.Errorf("an unknown email = %d", w.Code)
+	}
+	if w := do(t, h, nil, "POST", "/admin/email/"+id+"/reuse", "", nil); w.Code == http.StatusSeeOther && strings.Contains(w.Header().Get("Location"), "ok=reused") {
+		t.Error("Use again needs a login")
 	}
 }
 
