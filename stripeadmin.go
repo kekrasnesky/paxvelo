@@ -24,7 +24,10 @@ type paymentsView struct {
 	// now ("card", "paypal", "both", or "" with neither set up).
 	CanCard, CanPayPal bool
 	With               string
-	Setup              paySetupView
+	// Yearly auto-renew (stripesub.go): offered or not, and how many members have it.
+	AutoRenew bool
+	AutoCount int
+	Setup     paySetupView
 }
 
 func (v paymentsView) Net() int64 { return v.Total - v.Fees }
@@ -61,7 +64,8 @@ const unfinishedFor = 30 * 24 * time.Hour
 func (a *App) paymentsView(year int) *paymentsView {
 	c := a.payCfg()
 	v := &paymentsView{On: c.Stripe(), Test: c.Stripe() && !isLiveKey(c.StripeSecretKey),
-		CanCard: c.Stripe(), CanPayPal: c.PayPalIndividual != "" || c.PayPalFamily != ""}
+		CanCard: c.Stripe(), CanPayPal: c.PayPalIndividual != "" || c.PayPalFamily != "",
+		AutoRenew: !a.store.AutoRenewOff(), AutoCount: a.store.autoRenewCount()}
 	switch w := a.store.PayWith(); {
 	case w == "card" && v.CanCard, w == "paypal" && v.CanPayPal:
 		v.With = w

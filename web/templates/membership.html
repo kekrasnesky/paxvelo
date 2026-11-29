@@ -54,6 +54,7 @@ adult on their Family plan. */}}
         <h2>Dues</h2>
         {{if .Paid}}<p class="status-state">Paid</p>
         <p class="status-meta">{{with .DuesExpire}}{{if not .IsZero}}Good through {{date .}}. {{end}}{{end}}{{if .PaidOn.IsZero}}Confirmed by the club{{else}}Confirmed by the club on {{date .PaidOn}}{{end}}</p>
+        {{if $m.StripeSub}}<form class="status-meta" method="post" action="/membership/autorenew"><input type="hidden" name="t" value="{{$.Data.Token}}">Renews automatically each year. <button class="link-button" type="submit">Turn off auto-renew</button></form>{{end}}
         {{else}}<p class="status-state">Not paid</p>
         <p class="status-meta">{{$m.PlanName}} plan</p>{{end}}
       </div>

@@ -148,7 +148,7 @@ func (a *App) autoDue(au Automation, m Member) (due time.Time, occ string, ok bo
 		}
 		base = a.store.Unfinished(m)
 	case "expiring":
-		if !m.Paid() || m.FamilyOf != 0 { // a family rider's dues are the plan holder's to renew
+		if !m.Paid() || m.FamilyOf != 0 || m.StripeSub != "" { // a family rider's dues are the plan holder's to renew; auto-renew renews itself
 			return
 		}
 		base = m.DuesExpire()

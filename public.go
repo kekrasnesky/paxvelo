@@ -26,6 +26,8 @@ type joinData struct {
 	Detail           string        // the sentence under the headline
 	PayURL, PayLabel string        // PayPal button, when dues are owed
 	Go               bool          // card payments (stripe.go): the page goes straight on to pay
+	AutoRenew        bool          // the form offers "Renew automatically each year" (stripesub.go)
+	NoAuto           bool          // and it was unticked, when the form comes back with a problem
 	Today            string        // the date beside the waiver signature
 	Adults           []adultRow    // other adults on a Family plan, as typed
 	Riders           []riderRow    // riders under 18 the parent or guardian signs for, as typed
@@ -72,8 +74,8 @@ func joinDetails(r *http.Request, all bool) (memberDetails, string) {
 		return d, "name"
 	case !ok:
 		return d, "email"
-	case badPhone("phone", d.Phone):
-		return d, "phone"
+	case (!all || r.FormValue("phone") != "") && badPhone("phone", d.Phone):
+		return d, "phone" // the join form asks for it only with riders under 18 (joinRiders)
 	case all && d.Level == "":
 		return d, "level"
 	case all && d.EmergencyName == "":
@@ -177,7 +179,7 @@ func signedAs(signature, name string) bool {
 }
 
 func (a *App) joinPage(w http.ResponseWriter, r *http.Request) {
-	d := joinData{Token: a.formToken(), Plan: cleanPlan(r.URL.Query().Get("plan")), Today: a.signedDate(), Adults: adultRows(nil, nil), Riders: riderRows(nil, nil)}
+	d := joinData{Token: a.formToken(), Plan: cleanPlan(r.URL.Query().Get("plan")), Today: a.signedDate(), Adults: adultRows(nil, nil), Riders: riderRows(nil, nil), AutoRenew: a.autoRenewOn()}
 	a.site.render(w, http.StatusOK, "join", "/join", "Become a Member — "+siteName, d)
 }
 
@@ -204,9 +206,9 @@ func (a *App) join(w http.ResponseWriter, r *http.Request) {
 			})
 			return
 		}
-		d.Token, d.Plan, d.Today = a.formToken(), plan, a.signedDate()
+		d.Token, d.Plan, d.Today, d.AutoRenew = a.formToken(), plan, a.signedDate(), a.autoRenewOn()
 		if !d.OK {
-			d.Failed, d.Form = true, typed
+			d.Failed, d.Form, d.NoAuto = true, typed, r.FormValue("auto_renew") == ""
 			d.First, d.Last = r.FormValue("first"), r.FormValue("last")
 			d.Adults = adultRows(r.PostForm["adult_name"], r.PostForm["adult_email"])
 			d.Riders, d.Guardian = riderRows(r.PostForm["rider_name"], r.PostForm["rider_age"]), r.PostFormValue("guardian") != ""
@@ -276,6 +278,9 @@ func (a *App) join(w http.ResponseWriter, r *http.Request) {
 		d.PayURL, d.PayLabel = link, a.payLabel(m.Plan)
 		if card, _ := payWays(a.cfg, a.store, m.Plan); card { // on to the card payment page, which comes back to a welcome
 			d.PayURL, d.Go = link+"?from=join", true
+			if a.autoRenewOn() && r.FormValue("auto_renew") == "" {
+				d.PayURL += "&auto=0" // they unticked Renew automatically
+			}
 		}
 	} else {
 		d.Detail += " We’ll email you how to pay."

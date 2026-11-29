@@ -237,6 +237,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /membership/waiver", a.signWaiver)
 	mux.HandleFunc("POST /membership/waiver/minor", a.signMinorWaiver)
 	mux.HandleFunc("POST /membership/household", a.saveHousehold)
+	mux.HandleFunc("POST /membership/autorenew", a.memberAutoRenewOff) // stripesub.go
 	mux.HandleFunc("GET "+rideWaiverPath, a.rideWaiverPage)
 	mux.HandleFunc("POST "+rideWaiverPath, a.signRideWaiver)
 	mux.Handle("GET /loaner", http.RedirectHandler(rideWaiverPath+"?bike="+bikeLoaner, http.StatusFound))
@@ -289,6 +290,7 @@ func (a *App) routes() http.Handler {
 	mux.Handle("GET /admin/treasurer/payments", a.boardOnly(a.paymentsPage))
 	mux.Handle("GET /admin/treasurer/payments.csv", a.boardOnly(a.paymentsDownload))
 	mux.Handle("POST /admin/treasurer/payments/with", a.boardOnly(a.payWith))
+	mux.Handle("POST /admin/treasurer/payments/auto", a.boardOnly(a.autoRenewSwitch)) // stripesub.go
 	mux.Handle("POST /admin/treasurer/payments/setup", a.treasurerOnly("/admin/treasurer/payments", a.savePaySetup))
 	mux.Handle("POST /admin/treasurer/entries", a.boardOnly(a.addLedger))
 	mux.Handle("GET /admin/treasurer/entries/{id}", a.boardOnly(a.editLedgerPage))
@@ -329,6 +331,7 @@ func (a *App) routes() http.Handler {
 	mux.Handle("POST /admin/members/paid", a.boardOnly(a.markPaidMany))
 	mux.Handle("POST /admin/members/{id}/delete", a.boardOnly(a.deleteMember))
 	mux.Handle("POST /admin/members/{id}/paid", a.boardOnly(a.markPaid))
+	mux.Handle("POST /admin/members/{id}/autorenew", a.boardOnly(a.adminAutoRenewOff)) // stripesub.go
 	mux.Handle("POST /admin/members/{id}/family", a.boardOnly(a.saveFamily))
 	mux.Handle("POST /admin/members/delete", a.boardOnly(a.deleteMembers))
 	mux.Handle("POST /admin/members/moved", a.boardOnly(a.movedMany))

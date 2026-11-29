@@ -239,6 +239,14 @@ document.querySelectorAll('.money-form select[name=category]').forEach(function(
     <button class="ghost" name="with" value="card" aria-pressed="{{eq $p.With "card"}}"{{if not $p.CanCard}} disabled title="Card and PayPal setup"{{end}}>Card</button><button class="ghost" name="with" value="paypal" aria-pressed="{{eq $p.With "paypal"}}"{{if not $p.CanPayPal}} disabled title="Card and PayPal setup"{{end}}>PayPal</button><button class="ghost" name="with" value="both" aria-pressed="{{eq $p.With "both"}}"{{if not (and $p.CanCard $p.CanPayPal)}} disabled{{end}}>Both</button>
   </span>
 </form>
+<form class="wrap-row pay-with" method="post" action="/admin/treasurer/payments/auto">
+  <input type="hidden" name="year" value="{{$m.Year}}">
+  <span class="muted small" aria-hidden="true">Yearly auto-renew</span>
+  <span class="seg" role="group" aria-label="Yearly auto-renew">
+    <button class="ghost" name="auto" value="on" aria-pressed="{{$p.AutoRenew}}"{{if not $p.CanCard}} disabled title="Card and PayPal setup"{{end}}>On</button><button class="ghost" name="auto" value="off" aria-pressed="{{not $p.AutoRenew}}">Off</button>
+  </span>
+  {{with $p.AutoCount}}<span class="small" title="Members charged by card every year"><strong>{{.}}</strong> <span class="muted">on auto-renew</span></span>{{end}}
+</form>
 {{if not $p.On}}<p class="flash warn">Card payments are off.{{if $p.Setup.Can}} <a href="#setup">Card and PayPal setup</a>{{end}}</p>{{else if $p.Test}}<p class="flash warn">Stripe test mode: no real money.</p>{{end}}
 {{with $p.Rows}}<dl class="facts pay-facts">
   <div><dt>Payments</dt><dd>{{len .}}</dd></div>
@@ -275,7 +283,7 @@ document.querySelectorAll('.money-form select[name=category]').forEach(function(
       <label class="field">Secret key <input type="password" name="secret" placeholder="{{or .Secret "sk_live_… or rk_live_…"}}" spellcheck="false" autocomplete="new-password" title="Stripe → Developers → API keys"></label>
       <label class="field">Webhook signing secret <input type="password" name="webhook" placeholder="{{or .Webhook "whsec_…"}}" spellcheck="false" autocomplete="new-password" title="Stripe → Developers → Webhooks"></label>
     </div>
-    <label class="field">Webhook address <input value="{{.Hook}}" readonly title="Events: checkout.session.completed, checkout.session.async_payment_succeeded"></label>
+    <label class="field">Webhook address <input value="{{.Hook}}" readonly title="Events: checkout.session.completed, checkout.session.async_payment_succeeded, invoice.paid, customer.subscription.deleted"></label>
     {{if .Secret}}<label class="check"><input type="checkbox" name="remove" value="1"> Remove the Stripe keys</label>{{end}}
     <h3>PayPal</h3>
     <div class="field-row">

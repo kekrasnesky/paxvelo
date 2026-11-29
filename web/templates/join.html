@@ -16,14 +16,12 @@
       <label><input type="radio" name="plan" value="individual"{{if ne .Data.Plan "family"}} checked{{end}}><span><strong>Individual</strong> ${{.Club.DuesIndividual}} a year</span></label>
       <label><input type="radio" name="plan" value="family"{{if eq .Data.Plan "family"}} checked{{end}}><span><strong>Family</strong> ${{.Club.DuesFamily}} a year, your whole household</span></label>
     </fieldset>
+    {{if .Data.AutoRenew}}<label class="check-row"><input type="checkbox" name="auto_renew" value="yes"{{if not .Data.NoAuto}} checked{{end}}> Renew automatically each year</label>{{end}}
     <div class="pair">
       <label>First name <input name="first" required maxlength="50" autocomplete="given-name" value="{{.Data.First}}"></label>
       <label>Last name <input name="last" required maxlength="50" autocomplete="family-name" value="{{.Data.Last}}"></label>
     </div>
-    <div class="pair">
-      <label>Email <input type="email" name="email" required maxlength="254" autocomplete="email" value="{{.Data.Form.Email}}"></label>
-      <label>Phone <input type="tel" name="phone" required maxlength="20" autocomplete="tel-national" placeholder="301-555-0123" pattern="\d{3}-\d{3}-\d{4}|\+[0-9 \(\)\-.]{7,22}" title="10 digits, like 301-555-0123, or + and the country code outside the US" value="{{.Data.Form.Phone}}"></label>
-    </div>
+    <label>Email <input type="email" name="email" required maxlength="254" autocomplete="email" value="{{.Data.Form.Email}}"></label>
     <fieldset class="pick two">
       <legend>Which sounds like you?</legend>
       {{range riderLevels}}<label><input type="radio" name="level" value="{{.Value}}" required{{if eq $.Data.Form.Level .Value}} checked{{end}}><span>{{.Label}}</span></label>
@@ -70,6 +68,7 @@
             <label class="age">Age <input type="number" name="rider_age" min="1" max="17" inputmode="numeric" value="{{.Age}}"></label>
           </div>
           {{end}}
+          <label>Your phone <input type="tel" name="phone" maxlength="20" autocomplete="tel-national" placeholder="301-555-0123" pattern="\d{3}-\d{3}-\d{4}|\+[0-9 \(\)\-.]{7,22}" title="10 digits, like 301-555-0123, or + and the country code outside the US" value="{{.Data.Form.Phone}}"></label>
           <div class="waiver-text" tabindex="0" role="region" aria-label="Release for parents and guardians">
             {{guardianText}}
           </div>

@@ -139,6 +139,7 @@ func (a *App) deleteMembers(w http.ResponseWriter, r *http.Request) {
 			ids = append(ids, id)
 		}
 	}
+	a.cancelAutoRenews(ids)
 	n, err := a.store.DeleteMembers(ids)
 	if err != nil {
 		q.Set("err", "save")

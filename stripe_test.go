@@ -25,10 +25,15 @@ type fakeStripe struct {
 	paid    map[string]bool
 	member  map[string]string
 	fee     int64 // 0: the fee isn't known yet
+	// Yearly auto-renew (stripesub.go): sessions started as subscriptions,
+	// invoices by id (as JSON), and subscriptions cancelled.
+	subs      map[string]bool
+	invoices  map[string]string
+	cancelled []string
 }
 
 func newFakeStripe(t *testing.T, a *App) *fakeStripe {
-	f := &fakeStripe{paid: map[string]bool{}, member: map[string]string{}, fee: 132}
+	f := &fakeStripe{paid: map[string]bool{}, member: map[string]string{}, fee: 132, subs: map[string]bool{}, invoices: map[string]string{}}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if u, _, ok := r.BasicAuth(); !ok || u != "sk_test_abc" {
 			http.Error(w, `{"error":{"message":"bad key"}}`, http.StatusUnauthorized)
@@ -42,6 +47,7 @@ func newFakeStripe(t *testing.T, a *App) *fakeStripe {
 			f.started = append(f.started, r.PostForm)
 			id := fmt.Sprintf("cs_test_%d", len(f.started))
 			f.member[id] = r.PostForm.Get("metadata[member]")
+			f.subs[id] = r.PostForm.Get("mode") == "subscription"
 			fmt.Fprintf(w, `{"id":%q,"url":"https://checkout.stripe.com/c/pay/%s"}`, id, id)
 		case r.Method == "GET" && r.URL.Path == "/v1/checkout/sessions": // the key check on Payments
 			fmt.Fprint(w, `{"data":[]}`)
@@ -52,8 +58,11 @@ func newFakeStripe(t *testing.T, a *App) *fakeStripe {
 				http.Error(w, `{"error":{"message":"no such session"}}`, http.StatusNotFound)
 				return
 			}
-			status, pi := "unpaid", `null`
-			if f.paid[id] {
+			status, pi, sub, inv := "unpaid", `null`, "", `null`
+			if f.paid[id] && f.subs[id] {
+				status, sub = "paid", "sub_"+id
+				inv = fmt.Sprintf(`{"id":"in_first_%s","payment_intent":"pi_%s","charge":{"balance_transaction":{"fee":%d}}}`, id, id, f.fee)
+			} else if f.paid[id] {
 				status = "paid"
 				bt := "null"
 				if f.fee != 0 && r.URL.Query().Get("expand[]") != "" {
@@ -62,8 +71,19 @@ func newFakeStripe(t *testing.T, a *App) *fakeStripe {
 				pi = fmt.Sprintf(`{"id":"pi_%s","latest_charge":{"balance_transaction":%s}}`, id, bt)
 			}
 			fmt.Fprintf(w, `{"id":%q,"status":"complete","payment_status":%q,"amount_total":3500,"currency":"usd",
-				"metadata":{"member":%q,"kind":"dues"},"livemode":false,"customer_details":{"email":"pat@example.com"},"payment_intent":%s}`,
-				id, status, mem, pi)
+				"metadata":{"member":%q,"kind":"dues"},"livemode":false,"customer_details":{"email":"pat@example.com"},"payment_intent":%s,
+				"subscription":%q,"invoice":%s}`,
+				id, status, mem, pi, sub, inv)
+		case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/v1/invoices/"):
+			in, ok := f.invoices[strings.TrimPrefix(r.URL.Path, "/v1/invoices/")]
+			if !ok {
+				http.Error(w, `{"error":{"message":"no such invoice"}}`, http.StatusNotFound)
+				return
+			}
+			fmt.Fprint(w, in)
+		case r.Method == "DELETE" && strings.HasPrefix(r.URL.Path, "/v1/subscriptions/"):
+			f.cancelled = append(f.cancelled, strings.TrimPrefix(r.URL.Path, "/v1/subscriptions/"))
+			fmt.Fprint(w, `{"status":"canceled"}`)
 		default:
 			http.NotFound(w, r)
 		}
@@ -256,7 +276,7 @@ func TestStripeJoin(t *testing.T) {
 	a, h, admin := testApp(t)
 	f := newFakeStripe(t, a)
 	ct, body := joinForm(a, url.Values{"plan": {"individual"}, "first": {"Pat"}, "last": {"Rider"}, "email": {"pat@example.com"},
-		"phone": {"301-555-0123"}, "level": {"some"}, "emergency_name": {"Sam Rider"}, "emergency_phone": {"240-555-0199"}})
+		"phone": {"301-555-0123"}, "level": {"some"}, "emergency_name": {"Sam Rider"}, "emergency_phone": {"240-555-0199"}, "auto_renew": {"yes"}})
 	r := httptest.NewRequest("POST", "/join", body)
 	r.Header.Set("Content-Type", ct)
 	r.Header.Set("Accept", "application/json")
@@ -570,5 +590,117 @@ func TestMaskKey(t *testing.T) {
 		if got := maskKey(k); got != want {
 			t.Errorf("maskKey(%q) = %q, want %q", k, got, want)
 		}
+	}
+}
+
+// Yearly auto-renew: the pay page offers it (ticked; ?auto=0 from the join
+// form unticks it), the box starts a Stripe subscription, its first payment
+// marks the member paid and keeps the subscription, the next year's charge
+// comes by webhook and adds a year, the Renewal reminder skips them, and
+// turning it off (the member, or deleting them) cancels it in Stripe.
+func TestStripeAutoRenew(t *testing.T) {
+	a, h, admin := testApp(t)
+	f := newFakeStripe(t, a)
+	year := a.cfg.ThisYear()
+	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, year)
+	code := payCode(a.store, m.ID)
+
+	page := do(t, h, nil, "GET", "/pay/"+code, "", nil).Body.String()
+	if !strings.Contains(page, `name="auto_renew" value="yes" checked`) {
+		t.Error("the pay page should offer auto-renew, ticked")
+	}
+	if page := do(t, h, nil, "GET", "/pay/"+code+"?from=join&auto=0", "", nil).Body.String(); strings.Contains(page, `value="yes" checked`) {
+		t.Error("unticked on the join form, unticked here")
+	}
+	if page := do(t, h, nil, "GET", "/join", "", nil).Body.String(); !strings.Contains(page, `name="auto_renew"`) {
+		t.Error("the join form should offer auto-renew")
+	}
+
+	ct, body := form(url.Values{"auto_renew": {"yes"}})
+	do(t, h, nil, "POST", "/pay/"+code, ct, body)
+	started := f.started[len(f.started)-1]
+	if started.Get("mode") != "subscription" || started.Get("line_items[0][price_data][recurring][interval]") != "year" ||
+		started.Get("subscription_data[metadata][member]") != strconv.Itoa(m.ID) || started.Has("submit_type") || started.Has("payment_intent_data[description]") {
+		t.Fatalf("a yearly subscription: %v", started)
+	}
+	id := fmt.Sprintf("cs_test_%d", len(f.started))
+	f.pay(id)
+	do(t, h, nil, "GET", "/pay/"+code+"?session="+id, "", nil)
+	m, _ = a.store.MemberByID(m.ID)
+	if !m.Paid() || m.StripeSub != "sub_"+id {
+		t.Fatalf("paid, with the subscription kept: %+v", m)
+	}
+	pays := a.store.StripePayments()
+	if len(pays) != 1 || pays[0].Fee != 132 || !pays[0].FeeSure || pays[0].Intent != "pi_"+id {
+		t.Errorf("the first payment, fee from its invoice: %+v", pays)
+	}
+	if page := do(t, h, nil, "GET", "/pay/"+code, "", nil).Body.String(); !strings.Contains(page, "Automatically each year") || strings.Contains(page, "Renew now") {
+		t.Error("paid and renewing by itself: no Renew now")
+	}
+	if page := do(t, h, nil, "GET", "/membership?t="+m.Token, "", nil).Body.String(); !strings.Contains(page, "Turn off auto-renew") {
+		t.Error("the member page should offer turning it off")
+	}
+	for _, au := range a.store.Automations() {
+		if au.Trigger == "expiring" {
+			if _, _, ok := a.autoDue(au, m); ok {
+				t.Error("the Renewal reminder should skip auto-renew members")
+			}
+		}
+	}
+
+	// A year on: Stripe charges again and says so by webhook.
+	expire := m.DuesExpire()
+	f.mu.Lock()
+	f.invoices["in_2"] = fmt.Sprintf(`{"id":"in_2","billing_reason":"subscription_cycle","subscription":"sub_%s","paid":true,"amount_paid":3500,
+		"currency":"usd","customer_email":"pat@example.com","livemode":false,"payment_intent":"pi_2","subscription_details":{"metadata":{"member":"%d","kind":"dues"}},
+		"charge":{"balance_transaction":{"fee":132}}}`, id, m.ID)
+	f.mu.Unlock()
+	ev := `{"type":"invoice.paid","data":{"object":{"object":"invoice","id":"in_2","subscription":"sub_` + id + `"}}}`
+	for range 2 { // Stripe may send it twice
+		if w := webhook(t, h, ev, signStripe(ev, "whsec_test", time.Now())); w.Code != http.StatusOK {
+			t.Fatalf("webhook: %d %s", w.Code, w.Body)
+		}
+	}
+	m, _ = a.store.MemberByID(m.ID)
+	if pays := a.store.StripePayments(); len(pays) != 2 || !pays[0].Auto || !m.DuesExpire().After(expire) {
+		t.Errorf("the yearly charge should add a year, once: %+v, %v → %v", pays, expire, m.DuesExpire())
+	}
+	if page := do(t, h, admin, "GET", "/admin/members/"+strconv.Itoa(m.ID), "", nil).Body.String(); !strings.Contains(page, "Auto-renew") || !strings.Contains(page, "auto-renew") {
+		t.Error("the admin member page should show auto-renew")
+	}
+
+	// The member turns it off.
+	ct, body = form(url.Values{"t": {m.Token}})
+	do(t, h, nil, "POST", "/membership/autorenew", ct, body)
+	m, _ = a.store.MemberByID(m.ID)
+	if m.StripeSub != "" || len(f.cancelled) != 1 || f.cancelled[0] != "sub_"+id || !m.Paid() {
+		t.Errorf("cancelled in Stripe, still paid: %+v %v", m, f.cancelled)
+	}
+
+	// Stripe ending one (cancelled in its dashboard) clears it too.
+	a.store.SetStripeSub(m.ID, "sub_other")
+	ev = `{"type":"customer.subscription.deleted","data":{"object":{"object":"subscription","id":"sub_other","metadata":{"kind":"dues","member":"1"}}}}`
+	webhook(t, h, ev, signStripe(ev, "whsec_test", time.Now()))
+	if m, _ = a.store.MemberByID(m.ID); m.StripeSub != "" {
+		t.Error("Stripe ending it should clear it")
+	}
+
+	// Deleting a member cancels theirs.
+	a.store.SetStripeSub(m.ID, "sub_gone")
+	do(t, h, admin, "POST", "/admin/members/"+strconv.Itoa(m.ID)+"/delete", "", nil)
+	if !slices.Contains(f.cancelled, "sub_gone") {
+		t.Errorf("deleting a member should cancel their auto-renew: %v", f.cancelled)
+	}
+
+	// Switched off on Payments: no box, and a one-off payment.
+	a.store.SetAutoRenewOff(true)
+	m2, _, _ := a.store.Join(memberDetails{Name: "Sam Spoke", Email: "sam@example.com", Plan: "individual"}, year)
+	if page := do(t, h, nil, "GET", "/pay/"+payCode(a.store, m2.ID), "", nil).Body.String(); strings.Contains(page, "auto_renew") {
+		t.Error("auto-renew off: not offered")
+	}
+	ct, body = form(url.Values{"auto_renew": {"yes"}})
+	do(t, h, nil, "POST", "/pay/"+payCode(a.store, m2.ID), ct, body)
+	if got := f.started[len(f.started)-1].Get("mode"); got != "payment" {
+		t.Errorf("auto-renew off: a one-off payment, got %q", got)
 	}
 }

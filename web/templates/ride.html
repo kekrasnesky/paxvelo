@@ -45,6 +45,7 @@
     {{with .Me}}<div class="going-me">
       <p><strong>You’re in</strong>{{with .Group}} · {{.}}{{end}}</p>
       {{if and .First $r.AsksWaiver}}<a class="btn" href="/ride-waiver">Sign the ride waiver</a>{{end}}
+      {{if .First}}<a class="btn btn-quiet" href="/join">Join PaxVelo</a>{{end}}
       {{if $d.CanJoin}}<form method="post" action="/calendar/ride/{{$r.Key}}/out"><button type="submit" class="link-button">Can’t make it</button></form>{{end}}
     </div>
     {{else}}{{if .CanJoin}}<form class="in-form" method="post" action="/calendar/ride/{{$r.Key}}/in">

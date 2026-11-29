@@ -681,6 +681,7 @@ func (a *App) deleteMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := strconv.Atoi(r.PathValue("id"))
+	a.cancelAutoRenews([]int{id})
 	if err := a.store.DeleteMember(id); err != nil {
 		back(w, r, "/admin/members?err=save")
 		return

@@ -49,6 +49,8 @@ type StripePayment struct {
 	Via     string    `json:"via,omitempty"`      // "webhook" or "return", whichever was first
 	Mode    string    `json:"mode,omitempty"`     // "test" for Stripe test keys
 	Note    string    `json:"note,omitempty"`     // anything odd about it
+	Sub     string    `json:"sub,omitempty"`      // the yearly subscription it's part of (stripesub.go)
+	Auto    bool      `json:"auto,omitempty"`     // a yearly charge the subscription made by itself
 }
 
 // StripeCheckout is a card payment someone started: they pressed Pay and
@@ -125,6 +127,18 @@ func (a *App) cardOn() bool {
 	return c1 || c2
 }
 
+// cardOnly reports whether every plan's dues are paid by card and none by
+// PayPal: a joiner's payment then marks them paid, so Home and the app stop
+// asking admins to press Mark paid (it stays on Members for cash and checks).
+func (a *App) cardOnly() bool {
+	for _, plan := range []string{"individual", "family"} {
+		if card, paypal := payWays(a.cfg, a.store, plan); !card || paypal != "" {
+			return false
+		}
+	}
+	return true
+}
+
 // payLink is where a member pays their dues: the site's own pay page while
 // card payments are on, otherwise the PayPal link for their plan ("" if
 // neither is set up).
@@ -156,7 +170,11 @@ type payData struct {
 	Year    int    // the membership year a payment now pays for, by when it starts
 	Through string // paid up through, like June 3, 2027
 	Renew   bool   // paid up, but close enough to the end to renew
-	Message string
+	// AutoRenew: the page offers "Renew automatically each year" (stripesub.go),
+	// ticked unless the join form's box was unticked (?auto=0). Renewing is
+	// set when the member already renews automatically.
+	AutoRenew, AutoTicked, Renewing bool
+	Message                         string
 	// PayPal is the plan's PayPal link, offered beside the card while both
 	// are set up (empty PAYPAL_*_URL = card only). With it the page waits
 	// for them to pick instead of going straight on to Stripe.
@@ -180,8 +198,10 @@ func (a *App) payView(m Member, code string, join bool) payData {
 	d.Year = m.anniversary(m.nextPaidYear(time.Now())).Year()
 	if m.Paid() {
 		d.State, d.Through = "paid", m.DuesExpire().Format("January 2, 2006")
-		d.Renew = time.Until(m.DuesExpire()) < renewWindow
+		d.Renew = time.Until(m.DuesExpire()) < renewWindow && m.StripeSub == ""
 	}
+	d.Renewing = m.StripeSub != ""
+	d.AutoRenew, d.AutoTicked = a.autoRenewOn() && !d.Renewing, true
 	return d
 }
 
@@ -242,6 +262,7 @@ func (a *App) payPage(w http.ResponseWriter, r *http.Request) {
 	if d.State == "go" && q.Get("back") != "" {
 		d.State = "back"
 	}
+	d.AutoTicked = q.Get("auto") != "0"
 	a.renderPay(w, http.StatusOK, d)
 }
 
@@ -299,6 +320,9 @@ func (a *App) startPay(w http.ResponseWriter, r *http.Request) {
 	if m.Email != "" {
 		f.Set("customer_email", m.Email)
 	}
+	if d.AutoRenew && r.FormValue("auto_renew") != "" {
+		subscriptionForm(f, m, cents)
+	}
 	var s stripeSession
 	if err := a.stripe("POST", "/v1/checkout/sessions", f, &s); err != nil || s.URL == "" {
 		log.Printf("stripe: starting a payment for member %d: %v", m.ID, err)
@@ -327,18 +351,28 @@ type stripeSession struct {
 	ClientReferenceID string            `json:"client_reference_id"`
 	Metadata          map[string]string `json:"metadata"`
 	Livemode          bool              `json:"livemode"`
+	Subscription      string            `json:"subscription"` // a yearly auto-renew (stripesub.go)
 	CustomerDetails   struct {
 		Email string `json:"email"`
 	} `json:"customer_details"`
 	// The payment: just its id, or (asked for with expand) the payment with
 	// its charge and the fee Stripe kept.
 	PaymentIntent json.RawMessage `json:"payment_intent"`
+	// A subscription's first payment has no payment of its own: its
+	// invoice does (asked for with expand: the charge and its fee).
+	Invoice json.RawMessage `json:"invoice"`
 }
 
 // payment reads the payment's id and, when it was expanded, Stripe's fee.
 func (s stripeSession) payment() (id string, fee int64, sure bool) {
 	if len(s.PaymentIntent) == 0 || string(s.PaymentIntent) == "null" {
-		return "", 0, false
+		var in stripeInvoice
+		if len(s.Invoice) == 0 || json.Unmarshal(s.Invoice, &in) != nil {
+			return "", 0, false
+		}
+		id, _ = in.PaymentIntent.(string)
+		fee, sure = in.fee()
+		return id, fee, sure
 	}
 	if json.Unmarshal(s.PaymentIntent, &id) == nil {
 		return id, 0, false
@@ -411,7 +445,7 @@ func (a *App) checkSession(id string, want int, via string) (bool, error) {
 		return false, errors.New("not a Checkout session id")
 	}
 	var s stripeSession
-	q := url.Values{"expand[]": {"payment_intent.latest_charge.balance_transaction"}}
+	q := url.Values{"expand[]": {"payment_intent.latest_charge.balance_transaction", "invoice.charge.balance_transaction"}}
 	if err := a.stripe("GET", "/v1/checkout/sessions/"+id+"?"+q.Encode(), nil, &s); err != nil {
 		// A key that may not read charges can still read the session; the
 		// fee is then worked out.
@@ -439,24 +473,30 @@ func (a *App) recordStripe(s stripeSession, member int, via string) {
 		fee = stripeFeeGuess(s.AmountTotal)
 	}
 	p := StripePayment{Session: s.ID, Member: member, Cents: s.AmountTotal, Fee: fee, FeeSure: sure,
-		Intent: intent, Email: s.CustomerDetails.Email, Via: via}
+		Intent: intent, Email: s.CustomerDetails.Email, Via: via, Sub: s.Subscription}
 	if !s.Livemode {
 		p.Mode = "test"
 	}
 	if !strings.EqualFold(s.Currency, "usd") {
 		p.Note = "paid in " + strings.ToUpper(s.Currency)
 	}
+	a.recordPayment(p)
+}
+
+// recordPayment records a Stripe payment (a Checkout session's, or a
+// subscription's yearly charge) once, then does what Mark paid does.
+func (a *App) recordPayment(p StripePayment) {
 	m, isNew, err := a.store.RecordStripe(p)
 	if err != nil {
-		log.Printf("stripe: recording %s: %v", s.ID, err)
+		log.Printf("stripe: recording %s: %v", p.Session, err)
 		return
 	}
 	if !isNew {
 		return
 	}
-	log.Printf("stripe: %s paid $%s for member %d (%s)", s.ID, moneyInput(s.AmountTotal), member, m.Name)
-	a.afterPaid(member)
-	a.alertPaid(m, s.AmountTotal)
+	log.Printf("stripe: %s paid $%s for member %d (%s)", p.Session, moneyInput(p.Cents), p.Member, m.Name)
+	a.afterPaid(p.Member)
+	a.alertPaid(m, p.Cents)
 	if a.mailer != nil {
 		a.mailer.Go(func() { a.runAutomations(time.Now()) }) // the receipt now, not in 15 minutes (from 9 am)
 	}
@@ -484,6 +524,8 @@ func (a *App) stripeWebhook(w http.ResponseWriter, r *http.Request) {
 				Object   string            `json:"object"`
 				ID       string            `json:"id"`
 				Metadata map[string]string `json:"metadata"`
+				// An invoice's subscription (invoice.paid)
+				Subscription string `json:"subscription"`
 			} `json:"object"`
 		} `json:"data"`
 	}
@@ -493,6 +535,19 @@ func (a *App) stripeWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 	o := ev.Data.Object
 	switch ev.Type {
+	case "invoice.paid": // a yearly auto-renew charge (stripesub.go)
+		if o.Object != "invoice" || o.Subscription == "" {
+			break
+		}
+		if err := a.checkInvoice(o.ID); err != nil {
+			log.Printf("stripe: webhook %s: %v", o.ID, err)
+			http.Error(w, "try again", http.StatusInternalServerError)
+			return
+		}
+	case "customer.subscription.deleted":
+		if o.Object == "subscription" && o.Metadata["kind"] == "dues" {
+			a.subEnded(o.ID)
+		}
 	case "checkout.session.completed", "checkout.session.async_payment_succeeded":
 		if o.Object != "checkout.session" || o.Metadata["kind"] != "dues" {
 			break // not one of ours: Payment Links, invoices…
@@ -561,6 +616,9 @@ func (s *Store) RecordStripe(p StripePayment) (Member, bool, error) {
 	p.Year = m.nextPaidYear(now)
 	s.d.Payments = append(s.d.Payments, p)
 	s.setPaid(m, p.Year, true)
+	if p.Sub != "" {
+		m.StripeSub = p.Sub // renews by itself from now on (stripesub.go)
+	}
 	for i := range s.d.Checkouts {
 		if s.d.Checkouts[i].Session == p.Session {
 			s.d.Checkouts[i].Paid = true

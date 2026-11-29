@@ -45,11 +45,12 @@ type memberSnapshot struct {
 	PaidIndividual int
 	Dues           int // this year's paid memberships at today's prices
 	Signups        []Member
-	MoreSignups    int // waiting, but not listed
+	MoreSignups    int  // waiting, but not listed
+	CardOnly       bool // dues are paid by card only, so joiners mark themselves paid (cardOnly)
 }
 
 func (a *App) memberSnapshot() memberSnapshot {
-	var s memberSnapshot
+	s := memberSnapshot{CardOnly: a.cardOnly()}
 	now := time.Now()
 	for _, m := range a.store.Members() {
 		paid := m.Paid()

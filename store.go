@@ -32,7 +32,9 @@ type Member struct {
 	// When an admin marked each year paid, for the member's page. Years
 	// imported or marked before this was kept have no date.
 	PaidOn map[int]time.Time `json:"paid_on,omitempty"`
-	Phone  string            `json:"phone,omitempty"`
+	// StripeSub is their yearly auto-renew in Stripe, sub_… (stripesub.go).
+	StripeSub string `json:"stripe_sub,omitempty"`
+	Phone     string `json:"phone,omitempty"`
 	// Who to call if something happens on a ride.
 	EmergencyName  string `json:"emergency_name,omitempty"`
 	EmergencyPhone string `json:"emergency_phone,omitempty"`
@@ -287,6 +289,8 @@ type storeData struct {
 	// PayWith is how members pay dues, picked on Treasurer → Payments:
 	// "card", "paypal", or "" for both (payWays).
 	PayWith string `json:"pay_with,omitempty"`
+	// AutoRenewOff: card payments don't offer yearly auto-renew (stripesub.go).
+	AutoRenewOff bool `json:"auto_renew_off,omitempty"`
 	// The Stripe keys and PayPal links typed on Treasurer → Payments
 	// (paysettings.go); once saved they replace paxvelo.conf's.
 	PaySettings PaySettings `json:"pay_settings,omitzero"`

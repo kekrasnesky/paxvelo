@@ -493,6 +493,9 @@ func joinRiders(r *http.Request) ([]joinRider, string) {
 	if len(out) > 0 && r.PostFormValue("guardian") == "" {
 		return nil, "guardian"
 	}
+	if len(out) > 0 && !phoneOK(r.PostFormValue("phone")) {
+		return nil, "phone" // the guardian's, for the riders' waivers
+	}
 	return out, ""
 }
 

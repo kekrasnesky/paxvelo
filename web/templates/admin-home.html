@@ -8,7 +8,7 @@
 <div class="title-row dash-title"><h1>Home</h1>
   <nav class="wrap-row quick" aria-label="Quick actions">
     <a class="btn ghost" href="/admin/members#add">{{icon "plus"}}Add member</a>
-    <a class="btn ghost" href="/admin/members?dues=unpaid">{{icon "check"}}Mark paid</a>
+    {{if not .Members.CardOnly}}<a class="btn ghost" href="/admin/members?dues=unpaid">{{icon "check"}}Mark paid</a>{{end}}
     <a class="btn ghost" href="/admin/email">{{icon "mail"}}Email members</a>
     <a class="btn ghost" href="/admin/rides/new">{{icon "plus"}}Add a ride</a>
   </nav>
@@ -39,10 +39,10 @@
     <p><span>Family plans</span><strong>{{.PaidFamily}}</strong></p>
     <p><span>{{$.Year}} dues</span><strong>${{.Dues}}</strong></p>
   </div>
-  <h3>Signed up, not marked paid yet</h3>
+  <h3>Signed up, not {{if not .CardOnly}}marked {{end}}paid yet</h3>
   {{if .Signups}}<ul class="signups">{{range .Signups}}<li>
     <span><strong>{{.Name}}</strong><br><span class="muted small">{{.PlanName}} · joined {{date .Joined}}{{if .Unconfirmed}} · email not confirmed{{end}}</span></span>
-    {{if $.IsBoard}}<form method="post" action="/admin/members/{{.ID}}/paid"><input type="hidden" name="paid" value="1"><input type="hidden" name="return" value="/admin"><button class="mini">{{icon "check"}}Mark paid</button></form>{{end}}
+    {{if and $.IsBoard (not $.Dashboard.Members.CardOnly)}}<form method="post" action="/admin/members/{{.ID}}/paid"><input type="hidden" name="paid" value="1"><input type="hidden" name="return" value="/admin"><button class="mini">{{icon "check"}}Mark paid</button></form>{{end}}
   </li>{{end}}</ul>
   {{with .MoreSignups}}<p class="small"><a href="/admin/members?dues=unpaid">{{.}} more on the unpaid list</a></p>{{end}}
   {{else}}<p class="muted small">Nobody.</p>{{end}}

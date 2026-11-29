@@ -144,7 +144,7 @@ func (a *App) appJobTiles(r *http.Request, approvals int) appTileGroup {
 		{"Rides today", appTodayPath, "bell", today},
 		{"Approvals", appApprovalsPath, "check", approvals},
 	}}
-	if a.isBoard(r) {
+	if a.isBoard(r) && !a.cardOnly() { // card payers mark themselves paid
 		waiting := 0
 		for _, m := range a.store.Members() {
 			if m.WelcomePending && !m.Paid() && time.Since(m.Joined) < signupDays*24*time.Hour {
