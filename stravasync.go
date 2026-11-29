@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -18,8 +19,9 @@ import (
 // that belongs to the club once (Rides tab → Connect Strava); the site then
 // reads the club's upcoming events every hour and puts them on the calendar.
 // An event that matches a weekly ride (same day and the same name or start
-// time) is linked to it instead of being added twice. Leaders signed up on
-// the website are kept when an event is updated.
+// time) is linked to it instead of being added twice, and so is one that
+// matches a one-off ride or event made on the website (see sameOneOff).
+// Leaders signed up on the website are kept when an event is updated.
 //
 // Strava's public API documents club members and activities but not club
 // events; this uses the clubs/{id}/group_events address its own apps use.
@@ -91,7 +93,8 @@ func (r importResult) String() string {
 
 // UpsertExternal adds or updates one outside ride, keeping its leaders. When
 // matchSeries is set, a ride on the same day as a weekly ride, with the same
-// name or start time, is merged into that weekly ride's date.
+// name or start time, is merged into that weekly ride's date, and one that
+// matches a one-off made on the website is merged into it (sameOneOff).
 func (s *Store) UpsertExternal(x ExternalRide, matchSeries bool) (RideOcc, string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -127,12 +130,37 @@ func (s *Store) upsertExternal(x ExternalRide, matchSeries bool) (RideOcc, strin
 		}
 		r.withStrava(x.Strava)
 	}
-	for _, r := range s.d.CalRides {
+	link := func(r *CalRide) {
+		r.External, r.StravaURL = x.External, x.StravaURL
+		if !fromStrava {
+			r.Cancelled = x.Cancelled
+		}
+		r.withStrava(x.Strava)
+	}
+	for i, r := range s.d.CalRides {
 		if r.External == x.External {
-			name := r.Name
-			apply(r)
-			if r.SeriesID != 0 {
+			// Added from Strava before the same event was made on the website
+			// (the website one usually has an RSVP): fold this copy into it,
+			// unless riders or leaders signed up on it.
+			if matchSeries && r.AddedBy == "Strava" && r.SeriesID == 0 && len(r.Riders) == 0 && !r.hasOwnLeaders() {
+				for _, w := range s.d.CalRides {
+					if w != r && sameOneOff(w, x) {
+						s.d.CalRides = slices.Delete(s.d.CalRides, i, i+1)
+						link(w)
+						w.Linked = true
+						return occOf(w), "linked"
+					}
+				}
+			}
+			switch {
+			case r.Linked:
+				link(r) // made on the website: it keeps its own name, time and details
+			case r.SeriesID != 0:
+				name := r.Name
+				apply(r)
 				r.Name = name // a weekly ride keeps its own name
+			default:
+				apply(r)
 			}
 			return occOf(r), "updated"
 		}
@@ -147,11 +175,14 @@ func (s *Store) upsertExternal(x ExternalRide, matchSeries bool) (RideOcc, strin
 				if err != nil || r.External != "" {
 					continue
 				}
-				r.External, r.StravaURL = x.External, x.StravaURL
-				if !fromStrava {
-					r.Cancelled = x.Cancelled
-				}
-				r.withStrava(x.Strava)
+				link(r)
+				return occOf(r), "linked"
+			}
+		}
+		for _, r := range s.d.CalRides {
+			if sameOneOff(r, x) {
+				link(r)
+				r.Linked = true
 				return occOf(r), "linked"
 			}
 		}
@@ -171,6 +202,31 @@ func (s *Store) upsertExternal(x ExternalRide, matchSeries bool) (RideOcc, strin
 	}
 	s.d.CalRides = append(s.d.CalRides, r)
 	return occOf(r), "added"
+}
+
+// sameOneOff reports whether outside event x is the same as r, a one-off ride
+// or event made on the website and not linked to anything yet: the same day,
+// and the same name, or an event of the kind x's name sounds like (a club
+// meeting posted on Strava under another name, or at the wrong hour), or a
+// ride at the same start time.
+func sameOneOff(r *CalRide, x ExternalRide) bool {
+	if r.Date != x.Date || r.SeriesID != 0 || r.External != "" || r.AddedBy == "Strava" || r.AddedBy == "the calendar API" {
+		return false
+	}
+	kind := guessKind(x.Name)
+	switch {
+	case strings.EqualFold(strings.TrimSpace(r.Name), strings.TrimSpace(x.Name)):
+		return true
+	case !r.IsRide():
+		return kind == r.Kind
+	default:
+		return kind == "" && x.Time != "" && r.Time == x.Time
+	}
+}
+
+// hasOwnLeaders reports whether anyone but the Strava organizer leads r.
+func (r *CalRide) hasOwnLeaders() bool {
+	return slices.ContainsFunc(r.Leaders, func(l Leader) bool { return l.SetBy != "Strava" })
 }
 
 // withStrava keeps the event's details. Whoever posted the event leads a ride
@@ -201,8 +257,8 @@ func (s *Store) removeExternal(external string) bool {
 			continue
 		}
 		switch {
-		case r.SeriesID != 0:
-			r.External, r.StravaURL = "", ""
+		case r.SeriesID != 0 || r.Linked:
+			r.External, r.StravaURL, r.Linked = "", "", false
 		case len(r.Leaders) > 0:
 			r.Cancelled = true
 		default:

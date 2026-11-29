@@ -134,7 +134,11 @@ type CalRide struct {
 	Leaders    []Leader    `json:"leaders,omitempty"`
 	Riders     []RideRider `json:"riders,omitempty"`   // who said "I'm in" on the website (imin.go)
 	External   string      `json:"external,omitempty"` // "strava:<event>:<date>", or an ID sent through the calendar API
-	Cancelled  bool        `json:"cancelled,omitempty"`
+	// Linked is a ride or event made on the website that a Strava event was
+	// merged into (stravasync.go): it keeps its own name, time, place and
+	// details, and only loses the link when the Strava event goes.
+	Linked    bool `json:"linked,omitempty"`
+	Cancelled bool `json:"cancelled,omitempty"`
 	// On is a leader's (or an admin's) word that the ride is going ahead,
 	// usually the morning of. StatusNote goes with it or with a cancellation
 	// ("Rain", "Meet at the back lot"); StatusBy and StatusAt say who and when

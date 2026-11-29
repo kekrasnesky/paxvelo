@@ -996,3 +996,80 @@ func TestStravaImportDoesNotCancelStartedRides(t *testing.T) {
 		t.Errorf("the weekly ride should keep running, unlinked, with its leader: %+v", o)
 	}
 }
+
+// A Strava event that's the same as a one-off made on the website (here a
+// club meeting posted under another name, at 6 am instead of 6 pm) is merged
+// into it: one event on the calendar, keeping the website's name, time and
+// key (an RSVP points at it), and staying when the Strava event goes.
+func TestStravaMergesIntoWebsiteEvent(t *testing.T) {
+	a, _, _ := rideApp(t)
+	today := a.today().Format("2006-01-02")
+	day := a.today().AddDate(0, 0, 5).Format("2006-01-02")
+	to := a.today().Add(importWindow).Format("2006-01-02")
+	meeting, _ := a.store.AddRide(CalRide{Date: day, Time: "18:00", Name: "December Club Meeting", Kind: "meeting", Details: "Upstairs", AddedBy: "Karl"})
+	ride, _ := a.store.AddRide(CalRide{Date: day, Time: "08:00", Name: "Gravel Morning", AddedBy: "Pat"})
+	x := ExternalRide{External: "strava:9:" + day, Date: day, Time: "06:00", Name: "PaxVelo End of Year Meeting",
+		Details: "From Strava", StravaURL: "https://www.strava.com/clubs/1/group_events/9"}
+	other := ExternalRide{External: "strava:10:" + day, Date: day, Time: "09:00", Name: "Coffee Spin"}
+	for range 2 { // the second run is the next hourly sync
+		if _, err := a.store.ImportStrava([]ExternalRide{x, other}, today, to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var meetings, coffee int
+	for _, o := range a.store.Rides(a.today(), a.today().AddDate(0, 0, 10)) {
+		if o.Kind == "meeting" {
+			meetings++
+		}
+		if o.Name == "Coffee Spin" {
+			coffee++
+		}
+	}
+	if meetings != 1 || coffee != 1 {
+		t.Errorf("want one meeting and the Coffee Spin added: %d meetings, %d coffee", meetings, coffee)
+	}
+	o, ok := a.store.Ride(meeting.Key)
+	if !ok || o.External != x.External || o.StravaURL != x.StravaURL || !o.Linked ||
+		o.Name != "December Club Meeting" || o.Time != "18:00" || o.Details != "Upstairs" {
+		t.Errorf("the website meeting should be linked and keep its own details: %+v %v", o, ok)
+	}
+	if r, _ := a.store.Ride(ride.Key); r.External != "" {
+		t.Errorf("a ride at another time shouldn't be linked: %+v", r)
+	}
+	if _, err := a.store.ImportStrava(nil, today, to); err != nil {
+		t.Fatal(err)
+	}
+	if o, ok := a.store.Ride(meeting.Key); !ok || o.External != "" || o.Linked || o.Cancelled {
+		t.Errorf("the website meeting should stay, unlinked, when the Strava event goes: %+v %v", o, ok)
+	}
+}
+
+// The same, when the Strava event came first and the website event (with its
+// RSVP) was made after: the next sync folds the Strava copy into it.
+func TestStravaCopyFoldsIntoLaterWebsiteEvent(t *testing.T) {
+	a, _, _ := rideApp(t)
+	today := a.today().Format("2006-01-02")
+	day := a.today().AddDate(0, 0, 5).Format("2006-01-02")
+	to := a.today().Add(importWindow).Format("2006-01-02")
+	x := ExternalRide{External: "strava:9:" + day, Date: day, Time: "06:00", Name: "PaxVelo End of Year Meeting",
+		Strava: &StravaInfo{Organizer: "Sam S."}}
+	if _, err := a.store.ImportStrava([]ExternalRide{x}, today, to); err != nil {
+		t.Fatal(err)
+	}
+	meeting, _ := a.store.AddRide(CalRide{Date: day, Time: "18:00", Name: "December Club Meeting", Kind: "meeting", AddedBy: "Karl"})
+	if _, err := a.store.ImportStrava([]ExternalRide{x}, today, to); err != nil {
+		t.Fatal(err)
+	}
+	var keys []string
+	for _, o := range a.store.Rides(a.today(), a.today().AddDate(0, 0, 10)) {
+		if o.Date == day {
+			keys = append(keys, o.Key)
+		}
+	}
+	if len(keys) != 1 || keys[0] != meeting.Key {
+		t.Errorf("want only the website meeting on that day, got %v", keys)
+	}
+	if o, _ := a.store.Ride(meeting.Key); o.External != x.External || !o.Linked || o.Time != "18:00" {
+		t.Errorf("the website meeting should carry the Strava link: %+v", o)
+	}
+}
