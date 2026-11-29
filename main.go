@@ -218,6 +218,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /calendar/ride/{key}/in", a.imIn)            // imin.go
 	mux.HandleFunc("POST /calendar/ride/{key}/route", a.setRideRoute) // rideroute.go
 	mux.HandleFunc("POST /calendar/ride/{key}/out", a.imOut)
+	mux.HandleFunc("POST /calendar/ride/{key}/rsvp", a.rsvpPublicAnswer) // rsvpcal.go
 
 	// Joining and leaving.
 	mux.HandleFunc("GET /join", a.joinPage)

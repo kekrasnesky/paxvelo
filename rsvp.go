@@ -29,6 +29,8 @@ type RSVPBook struct {
 	// built-in ones) and whether it's switched off.
 	Reminder    EmailDraft `json:"reminder,omitempty"`
 	ReminderOff bool       `json:"reminder_off,omitempty"`
+	// NextGuest numbers answers from anyone on the calendar (Member -1, -2…).
+	NextGuest int `json:"next_guest,omitempty"`
 }
 
 // RSVPDropped are answers an admin took off an event, kept for Undo.
@@ -48,6 +50,7 @@ type RSVPEvent struct {
 	HideGuests  bool        `json:"hide_guests,omitempty"` // members don't see who's coming (they do by default)
 	NoReminder  bool        `json:"no_reminder,omitempty"` // no day-before reminder for this one
 	Ride        string      `json:"ride,omitempty"`        // the club calendar event it's for (a RideOcc key), rsvpcal.go
+	Public      bool        `json:"public,omitempty"`      // anyone can answer on its calendar event, no member's link needed
 	Closed      bool        `json:"closed,omitempty"`      // no more answers
 	Closes      string      `json:"closes,omitempty"`      // last day to answer, 2006-01-02; empty = until the event
 	Created     time.Time   `json:"created"`
@@ -55,8 +58,12 @@ type RSVPEvent struct {
 }
 
 // RSVPReply is one member's answer. They can change it until it closes.
+// On a public invitation it can be anyone's from the calendar: Member is
+// then below zero, there's no email, and Device (the browser's hashed
+// pv_rider code, imin.go) lets the same browser change it.
 type RSVPReply struct {
 	Member   int        `json:"member"`
+	Device   string     `json:"device,omitempty"`
 	Name     string     `json:"name"`  // as they typed it
 	Email    string     `json:"email"` // their email when they answered
 	Answer   string     `json:"answer"`
@@ -80,6 +87,13 @@ var rsvpAnswers = []choice{{Value: rsvpYes, Label: "I’ll be there"}, {Value: r
 // maxRSVPGuests is the most the "Bringing anyone?" box offers (a family
 // of five), and keeps a typo out of the head count.
 const maxRSVPGuests = 4
+
+// Public says it came from the calendar, not a member's link.
+func (r RSVPReply) Public() bool { return r.Member < 0 }
+
+// maxPublicReplies keeps a public invitation's answers from the calendar
+// to a size a club event has.
+const maxPublicReplies = 300
 
 // Coming counts them and their guests, for a yes.
 func (r RSVPReply) Coming() int {
@@ -405,6 +419,59 @@ func (s *Store) AnswerRSVP(id int, m Member, r RSVPReply, now time.Time) error {
 		} else {
 			e.Replies = append(e.Replies, r)
 		}
+		return s.save()
+	}
+	return errNotFound
+}
+
+// ReplyByDevice is the answer this browser gave on the calendar, if any.
+func (e RSVPEvent) ReplyByDevice(device string) (RSVPReply, bool) {
+	for _, r := range e.Replies {
+		if device != "" && r.Public() && r.Device == device {
+			return r, true
+		}
+	}
+	return RSVPReply{}, false
+}
+
+var errRSVPFull = errors.New("this RSVP has all the answers it takes")
+
+// AnswerRSVPPublic saves an answer from anyone on the calendar, replacing
+// the one this browser gave before. The invitation must be public.
+func (s *Store) AnswerRSVPPublic(id int, device string, r RSVPReply, now time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, e := range s.d.RSVP.Events {
+		if e.ID != id {
+			continue
+		}
+		if !e.Public || !e.IsOpen(now) {
+			return errRSVPClosed
+		}
+		r.Device, r.Email, r.Updated = device, "", now.UTC()
+		if r.Answer != rsvpYes {
+			r.Guests, r.Who = 0, ""
+		}
+		if r.Answer == rsvpNo || !e.AskBringing {
+			r.Bringing = ""
+		}
+		if i := slices.IndexFunc(e.Replies, func(x RSVPReply) bool { return x.Public() && x.Device == device }); i >= 0 {
+			r.Member = e.Replies[i].Member
+			e.Replies[i] = r
+			return s.save()
+		}
+		public := 0
+		for _, x := range e.Replies {
+			if x.Public() {
+				public++
+			}
+		}
+		if public >= maxPublicReplies {
+			return errRSVPFull
+		}
+		s.d.RSVP.NextGuest++
+		r.Member = -s.d.RSVP.NextGuest
+		e.Replies = append(e.Replies, r)
 		return s.save()
 	}
 	return errNotFound

@@ -112,3 +112,62 @@ func TestRSVPOnCalendar(t *testing.T) {
 		t.Error("a hidden guest list shows counts only")
 	}
 }
+
+// "Anyone can RSVP": the event's page takes answers from anyone with a name,
+// the same browser can change its answer, and the answers count with the
+// members' (no email, no reminder).
+func TestPublicRSVPOnCalendar(t *testing.T) {
+	a, h, admin := testApp(t)
+	day := a.today().AddDate(0, 0, 10).Format("2006-01-02")
+	ev, _ := a.store.AddRide(CalRide{Date: day, Time: "18:00", Name: "Club Meeting", Kind: "meeting"})
+	ct, body := form(url.Values{"title": {"Club Meeting"}, "ride": {ev.Key}, "show_guests": {"1"}})
+	do(t, h, admin, "POST", "/admin/rsvp", ct, body)
+	path := "/calendar/ride/" + ev.Key
+
+	// Members-only: no form for anyone, and posting is refused.
+	if page := do(t, h, nil, "GET", path, "", nil).Body.String(); strings.Contains(page, `action="`+path+`/rsvp"`) {
+		t.Error("a members-only invitation shouldn't take answers from anyone")
+	}
+	answer := func(c *http.Cookie, v url.Values) *http.Response {
+		v.Set("ft", oldToken(a))
+		ct, body := form(v)
+		return do(t, h, c, "POST", path+"/rsvp", ct, body).Result()
+	}
+	if res := answer(nil, url.Values{"name": {"Robin Guest"}, "answer": {"yes"}}); !strings.Contains(res.Header.Get("Location"), "err=rsvpclosed") {
+		t.Errorf("members-only: %s", res.Header.Get("Location"))
+	}
+
+	ct, body = form(url.Values{"title": {"Club Meeting"}, "ride": {ev.Key}, "show_guests": {"1"}, "public": {"1"}})
+	do(t, h, admin, "POST", "/admin/rsvp/1", ct, body)
+	if page := do(t, h, nil, "GET", path, "", nil).Body.String(); !strings.Contains(page, `action="`+path+`/rsvp"`) || strings.Contains(page, `action="/rsvp/1/link"`) {
+		t.Error("a public invitation's event page should have the answer form")
+	}
+	if res := answer(nil, url.Values{"name": {"Robin Guest"}, "answer": {"yes"}, "website": {"spam"}}); !strings.Contains(res.Header.Get("Location"), "err=rsvpexpired") {
+		t.Error("the honeypot should stop it")
+	}
+	res := answer(nil, url.Values{"name": {"Robin Guest"}, "answer": {"yes"}, "guests": {"1"}})
+	if !strings.Contains(res.Header.Get("Location"), "saved=1") || len(res.Cookies()) == 0 {
+		t.Fatalf("answer: %s", res.Header.Get("Location"))
+	}
+	cookie := res.Cookies()[0]
+	page := do(t, h, cookie, "GET", path+"?saved=1", "", nil).Body.String()
+	for _, want := range []string{"Thanks, Robin! See you there.", "Robin G.", "+1"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("after answering the page should show %q", want)
+		}
+	}
+	answer(cookie, url.Values{"name": {"Robin Guest"}, "answer": {"maybe"}}) // the same browser changes it
+	answer(nil, url.Values{"name": {"Kim Other"}, "answer": {"no"}})
+	e, _ := a.store.RSVPEvent(1)
+	if c := e.Count(); len(e.Replies) != 2 || c.Maybe != 1 || c.No != 1 || c.Coming != 0 {
+		t.Errorf("want Robin's answer changed and Kim's added: %+v", e.Replies)
+	}
+	for _, r := range e.Replies {
+		if !r.Public() || r.Email != "" || r.Device == "" {
+			t.Errorf("a calendar answer: %+v", r)
+		}
+	}
+	if page := do(t, h, admin, "GET", "/admin/rsvp/1", "", nil).Body.String(); !strings.Contains(page, "From the calendar") {
+		t.Error("the admin page should say where the answer came from")
+	}
+}

@@ -106,6 +106,7 @@ func (a *App) saveRSVPEvent(w http.ResponseWriter, r *http.Request) {
 		AskBringing: r.FormValue("ask_bringing") != "",
 		HideGuests:  r.FormValue("show_guests") == "",
 		NoReminder:  r.FormValue("remind") == "",
+		Public:      r.FormValue("public") != "",
 		Closes:      strings.TrimSpace(r.FormValue("closes")),
 	}
 	if k := r.FormValue("ride"); k != "" {

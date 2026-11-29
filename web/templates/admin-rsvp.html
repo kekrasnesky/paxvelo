@@ -63,7 +63,7 @@
     <thead><tr><th class="pick-col"><input type="checkbox" class="pick-all" aria-label="Tick every answer"></th><th>Name</th><th>Answer</th><th>Bringing along</th>{{if $e.AskBringing}}<th>Bringing to share</th>{{end}}<th class="nowrap">Answered</th><th></th></tr></thead>
     <tbody>{{range $e.ByAnswer}}<tr class="rsvp-{{.Answer}}">
       <td class="pick-col" data-label="Tick"><input type="checkbox" name="member" value="{{.Member}}" form="bulk" aria-label="Tick {{.Name}}"></td>
-      <td data-label="Name"><strong>{{.Name}}</strong><br><span class="muted small">{{.Email}}</span>{{with .Note}}<br><span class="small">“{{.}}”</span>{{end}}</td>
+      <td data-label="Name"><strong>{{.Name}}</strong><br><span class="muted small">{{if .Public}}From the calendar{{else}}{{.Email}}{{end}}</span>{{with .Note}}<br><span class="small">“{{.}}”</span>{{end}}</td>
       <td class="nowrap" data-label="Answer"><span class="tag{{if eq .Answer "yes"}} tag-ok{{else if eq .Answer "maybe"}} tag-warn{{end}}">{{.AnswerLabel}}</span></td>
       <td data-label="Bringing along">{{if .Guests}}+{{.Guests}}{{with .Who}} · {{.}}{{end}}{{else}}<span class="muted">—</span>{{end}}</td>
       {{if $e.AskBringing}}<td data-label="Bringing to share">{{with .Bringing}}{{.}}{{else}}<span class="muted">—</span>{{end}}</td>{{end}}
@@ -112,6 +112,7 @@
     <label class="check" title="Members see who’s coming"><input type="checkbox" name="show_guests" value="1"{{if not .HideGuests}} checked{{end}}> Members see who’s coming</label>
     <label class="check" title="Emailed the day before"><input type="checkbox" name="remind" value="1"{{if not .NoReminder}} checked{{end}}> Remind them the day before</label>
   </div>
+  <label class="check" title="On its calendar event, without a member’s link"><input type="checkbox" name="public" value="1"{{if .Public}} checked{{end}}> Anyone can RSVP</label>
   <label title="Head count on the calendar">On the calendar <select name="ride"><option value="">Not on the calendar</option>{{range $fd.Events}}<option value="{{.Key}}"{{if eq .Key $fd.Ride}} selected{{end}}>{{.ShortDate}}{{with .TimeLabel}} · {{.}}{{end}} · {{.Name}}</option>{{end}}</select></label>
   <div class="row-acts"><button>{{icon "save"}}Save</button></div>
 </form>{{end}}{{end}}

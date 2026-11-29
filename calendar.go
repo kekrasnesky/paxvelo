@@ -97,6 +97,13 @@ var calError = map[string]string{
 	"email":     "That email doesn’t look right.",
 	"full":      "This ride is full.",
 	"rsvplimit": "Too many links sent. Try again in an hour.",
+	// Answering a public RSVP on the calendar (rsvpcal.go).
+	"rsvpname":    "Type your name.",
+	"rsvppick":    "Pick whether you can come.",
+	"rsvpexpired": "This page was open a long time. Try again.",
+	"rsvpbusy":    "Too many answers from your connection. Wait a bit and try again.",
+	"rsvpclosed":  "RSVPs are closed.",
+	"rsvpfull":    "This RSVP is full on the website. Email the club.",
 }
 
 func (a *App) calBase(r *http.Request) calView {

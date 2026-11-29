@@ -31,6 +31,10 @@ type rsvpView struct {
 	Back     string // the calendar event's key, when it's shown on the event's page
 	CalLink  string // the event on the club calendar, for the RSVP page
 	LinkSent bool   // someone just asked for their link by email
+	// Anyone: a public invitation on its calendar event, seen without a
+	// member's link, so anyone can answer (rsvpcal.go); FormToken goes with it.
+	Anyone    bool
+	FormToken string
 	// The form as sent, when it comes back with a message.
 	Form RSVPReply
 }
@@ -48,6 +52,19 @@ func (v rsvpView) Value() RSVPReply {
 		return RSVPReply{Name: v.Member.Name, Answer: ""}
 	}
 	return RSVPReply{}
+}
+
+// FirstName is who to thank: the member, else the name they answered with.
+func (v rsvpView) FirstName() string {
+	if v.Member != nil {
+		return v.Member.FirstName()
+	}
+	if v.Reply != nil {
+		if f := strings.Fields(v.Reply.Name); len(f) > 0 {
+			return f[0]
+		}
+	}
+	return ""
 }
 
 // ShowGuests says the page lists who's coming: from a member's own link or

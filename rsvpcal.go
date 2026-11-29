@@ -1,7 +1,9 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -15,7 +17,9 @@ import (
 // the event, and who's coming and what they're bringing when you hover it.
 // The event's page gets the RSVP: who's coming, Directions / Add to
 // calendar / Share, and the answer form for a member who came from their own
-// link (?t=). Anyone else can have their link emailed to them.
+// link (?t=). Anyone else can have their link emailed to them, or, when the
+// invitation is public ("Anyone can RSVP"), answer right there with a name:
+// the browser's pv_rider cookie (imin.go) lets them change it later.
 //
 // On the public calendar names are short ("Pat R."), and an invitation that
 // keeps its guest list to admins shows only the counts.
@@ -119,10 +123,70 @@ func (a *App) calRSVP(r *http.Request, o RideOcc) *rsvpView {
 	v.Apple = appleDevice(r)
 	v.Saved = r.URL.Query().Get("saved") != ""
 	v.Back = o.Key
+	if v.Member == nil && !v.Test && e.Public {
+		v.Anyone, v.Invalid, v.FormToken = true, false, a.formToken()
+		if rep, ok := e.ReplyByDevice(a.riderDevice(r)); ok {
+			v.Reply = &rep
+		}
+	}
 	if t == "" {
 		v.Invalid = false // no link at all: the page offers to email it
 	}
 	return &v
+}
+
+// rsvpPublicAnswer saves an answer from anyone on a public invitation's
+// calendar event: honeypot, form token and 20 an hour per connection, like
+// I'm in.
+func (a *App) rsvpPublicAnswer(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
+	key := r.PathValue("key")
+	if !sameOrigin(r) {
+		http.Error(w, "Blocked a request from another website.", http.StatusForbidden)
+		return
+	}
+	e, ok := a.rsvpForRide(key)
+	switch {
+	case !ok || !e.Public:
+		rideBack(w, r, key, "err=rsvpclosed#rsvp")
+		return
+	case r.FormValue("website") != "" || !a.validFormToken(r.FormValue("ft")):
+		rideBack(w, r, key, "err=rsvpexpired#rsvp")
+		return
+	}
+	reply := RSVPReply{
+		Name:     cleanLine(r.FormValue("name"), 100),
+		Answer:   r.FormValue("answer"),
+		Who:      cleanLine(r.FormValue("who"), 200),
+		Bringing: cleanLine(r.FormValue("bringing"), 200),
+		Note:     cleanLine(r.FormValue("note"), 300),
+	}
+	if n, err := strconv.Atoi(r.FormValue("guests")); err == nil && n > 0 {
+		reply.Guests = min(n, maxRSVPGuests)
+	}
+	switch {
+	case reply.Name == "":
+		rideBack(w, r, key, "err=rsvpname#rsvp")
+		return
+	case reply.Answer != rsvpYes && reply.Answer != rsvpMaybe && reply.Answer != rsvpNo:
+		rideBack(w, r, key, "err=rsvppick#rsvp")
+		return
+	case !a.limit.Allow("rsvppublic:"+clientIP(r), 20, time.Hour):
+		rideBack(w, r, key, "err=rsvpbusy#rsvp")
+		return
+	}
+	device := a.ensureRiderCookie(w, r)
+	switch err := a.store.AnswerRSVPPublic(e.ID, device, reply, time.Now()); {
+	case errors.Is(err, errRSVPClosed), errors.Is(err, errNotFound):
+		rideBack(w, r, key, "err=rsvpclosed#rsvp")
+	case errors.Is(err, errRSVPFull):
+		rideBack(w, r, key, "err=rsvpfull#rsvp")
+	case err != nil:
+		log.Printf("rsvp %d: %v", e.ID, err)
+		rideBack(w, r, key, "err=rsvpclosed#rsvp")
+	default:
+		rideBack(w, r, key, "saved=1#rsvp")
+	}
 }
 
 // calendarRSVPURL is where a member's RSVP link goes for an invitation:
