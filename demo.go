@@ -130,7 +130,7 @@ func seedDemo(s *Store, loc *time.Location) error {
 
 	// Three made-up routes, so ride cards show route shapes.
 	for _, r := range demoRoutes {
-		s.saveRoute(Route{ID: r.id, Name: r.name, Distance: r.miles * 1609.344, Checked: now.UTC(), Line: encodePolyline(r.line)})
+		s.saveRoute(Route{ID: r.id, Name: r.name, Distance: r.miles * 1609.344, Elevation: r.feet / 3.28084, Checked: now.UTC(), Line: encodePolyline(r.line)})
 	}
 
 	// Rides: two weekly ones, then a fortnight of one-offs in every state.
@@ -302,13 +302,13 @@ func seedDemo(s *Store, loc *time.Location) error {
 // demoRoutes are the demo club's routes: a loop, a short out-and-back with
 // a loop at the end, and a long run down the peninsula.
 var demoRoutes = []struct {
-	id, name string
-	miles    float64
-	line     [][2]float64
+	id, name    string
+	miles, feet float64
+	line        [][2]float64
 }{
-	{"9001", "Leonardtown Loop", 28, [][2]float64{{38.291, -76.635}, {38.31, -76.66}, {38.34, -76.66}, {38.36, -76.63}, {38.35, -76.59}, {38.33, -76.57}, {38.30, -76.58}, {38.29, -76.61}, {38.291, -76.635}}},
-	{"9002", "Coffee Run", 25, [][2]float64{{38.19, -76.43}, {38.21, -76.45}, {38.24, -76.46}, {38.26, -76.44}, {38.27, -76.41}, {38.25, -76.39}, {38.24, -76.42}, {38.24, -76.46}, {38.21, -76.45}, {38.19, -76.43}}},
-	{"9003", "Point Lookout", 100, [][2]float64{{38.291, -76.635}, {38.24, -76.58}, {38.18, -76.52}, {38.12, -76.44}, {38.06, -76.36}, {38.04, -76.32}, {38.05, -76.34}, {38.10, -76.40}, {38.17, -76.47}, {38.23, -76.53}, {38.28, -76.60}, {38.291, -76.635}}},
+	{"9001", "Leonardtown Loop", 28, 900, [][2]float64{{38.291, -76.635}, {38.31, -76.66}, {38.34, -76.66}, {38.36, -76.63}, {38.35, -76.59}, {38.33, -76.57}, {38.30, -76.58}, {38.29, -76.61}, {38.291, -76.635}}},
+	{"9002", "Coffee Run", 25, 650, [][2]float64{{38.19, -76.43}, {38.21, -76.45}, {38.24, -76.46}, {38.26, -76.44}, {38.27, -76.41}, {38.25, -76.39}, {38.24, -76.42}, {38.24, -76.46}, {38.21, -76.45}, {38.19, -76.43}}},
+	{"9003", "Point Lookout", 100, 2400, [][2]float64{{38.291, -76.635}, {38.24, -76.58}, {38.18, -76.52}, {38.12, -76.44}, {38.06, -76.36}, {38.04, -76.32}, {38.05, -76.34}, {38.10, -76.40}, {38.17, -76.47}, {38.23, -76.53}, {38.28, -76.60}, {38.291, -76.635}}},
 }
 
 // demoForecast fills the forecast with made-up weather for the coming week

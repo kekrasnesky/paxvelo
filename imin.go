@@ -35,6 +35,19 @@ type RideRider struct {
 // ShortName is how the public page names them: "Sam R.".
 func (r RideRider) ShortName() string { return shortName(r.Name) }
 
+// Initials are the rider's first and last initials, for the small circles
+// on the phone's I'm in bar: "Pat Rivera" → "PR".
+func (r RideRider) Initials() string {
+	var out []rune
+	f := strings.Fields(r.Name)
+	for i, w := range f {
+		if i == 0 || i == len(f)-1 {
+			out = append(out, []rune(strings.ToUpper(w))[0])
+		}
+	}
+	return string(out)
+}
+
 const (
 	maxRiders     = 100
 	riderCookie   = "pv_rider"

@@ -631,4 +631,68 @@
     });
   })();
   d.querySelectorAll('[data-reload]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();location.reload()})});
+
+  // I'm in (imin.go). On phones and tablets the bar along the bottom opens
+  // the form as a sheet; everywhere, the form and Can't make it send without
+  // leaving the page: the answer is the ride page itself, so Who's going and
+  // the bar are swapped for the new ones and its message shows as a toast.
+  // Anything unexpected sends the form the old way.
+  if(d.querySelector('.going-act')&&window.fetch&&window.DOMParser){
+    var phone=matchMedia('(max-width:1099px)'),scrim=null,opener=null;
+    var setSheet=function(open){
+      var f=d.getElementById('in-form');
+      if(!f)open=false;
+      root.classList.toggle('sheet-open',open);
+      if(f){
+        if(open){f.setAttribute('role','dialog');f.setAttribute('aria-modal','true')}else{f.removeAttribute('role');f.removeAttribute('aria-modal')}
+      }
+      if(open&&!scrim){scrim=d.createElement('div');scrim.className='in-scrim';scrim.addEventListener('click',function(){setSheet(false)});d.body.appendChild(scrim)}
+      if(!open&&scrim){scrim.remove();scrim=null}
+      if(open)setTimeout(function(){var i=f.querySelector('input[name=rider_name]');if(i)i.focus({preventScroll:true})},50);
+      else if(opener&&d.contains(opener))opener.focus({preventScroll:true});
+    };
+    d.addEventListener('click',function(e){
+      var a=e.target.closest('[data-sheet]');
+      if(a&&phone.matches&&d.getElementById('in-form')){e.preventDefault();opener=a;setSheet(true);return}
+      if(e.target.closest('.in-close'))setSheet(false);
+    });
+    d.addEventListener('keydown',function(e){if(e.key==='Escape'&&root.classList.contains('sheet-open'))setSheet(false)});
+    phone.addEventListener('change',function(m){if(!m.matches)setSheet(false)});
+
+    var toast=function(text){
+      var t=d.createElement('div');
+      t.className='toast';t.setAttribute('role','status');
+      t.innerHTML='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+      t.appendChild(d.createTextNode(text));
+      d.body.appendChild(t);
+      requestAnimationFrame(function(){requestAnimationFrame(function(){t.classList.add('show')})});
+      setTimeout(function(){t.classList.remove('show');setTimeout(function(){t.remove()},400)},3500);
+    };
+    d.addEventListener('submit',function(e){
+      var f=e.target;
+      if(e.defaultPrevented||!(f.matches('.in-form')||f.matches('.out-form')))return;
+      e.preventDefault();
+      var btn=f.querySelector('[type=submit]');if(btn)btn.disabled=true;
+      fetch(f.action,{method:'POST',body:new URLSearchParams(new FormData(f)),credentials:'same-origin'})
+        .then(function(r){if(!r.ok||r.url.indexOf('/calendar/ride/')<0)throw new Error(r.status);return r.text()})
+        .then(function(html){
+          var nd=new DOMParser().parseFromString(html,'text/html'),err=nd.querySelector('.cal-err');
+          if(err){
+            var p=f.querySelector('.in-err');
+            if(!p){p=d.createElement('p');p.className='cal-msg cal-err in-err';p.setAttribute('role','alert');f.insertBefore(p,btn)}
+            p.textContent=err.textContent;
+            if(btn)btn.disabled=false;
+            return;
+          }
+          setSheet(false);
+          ['.going-act','.in-dock'].forEach(function(sel){
+            var o=d.querySelector(sel),n=nd.querySelector(sel);
+            if(o&&n)o.replaceWith(d.importNode(n,true));else if(o)o.remove();
+          });
+          var ok=nd.querySelector('.cal-msg:not(.cal-err)');
+          if(ok)toast(ok.textContent);
+        })
+        .catch(function(){f.submit()});
+    });
+  }
 })();

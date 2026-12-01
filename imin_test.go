@@ -210,3 +210,54 @@ func TestVirtualRideNoWaiver(t *testing.T) {
 		t.Errorf("no first-ride notice for a virtual ride: %+v", *notices)
 	}
 }
+
+// On phones I'm in sits in a bar along the bottom of a ride's page (its form
+// becomes a sheet, site.js): who's going and I'm in, then "You're in" with
+// Can't make it, or the waiver for a first ride. Pace groups are buttons.
+func TestImInBar(t *testing.T) {
+	a, h, _ := rideApp(t)
+	day := func(n int) string { return a.today().AddDate(0, 0, n).Format("2006-01-02") }
+	o, err := a.store.AddRide(CalRide{Date: day(2), Time: "08:00", Name: "Coffee Spin", Groups: []string{"A group", "B group"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := func(c *http.Cookie) string { return do(t, h, c, "GET", "/calendar/ride/"+o.Key, "", nil).Body.String() }
+	p := page(nil)
+	for _, want := range []string{`<div class="in-dock">`, `href="#going" data-sheet`, `id="in-form"`, `class="in-head"`,
+		`<input type="radio" name="group" value="A group">`, `<input type="radio" name="group" value="" checked><span>Not sure</span>`} {
+		if !strings.Contains(p, want) {
+			t.Errorf("ride page is missing %q", want)
+		}
+	}
+	if strings.Contains(p, "<select") {
+		t.Error("pace groups are buttons now, not a dropdown")
+	}
+
+	v := url.Values{"rider_name": {"Pat Rivera"}, "group": {"B group"}, "ft": {oldToken(a)}}
+	ct, body := form(v)
+	w := do(t, h, nil, "POST", "/calendar/ride/"+o.Key+"/in", ct, body)
+	var pat *http.Cookie
+	for _, c := range w.Result().Cookies() {
+		if c.Name == riderCookie {
+			pat = c
+		}
+	}
+	if pat == nil {
+		t.Fatal("no rider cookie")
+	}
+	mine := page(pat)
+	if !strings.Contains(mine, `<div class="in-dock is-in">`) || !strings.Contains(mine, "<b>You’re in · B group</b><span>1 going</span>") || strings.Count(mine, `class="out-form"`) != 2 {
+		t.Errorf("Pat's bar:\n%s", mine)
+	}
+	if other := page(nil); !strings.Contains(other, "<b>1 going</b>") || !strings.Contains(other, "<span>PR</span>") {
+		t.Error("others see the count and initials")
+	}
+
+	a.store.UpdateRide(o.Key, func(c *CalRide) error { c.Cancelled = true; return nil })
+	if strings.Contains(page(nil), `class="in-dock`) {
+		t.Error("a cancelled ride has no I'm in bar")
+	}
+	if (RideRider{Name: "Theodora Montgomery Fitzwilliam"}).Initials() != "TF" || (RideRider{Name: "Cher"}).Initials() != "C" {
+		t.Error("initials")
+	}
+}
