@@ -26,6 +26,7 @@ import (
 
 const (
 	galleryPage   = 48 // photos a page in an album; "Load more" fetches the next
+	galleryTail   = 12 // up to this many left over join the page before, rather than a "Load more" of their own
 	maxAlbumTitle = 80 // characters
 	maxCaption    = 200
 
@@ -240,8 +241,20 @@ func (a *App) albumPage(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	v := albumView{Album: al, Photos: photos[from:min(from+galleryPage, len(photos))], Total: len(photos), First: from + 1}
-	if from+galleryPage < len(photos) {
+	if page > 1 && albumPageOf(from, len(photos)) < page { // the page before took these in
+		to := al.Href()
+		if page > 2 {
+			to += "?page=" + strconv.Itoa(page-1)
+		}
+		http.Redirect(w, r, to, http.StatusSeeOther)
+		return
+	}
+	end := min(from+galleryPage, len(photos))
+	if len(photos)-end <= galleryTail {
+		end = len(photos)
+	}
+	v := albumView{Album: al, Photos: photos[from:end], Total: len(photos), First: from + 1}
+	if end < len(photos) {
 		v.More = al.Href() + "?page=" + strconv.Itoa(page+1)
 	}
 	a.site.render(w, http.StatusOK, "album", al.Href(), al.Title+" — Photo Gallery — "+siteName, v)
@@ -273,7 +286,7 @@ func (a *App) photoPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := photoView{Album: al, Photo: photos[i], N: i + 1, Total: len(photos), AlbumAtPage: al.Href()}
-	if pg := i/galleryPage + 1; pg > 1 {
+	if pg := albumPageOf(i, len(photos)); pg > 1 {
 		v.AlbumAtPage += "?page=" + strconv.Itoa(pg)
 	}
 	if i > 0 {
@@ -736,4 +749,14 @@ func (s *Store) removeGallery(ids []int) []string {
 		}
 	}
 	return files
+}
+
+// albumPageOf is the album page photo i (from 0) is on, out of total: pages
+// of galleryPage, the last taking in up to galleryTail more.
+func albumPageOf(i, total int) int {
+	pg := i/galleryPage + 1
+	if pg > 1 && total-(pg-1)*galleryPage <= galleryTail {
+		pg--
+	}
+	return pg
 }

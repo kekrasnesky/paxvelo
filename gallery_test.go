@@ -300,27 +300,49 @@ func TestAlbumAdmin(t *testing.T) {
 	}
 }
 
-// A big album shows a page of photos at a time, with a link to load more.
+// A big album shows a page of photos at a time, with a link to load more;
+// a few left over join the page before instead of a "Load more" of their own.
 func TestAlbumPages(t *testing.T) {
 	a, h, _ := testApp(t)
 	al, _ := a.store.AddAlbum("Big ride", "")
-	for i := range galleryPage + 2 {
-		a.store.AddGallery(GalleryPhoto{Album: al.ID, Src: "/media/p" + strconv.Itoa(i) + ".jpg", By: "Pat"})
+	add := func(n int) {
+		for range n {
+			i := len(a.store.AlbumPhotos(al.ID))
+			a.store.AddGallery(GalleryPhoto{Album: al.ID, Src: "/media/p" + strconv.Itoa(i) + ".jpg", By: "Pat"})
+		}
 	}
+	add(galleryPage + galleryTail) // 60: one page
 	page := do(t, h, nil, "GET", al.Href(), "", nil).Body.String()
-	if !strings.Contains(page, `href="`+al.Href()+`?page=2">Load more photos`) || strings.Count(page, "data-full=") != galleryPage || !strings.Contains(page, `data-total="50"`) {
+	if strings.Contains(page, `class="gal-more"`) || strings.Count(page, "data-full=") != galleryPage+galleryTail {
+		t.Error("a few photos past a page should show with it, not behind Load more")
+	}
+	if w := do(t, h, nil, "GET", al.Href()+"?page=2", "", nil); w.Code != http.StatusSeeOther || w.Header().Get("Location") != al.Href() {
+		t.Errorf("page 2 of a one-page album goes back to the album: %d %q", w.Code, w.Header().Get("Location"))
+	}
+	if last := a.store.AlbumPhotos(al.ID)[galleryPage+galleryTail-1]; strings.Contains(do(t, h, nil, "GET", al.Href()+"/"+strconv.Itoa(last.ID), "", nil).Body.String(), "?page=2") {
+		t.Error("its last photo is on the first page")
+	}
+
+	add(1) // 61: two pages
+	page = do(t, h, nil, "GET", al.Href(), "", nil).Body.String()
+	if !strings.Contains(page, `href="`+al.Href()+`?page=2">Load more photos`) || strings.Count(page, "data-full=") != galleryPage || !strings.Contains(page, `data-total="61"`) {
 		t.Error("the first page should hold a page of photos and link to more")
 	}
 	page = do(t, h, nil, "GET", al.Href()+"?page=2", "", nil).Body.String()
-	if strings.Count(page, "data-full=") != 2 || strings.Contains(page, `class="gal-more"`) || !strings.Contains(page, "/media/p49.jpg") {
+	if strings.Count(page, "data-full=") != galleryTail+1 || strings.Contains(page, `class="gal-more"`) || !strings.Contains(page, "/media/p60.jpg") {
 		t.Error("the second page should hold the rest")
 	}
 	if w := do(t, h, nil, "GET", al.Href()+"?page=9", "", nil); w.Code != http.StatusSeeOther {
 		t.Errorf("a page past the end goes back to the first: %d", w.Code)
 	}
-	last := a.store.AlbumPhotos(al.ID)[galleryPage+1]
+	last := a.store.AlbumPhotos(al.ID)[60]
 	if page := do(t, h, nil, "GET", al.Href()+"/"+strconv.Itoa(last.ID), "", nil).Body.String(); !strings.Contains(page, `href="`+al.Href()+`?page=2"`) {
 		t.Error("a photo's page links back to the album page it's on")
+	}
+	for _, c := range []struct{ i, total, want int }{{0, 53, 1}, {52, 53, 1}, {48, 61, 2}, {96, 100, 2}, {96, 110, 3}} {
+		if got := albumPageOf(c.i, c.total); got != c.want {
+			t.Errorf("albumPageOf(%d, %d) = %d, want %d", c.i, c.total, got, c.want)
+		}
 	}
 }
 

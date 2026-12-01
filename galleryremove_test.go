@@ -167,8 +167,11 @@ func TestShareToAlbum(t *testing.T) {
 	a.addGalleryFile(GalleryPhoto{Album: old.ID, Src: "/media/c.jpg", By: "Sam"})
 
 	link := "/share-photos?album=" + strconv.Itoa(old.ID)
-	if g := do(t, h, nil, "GET", "/gallery", "", nil).Body.String(); !strings.Contains(g, `href="`+link+`"`) {
-		t.Error("each album on the gallery should have its own share link")
+	if g := do(t, h, nil, "GET", "/gallery", "", nil).Body.String(); strings.Contains(g, `href="`+link+`"`) || !strings.Contains(g, `href="/share-photos"`) {
+		t.Error("the gallery has one Share your photos button, not one per album")
+	}
+	if p := do(t, h, nil, "GET", old.Href(), "", nil).Body.String(); !strings.Contains(p, `href="`+link+`"`) {
+		t.Error("each album's page should have its own share link")
 	}
 	page := do(t, h, nil, "GET", link, "", nil).Body.String()
 	if !strings.Contains(page, `name="album" value="`+strconv.Itoa(old.ID)+`"`) || strings.Contains(page, `class="share-album"`) || !strings.Contains(page, "Old ride") {
