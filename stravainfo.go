@@ -40,10 +40,11 @@ type StravaInfo struct {
 type Route struct {
 	ID         string    `json:"id"`
 	Name       string    `json:"name"`
-	Distance   float64   `json:"distance"`      // meters
-	Elevation  float64   `json:"elevation"`     // meters climbed
-	MovingTime int       `json:"moving_time"`   // Strava's estimate, in seconds
-	Map        string    `json:"map,omitempty"` // a picture of the route on a map
+	Distance   float64   `json:"distance"`       // meters
+	Elevation  float64   `json:"elevation"`      // meters climbed
+	MovingTime int       `json:"moving_time"`    // Strava's estimate, in seconds
+	Map        string    `json:"map,omitempty"`  // a picture of the route on a map
+	Line       string    `json:"line,omitempty"` // the route's line, encoded like Strava sends it, for its shape on ride cards (routeshape.go)
 	Private    bool      `json:"private,omitempty"`
 	Missing    bool      `json:"missing,omitempty"` // Strava wouldn't share it (deleted, or someone's private route)
 	Rides      int       `json:"rides,omitempty"`   // club events that used it
@@ -151,6 +152,12 @@ func (s *Store) withRoute(o *RideOcc) {
 	}
 }
 
+// needsLine is a route read before the site kept route lines: read it again
+// (once a day at most) so its card gets a shape.
+func (r *Route) needsLine() bool {
+	return r.Line == "" && !r.Missing && !r.Private && time.Since(r.Checked) > 24*time.Hour
+}
+
 // staleRoutes lists routes that haven't been read from Strava in a week, or
 // ever, the ones the calendar uses first.
 func (s *Store) staleRoutes(first []string, limit int) []string {
@@ -160,7 +167,7 @@ func (s *Store) staleRoutes(first []string, limit int) []string {
 	var out []string
 	add := func(id string) {
 		r := s.d.Routes[id]
-		if id == "" || seen[id] || len(out) >= limit || (r != nil && time.Since(r.Checked) < 7*24*time.Hour) {
+		if id == "" || seen[id] || len(out) >= limit || (r != nil && time.Since(r.Checked) < 7*24*time.Hour && !r.needsLine()) {
 			return
 		}
 		seen[id] = true
@@ -262,6 +269,9 @@ type stravaRoute struct {
 	MovingTime    int           `json:"estimated_moving_time"`
 	Private       bool          `json:"private"`
 	MapURLs       stravaMapURLs `json:"map_urls"`
+	Map           struct {
+		Line string `json:"summary_polyline"`
+	} `json:"map"`
 }
 
 // stravaGetter returns a function that reads from Strava's API with the
@@ -330,6 +340,7 @@ func (a *App) readRoute(get func(string, any) error, id string) Route {
 	} else {
 		r.Name, r.Distance, r.Elevation, r.MovingTime, r.Private = cleanName(sr.Name), sr.Distance, sr.ElevationGain, sr.MovingTime, sr.Private
 		r.Map = or(sr.MapURLs.Light, sr.MapURLs.URL)
+		r.Line = sr.Map.Line
 	}
 	a.store.saveRoute(r)
 	return r

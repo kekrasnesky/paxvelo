@@ -20,12 +20,12 @@ func TestNextRidesAndCalendarFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	home := do(t, h, nil, "GET", "/", "", nil).Body.String()
-	for _, want := range []string{`class="next-rides"`, "Coffee Spin", `<span class="cal-place">Leonardtown Square</span>`, `href="/calendar/ride/` + o.Key + `"`, "Full ride calendar"} {
+	for _, want := range []string{`class="next-rides"`, "Coffee Spin", `<span class="rc-place">Leonardtown Square</span>`, `href="/calendar/ride/` + o.Key + `"`, "Full ride calendar"} {
 		if !strings.Contains(home, want) {
 			t.Errorf("home page is missing %q", want)
 		}
 	}
-	if cal := do(t, h, nil, "GET", "/calendar", "", nil).Body.String(); !strings.Contains(cal, `<span class="cal-place">Leonardtown Square</span>`) {
+	if cal := do(t, h, nil, "GET", "/calendar", "", nil).Body.String(); !strings.Contains(cal, `<span class="rc-place">Leonardtown Square</span>`) {
 		t.Error("the calendar's upcoming rides should say where they start")
 	}
 

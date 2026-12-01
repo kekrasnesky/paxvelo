@@ -1,0 +1,183 @@
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"html/template"
+	"log"
+	"math"
+	"strings"
+)
+
+// Ride cards: the home page's Next Rides and the calendar's Coming up. Each
+// card has the date and name, the route's shape top right (an event's icon,
+// or the Zwift logo, when there's no route), a row of Start · Distance ·
+// Weather, then the levels and how many are going. A cell with nothing to
+// show (no time, no known distance, no forecast) is left out.
+
+// cardIcon is one of cardIcons as an inline SVG.
+func cardIcon(name string) template.HTML {
+	p, ok := cardIcons[name]
+	if !ok {
+		return ""
+	}
+	return template.HTML(`<svg class="rc-ic" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">` + p + `</svg>`)
+}
+
+// zwiftLogo is the Zwift mark, as on the calendar.
+const zwiftLogo = `<svg class="rc-ic" viewBox="0 0 980 908" aria-hidden="true"><path fill="#fa6618" d="M144 0L114 4L74 20L47 40L23 70L9 100L2 134L3 173L11 204L19 222L37 248L60 269L93 287L133 297L257 299L257 301L19 689L6 720L0 754L1 778L9 809L23 838L42 863L64 882L87 895L112 903L143 907L731 906L750 903L776 895L799 883L823 863L837 846L851 821L858 802L864 769L863 734L857 708L846 683L831 661L814 644L794 630L754 614L733 610L607 608L607 606L980 0Z"/></svg>`
+
+// kindIcons are the card icons for events that aren't rides.
+var kindIcons = map[string]string{"meeting": "users", "social": "social", "clinic": "clinic"}
+
+// Mark is the square top right of a ride's card: its route's shape, else
+// an event's icon, else the Zwift logo, else nothing.
+func (o RideOcc) Mark() template.HTML {
+	if s := o.Route.Shape(); s != "" {
+		return template.HTML(`<span class="rc-mark">`) + s + `</span>`
+	}
+	if !o.IsRide() {
+		name := kindIcons[o.Kind]
+		if name == "" {
+			name = "event"
+		}
+		return template.HTML(`<span class="rc-mark rc-mark-event" title="`+template.HTMLEscapeString(o.KindName())+`">`) + cardIcon(name) + `</span>`
+	}
+	if o.IsVirtual() && o.OnZwift() {
+		return template.HTML(`<span class="rc-mark rc-mark-zwift" title="On Zwift">` + zwiftLogo + `</span>`)
+	}
+	return ""
+}
+
+// StartClock and StartAMPM split the start time for the card: "8:00", "am".
+func (o RideOcc) StartClock() string {
+	c, _, _ := strings.Cut(timeLabel(o.Time), " ")
+	return c
+}
+
+func (o RideOcc) StartAMPM() string {
+	_, ap, _ := strings.Cut(timeLabel(o.Time), " ")
+	return strings.ToLower(ap)
+}
+
+// MilesRounded is the ride's distance to the nearest mile, 0 when unknown
+// or for an event.
+func (o RideOcc) MilesRounded() int {
+	if !o.IsRide() {
+		return 0
+	}
+	return int(math.Round(o.Miles()))
+}
+
+// GoingCount is how many are coming: the RSVP's head count on an event that
+// has one, else who said "I'm in" here, else who joined on Strava.
+func (o RideOcc) GoingCount() int {
+	switch {
+	case o.Cancelled:
+		return 0
+	case o.RSVP != nil:
+		return o.RSVP.Count.Coming
+	case len(o.Riders) > 0:
+		return len(o.Riders)
+	case o.Strava != nil:
+		return o.Strava.Going
+	}
+	return 0
+}
+
+// withWeather adds the forecast at each ride's start, where there is one
+// (the next six days, not virtual or cancelled; weather.go).
+func (a *App) withWeather(rides []RideOcc) {
+	for i := range rides {
+		if f, ok := a.forecastFor(rides[i]); ok {
+			rides[i].Weather = &f
+		}
+	}
+}
+
+// rainyAt is the chance of rain from which the card shows it instead of the
+// wind.
+const rainyAt = 30
+
+// Kind is the forecast's look, for its icon and color.
+func (f Forecast) Kind() string {
+	s := strings.ToLower(f.Short)
+	has := func(words ...string) bool {
+		for _, w := range words {
+			if strings.Contains(s, w) {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case has("thunder"):
+		return "storm"
+	case has("snow", "sleet", "flurr", "ice", "wintry"):
+		return "snow"
+	case has("rain", "shower", "drizzle"):
+		return "rain"
+	case has("fog", "haze", "smoke", "mist"):
+		return "fog"
+	case has("mostly cloudy", "overcast") || s == "cloudy":
+		return "cloud"
+	case has("partly", "mostly sunny", "mostly clear"):
+		return "part"
+	case has("sunny", "clear", "fair"):
+		return "clear"
+	}
+	return "part"
+}
+
+// Icon is the forecast's icon, with a moon at night.
+func (f Forecast) Icon() template.HTML {
+	name := map[string]string{"storm": "cloud-lightning", "snow": "cloud-snow", "rain": "cloud-rain", "fog": "cloud-fog", "cloud": "cloud", "part": "cloud-sun", "clear": "sun"}[f.Kind()]
+	if f.Night {
+		switch name {
+		case "sun":
+			name = "moon"
+		case "cloud-sun":
+			name = "cloud-moon"
+		}
+	}
+	return cardIcon(name)
+}
+
+// Rainy says whether rain is likely enough to put on the card.
+func (f Forecast) Rainy() bool { return f.Rain >= rainyAt }
+
+// Note is the short line under the temperature: the chance of rain when
+// it's likely, else the wind ("NW 5–10 mph").
+func (f Forecast) Note() string {
+	if f.Rainy() {
+		return fmt.Sprintf("%d%% rain", f.Rain)
+	}
+	if f.Wind == "" {
+		return ""
+	}
+	return strings.TrimSpace(f.WindDir + " " + strings.ReplaceAll(f.Wind, " to ", "–"))
+}
+
+var rideCardTpl = template.Must(template.New("card").Funcs(template.FuncMap{"cardIcon": cardIcon}).Parse(`<a class="ride-card {{.Status}}" href="/calendar/ride/{{.Key}}">
+<span class="rc-top"><span class="rc-head">
+<span class="rc-when">{{.ShortDate}}{{if .Cancelled}} <span class="rc-off">{{.LeaderSummary}}</span>{{else if .IsOn}} <span class="rc-on">On</span>{{else if and .IsRide (or (eq .Status "open") (eq .Status "partial"))}} <span class="cal-need">{{.LeaderSummary}}</span>{{end}}</span>
+<span class="rc-name">{{.Name}}{{if .Unofficial}} <span class="community-tag" title="Not a PaxVelo event: no club waiver or insurance">Community</span>{{end}}</span>
+{{with .Place}}<span class="rc-place">{{.}}</span>{{else}}{{if .IsVirtual}}<span class="rc-place">Virtual</span>{{end}}{{end}}
+{{if .IsOn}}{{with .StatusNote}}<span class="rc-status">{{.}}</span>{{end}}{{end}}
+</span>{{.Mark}}</span>
+{{if or .Time .MilesRounded .Weather}}<span class="rc-nums">
+{{if .Time}}<span class="rc-num"><span class="rc-k">Start</span><span class="rc-v">{{.StartClock}}<small>{{.StartAMPM}}</small></span></span>{{end}}
+{{with .MilesRounded}}<span class="rc-num"><span class="rc-k">Distance</span><span class="rc-v">{{.}}<small>mi</small></span></span>{{end}}
+{{with .Weather}}<span class="rc-num rc-wx wx-{{.Kind}}" title="{{.Line}}"><span class="rc-k">Weather</span><span class="rc-v">{{.Icon}}{{.Temp}}°</span>{{with .Note}}<span class="rc-sub">{{if not $.Weather.Rainy}}{{cardIcon "wind"}}{{end}}{{.}}</span>{{end}}</span>{{end}}
+</span>{{end}}
+<span class="rc-foot"><span class="lvls">{{range .Levels}}<span class="lvl lvl-{{.Key}}">{{.Name}}</span>{{end}}</span>{{with .GoingCount}}<span class="rc-going">{{cardIcon "users"}}{{.}} going</span>{{end}}</span>
+</a>`))
+
+// rideCard is the {{rideCard .}} template function.
+func rideCard(o RideOcc) template.HTML {
+	var b bytes.Buffer
+	if err := rideCardTpl.Execute(&b, o); err != nil {
+		log.Printf("drawing the card for ride %s: %v", o.Key, err)
+	}
+	return template.HTML(b.String())
+}

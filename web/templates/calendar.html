@@ -9,16 +9,8 @@
   <section class="cal-up" aria-labelledby="cal-up-h">
     <h2 id="cal-up-h">Coming up</h2>
     <p class="lvl-key">{{range rideLevels}}<span><span class="lvl lvl-{{.Key}}">{{.Name}}</span> {{.MPH}}</span>{{end}}</p>
-    {{if .Upcoming}}<ul class="cal-up-list">
-      {{range .Upcoming}}<li><a class="cal-ride {{.Status}}" href="/calendar/ride/{{.Key}}">
-        {{with .Route}}{{if and .Shown .Map}}<img class="cal-up-map" src="{{.Map}}" alt="" loading="lazy">{{end}}{{end}}
-        <span class="cal-up-date">{{.ShortDate}}</span>
-        {{if .IsVirtual}}{{template "virtual-badge" .}} {{end}}<span class="cal-time">{{.TimeLabel}}</span> {{.Name}}{{if not .IsRide}} {{template "kind-badge" .}}{{end}}{{if .Unofficial}} {{template "community-badge"}}{{end}}
-        {{with .Place}}<span class="cal-place">{{.}}</span>{{end}}
-        <span class="lvls">{{range .Levels}}<span class="lvl lvl-{{.Key}}">{{.Name}}</span>{{end}}</span>
-        {{template "cal-lead" .}}
-        {{with .Meta}}<span class="cal-meta">{{.}}</span>{{end}}
-      </a></li>{{end}}
+    {{if .Upcoming}}<ul class="ride-cards">
+      {{range .Upcoming}}<li>{{rideCard .}}</li>{{end}}
     </ul>{{else}}<p class="cal-none">{{.UpcomingNote}}</p>{{end}}
   </section>
 

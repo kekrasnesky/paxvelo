@@ -36,6 +36,7 @@ type Forecast struct {
 	Rain    int    // chance of rain, percent
 	Wind    string // "5 to 10 mph"
 	WindDir string // "SW"
+	Night   bool   // after dark: a moon instead of a sun on ride cards
 }
 
 // Line is the forecast in a few words: "62°F · Partly Sunny · 10% rain ·
@@ -189,6 +190,7 @@ func (w *weatherService) read(ctx context.Context, lat, lng float64) error {
 				ShortForecast   string    `json:"shortForecast"`
 				WindSpeed       string    `json:"windSpeed"`
 				WindDirection   string    `json:"windDirection"`
+				IsDaytime       bool      `json:"isDaytime"`
 				Precip          struct {
 					Value *int `json:"value"`
 				} `json:"probabilityOfPrecipitation"`
@@ -200,7 +202,7 @@ func (w *weatherService) read(ctx context.Context, lat, lng float64) error {
 	}
 	res := hourlyResult{Read: time.Now()}
 	for _, p := range fc.Properties.Periods {
-		f := Forecast{At: p.StartTime, Temp: p.Temperature, Unit: or(p.TemperatureUnit, "F"), Short: p.ShortForecast, Wind: p.WindSpeed, WindDir: p.WindDirection}
+		f := Forecast{At: p.StartTime, Temp: p.Temperature, Unit: or(p.TemperatureUnit, "F"), Short: p.ShortForecast, Wind: p.WindSpeed, WindDir: p.WindDirection, Night: !p.IsDaytime}
 		if p.Precip.Value != nil {
 			f.Rain = *p.Precip.Value
 		}

@@ -77,7 +77,8 @@ func fakeStrava(t *testing.T) *httptest.Server {
 		switch r.PathValue("id") {
 		case "3550943418851772710": // bigger than a float64 holds exactly, like Strava's real route IDs
 			json.NewEncoder(w).Encode(map[string]any{"id": json.Number("3550943418851772710"), "name": "St Mary's Cafe Loop", "distance": 34488.3,
-				"elevation_gain": 122.4, "estimated_moving_time": 3882, "map_urls": map[string]any{"url": "https://maps.example/a", "light_url": "https://maps.example/a@2x"}})
+				"elevation_gain": 122.4, "estimated_moving_time": 3882, "map_urls": map[string]any{"url": "https://maps.example/a", "light_url": "https://maps.example/a@2x"},
+				"map": map[string]any{"summary_polyline": encodePolyline([][2]float64{{38.19, -76.43}, {38.22, -76.40}, {38.21, -76.36}, {38.19, -76.43}})}})
 		case "77":
 			json.NewEncoder(w).Encode(map[string]any{"id": 77, "name": "Someone's Secret Loop", "distance": 1000, "private": true})
 		default:
@@ -620,7 +621,7 @@ func TestStravaImportAndAPI(t *testing.T) {
 func TestCalendarUpcomingRides(t *testing.T) {
 	a, h, _ := rideApp(t)
 	page := do(t, h, nil, "GET", "/calendar?m=2031-01", "", nil).Body.String()
-	if !strings.Contains(page, "Coming up") || !strings.Contains(page, `class="cal-up-list"`) || !strings.Contains(page, "Night Ride") {
+	if !strings.Contains(page, "Coming up") || !strings.Contains(page, `class="ride-cards"`) || !strings.Contains(page, "Night Ride") {
 		t.Error("the calendar should list upcoming rides, even when another month is shown")
 	}
 	up, note := a.upcomingRides()
@@ -632,7 +633,7 @@ func TestCalendarUpcomingRides(t *testing.T) {
 		a.store.DeleteSeries(s.ID)
 	}
 	page = do(t, h, nil, "GET", "/calendar", "", nil).Body.String()
-	if !strings.Contains(page, "No rides are scheduled yet.") || strings.Contains(page, `class="cal-up-list"`) {
+	if !strings.Contains(page, "No rides are scheduled yet.") || strings.Contains(page, `class="ride-cards"`) {
 		t.Error("with no rides, the page should say so")
 	}
 	// One far-off ride: the note says when it is.
@@ -763,10 +764,11 @@ func TestStravaDetails(t *testing.T) {
 		t.Error("a private route stays private, and nothing says the notes are for members")
 	}
 
-	// The calendar's upcoming rides show the route's map, but not a private one.
+	// The calendar's upcoming rides show the route's shape and distance, but
+	// not a private route's shape.
 	page = do(t, h, nil, "GET", "/calendar", "", nil).Body.String()
-	if !strings.Contains(page, `class="cal-up-map" src="https://maps.example/a@2x"`) || strings.Count(page, `class="cal-up-map"`) != 1 {
-		t.Errorf("calendar route maps:\n%s", page)
+	if strings.Count(page, `class="rc-shape"`) != 1 || !strings.Contains(page, `<span class="rc-k">Distance</span><span class="rc-v">21<small>mi</small>`) {
+		t.Errorf("calendar route shapes:\n%s", page)
 	}
 	// The ride forms' Route box suggests the club's public routes ridden
 	// at least once, not a private one.

@@ -128,17 +128,22 @@ func seedDemo(s *Store, loc *time.Location) error {
 		}
 	}
 
+	// Three made-up routes, so ride cards show route shapes.
+	for _, r := range demoRoutes {
+		s.saveRoute(Route{ID: r.id, Name: r.name, Distance: r.miles * 1609.344, Checked: now.UTC(), Line: encodePolyline(r.line)})
+	}
+
 	// Rides: two weekly ones, then a fortnight of one-offs in every state.
-	if _, err := s.AddSeries(RideSeries{Name: "Tuesday Night Ride", Weekday: 2, Time: "18:00", Place: "Leonardtown Square", Groups: []string{"A group", "B group"}, Details: "Two pace groups, regroup at the church."}); err != nil {
+	if _, err := s.AddSeries(RideSeries{Name: "Tuesday Night Ride", Weekday: 2, Time: "18:00", Place: "Leonardtown Square", RouteID: "9001", Groups: []string{"A group", "B group"}, Details: "Two pace groups, regroup at the church."}); err != nil {
 		return err
 	}
 	if _, err := s.AddSeries(RideSeries{Name: "Saturday Social", Weekday: 6, Time: "08:30", Place: "Hollywood Volunteer Fire Department", Level: "social"}); err != nil {
 		return err
 	}
 	rides := []CalRide{
-		{Date: day(1), Time: "07:30", Name: "Early Coffee Spin", Place: "St. Mary's College, Lot P", Details: "Easy 25 miles to the coffee shop and back."},
+		{Date: day(1), Time: "07:30", Name: "Early Coffee Spin", Place: "St. Mary's College, Lot P", RouteID: "9002", Details: "Easy 25 miles to the coffee shop and back."},
 		{Date: day(2), Time: "18:00", Name: "Zwift Tuesday Spin", Details: "On Zwift, Watopia Flat route. Join from your trainer."},
-		{Date: day(4), Time: "09:00", Name: "Point Lookout Century", Place: "Leonardtown Square, 22745 Washington Street, Leonardtown MD", Groups: []string{"Fast", "Social", "Beginner"}, Details: "100 miles to Point Lookout and back. Rest stop at mile 50."},
+		{Date: day(4), Time: "09:00", Name: "Point Lookout Century", Place: "Leonardtown Square, 22745 Washington Street, Leonardtown MD", RouteID: "9003", Groups: []string{"Fast", "Social", "Beginner"}, Details: "100 miles to Point Lookout and back. Rest stop at mile 50."},
 		{Date: day(5), Time: "10:00", Name: "Mountain bike at Myrtle Point", Place: "Myrtle Point Park", Unofficial: true},
 		{Date: day(6), Time: "08:00", Name: "Gravel Explorer", Place: "Chancellor's Run Park", Held: true, Details: "Mixed gravel and back roads. Posted without the club PIN."},
 		{Date: day(9), Time: "19:00", Name: "December Club Meeting", Place: "Leonardtown Library", Kind: "meeting"},
@@ -292,4 +297,38 @@ func seedDemo(s *Store, loc *time.Location) error {
 		}
 	}
 	return nil
+}
+
+// demoRoutes are the demo club's routes: a loop, a short out-and-back with
+// a loop at the end, and a long run down the peninsula.
+var demoRoutes = []struct {
+	id, name string
+	miles    float64
+	line     [][2]float64
+}{
+	{"9001", "Leonardtown Loop", 28, [][2]float64{{38.291, -76.635}, {38.31, -76.66}, {38.34, -76.66}, {38.36, -76.63}, {38.35, -76.59}, {38.33, -76.57}, {38.30, -76.58}, {38.29, -76.61}, {38.291, -76.635}}},
+	{"9002", "Coffee Run", 25, [][2]float64{{38.19, -76.43}, {38.21, -76.45}, {38.24, -76.46}, {38.26, -76.44}, {38.27, -76.41}, {38.25, -76.39}, {38.24, -76.42}, {38.24, -76.46}, {38.21, -76.45}, {38.19, -76.43}}},
+	{"9003", "Point Lookout", 100, [][2]float64{{38.291, -76.635}, {38.24, -76.58}, {38.18, -76.52}, {38.12, -76.44}, {38.06, -76.36}, {38.04, -76.32}, {38.05, -76.34}, {38.10, -76.40}, {38.17, -76.47}, {38.23, -76.53}, {38.28, -76.60}, {38.291, -76.635}}},
+}
+
+// demoForecast fills the forecast with made-up weather for the coming week
+// at Leonardtown, so a demo preview's ride cards show it (the real forecast
+// isn't read when SITE_URL is localhost).
+func (w *weatherService) demoForecast() {
+	looks := []struct {
+		short string
+		rain  int
+	}{{"Sunny", 0}, {"Partly Cloudy", 10}, {"Chance Light Rain", 60}, {"Mostly Cloudy", 20}, {"Mostly Sunny", 0}, {"Showers And Thunderstorms Likely", 70}, {"Patchy Fog", 10}}
+	res := hourlyResult{Read: time.Now()}
+	start := time.Now().Truncate(time.Hour)
+	for h := 0; h < 24*7; h++ {
+		at := start.Add(time.Duration(h) * time.Hour)
+		l := looks[(at.YearDay())%len(looks)]
+		hour := at.In(clubTZ).Hour()
+		res.Periods = append(res.Periods, Forecast{At: at, Temp: 38 + 12 - abs(hour-14), Unit: "F", Short: l.short, Rain: l.rain, Wind: "5 to 10 mph", WindDir: "NW", Night: hour < 7 || hour >= 17})
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.points[spotKey(homeLat, homeLng)] = "demo"
+	w.hourly["demo"] = res
 }

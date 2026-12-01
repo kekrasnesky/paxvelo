@@ -200,7 +200,6 @@ func (a *App) calendarPage(w http.ResponseWriter, r *http.Request) {
 	a.withRSVPsMonth(&m)
 	v.MonthLabel, v.Prev, v.Next, v.Weeks, v.Days, v.NoDays = m.MonthLabel, m.Prev, m.Next, m.Weeks, m.Days, m.NoDays
 	v.Upcoming, v.UpcomingNote = a.upcomingRides()
-	a.withRSVPs(v.Upcoming)
 	a.renderCal(w, http.StatusOK, "calendar", "/calendar", "Club Calendar", v)
 }
 
@@ -232,6 +231,8 @@ func (a *App) upcomingRides() ([]RideOcc, string) {
 		out = nil // only cancellations: say when the next ride is instead
 	}
 	if len(out) > 0 {
+		a.withRSVPs(out)
+		a.withWeather(out)
 		return out, ""
 	}
 	for _, o := range a.store.Rides(today.AddDate(0, 0, 121), today.AddDate(0, 0, 400)) {
@@ -243,17 +244,11 @@ func (a *App) upcomingRides() ([]RideOcc, string) {
 }
 
 // upcomingTpl is the home page's next rides, wherever a page says
-// {upcoming-rides}: the same cards as the calendar's upcoming rides, with
-// where each one starts. Phones show three (site.css).
-var upcomingTpl = template.Must(template.New("").Parse(`<div class="next-rides">
-{{if .Rides}}<ul class="cal-up-list">
-{{range .Rides}}<li><a class="cal-ride {{.Status}}" href="/calendar/ride/{{.Key}}">
-<span class="cal-up-date">{{.ShortDate}}</span>
-<span class="cal-time">{{.TimeLabel}}</span> {{.Name}}{{if .Unofficial}} <span class="community-tag">Community</span>{{end}}
-{{with .Place}}<span class="cal-place">{{.}}</span>{{end}}
-<span class="lvls">{{range .Levels}}<span class="lvl lvl-{{.Key}}">{{.Name}}</span>{{end}}</span>
-{{if .Cancelled}}<span class="cal-lead">{{.LeaderSummary}}</span>{{else if .IsOn}}<span class="cal-lead"><span class="cal-on">On</span>{{.StatusNote}}</span>{{else if or (eq .Status "open") (eq .Status "partial")}}<span class="cal-lead"><span class="cal-need">{{.LeaderSummary}}</span></span>{{end}}
-</a></li>
+// {upcoming-rides}: the same ride cards as the calendar's Coming up
+// (ridecard.go). Phones show three (site.css).
+var upcomingTpl = template.Must(template.New("").Funcs(template.FuncMap{"rideCard": rideCard}).Parse(`<div class="next-rides">
+{{if .Rides}}<ul class="ride-cards">
+{{range .Rides}}<li>{{rideCard .}}</li>
 {{end}}</ul>{{else}}<p class="cal-none">{{.Note}}</p>{{end}}
 <p class="more"><a href="/calendar">Full ride calendar</a></p>
 </div>`))

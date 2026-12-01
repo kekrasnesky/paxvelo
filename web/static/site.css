@@ -382,10 +382,50 @@ strong{font-weight:500}
 .page-cal .lead{max-width:44rem;margin:.4rem 0 .9rem}
 .cal-up{margin:0 0 .9rem}
 .cal-up h2{margin:0 0 .5rem;font-size:1.05rem}
-.cal-up-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:10px;margin:0;padding:0;list-style:none}
-.cal-up .cal-ride{height:100%;margin:0;padding:.55rem .8rem;border-radius:var(--r-md);border-left-width:5px;background:var(--card);box-shadow:var(--shadow-1);font-size:.92rem}
-.cal-up-map{display:block;width:100%;aspect-ratio:16/9;margin:0 0 .5rem;border-radius:var(--r-sm);object-fit:cover;background:var(--tint-2)}
-.cal-up-date{display:block;font-size:.78rem;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--ink)}
+/* Ride cards (ridecard.go): Next Rides on the home page and Coming up on the
+   calendar. Date and name, the route's shape (or an event's icon) top right,
+   Start · Distance · Weather in a row, then levels and how many are going. */
+.ride-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr));gap:12px;margin:0;padding:0;list-style:none}
+.ride-cards>li{min-width:0}
+.ride-card{display:flex;flex-direction:column;height:100%;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);box-shadow:var(--shadow-1);color:var(--ink);text-decoration:none;overflow:hidden}
+.ride-card:hover{color:var(--ink)}
+.rc-top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.7rem;align-items:start;padding:.8rem .95rem 0}
+.rc-head{display:flex;flex-direction:column;min-width:0}
+.rc-when{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .45rem;font-family:var(--display);font-size:.8rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--red);line-height:1.3}
+.rc-when>span{font-family:var(--font);letter-spacing:0;text-transform:none}
+.rc-on{display:inline-flex;align-items:center;gap:.3rem;padding:.05rem .5rem;border-radius:var(--pill);background:var(--ok-bg);color:var(--ok-ink);font-size:.72rem;font-weight:600}
+.rc-on::before{content:"";width:.45rem;height:.45rem;border-radius:50%;background:var(--ok)}
+.rc-off{padding:.05rem .5rem;border-radius:var(--pill);background:var(--tint-2);color:var(--muted);font-size:.72rem;font-weight:600}
+.rc-name{margin-top:.25rem;font-family:var(--display);font-size:1.25rem;font-weight:700;line-height:1.1;overflow-wrap:anywhere}
+.rc-place{margin-top:.1rem;color:var(--muted);font-size:.82rem;line-height:1.35}
+.rc-status{margin-top:.2rem;color:var(--ok-ink);font-size:.8rem;font-weight:500;line-height:1.35}
+.rc-mark{display:flex;align-items:center;justify-content:center;width:4rem;height:4rem;border-radius:var(--r-md);background:var(--tint-2)}
+.rc-shape{display:block;width:100%;height:100%}
+.rc-shape path{fill:none;stroke:var(--red);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.rc-shape circle{fill:var(--ok);stroke:var(--card);stroke-width:1.5}
+.rc-mark-event{background:var(--info-bg);color:var(--info-ink)}
+.rc-mark-zwift{background:var(--warn-bg)}
+.rc-mark .rc-ic{width:2.2rem;height:2.2rem}
+.rc-nums{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin-top:.75rem;border-block:1px solid var(--line);background:var(--tint)}
+.rc-num{display:flex;flex-direction:column;min-width:0;padding:.5rem .5rem .45rem .95rem}
+.rc-num+.rc-num{border-left:1px solid var(--line);padding-left:.75rem}
+.rc-k{font-family:var(--display);font-size:.66rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.rc-v{display:flex;align-items:center;gap:.25rem;margin-top:.2rem;font-family:var(--display);font-size:1.4rem;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rc-v small{margin-left:.05rem;color:var(--muted);font-size:.75rem;font-weight:500}
+.rc-v .rc-ic{flex:none;width:1.35rem;height:1.35rem;color:var(--muted)}
+.wx-clear .rc-v .rc-ic,.wx-part .rc-v .rc-ic{color:var(--warn)}
+.wx-rain .rc-v .rc-ic,.wx-storm .rc-v .rc-ic,.wx-snow .rc-v .rc-ic{color:var(--info-ink)}
+.rc-sub{display:flex;align-items:flex-start;gap:.2rem;min-width:0;margin-top:.2rem;color:var(--muted);font-size:.7rem;line-height:1.25}
+.wx-rain .rc-sub,.wx-storm .rc-sub{color:var(--info-ink);font-weight:500}
+.rc-sub .rc-ic{flex:none;width:.85rem;height:.85rem;margin-top:.03rem}
+.rc-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem;margin-top:auto;padding:.6rem .95rem .7rem}
+.rc-foot .lvl{margin-right:.2rem}
+.rc-going{display:inline-flex;align-items:center;gap:.3rem;margin-left:auto;color:var(--muted);font-size:.78rem}
+.rc-going .rc-ic{width:1rem;height:1rem}
+.ride-card.cancelled .rc-when{color:var(--muted)}
+.ride-card.cancelled .rc-name{color:var(--muted);text-decoration:line-through}
+.ride-card.cancelled .rc-mark,.ride-card.cancelled .lvl,.ride-card.cancelled .community-tag{filter:grayscale(1);opacity:.6}
+.ride-card.cancelled .rc-v{color:var(--muted)}
 .cal-none{margin:0!important;color:var(--muted)}
 /* Empty lists and small print: the same quiet grey everywhere */
 .muted,.empty{color:var(--muted)}
@@ -418,7 +458,6 @@ form:has(.kind-pick input:checked:not([value=""])) .ride-word,form:has(.kind-pic
 form:has(.kind-pick input:checked:not([value=""])) .event-word{display:inline}
 /* The home page's next rides ({upcoming-rides}); phones show three */
 .next-rides{margin:16px 0 0}
-.next-rides .cal-ride{height:100%;margin:0;padding:.65rem .9rem;border-radius:var(--r-md);border-left-width:5px;background:var(--card);box-shadow:var(--shadow-1)}
 .next-rides .more{margin:.9rem 0 0}
 @media (max-width:767px){.next-rides li:nth-child(n+4){display:none}}
 .ride-tools{display:flex;flex-wrap:wrap;gap:.6rem;margin:1rem 0 0!important}
@@ -1215,9 +1254,7 @@ h1,h2{font-family:var(--display);font-weight:700;letter-spacing:-.01em;line-heig
   .band .insta{justify-content:start}
   .band>.insta{margin-top:var(--space-lg)}
   /* Next Rides: the four next rides in one row, a little bigger */
-  .next-rides .cal-up-list{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:16px}
-  .next-rides .cal-ride{padding:1rem 1.1rem;font-size:1rem}
-  .next-rides .cal-up-date{margin-bottom:.2rem;font-size:.82rem}
+  .next-rides .ride-cards{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:16px}
   /* Ride With Us / Giving Back: wider, shorter photos */
   .band .cols img,.band .cols article>img{aspect-ratio:16/9}
 }
@@ -1256,7 +1293,8 @@ h1,h2{font-family:var(--display);font-weight:700;letter-spacing:-.01em;line-heig
   .page-cal>.cal-main{grid-column:1}
   .page-cal>.cal-up{grid-column:2;margin:0}
   .page-cal>.cal-up h2{display:flex;align-items:center;min-height:40px;margin:0 0 .6rem;font-size:clamp(1.2rem,2vw,1.5rem)}
-  .page-cal .cal-up-list{grid-template-columns:1fr}
+  .page-cal .ride-cards{grid-template-columns:1fr}
+  .page-cal .rc-v{font-size:1.25rem}
   .page-cal .lvl-key{gap:.3rem .8rem}
   .cal-grid td{height:8rem}
 }
@@ -1291,10 +1329,10 @@ h1,h2{font-family:var(--display);font-weight:700;letter-spacing:-.01em;line-heig
 
 /* Ride cards lift a little under the pointer */
 @media (min-width:768px) and (hover:hover){
-  .next-rides .cal-ride,.cal-up .cal-ride{transition:transform .15s,box-shadow .15s,background .15s}
-  .next-rides .cal-ride:hover,.cal-up .cal-ride:hover{transform:translateY(-2px);box-shadow:var(--shadow-2)}
+  .ride-card{transition:transform .15s,box-shadow .15s}
+  .ride-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-2)}
 }
-@media (prefers-reduced-motion:reduce){.next-rides .cal-ride:hover,.cal-up .cal-ride:hover{transform:none}}
+@media (prefers-reduced-motion:reduce){.ride-card:hover{transform:none}}
 
 /* ---------- Computers: a shorter home page. Same sections, less scrolling. ---------- */
 @media (min-width:1100px){

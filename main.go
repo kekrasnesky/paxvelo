@@ -70,6 +70,9 @@ func main() {
 		log.Fatal(err)
 	}
 	app := &App{cfg: cfg, store: store, site: site, limit: newLimiter(), stats: stats, weather: newWeather(cfg.SiteURL)}
+	if *demo {
+		app.weather.demoForecast()
+	}
 	app.mailer = newMailer(cfg, store, site)
 	app.mailer.stats = stats
 	app.refreshNewsletter()
