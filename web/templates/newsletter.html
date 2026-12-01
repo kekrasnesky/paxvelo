@@ -38,7 +38,7 @@
 </figure>{{end}}
 
 {{range .Parts}}{{if eq .Kind "big"}}{{with .Story}}
-<section class="nl-feature" id="{{.ID}}">
+<section class="nl-feature{{template "nl-ph" .}}" id="{{.ID}}">
   <div class="nl-feature-text">
     {{with .Kicker}}<p class="nl-kicker">{{.}}</p>{{end}}
     {{with .Heading}}<h2 class="nl-h nl-h-big">{{.}}</h2>{{end}}
@@ -50,7 +50,7 @@
 </section>
 {{end}}{{else if eq .Kind "row"}}
 <div class="nl-row">
-  {{range .Row}}<section class="nl-card" id="{{.ID}}">
+  {{range .Row}}<section class="nl-card{{template "nl-ph" .}}" id="{{.ID}}">
     {{with .Kicker}}<p class="nl-kicker">{{.}}</p>{{end}}
     {{with .Heading}}<h2 class="nl-h">{{.}}</h2>{{end}}
     {{template "nl-media" .}}
@@ -92,7 +92,7 @@
   </div>
 </section>
 {{else if eq .Kind "banner"}}{{with .Story}}
-<section class="nl-notice" id="{{.ID}}">
+<section class="nl-notice{{template "nl-ph" .}}" id="{{.ID}}">
   <div class="nl-notice-text">
     {{with .Kicker}}<p class="nl-kicker">{{.}}</p>{{end}}
     {{with .Heading}}<h2 class="nl-h nl-h-big">{{.}}</h2>{{end}}
@@ -137,10 +137,10 @@
 {{end}}
 {{end}}{{end}}
 
-{{define "nl-media"}}{{if or .Photo .VideoURL}}<figure class="nl-media">{{if .Photo}}{{if .VideoURL}}<a class="nl-video" href="{{.VideoURL}}" target="_blank" rel="noopener" aria-label="Watch the video{{with .Heading}}: {{.}}{{end}}">
-  <img src="{{.Photo}}" alt="" loading="lazy" decoding="async"{{with .PhotoFocus}} style="{{focusStyle .}}"{{end}}>
+{{define "nl-media"}}{{if or .Photo .VideoURL}}<figure class="nl-media{{if .Photo}}{{with .PhotoShape}} shape-{{.}}{{end}}{{end}}">{{if .Photo}}{{if .VideoURL}}<a class="nl-video" href="{{.VideoURL}}" target="_blank" rel="noopener" aria-label="Watch the video{{with .Heading}}: {{.}}{{end}}">
+  <img src="{{.Photo}}" alt="" loading="lazy" decoding="async"{{if and .PhotoFocus (ne .PhotoShape "whole")}} style="{{focusStyle .PhotoFocus}}"{{end}}>
   <span class="nl-play" aria-hidden="true"></span>{{with .VideoLength}}<span class="nl-len">{{.}}</span>{{end}}
-</a>{{else}}<img src="{{.Photo}}" alt="" loading="lazy" decoding="async"{{with .PhotoFocus}} style="{{focusStyle .}}"{{end}}>{{end}}{{else}}<p class="nl-more"><a href="{{.VideoURL}}" target="_blank" rel="noopener">Watch the video{{with .VideoLength}} ({{.}}){{end}}</a></p>{{end}}
+</a>{{else}}<img src="{{.Photo}}" alt="" loading="lazy" decoding="async"{{if and .PhotoFocus (ne .PhotoShape "whole")}} style="{{focusStyle .PhotoFocus}}"{{end}}>{{end}}{{else}}<p class="nl-more"><a href="{{.VideoURL}}" target="_blank" rel="noopener">Watch the video{{with .VideoLength}} ({{.}}){{end}}</a></p>{{end}}
   {{with .Caption}}<figcaption>{{.}}</figcaption>{{end}}
 </figure>{{end}}{{end}}
 
@@ -154,5 +154,8 @@
   <button class="btn" type="submit">{{icon "mail"}}Get the newsletter</button>
   <a class="btn btn-quiet" href="/join">Join the club</a>
 </form>{{end}}
+
+{{/* A story photo's size and place, picked in the editor (photoLayout) */}}
+{{define "nl-ph"}}{{if .Photo}}{{with .PhotoSide}} ph-{{.}}{{end}}{{with .PhotoSize}} ph-{{.}}{{end}}{{end}}{{end}}
 
 {{define "nl-link"}}{{with .Link}}<p class="nl-more"><a href="{{.}}"{{if external .}} target="_blank" rel="noopener"{{end}}>{{or $.LinkLabel "Read more"}}</a></p>{{end}}{{end}}

@@ -136,9 +136,9 @@ window.addEventListener('beforeunload',function(e){if(dirty){e.preventDefault();
   <input type="hidden" name="block" value="{{.ID}}:{{.Kind.Kind}}">
   <div class="wrap-row block-head"><h2>{{.Kind.Name}}</h2><div class="block-tools">
     <button type="button" class="mini ghost" data-act="up" aria-label="Move up">↑</button><button type="button" class="mini ghost" data-act="down" aria-label="Move down">↓</button><button type="button" class="link danger small" data-act="remove">Remove</button></div></div>
-  {{if eq .Kind.Kind "big"}}{{template "story" (story $p .Story "kicker subhead video")}}
-  {{else if eq .Kind.Kind "story"}}{{template "story" (story $p .Story "kicker video")}}
-  {{else if eq .Kind.Kind "banner"}}{{template "story" (story $p .Story "kicker button")}}
+  {{if eq .Kind.Kind "big"}}{{template "story" (story $p .Story "kicker subhead video layout beside")}}
+  {{else if eq .Kind.Kind "story"}}{{template "story" (story $p .Story "kicker video layout")}}
+  {{else if eq .Kind.Kind "banner"}}{{template "story" (story $p .Story "kicker button layout beside")}}
   {{else if eq .Kind.Kind "rides"}}{{$r := .Rides}}
     <p class="rides-now">Right now that’s <strong>{{len $r.Rides}} {{if eq (len $r.Rides) 1}}ride{{else}}rides{{end}}</strong> from {{$r.From}} to {{$r.To}}{{if $r.Need}}, and <strong class="danger">{{$r.Need}} still {{if eq $r.Need 1}}needs{{else}}need{{end}} a leader</strong>{{end}}.</p>
     <label>Heading <input name="{{$p}}heading" value="{{.Heading}}" maxlength="120" placeholder="{{ridesHeading}}"></label>
@@ -183,13 +183,18 @@ window.addEventListener('beforeunload',function(e){if(dirty){e.preventDefault();
 
 {{define "photo"}}{{$p := .P}}{{$s := .S}}<div class="photo-field" data-photo="{{$p}}">
   <input type="hidden" name="{{$p}}photo_current" value="{{$s.Photo}}">
-  <div class="photo-shown">{{if $s.Photo}}{{template "framer" (framer $s.Photo $s.PhotoFocus (printf "%sphoto_focus" $p) (or (and (eq $p "cover.") "cover") "story"))}}{{end}}</div>
+  <div class="photo-shown">{{if $s.Photo}}{{template "framer" (framer $s.Photo $s.PhotoFocus (printf "%sphoto_focus" $p) .Shapes)}}{{end}}</div>
   <div class="photo-tools">
     <button type="button" class="ghost gal-choose">Choose from the gallery</button>
     <label class="drop"><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden><strong>{{if $s.Photo}}Upload a different photo{{else}}Upload a photo{{end}}</strong></label>
     <button type="button" class="link danger photo-remove"{{if not $s.Photo}} hidden{{end}}>{{icon "trash"}}Remove photo</button>
     <p class="photo-status muted small" role="status"></p>
     <label>Caption (optional) <input name="{{$p}}caption" value="{{$s.Caption}}" maxlength="160" placeholder="A short line under the photo"></label>
+    {{if .Has "layout"}}{{$size := .Size}}<div class="wrap-row photo-opts"{{if not $s.Photo}} hidden{{end}}>
+      <label class="inline-label">Shape <select name="{{$p}}photo_shape" data-shape><option value="">Standard</option>{{range .ShapeChoices}}<option value="{{.Value}}"{{if eq .Value $s.PhotoShape}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+      <label class="inline-label">Size <select name="{{$p}}photo_size"><option value="small"{{if eq $size "small"}} selected{{end}}>Small</option><option value="medium"{{if eq $size "medium"}} selected{{end}}>Medium</option><option value="large"{{if eq $size "large"}} selected{{end}}>Large</option></select></label>
+      <label class="inline-label">Place <select name="{{$p}}photo_side">{{if .Has "beside"}}<option value="">Right of the text</option><option value="left"{{if eq $s.PhotoSide "left"}} selected{{end}}>Left of the text</option>{{else}}<option value="">Above the text</option><option value="left"{{if eq $s.PhotoSide "left"}} selected{{end}}>Left of the text</option><option value="right"{{if eq $s.PhotoSide "right"}} selected{{end}}>Right of the text</option>{{end}}</select></label>
+    </div>{{end}}
   </div>
 </div>{{end}}
 

@@ -233,3 +233,53 @@ func TestMonths(t *testing.T) {
 		t.Errorf("label: %q", l)
 	}
 }
+
+func TestStoryPhotoLayout(t *testing.T) {
+	a, h, admin := testApp(t)
+	ct, body := form(url.Values{"month": {"11"}, "year": {"2026"}})
+	do(t, h, admin, "POST", "/admin/newsletter", ct, body)
+	ct, body = form(url.Values{"blocks_form": {"1"}, "month": {"11"}, "year": {"2026"},
+		"block": {"aaaa0001:big", "aaaa0002:story", "aaaa0003:story"},
+		// A big story: as tall as the text, large, on the left.
+		"b.aaaa0001.heading": {"Long ride"}, "b.aaaa0001.photo_current": {"/photos/ride.webp"}, "b.aaaa0001.photo_focus": {"20% 30%"},
+		"b.aaaa0001.photo_shape": {"fill"}, "b.aaaa0001.photo_size": {"large"}, "b.aaaa0001.photo_side": {"left"},
+		// A story can't stretch to its text, and large is its usual size.
+		"b.aaaa0002.heading": {"Swap meet"}, "b.aaaa0002.photo_current": {"/photos/hero.webp"}, "b.aaaa0002.photo_focus": {"10% 10%"},
+		"b.aaaa0002.photo_shape": {"fill"}, "b.aaaa0002.photo_size": {"large"}, "b.aaaa0002.photo_side": {"right"},
+		// Without a photo there's nothing to lay out.
+		"b.aaaa0003.heading": {"Corner"}, "b.aaaa0003.photo_shape": {"whole"}, "b.aaaa0003.photo_side": {"left"},
+	})
+	if w := do(t, h, admin, "POST", "/admin/newsletter/1?then=publish", ct, body); !strings.Contains(w.Header().Get("Location"), "ok=published") {
+		t.Fatalf("publish: %d %s", w.Code, w.Header().Get("Location"))
+	}
+	is, _ := a.store.Issue(1)
+	if s := is.Blocks[0].Story; s.PhotoShape != "fill" || s.PhotoSize != "large" || s.PhotoSide != "left" {
+		t.Errorf("big story: %q %q %q", s.PhotoShape, s.PhotoSize, s.PhotoSide)
+	}
+	if s := is.Blocks[1].Story; s.PhotoShape != "" || s.PhotoSize != "" || s.PhotoSide != "right" {
+		t.Errorf("story: %q %q %q", s.PhotoShape, s.PhotoSize, s.PhotoSide)
+	}
+	if s := is.Blocks[2].Story; s.PhotoShape != "" || s.PhotoSide != "" {
+		t.Errorf("story without a photo: %q %q", s.PhotoShape, s.PhotoSide)
+	}
+	page := do(t, h, nil, "GET", "/newsletter", "", nil).Body.String()
+	for _, want := range []string{`class="nl-feature ph-left ph-large"`, `class="nl-media shape-fill"`, `class="nl-card ph-right"`, `class="nl-card" id="s-aaaa0003"`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("page is missing %s", want)
+		}
+	}
+	// A whole photo isn't cropped, so its framing doesn't apply.
+	ct, body = form(url.Values{"blocks_form": {"1"}, "month": {"11"}, "year": {"2026"}, "block": {"aaaa0002:story"},
+		"b.aaaa0002.heading": {"Swap meet"}, "b.aaaa0002.photo_current": {"/photos/hero.webp"}, "b.aaaa0002.photo_focus": {"10% 10%"},
+		"b.aaaa0002.photo_shape": {"whole"}, "b.aaaa0002.photo_size": {"small"}})
+	do(t, h, admin, "POST", "/admin/newsletter/1", ct, body)
+	page = do(t, h, nil, "GET", "/newsletter", "", nil).Body.String()
+	if !strings.Contains(page, `class="nl-card ph-small"`) || !strings.Contains(page, `class="nl-media shape-whole"`) || strings.Contains(page, "object-position:10%") {
+		t.Error("a small whole photo should show uncropped")
+	}
+	// The editor shows what was picked.
+	edit := do(t, h, admin, "GET", "/admin/newsletter/1", "", nil).Body.String()
+	if !strings.Contains(edit, `<option value="whole" selected>`) || !strings.Contains(edit, `<option value="small" selected>`) || !strings.Contains(edit, `data-shapes="whole"`) {
+		t.Error("the editor should show the photo's shape and size")
+	}
+}

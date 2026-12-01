@@ -319,6 +319,38 @@ strong{font-weight:500}
 .nl-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin:clamp(22px,2.6vw,34px) 0}
 .nl-gallery img{width:100%;aspect-ratio:4/3;object-fit:cover}
 .nl-gallery + .nl-share{margin-top:-6px} /* sits right under its photo strip */
+
+/* A story photo's shape, size and place, picked in the editor (photoLayout in
+   newsletter.go; the framing tool previews the shapes: FRAME_SHAPES). */
+.nl .nl-media.shape-wide img,.nl .nl-media.shape-wide .nl-video{aspect-ratio:16/9}
+.nl .nl-media.shape-square img,.nl .nl-media.shape-square .nl-video{aspect-ratio:1/1}
+.nl .nl-media.shape-tall img,.nl .nl-media.shape-tall .nl-video{aspect-ratio:4/5}
+.nl .nl-media.shape-whole img,.nl .nl-media.shape-whole .nl-video{aspect-ratio:auto;height:auto}
+.nl-card{display:flow-root} /* holds a photo beside its text */
+/* Big stories and banners, photo beside the text: --tw and --pw are the text's
+   and photo's shares of the width. One column on narrower screens. */
+@media (min-width:1001px){
+  .nl-feature{--tw:1fr;--pw:1.1fr}
+  .nl-notice{--tw:1.3fr;--pw:1fr}
+  .nl .ph-small{--tw:2fr;--pw:1fr}
+  .nl .ph-large{--tw:1fr;--pw:1.6fr}
+  .nl .nl-feature:has(>.nl-media),.nl .nl-notice:has(>.nl-media){grid-template-columns:minmax(0,var(--tw)) minmax(0,var(--pw))}
+  .nl .nl-feature.ph-left,.nl .nl-notice.ph-left{grid-template-columns:minmax(0,var(--pw)) minmax(0,var(--tw))}
+  .nl .ph-left>.nl-media{order:-1}
+  /* As tall as the text: the photo stretches down beside a long story */
+  .nl .nl-media.shape-fill{align-self:stretch;display:flex;flex-direction:column}
+  .nl .nl-media.shape-fill>img,.nl .nl-media.shape-fill>.nl-video{flex:1 0 14rem;min-height:0;height:auto;aspect-ratio:auto}
+}
+/* Stories in a row: a smaller photo above the text, or one beside it that the
+   text wraps around. Phones show every photo full width. */
+@media (min-width:481px){
+  .nl .nl-card.ph-small .nl-media{width:45%;margin-inline:auto}
+  .nl .nl-card.ph-medium .nl-media{width:70%;margin-inline:auto}
+  .nl .nl-card.ph-left .nl-media{float:left;width:55%;margin:.25rem 1.2rem .7rem 0}
+  .nl .nl-card.ph-right .nl-media{float:right;width:55%;margin:.25rem 0 .7rem 1.2rem}
+  .nl .nl-card.ph-left.ph-medium .nl-media,.nl .nl-card.ph-right.ph-medium .nl-media{width:40%}
+  .nl .nl-card.ph-left.ph-small .nl-media,.nl .nl-card.ph-right.ph-small .nl-media{width:30%}
+}
 .nl-share{margin:clamp(22px,2.6vw,34px) 0;padding:clamp(16px,2.2vw,26px);border:1.5px dashed #1f1a18;text-align:center} /* a clip-out coupon */
 .nl-share .nl-h{margin:0 0 .4rem}
 .nl-share .nl-body{max-width:36rem;margin:0 auto}
@@ -1093,7 +1125,7 @@ html:has(.gal-view[open]){overflow:hidden} /* the page behind stays put */
   .nl-body{font-size:.98rem;line-height:1.5}
   .nl p{margin-bottom:.7rem}
   .nl-more{margin-top:.6rem!important}
-  .nl-feature{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:32px;padding:20px 0}
+  .nl-feature{--tw:1.25fr;--pw:1fr;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:32px;padding:20px 0}
   .nl-feature .nl-media img,.nl-notice .nl-media img,.nl-row .nl-media img,.nl-media .nl-video{aspect-ratio:3/2}
   .nl-row{padding:20px 0}
   .nl-card .nl-h{margin-bottom:.5rem}

@@ -146,6 +146,10 @@ var FRAME_SHAPES={
   board:[['Board page','1/1','50%']],
   cover:[['Newsletter top, big screens','5/2'],['Newsletter top, tablets','2/1'],['Newsletter top, phones','4/3']],
   story:[['Newsletter, big screens','3/2'],['Newsletter, phones and tablets','4/3']],
+  'story-wide':[['Newsletter','16/9']],
+  'story-square':[['Newsletter','1/1']],
+  'story-tall':[['Newsletter','4/5']],
+  'story-fill':[['Beside short text','3/2'],['Beside long text','2/3'],['Phones and tablets','4/3']],
   strip:[['Newsletter photo strip','4/3']],
   gallery:[['Album page','1/1','6px'],['Album cover','3/2','10px'],['Featured album, computers','21/9'],['Featured album, phones','4/3']],
   page:[['Photo beside text','16/8','8px'],['Row of photos','4/3','10px']]
@@ -221,13 +225,18 @@ function openFraming(src,value,shapes,done){
 
 // An "Adjust framing" button for a photo: the photo is shown in its first
 // shape, framed as it is now, and the framing goes in the hidden field.
+// f.reshape() redraws it after data-shapes changes; "whole" is a photo shown
+// uncropped, so there's nothing to frame.
 function initFramer(f){
   var input=f.querySelector('input[type=hidden]'),open=f.querySelector('.framer-open'),thumb=f.querySelector('.framer-thumb'),
-    img=thumb?thumb.querySelector('img'):f.closest('[data-framed]').querySelector('img'),shapes=FRAME_SHAPES[f.dataset.shapes]||FRAME_SHAPES.story;
-  if(thumb){thumb.style.aspectRatio=shapes[0][1];thumb.style.borderRadius=shapes[0][2]||'0';img.style.setProperty('--r',shapes[0][2]||'0px')}
-  function show(){img.style.cssText=framingStyle(parseFraming(input.value))+';--r:'+(thumb?shapes[0][2]||'0px':'0px');open.classList.toggle('framed',!!input.value)}
-  show();
-  open.addEventListener('click',function(){openFraming(f.dataset.src||img.getAttribute('src'),input.value,shapes,function(v){
+    img=thumb?thumb.querySelector('img'):f.closest('[data-framed]').querySelector('img');
+  function shapes(){return FRAME_SHAPES[f.dataset.shapes]||FRAME_SHAPES.story}
+  function show(){var s=shapes()[0],whole=f.dataset.shapes==='whole';
+    if(thumb){thumb.style.aspectRatio=whole?'auto':s[1];thumb.style.borderRadius=s[2]||'0'}
+    img.style.cssText=whole?'':framingStyle(parseFraming(input.value))+';--r:'+(thumb?s[2]||'0px':'0px');
+    open.disabled=whole;open.classList.toggle('framed',!!input.value)}
+  f.reshape=show;show();
+  open.addEventListener('click',function(){openFraming(f.dataset.src||img.getAttribute('src'),input.value,shapes(),function(v){
     if(v===input.value)return;input.value=v;show();input.dispatchEvent(new Event('change',{bubbles:true}))})});
 }
 document.querySelectorAll('.framer').forEach(initFramer);
@@ -290,9 +299,13 @@ function pickFromGallery(max,done){
 
 function initPhotoBox(box){
   var p=box.dataset.photo,cur=box.querySelector('input[name="'+p+'photo_current"]'),shown=box.querySelector('.photo-shown'),
-    rm=box.querySelector('.photo-remove'),st=box.querySelector('.photo-status'),file=box.querySelector('input[type=file]'),lab=box.querySelector('.drop strong');
-  function set(url){cur.value=url;shown.innerHTML=url?framerHTML(url,p+'photo_focus',p==='cover.'?'cover':'story'):'';if(url)initFramer(shown.firstChild);
-    rm.hidden=!url;lab.textContent=url?'Upload a different photo':'Upload a photo';changed(box)}
+    rm=box.querySelector('.photo-remove'),st=box.querySelector('.photo-status'),file=box.querySelector('input[type=file]'),lab=box.querySelector('.drop strong'),
+    shape=box.querySelector('[data-shape]'),opts=box.querySelector('.photo-opts');
+  // Which framing previews fit: the cover's, or a story photo's in the shape picked (storyForm.Shapes).
+  function shapes(){var v=shape?shape.value:'';return p==='cover.'?'cover':v==='whole'?'whole':v?'story-'+v:'story'}
+  function set(url){cur.value=url;shown.innerHTML=url?framerHTML(url,p+'photo_focus',shapes()):'';if(url)initFramer(shown.firstChild);
+    rm.hidden=!url;if(opts)opts.hidden=!url;lab.textContent=url?'Upload a different photo':'Upload a photo';changed(box)}
+  if(shape)shape.addEventListener('change',function(){var f=shown.querySelector('.framer');if(f){f.dataset.shapes=shapes();f.reshape()}});
   function send(files){uploadPhotos([].slice.call(files,0,1),st,function(urls){if(urls[0])set(urls[0])})}
   file.addEventListener('change',function(){send(file.files);file.value=''});
   rm.addEventListener('click',function(){set('');st.textContent=''});

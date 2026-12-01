@@ -40,6 +40,9 @@ type Story struct {
 	Body        string `json:"body,omitempty"` // same simple formatting as content/*.md
 	Photo       string `json:"photo,omitempty"`
 	PhotoFocus  string `json:"photo_focus,omitempty"` // the spot to keep in view when cropped, like "50% 20%"
+	PhotoShape  string `json:"photo_shape,omitempty"` // see photoShapes; "" = the usual 3:2 / 4:3
+	PhotoSize   string `json:"photo_size,omitempty"`  // small, medium, large; "" = the block's usual size
+	PhotoSide   string `json:"photo_side,omitempty"`  // left or right of the text; "" = the block's usual place
 	VideoURL    string `json:"video_url,omitempty"`   // the photo becomes a play button linking here
 	VideoLength string `json:"video_length,omitempty"`
 	LinkLabel   string `json:"link_label,omitempty"`
@@ -1028,7 +1031,8 @@ func (a *App) saveIssue(w http.ResponseWriter, r *http.Request) {
 			Kicker: val(prefix + "kicker"), Heading: val(prefix + "heading"), Subhead: val(prefix + "subhead"),
 			Body: strings.ReplaceAll(val(prefix+"body"), "\r\n", "\n"), Photo: photo(prefix, cur.Photo),
 			PhotoFocus: focusFor(prefix),
-			VideoURL:   val(prefix + "video_url"), VideoLength: val(prefix + "video_length"),
+			PhotoShape: val(prefix + "photo_shape"), PhotoSize: val(prefix + "photo_size"), PhotoSide: val(prefix + "photo_side"),
+			VideoURL: val(prefix + "video_url"), VideoLength: val(prefix + "video_length"),
 			LinkLabel: val(prefix + "link_label"), LinkURL: val(prefix + "link_url"), Caption: val(prefix + "caption"),
 		}
 	}
@@ -1060,6 +1064,7 @@ func (a *App) saveIssue(w http.ResponseWriter, r *http.Request) {
 		switch kind {
 		case "big", "story", "banner":
 			b.Story = story(p, cur.Story)
+			photoLayout(kind, &b.Story)
 		case "rides":
 			b.Kicker, b.Heading = val(p+"kicker"), val(p+"heading")
 		case "event":
@@ -1328,6 +1333,67 @@ type storyForm struct {
 func (f storyForm) Has(opt string) bool { return strings.Contains(" "+f.Opts+" ", " "+opt+" ") }
 
 func storyFields(prefix string, s Story, opts string) storyForm { return storyForm{prefix, s, opts} }
+
+// Size is the photo size the editor shows picked: the stored one, or the
+// block's usual size (medium beside the text in a big story or banner,
+// large in a story column).
+func (f storyForm) Size() string {
+	return or(f.S.PhotoSize, photoSizeDefault(f.Has("beside")))
+}
+
+// Shapes names the framing tool's previews for this photo (FRAME_SHAPES in
+// admin.html): the cover's, or a story photo's in its chosen shape.
+func (f storyForm) Shapes() string {
+	switch {
+	case f.P == "cover.":
+		return "cover"
+	case f.S.PhotoShape == "whole":
+		return "whole"
+	case f.S.PhotoShape != "":
+		return "story-" + f.S.PhotoShape
+	}
+	return "story"
+}
+
+// photoShapes are the crops a story photo can have, besides the usual one.
+// "fill" (as tall as the text) only works beside the text, so only in big
+// stories and banners. site.css draws each one (.shape-*).
+var photoShapes = []struct{ Value, Name string }{
+	{"wide", "Wide"}, {"square", "Square"}, {"tall", "Tall"}, {"whole", "Whole photo"}, {"fill", "As tall as the text"},
+}
+
+// ShapeChoices are the shapes the editor offers for this photo.
+func (f storyForm) ShapeChoices() []struct{ Value, Name string } {
+	if f.Has("beside") {
+		return photoShapes
+	}
+	return photoShapes[:len(photoShapes)-1]
+}
+
+func photoSizeDefault(beside bool) string {
+	if beside {
+		return "medium"
+	}
+	return "large"
+}
+
+// photoLayout keeps a story photo's shape, size and place when they're ones
+// its kind of block can show, and stores the usual ones as "".
+func photoLayout(kind string, st *Story) {
+	beside := kind == "big" || kind == "banner"
+	if !slices.ContainsFunc(photoShapes, func(s struct{ Value, Name string }) bool { return s.Value == st.PhotoShape }) || (st.PhotoShape == "fill" && !beside) {
+		st.PhotoShape = ""
+	}
+	if !slices.Contains([]string{"small", "medium", "large"}, st.PhotoSize) || st.PhotoSize == photoSizeDefault(beside) {
+		st.PhotoSize = ""
+	}
+	if !(st.PhotoSide == "left" || (st.PhotoSide == "right" && !beside)) {
+		st.PhotoSide = ""
+	}
+	if st.Photo == "" {
+		st.PhotoShape, st.PhotoSize, st.PhotoSide = "", "", ""
+	}
+}
 
 func photoStory(photo, focus, caption string) Story {
 	return Story{Photo: photo, PhotoFocus: focus, Caption: caption}
