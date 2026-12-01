@@ -1075,3 +1075,33 @@ func TestStravaCopyFoldsIntoLaterWebsiteEvent(t *testing.T) {
 		t.Errorf("the website meeting should carry the Strava link: %+v", o)
 	}
 }
+
+// On phones the month's day list sits under Coming up, so this month's list
+// leaves out the rides Coming up already shows; other months are whole.
+func TestPhoneListSkipsComingUp(t *testing.T) {
+	a, h, _ := rideApp(t)
+	up, _ := a.upcomingRides()
+	if len(up) == 0 {
+		t.Fatal("no upcoming rides")
+	}
+	list := func(q string) string {
+		page := do(t, h, nil, "GET", "/calendar"+q, "", nil).Body.String()
+		i := strings.Index(page, `<ol class="cal-list">`)
+		if i < 0 {
+			t.Fatalf("no phone list on /calendar%s", q)
+		}
+		return page[i:]
+	}
+	now := list("")
+	for _, o := range up {
+		if o.Date[:7] == a.today().Format("2006-01") && strings.Contains(now, `href="/calendar/ride/`+o.Key+`"`) {
+			t.Errorf("%s %s is in Coming up and again in the phone list", o.Date, o.Name)
+		}
+	}
+	if days := skipUpcoming([]calDay{{Rides: up[:1]}, {Rides: []RideOcc{up[0], {Key: "x"}}}}, up[:1]); len(days) != 1 || len(days[0].Rides) != 1 || days[0].Rides[0].Key != "x" {
+		t.Errorf("skipUpcoming: %+v", days)
+	}
+	if !strings.Contains(list("?m=2031-01"), "Night Ride") {
+		t.Error("another month's list is left whole")
+	}
+}

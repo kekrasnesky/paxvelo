@@ -200,7 +200,37 @@ func (a *App) calendarPage(w http.ResponseWriter, r *http.Request) {
 	a.withRSVPsMonth(&m)
 	v.MonthLabel, v.Prev, v.Next, v.Weeks, v.Days, v.NoDays = m.MonthLabel, m.Prev, m.Next, m.Weeks, m.Days, m.NoDays
 	v.Upcoming, v.UpcomingNote = a.upcomingRides()
+	if m.MonthLabel == a.today().Format("January 2006") {
+		v.Days = skipUpcoming(v.Days, v.Upcoming)
+		if len(v.Days) == 0 {
+			v.NoDays = "Nothing else on the calendar this month."
+		}
+	}
 	a.renderCal(w, http.StatusOK, "calendar", "/calendar", "Club Calendar", v)
+}
+
+// skipUpcoming leaves out of the phone's day list the rides Coming up
+// already shows just above it, so this month's list carries on from there
+// instead of starting with the same rides. Days left empty go.
+func skipUpcoming(days []calDay, up []RideOcc) []calDay {
+	shown := map[string]bool{}
+	for _, o := range up {
+		shown[o.Key] = true
+	}
+	var out []calDay
+	for _, d := range days {
+		var rest []RideOcc
+		for _, o := range d.Rides {
+			if !shown[o.Key] {
+				rest = append(rest, o)
+			}
+		}
+		if len(rest) > 0 {
+			d.Rides = rest
+			out = append(out, d)
+		}
+	}
+	return out
 }
 
 // upcomingRides returns the next few rides that aren't cancelled. A ride
