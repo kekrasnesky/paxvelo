@@ -382,6 +382,9 @@ strong{font-weight:500}
 .page-cal .lead{max-width:44rem;margin:.4rem 0 .9rem}
 .cal-up{margin:0 0 .9rem}
 .cal-up h2{margin:0 0 .5rem;font-size:1.05rem}
+/* Every card that sits on the page has the same outline (--edge) and shadow;
+   boxes inside a card (a loaner bike, the leader's panel) don't. */
+.cal-act,.plan,.ig,.status,.confirm-box{box-shadow:var(--shadow-1)}
 /* Ride cards (ridecard.go): Next Rides on the home page and Coming up on the
    calendar. Date and name, the route's shape (or an event's icon) top right,
    Start · Distance · Weather in a row, then levels and how many are going. */
@@ -760,8 +763,8 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .plan-pick{grid-template-columns:repeat(2,minmax(0,1fr))}
 .plan-pick legend{grid-column:1/-1}
 .plan-pick label>span{display:flex;flex-direction:column;min-width:0}
-.plan-price{color:var(--ink);font-size:1.05rem;font-weight:500}
-.plan-note{color:var(--muted);font-size:.8rem;line-height:1.3}
+.plan-pick .plan-price{color:var(--ink);font-size:1.05rem;font-weight:500} /* scoped: the home page's .plan cards have their own .plan-price */
+.plan-pick .plan-note{color:var(--muted);font-size:.8rem;line-height:1.3}
 .pick.two legend{grid-column:1/-1}
 .hint{margin:-.4rem 0 0!important;font-size:.88rem}
 .emergency,.terms{display:grid;gap:.8rem;margin:0;padding:.8rem 1rem 1rem;border:1px solid var(--field);border-radius:var(--radius)}
