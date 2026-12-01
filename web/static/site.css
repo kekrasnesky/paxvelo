@@ -633,7 +633,7 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 /* Phones and tablets: I'm in sits in a bar along the bottom, and its form
    slides up as a sheet. Computers keep it in the column beside the ride. */
 @media (max-width:1099px){
-  .in-dock{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.6rem var(--pad) calc(.7rem + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:var(--card);box-shadow:var(--shadow-up)}
+  .in-dock{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.65rem max(var(--pad),1.4rem) calc(1.4rem + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:var(--card);box-shadow:var(--shadow-up)} /* room for an iPhone's rounded screen corners: public pages don't use viewport-fit=cover, so env() is 0 there */
   .in-dock.is-in{border-top-color:transparent;background:var(--ok-bg);color:var(--ok-ink)}
   .in-dock .btn{flex:none}
   .in-dock .out-form{flex:none}
@@ -643,9 +643,9 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
   .in-faces{display:flex;margin-top:.2rem}
   .in-faces span{width:1.45rem;height:1.45rem;margin-left:-.4rem;border:2px solid var(--card);border-radius:50%;background:var(--band);color:var(--ink);font-size:.55rem;font-weight:600;line-height:1.1rem;text-align:center}
   .in-faces span:first-child{margin-left:0}
-  body:has(.in-dock){padding-bottom:4.75rem}
+  body:has(.in-dock){padding-bottom:5.5rem}
   .menu-open .in-dock{display:none}
-  .js .in-form{position:fixed;left:0;right:0;bottom:0;z-index:50;grid-template-columns:minmax(0,1fr)!important;max-height:88svh;margin:0;padding:.5rem max(var(--pad),env(safe-area-inset-left,0px)) calc(1rem + env(safe-area-inset-bottom,0px));overflow-y:auto;border-radius:18px 18px 0 0;background:var(--card);box-shadow:var(--shadow-pop);visibility:hidden;transform:translateY(105%);transition:transform .25s ease,visibility 0s .25s}
+  .js .in-form{position:fixed;left:0;right:0;bottom:0;z-index:50;grid-template-columns:minmax(0,1fr)!important;max-height:88svh;margin:0;padding:.5rem max(var(--pad),1.4rem,env(safe-area-inset-left,0px)) calc(1.5rem + env(safe-area-inset-bottom,0px));overflow-y:auto;border-radius:18px 18px 0 0;background:var(--card);box-shadow:var(--shadow-pop);visibility:hidden;transform:translateY(105%);transition:transform .25s ease,visibility 0s .25s}
   .js .in-form::before{content:"";justify-self:center;width:2.4rem;height:4px;border-radius:var(--pill);background:var(--field)}
   .js.sheet-open .in-form{visibility:visible;transform:none;transition:transform .25s ease}
   .js .in-form .btn{grid-column:1/-1;justify-self:stretch;padding-block:.75rem}
