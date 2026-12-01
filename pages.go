@@ -308,14 +308,18 @@ func (a *App) previewPage(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(err.Error()))
 		return
 	}
-	// No scripts, and no fade-in: the preview redraws as people type. It's
-	// drawn as for a browser that runs scripts (the phone menu folded away),
-	// like nearly every visitor's.
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write(livePreview(b))
+}
+
+// livePreview readies a page for an editor's live preview: no scripts, and
+// no fade-in, since it redraws as people type. It's drawn as for a browser
+// that runs scripts (the phone menu folded away), like nearly every
+// visitor's. The newsletter editor's preview uses it too.
+func livePreview(b []byte) []byte {
 	b = scriptTag.ReplaceAll(b, nil)
 	b = bytes.Replace(b, []byte(`<html lang="en" class="no-js">`), []byte(`<html lang="en" class="js">`), 1)
-	b = bytes.Replace(b, []byte("</head>"), []byte("<style>*,*::before,*::after{animation:none!important;transition:none!important}</style></head>"), 1)
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Write(b)
+	return bytes.Replace(b, []byte("</head>"), []byte("<style>*,*::before,*::after{animation:none!important;transition:none!important}</style></head>"), 1)
 }
 
 // scriptTag finds a page's scripts, which the preview leaves out.

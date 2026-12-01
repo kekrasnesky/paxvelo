@@ -283,3 +283,32 @@ func TestStoryPhotoLayout(t *testing.T) {
 		t.Error("the editor should show the photo's shape and size")
 	}
 }
+
+func TestLiveIssuePreviewSavesNothing(t *testing.T) {
+	a, h, admin := testApp(t)
+	ct, body := form(url.Values{"month": {"11"}, "year": {"2026"}})
+	do(t, h, admin, "POST", "/admin/newsletter", ct, body)
+	before, _ := a.store.Issue(1)
+	ct, body = form(url.Values{"blocks_form": {"1"}, "month": {"11"}, "year": {"2026"}, "tagline": {"Typed, not saved"},
+		"block": {"aaaa0001:big"}, "b.aaaa0001.heading": {"Unsaved heading"}, "b.aaaa0001.photo_current": {"/photos/ride.webp"}, "b.aaaa0001.photo_side": {"left"}})
+	w := do(t, h, admin, "POST", "/admin/newsletter/1/live", ct, body)
+	page := w.Body.String()
+	if w.Code != 200 || !strings.Contains(page, "Unsaved heading") || !strings.Contains(page, "Typed, not saved") || !strings.Contains(page, `class="nl-feature ph-left"`) {
+		t.Fatalf("preview: %d", w.Code)
+	}
+	if strings.Contains(page, "<script") || strings.Contains(page, "Back to editing") {
+		t.Error("the preview should have no scripts and no Back to editing line")
+	}
+	if after, _ := a.store.Issue(1); after.Tagline != before.Tagline || !after.Updated.Equal(before.Updated) {
+		t.Error("the preview saved the issue")
+	}
+	// A mistake shows as text to fix, not a broken page.
+	ct, body = form(url.Values{"blocks_form": {"1"}, "month": {"11"}, "year": {"2026"}, "block": {"aaaa0001:story"},
+		"b.aaaa0001.heading": {"Bad link"}, "b.aaaa0001.link_url": {"javascript:alert(1)"}})
+	if w := do(t, h, admin, "POST", "/admin/newsletter/1/live", ct, body); w.Code != http.StatusUnprocessableEntity {
+		t.Errorf("bad link: %d", w.Code)
+	}
+	if w := do(t, h, nil, "POST", "/admin/newsletter/1/live", ct, body); w.Code == 200 {
+		t.Error("the preview needs a login")
+	}
+}

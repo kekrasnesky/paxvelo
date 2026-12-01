@@ -390,6 +390,7 @@ func (a *App) routes() http.Handler {
 	mux.Handle("GET /admin/newsletter/{id}", a.boardOnly(a.editIssuePage))
 	mux.Handle("POST /admin/newsletter/{id}", a.boardOnly(a.saveIssue))
 	mux.Handle("GET /admin/newsletter/{id}/preview", a.boardOnly(a.previewIssue))
+	mux.Handle("POST /admin/newsletter/{id}/live", a.boardOnly(a.liveIssue))
 	mux.Handle("POST /admin/newsletter/{id}/unpublish", a.boardOnly(a.unpublishIssue))
 	mux.Handle("POST /admin/newsletter/{id}/delete", a.boardOnly(a.deleteIssue))
 	mux.Handle("POST /admin/newsletter/{id}/copy", a.boardOnly(a.copyIssue))

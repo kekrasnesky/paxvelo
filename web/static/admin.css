@@ -814,6 +814,18 @@ th[aria-sort=descending] button.sort::after{content:" ↓";color:inherit}
 tr.log-fail{background:#fdf2f1}
 
 /* Emailing a newsletter issue */
+/* The issue editor with its preview beside it (computers): the page widens
+   so both have room, and the preview stays in view while the form scrolls.
+   The issue is drawn at computer or phone width and scaled to fit. */
+@media (min-width:1100px){
+  .wrap:has(.issue-split:not(.no-preview)){max-width:min(1900px,100%)}
+  .issue-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.5rem;align-items:start}
+  .issue-split.no-preview{grid-template-columns:minmax(0,1fr)}
+  .issue-live{position:sticky;top:.75rem;display:flex;flex-direction:column;height:calc(100vh - 1.5rem);margin-top:1.25rem}
+  .issue-live .preview-box{flex:1;height:auto;min-height:0}
+}
+.issue-split.no-preview>.issue-live{display:none}
+@media (max-width:1099px){.issue-live,#live-toggle{display:none!important}}
 .issue-email{margin-top:2rem}
 .issue-email h2,.issue-email h3{margin:0}
 .issue-email h3{font-size:1rem}

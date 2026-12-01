@@ -1,7 +1,7 @@
 {{define "head"}}{{if .Data.Preview}}<meta name="robots" content="noindex">{{end}}{{end}}
 
 {{define "content"}}{{with .Data}}
-{{if .Preview}}<p class="nl-preview">Preview{{if not .Published}}: not published yet{{end}}. <a href="/admin/newsletter/{{.ID}}">Back to editing</a></p>{{end}}
+{{if and .Preview (not .Beside)}}<p class="nl-preview">Preview{{if not .Published}}: not published yet{{end}}. <a href="/admin/newsletter/{{.ID}}">Back to editing</a></p>{{end}}
 {{if or .Signup .SignupError}}
 <article class="page page-narrow">
 {{if .Signup}}

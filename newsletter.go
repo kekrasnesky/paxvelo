@@ -532,6 +532,7 @@ type newsPart struct {
 
 type newsView struct {
 	Empty, Preview bool
+	Beside         bool // drawn in the editor's live preview, so without the "Back to editing" line
 	ID             int
 	Published      bool
 	Label, Tagline string
@@ -982,19 +983,10 @@ func (a *App) renderIssueForm(w http.ResponseWriter, r *http.Request, is Issue, 
 
 var blockIDRE = regexp.MustCompile(`^[0-9a-f]{4,16}$`)
 
-// saveIssue handles the edit form. Text is saved even when something needs
-// fixing, so nobody loses their writing.
-func (a *App) saveIssue(w http.ResponseWriter, r *http.Request) {
-	old, ok := a.issueFromPath(w, r)
-	if !ok {
-		return
-	}
-	r.Body = http.MaxBytesReader(w, r.Body, 80<<20)
-	allowSlowUpload(w)
-	if err := r.ParseMultipartForm(16 << 20); err != nil && !errors.Is(err, http.ErrNotMultipart) {
-		a.renderIssueForm(w, r, old, "The upload was too big. Add a few photos at a time.")
-		return
-	}
+// issueFromForm reads the edit form into the issue it was opened on. With
+// upload, photos sent with the form (only without JavaScript) are saved;
+// the live preview leaves them out. It returns what needs fixing.
+func (a *App) issueFromForm(r *http.Request, old Issue, upload bool) (Issue, []string) {
 	is := old
 	var problems []string
 	note := func(err error) {
@@ -1011,6 +1003,9 @@ func (a *App) saveIssue(w http.ResponseWriter, r *http.Request) {
 			if len(v) > 0 && sitePhoto(v[0]) {
 				current = v[0]
 			}
+		}
+		if !upload {
+			return current
 		}
 		u, err := a.savePhoto(r, prefix+"photo_file")
 		note(err)
@@ -1102,6 +1097,23 @@ func (a *App) saveIssue(w http.ResponseWriter, r *http.Request) {
 		}
 		is.Blocks = append(is.Blocks, b)
 	}
+	return is, problems
+}
+
+// saveIssue handles the edit form. Text is saved even when something needs
+// fixing, so nobody loses their writing.
+func (a *App) saveIssue(w http.ResponseWriter, r *http.Request) {
+	old, ok := a.issueFromPath(w, r)
+	if !ok {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 80<<20)
+	allowSlowUpload(w)
+	if err := r.ParseMultipartForm(16 << 20); err != nil && !errors.Is(err, http.ErrNotMultipart) {
+		a.renderIssueForm(w, r, old, "The upload was too big. Add a few photos at a time.")
+		return
+	}
+	is, problems := a.issueFromForm(r, old, true)
 
 	// The save buttons can also publish or preview, so neither ever skips
 	// changes that haven't been saved yet.
@@ -1220,6 +1232,38 @@ func (a *App) previewIssue(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Write(b)
+}
+
+// liveIssue draws the issue as the edit form has it now, unsaved, for the
+// preview beside the editor. Nothing is saved, photos included.
+func (a *App) liveIssue(w http.ResponseWriter, r *http.Request) {
+	id, _ := strconv.Atoi(r.PathValue("id"))
+	old, ok := a.store.Issue(id)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 2<<20)
+	if err := r.ParseMultipartForm(1 << 20); err != nil && !errors.Is(err, http.ErrNotMultipart) {
+		http.Error(w, "The form is too big to preview.", http.StatusRequestEntityTooLarge)
+		return
+	}
+	is, _ := a.issueFromForm(r, old, false)
+	v, err := a.issueView(is, nil)
+	if err != nil {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		w.Write([]byte(err.Error()))
+		return
+	}
+	v.Preview, v.Beside = true, true
+	b, err := a.site.renderNews(v, is.Path(), "Preview: Newsletter, "+is.Label())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write(livePreview(b))
 }
 
 // emailIssue drafts an email announcing the issue and opens the Email tab.
