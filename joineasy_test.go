@@ -108,3 +108,14 @@ func TestCardOnlyNoMarkPaid(t *testing.T) {
 		t.Errorf("the app's Mark paid page still opens: %d", w.Code)
 	}
 }
+
+// The plan is two buttons side by side, each with its price on its own line.
+func TestJoinPlanButtons(t *testing.T) {
+	_, h, _ := testApp(t)
+	page := do(t, h, nil, "GET", "/join", "", nil).Body.String()
+	for _, want := range []string{`<fieldset class="pick plan-pick">`, `<strong>Individual</strong><span class="plan-price">$`, `<strong>Family</strong><span class="plan-price">$`, `<span class="plan-note">your whole household</span>`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("join page is missing %q", want)
+		}
+	}
+}

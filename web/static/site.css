@@ -756,6 +756,12 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .pick label:has(input:disabled){background:var(--tint);cursor:not-allowed}
 .pick strong{color:var(--red)}
 .pick.two{grid-template-columns:repeat(auto-fit,minmax(14rem,1fr))}
+/* The join form's plan: Individual and Family side by side, price on its own line */
+.plan-pick{grid-template-columns:repeat(2,minmax(0,1fr))}
+.plan-pick legend{grid-column:1/-1}
+.plan-pick label>span{display:flex;flex-direction:column;min-width:0}
+.plan-price{color:var(--ink);font-size:1.05rem;font-weight:500}
+.plan-note{color:var(--muted);font-size:.8rem;line-height:1.3}
 .pick.two legend{grid-column:1/-1}
 .hint{margin:-.4rem 0 0!important;font-size:.88rem}
 .emergency,.terms{display:grid;gap:.8rem;margin:0;padding:.8rem 1rem 1rem;border:1px solid var(--field);border-radius:var(--radius)}

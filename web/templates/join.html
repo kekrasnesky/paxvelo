@@ -4,6 +4,7 @@
   <p class="lead"><strong>It’s your club.</strong> Lead a ride, start a new one, pitch an idea. We just keep things rolling.</p>
   <ul class="perks">
     <li>10% off at Old Line Cycles</li>
+    <li>10% off at Patuxent Adventure Center</li>
     <li>Cheaper club kit</li>
     <li>A say in everything we do</li>
   </ul>
@@ -11,10 +12,10 @@
   <form class="join" method="post" action="/join"{{if .Data.OK}} hidden{{end}}>
     <input type="hidden" name="ft" value="{{.Data.Token}}">
     <div class="hp" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></div>
-    <fieldset class="pick">
+    <fieldset class="pick plan-pick">
       <legend>Membership, for a year</legend>
-      <label><input type="radio" name="plan" value="individual"{{if ne .Data.Plan "family"}} checked{{end}}><span><strong>Individual</strong> ${{.Club.DuesIndividual}} a year</span></label>
-      <label><input type="radio" name="plan" value="family"{{if eq .Data.Plan "family"}} checked{{end}}><span><strong>Family</strong> ${{.Club.DuesFamily}} a year, your whole household</span></label>
+      <label><input type="radio" name="plan" value="individual"{{if ne .Data.Plan "family"}} checked{{end}}><span><strong>Individual</strong><span class="plan-price">${{.Club.DuesIndividual}} a year</span></span></label>
+      <label><input type="radio" name="plan" value="family"{{if eq .Data.Plan "family"}} checked{{end}}><span><strong>Family</strong><span class="plan-price">${{.Club.DuesFamily}} a year</span><span class="plan-note">your whole household</span></span></label>
     </fieldset>
     {{if .Data.AutoRenew}}<label class="check-row"><input type="checkbox" name="auto_renew" value="yes"{{if not .Data.NoAuto}} checked{{end}}> Renew automatically each year</label>{{end}}
     <div class="pair">

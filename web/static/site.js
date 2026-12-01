@@ -353,6 +353,20 @@
     if(el.value)fmt();
   });
 
+  // Join form: the signature's printed name follows the first and last name
+  // typed above, until it's changed by hand
+  (function(){
+    var f=d.querySelector('form.join[action="/join"]');
+    if(!f)return;
+    var first=f.querySelector('input[name=first]'),last=f.querySelector('input[name=last]'),sig=f.querySelector('input[name=signature]');
+    if(!first||!last||!sig)return;
+    var full=function(){return (first.value.trim()+' '+last.value.trim()).trim()};
+    var follow=!sig.value||sig.value===full();
+    var copy=function(){if(follow)sig.value=full()};
+    first.addEventListener('input',copy);last.addEventListener('input',copy);
+    sig.addEventListener('input',function(){follow=sig.value===''||sig.value===full()});
+  })();
+
   // Join form: submit in the background and swap in the result
   var form=d.querySelector('form.join[action="/join"]');
   if(form&&window.fetch)form.addEventListener('submit',function(e){
