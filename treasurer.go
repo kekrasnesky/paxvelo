@@ -62,6 +62,10 @@ type LedgerEntry struct {
 	AddedBy     string    `json:"added_by,omitempty"`
 	Added       time.Time `json:"added"`
 	Request     int       `json:"request,omitempty"` // added when this request was approved
+	// Paid: the day the treasurer saw it paid (on the bank statement, or a
+	// request reimbursed), and who marked it.
+	Paid   string `json:"paid,omitempty"` // 2006-01-02
+	PaidBy string `json:"paid_by,omitempty"`
 }
 
 // ReceiptPDF reports whether the receipt is a PDF rather than a photo.
@@ -69,6 +73,18 @@ func (e LedgerEntry) ReceiptPDF() bool { return strings.HasSuffix(e.Receipt, ".p
 
 // DateLabel is the date as the treasurer writes it, like 7/31/2026.
 func (e LedgerEntry) DateLabel() string { return mdy(e.Date) }
+
+// PaidLabel is the Paid tick's tooltip, like "Paid Dec 2 · Barry".
+func (e LedgerEntry) PaidLabel() string {
+	if e.Paid == "" {
+		return ""
+	}
+	l := "Paid " + mdy(e.Paid)
+	if e.PaidBy != "" {
+		l += " · " + e.PaidBy
+	}
+	return l
+}
 
 // BudgetYear is what the treasurer sets for a year's report.
 type BudgetYear struct {
@@ -357,10 +373,51 @@ func (s *Store) UpdateLedgerEntry(e LedgerEntry) error {
 	if old == nil {
 		return errors.New("that line was removed")
 	}
-	e.Kind, e.AddedBy, e.Added, e.Request = old.Kind, old.AddedBy, old.Added, old.Request
+	e.Kind, e.AddedBy, e.Added, e.Request, e.Paid, e.PaidBy = old.Kind, old.AddedBy, old.Added, old.Request, old.Paid, old.PaidBy
 	s.d.Treasury.addCategory(e.Kind, e.Category)
 	*old = e
 	return s.save()
+}
+
+// SetLedgerPaid marks an expense paid today by who, or not paid.
+func (s *Store) SetLedgerPaid(id int, paid bool, who string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e := s.ledgerEntry(id)
+	if e == nil || e.Kind != "expense" {
+		return errors.New("that line was removed")
+	}
+	e.markPaid(paid, who)
+	return s.save()
+}
+
+// MarkLedgerPaid marks several expenses paid today by who (those already
+// paid keep their day). It returns how many it marked.
+func (s *Store) MarkLedgerPaid(ids []int, who string) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for _, id := range ids {
+		if e := s.ledgerEntry(id); e != nil && e.Kind == "expense" && e.Paid == "" {
+			e.markPaid(true, who)
+			n++
+		}
+	}
+	if n == 0 {
+		return 0, nil
+	}
+	return n, s.save()
+}
+
+// paidLateDays: an expense not marked paid this many days after its date
+// shows red on Expenses (yellow before that, green once paid).
+const paidLateDays = 45
+
+func (e *LedgerEntry) markPaid(paid bool, who string) {
+	e.Paid, e.PaidBy = "", ""
+	if paid {
+		e.Paid, e.PaidBy = time.Now().In(clubTZ).Format("2006-01-02"), who
+	}
 }
 
 // RemoveLedgerEntry takes a line out, keeping it for Undo. It returns the

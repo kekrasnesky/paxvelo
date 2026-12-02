@@ -557,7 +557,7 @@ func (a *App) paidBackRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	paid := r.FormValue("paid") != ""
-	if !a.requestRowFor(q, u).PayBack || a.store.PaidBackSpendRequest(q.ID, paid) != nil {
+	if !a.requestRowFor(q, u).PayBack || a.store.PaidBackSpendRequest(q.ID, paid, u.Name) != nil {
 		back(w, r, requestsPath+"?err=request-not-yours")
 		return
 	}

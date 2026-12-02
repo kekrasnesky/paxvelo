@@ -30,6 +30,10 @@ type moneyView struct {
 	Years    []int
 	Kind     string // "expense" or "income": the list on the page
 	Cat      string // the category the list is narrowed to
+	Unpaid   bool   // Expenses: only lines not marked paid
+	NotPaid  int    // Expenses: lines in the list (category) not marked paid
+	Late     int    // of those, how many are over paidLateDays old
+	LateIDs  map[int]bool
 	Entries  []LedgerEntry
 	Total    int64
 	Cats     []string // the list's kind's categories
@@ -156,11 +160,24 @@ func (a *App) ledgerPage(w http.ResponseWriter, r *http.Request, kind string, fo
 		m.Cats = income
 	}
 	m.Removed, _ = strconv.Atoi(q.Get("removed"))
+	m.Unpaid = kind == "expense" && q.Get("unpaid") != ""
+	lateBefore := a.today().AddDate(0, 0, -paidLateDays).Format("2006-01-02")
+	m.LateIDs = map[int]bool{}
 	for _, e := range a.store.Ledger(kind, year) {
-		if m.Cat == "" || e.Category == m.Cat {
-			m.Entries = append(m.Entries, e)
-			m.Total += e.Cents
+		if m.Cat != "" && e.Category != m.Cat {
+			continue
 		}
+		if kind == "expense" && e.Paid == "" {
+			m.NotPaid++
+			if e.Date < lateBefore {
+				m.Late++
+				m.LateIDs[e.ID] = true
+			}
+		} else if m.Unpaid {
+			continue
+		}
+		m.Entries = append(m.Entries, e)
+		m.Total += e.Cents
 	}
 	if form.Date == "" {
 		form = LedgerEntry{Kind: kind, Date: a.today().Format("2006-01-02")}
@@ -185,7 +202,7 @@ func (a *App) ledgerPage(w http.ResponseWriter, r *http.Request, kind string, fo
 		}
 	}
 	// PayPal's fees on dues are an expense, listed above the typed-in ones.
-	if fee := a.store.PayPalFee(); kind == "expense" && duesCat != "" && fee.Cat != "" && (m.Cat == "" || m.Cat == fee.Cat) {
+	if fee := a.store.PayPalFee(); kind == "expense" && !m.Unpaid && duesCat != "" && fee.Cat != "" && (m.Cat == "" || m.Cat == fee.Cat) {
 		m.FeeCat = fee.Cat
 		m.Fees = a.duesIncome(year, a.yearThrough(year)).Fees
 		m.Total += m.Fees
@@ -393,6 +410,53 @@ func (a *App) saveLedger(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	back(w, r, fmt.Sprintf("%s?year=%s&ok=money-saved", ledgerPath(e.Kind), e.Date[:4]))
+}
+
+// paidLedger marks an expense paid (seen on the bank statement), or not.
+func (a *App) paidLedger(w http.ResponseWriter, r *http.Request) {
+	e, ok := a.ledgerEntryFromPath(w, r)
+	if !ok {
+		return
+	}
+	who, _ := a.adminName(r)
+	if err := a.store.SetLedgerPaid(e.ID, r.FormValue("paid") != "", who); err != nil {
+		back(w, r, "/admin/treasurer?err=money-gone")
+		return
+	}
+	back(w, r, fmt.Sprintf("%s#e%d", expensesBack(r, e.Date[:4]), e.ID))
+}
+
+// expensesBack is the Expenses list a Paid button was pressed on.
+func expensesBack(r *http.Request, year string) string {
+	q := url.Values{"year": {year}}
+	if c := r.FormValue("cat"); c != "" {
+		q.Set("cat", c)
+	}
+	if r.FormValue("unpaid") != "" {
+		q.Set("unpaid", "1")
+	}
+	return "/admin/treasurer?" + q.Encode()
+}
+
+// paidLedgers marks the expenses picked on the list paid.
+func (a *App) paidLedgers(w http.ResponseWriter, r *http.Request) {
+	r.ParseForm()
+	var ids []int
+	for _, v := range r.Form["id"] {
+		if id, err := strconv.Atoi(v); err == nil {
+			ids = append(ids, id)
+		}
+	}
+	year := r.FormValue("year")
+	if _, err := strconv.Atoi(year); err != nil || len(year) != 4 {
+		year = strconv.Itoa(a.cfg.ThisYear())
+	}
+	who, _ := a.adminName(r)
+	if _, err := a.store.MarkLedgerPaid(ids, who); err != nil {
+		back(w, r, expensesBack(r, year)+"&err=save")
+		return
+	}
+	back(w, r, expensesBack(r, year)+"&ok=money-paid")
 }
 
 func (a *App) removeLedger(w http.ResponseWriter, r *http.Request) {

@@ -588,3 +588,121 @@ func TestBoardLinkedToMembersOnce(t *testing.T) {
 		t.Error("an admin's pick should stay")
 	}
 }
+
+// Expenses get a Paid tick: the treasurer or the president marks a line
+// paid (or not), everyone on the board sees it, "N not paid" lists the rest,
+// and paying back a request marks its line paid.
+func TestExpensesPaid(t *testing.T) {
+	a, h, _ := testApp(t)
+	pat, _ := a.store.AddAdmin("Pat", "pat@example.com", "")
+	barry, _ := a.store.AddAdmin("Barry", "barry@example.com", "")
+	sam, _ := a.store.AddAdmin("Sam", "sam@example.com", "")
+	a.store.SetPresident(pat.ID)
+	a.store.SetBoard([]BoardMember{{Name: "Pat", Role: "President"}, {Name: "Barry", Role: "Treasurer"}, {Name: "Sam", Role: "Secretary"}})
+	as := func(u AdminUser) *http.Cookie {
+		u, _ = a.store.Admin(u.ID)
+		rec := httptest.NewRecorder()
+		a.setSession(rec, accountSession(u), 3600)
+		return rec.Result().Cookies()[0]
+	}
+	ins, _ := a.store.AddLedgerEntry(LedgerEntry{Kind: "expense", Date: "2026-02-10", Cents: 789_00, Category: "Insurance", What: "League insurance"})
+	a.store.AddLedgerEntry(LedgerEntry{Kind: "expense", Date: "2026-01-15", Cents: 106_00, Category: "Office Expenses:PO Box Rental"})
+	inc, _ := a.store.AddLedgerEntry(LedgerEntry{Kind: "income", Date: "2026-03-01", Cents: 50_00, Category: "Sponsorships"})
+	form := func(v url.Values) (string, *strings.Reader) {
+		return "application/x-www-form-urlencoded", strings.NewReader(v.Encode())
+	}
+	paid := func(id int) LedgerEntry { e, _ := a.store.LedgerEntry(id); return e }
+
+	page := do(t, h, as(barry), "GET", "/admin/treasurer?year=2026", "", nil).Body.String()
+	if !strings.Contains(page, "2 not paid") || !strings.Contains(page, fmt.Sprintf("/entries/%d/paid", ins.ID)) {
+		t.Error("the treasurer should see 2 not paid and a Paid button")
+	}
+	// Sam (secretary) can't mark it.
+	ct, body := form(url.Values{"paid": {"1"}})
+	do(t, h, as(sam), "POST", fmt.Sprintf("/admin/treasurer/entries/%d/paid", ins.ID), ct, body)
+	if paid(ins.ID).Paid != "" {
+		t.Fatal("only the treasurer or the president marks a line paid")
+	}
+	if page := do(t, h, as(sam), "GET", "/admin/treasurer?year=2026", "", nil).Body.String(); strings.Contains(page, "/paid\"") {
+		t.Error("Sam shouldn't see the Paid button")
+	}
+	// Barry marks it, keeping the list he was on.
+	ct, body = form(url.Values{"paid": {"1"}, "cat": {"Insurance"}})
+	w := do(t, h, as(barry), "POST", fmt.Sprintf("/admin/treasurer/entries/%d/paid", ins.ID), ct, body)
+	if e := paid(ins.ID); e.Paid == "" || e.PaidBy != "Barry" {
+		t.Fatalf("marked paid: %+v", e)
+	}
+	if loc := w.Header().Get("Location"); !strings.Contains(loc, "cat=Insurance") || !strings.HasSuffix(loc, fmt.Sprintf("#e%d", ins.ID)) {
+		t.Errorf("back to the list: %s", loc)
+	}
+	if page := do(t, h, as(sam), "GET", "/admin/treasurer?year=2026", "", nil).Body.String(); !strings.Contains(page, "title=\"Paid ") {
+		t.Error("the board should see what's paid")
+	}
+	// Not paid lists only the rest, totalled.
+	page = do(t, h, as(barry), "GET", "/admin/treasurer?year=2026&unpaid=1", "", nil).Body.String()
+	if !strings.Contains(page, "1 not paid") || strings.Contains(page, "League insurance") || !strings.Contains(page, "$106.00") {
+		t.Error("Not paid should list only unpaid lines")
+	}
+	// Editing a line keeps its tick; Paid again takes it off.
+	ct2, body2 := receiptForm(t, map[string]string{"date": "2026-02-11", "amount": "790", "category": "Insurance"}, "", nil)
+	do(t, h, as(barry), "POST", fmt.Sprintf("/admin/treasurer/entries/%d", ins.ID), ct2, body2)
+	if paid(ins.ID).Paid == "" {
+		t.Error("editing shouldn't take off the tick")
+	}
+	ct, body = form(url.Values{})
+	do(t, h, as(pat), "POST", fmt.Sprintf("/admin/treasurer/entries/%d/paid", ins.ID), ct, body)
+	if paid(ins.ID).Paid != "" {
+		t.Error("the president should be able to take it off")
+	}
+	// Income lines have no tick.
+	if a.store.SetLedgerPaid(inc.ID, true, "Barry") == nil {
+		t.Error("income can't be marked paid")
+	}
+
+	// Not paid shows yellow, red once over 45 days old; the count says how many are late.
+	recent, _ := a.store.AddLedgerEntry(LedgerEntry{Kind: "expense", Date: a.today().AddDate(0, 0, -5).Format("2006-01-02"), Cents: 12_25, Category: "Insurance"})
+	page = do(t, h, as(barry), "GET", "/admin/treasurer?year="+recent.Date[:4], "", nil).Body.String()
+	if recent.Date[:4] == "2026" && (!strings.Contains(page, "3 not paid · 2 over 45 days") || !strings.Contains(page, "paid-tick late") || !strings.Contains(page, "paid-tick due")) {
+		t.Error("not paid lines should be yellow, or red over 45 days")
+	}
+	// Ticking lines: the board gets the sum bar, only the treasurer its Mark paid.
+	if !strings.Contains(page, `action="/admin/treasurer/entries/paid"`) || !strings.Contains(page, `form="pick-form"`) {
+		t.Error("the treasurer should get the Mark paid bar")
+	}
+	if p := do(t, h, as(sam), "GET", "/admin/treasurer?year=2026", "", nil).Body.String(); !strings.Contains(p, `id="pick-form"`) || strings.Contains(p, "/entries/paid") {
+		t.Error("other board members get the sum bar without Mark paid")
+	}
+	pick := url.Values{"id": {fmt.Sprint(ins.ID), fmt.Sprint(recent.ID), fmt.Sprint(inc.ID)}, "year": {"2026"}, "unpaid": {"1"}}
+	ct, body = form(pick)
+	do(t, h, as(sam), "POST", "/admin/treasurer/entries/paid", ct, body)
+	if paid(ins.ID).Paid != "" {
+		t.Fatal("Sam can't mark lines paid")
+	}
+	ct, body = form(pick)
+	w = do(t, h, as(barry), "POST", "/admin/treasurer/entries/paid", ct, body)
+	if paid(ins.ID).Paid == "" || paid(recent.ID).PaidBy != "Barry" || paid(inc.ID).Paid != "" {
+		t.Error("Mark paid should mark the picked expenses (not income)")
+	}
+	if loc := w.Header().Get("Location"); !strings.Contains(loc, "unpaid=1") || !strings.Contains(loc, "ok=money-paid") {
+		t.Errorf("back to the list: %s", loc)
+	}
+
+	// A reimbursed request marks its line paid; undoing takes it off.
+	q, _ := a.store.AddSpendRequest(SpendRequest{Kind: reqReport, Date: "2026-03-02", Cents: 20_00, Category: "Insurance", What: "Stamps", By: "Sam", Status: reqWaiting})
+	a.store.mu.Lock()
+	r := a.store.spendRequest(q.ID)
+	r.Status = reqApproved
+	a.store.bookRequest(r)
+	entry := r.Entry
+	a.store.mu.Unlock()
+	if err := a.store.PaidBackSpendRequest(q.ID, true, "Barry"); err != nil {
+		t.Fatal(err)
+	}
+	if e := paid(entry); e.Paid == "" || e.PaidBy != "Barry" {
+		t.Errorf("reimbursing should mark the line paid: %+v", e)
+	}
+	a.store.PaidBackSpendRequest(q.ID, false, "Pat")
+	if paid(entry).Paid != "" {
+		t.Error("undoing the reimbursement should take the tick off")
+	}
+}

@@ -302,6 +302,8 @@ func (a *App) routes() http.Handler {
 	mux.Handle("POST /admin/treasurer/entries", a.boardOnly(a.addLedger))
 	mux.Handle("GET /admin/treasurer/entries/{id}", a.boardOnly(a.editLedgerPage))
 	mux.Handle("POST /admin/treasurer/entries/{id}", a.boardOnly(a.saveLedger))
+	mux.Handle("POST /admin/treasurer/entries/paid", a.treasurerOnly("/admin/treasurer", a.paidLedgers))
+	mux.Handle("POST /admin/treasurer/entries/{id}/paid", a.treasurerOnly("/admin/treasurer", a.paidLedger))
 	mux.Handle("POST /admin/treasurer/entries/{id}/remove", a.treasurerOnly("/admin/treasurer", a.removeLedger))
 	mux.Handle("POST /admin/treasurer/entries/{id}/restore", a.treasurerOnly("/admin/treasurer", a.restoreLedger))
 	mux.Handle("GET /admin/treasurer/receipts/{name}", a.auth(a.receiptFile))

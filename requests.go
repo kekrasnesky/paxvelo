@@ -310,8 +310,9 @@ func (s *Store) BoughtSpendRequest(id int, cents int64, date, receipt, receiptNa
 	return old, s.save()
 }
 
-// PaidBackSpendRequest marks an approved expense report paid back, or not.
-func (s *Store) PaidBackSpendRequest(id int, paid bool) error {
+// PaidBackSpendRequest marks an approved expense report paid back, or not,
+// and its line on Expenses paid with it.
+func (s *Store) PaidBackSpendRequest(id int, paid bool, who string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	q := s.spendRequest(id)
@@ -322,6 +323,9 @@ func (s *Store) PaidBackSpendRequest(id int, paid bool) error {
 	if paid {
 		now := time.Now().UTC()
 		q.PaidBack = &now
+	}
+	if e := s.ledgerEntry(q.Entry); e != nil && (!paid || e.Paid == "") {
+		e.markPaid(paid, who)
 	}
 	return s.save()
 }

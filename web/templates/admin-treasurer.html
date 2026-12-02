@@ -3,6 +3,7 @@
 {{define "money-year"}}<form method="get" class="money-pick no-print">
   <select name="year" aria-label="Year" onchange="this.form.submit()">{{range .Money.Years}}<option{{if eq . $.Money.Year}} selected{{end}}>{{.}}</option>{{end}}</select>
   {{if .Money.Kind}}<select name="cat" aria-label="Category" onchange="this.form.submit()"><option value="">All categories</option>{{range .Money.Cats}}<option{{if eq . $.Money.Cat}} selected{{end}}>{{.}}</option>{{end}}</select>{{end}}
+  {{if .Money.Unpaid}}<input type="hidden" name="unpaid" value="1">{{end}}
   <noscript><button class="ghost mini">Show</button></noscript>
 </form>{{end}}
 
@@ -10,7 +11,8 @@
 <div class="wrap-row money-top">
   <h1>{{.Title}}</h1>
   {{template "money-year" .}}
-  <p class="money-total"><span class="muted">{{if $m.Cat}}{{$m.Cat}}{{else}}{{$m.Year}}{{end}}</span> <strong>{{money $m.Total}}</strong></p>
+  <p class="money-total"><span class="muted">{{if $m.Unpaid}}Not paid{{else if $m.Cat}}{{$m.Cat}}{{else}}{{$m.Year}}{{end}}</span> <strong>{{money $m.Total}}</strong></p>
+  {{if $m.Unpaid}}<a class="tag tag-on paid-filter no-print" href="/admin/treasurer?year={{$m.Year}}{{with $m.Cat}}&amp;cat={{.}}{{end}}" title="Show all">{{$m.NotPaid}} not paid {{icon "x"}}</a>{{else if $m.NotPaid}}<a class="tag paid-filter{{if $m.Late}} late{{else}} due{{end}} no-print" href="/admin/treasurer?year={{$m.Year}}{{with $m.Cat}}&amp;cat={{.}}{{end}}&amp;unpaid=1">{{$m.NotPaid}} not paid{{with $m.Late}} · {{.}} over 45 days{{end}}</a>{{end}}
 </div>
 {{with $m.Removed}}<form class="flash warn undo-flash" method="post" action="/admin/treasurer/entries/{{.}}/restore">Removed. <button class="link">{{icon "undo"}}Undo</button></form>{{end}}
 {{with $m.Dues}}<section class="card money-dues{{if not $m.DuesCat}} off{{end}}">
@@ -48,33 +50,56 @@
 </section>{{end}}
 {{template "money-form" .}}
 <div class="table-wrap"><table class="money-list">
-  <thead><tr><th>Date</th><th>Category</th><th>{{if $in}}Details{{else}}What for{{end}}</th>{{if not $in}}<th>Who spent it</th>{{end}}<th class="right">Amount</th><th>Receipt</th><th><span class="sr">Actions</span></th></tr></thead>
+  <thead><tr>{{if not $in}}<th class="c-pick no-print">{{if $m.Entries}}<input type="checkbox" id="pick-all" aria-label="Select all">{{end}}</th>{{end}}<th>Date</th><th>Category</th><th>{{if $in}}Details{{else}}What for{{end}}</th>{{if not $in}}<th>Who spent it</th>{{end}}<th class="right">Amount</th>{{if not $in}}<th>Paid</th>{{end}}<th>Receipt</th><th><span class="sr">Actions</span></th></tr></thead>
   <tbody>
   {{if $m.Fees}}<tr class="fee-row">
+    <td class="c-pick no-print"></td>
     <td class="c-date nowrap">{{$m.Year}}</td>
     <td class="c-cat">{{$m.FeeCat}}</td>
     <td class="c-what">Payment fees on dues</td>
     <td class="c-who"></td>
     <td class="c-amt right nowrap money-amt">{{money $m.Fees}}</td>
+    <td class="c-paid"></td>
     <td class="c-rcpt"></td>
     <td class="c-act right"><div class="acts"><a class="link" href="/admin/treasurer/income?year={{$m.Year}}">Income</a></div></td>
   </tr>{{end}}
-  {{range $m.Entries}}<tr id="e{{.ID}}">
+  {{range $m.Entries}}<tr id="e{{.ID}}" data-cents="{{.Cents}}">
+    {{if not $in}}<td class="c-pick no-print"><input type="checkbox" name="id" value="{{.ID}}" form="pick-form" aria-label="Select"></td>{{end}}
     <td class="c-date nowrap">{{.DateLabel}}</td>
     <td class="c-cat">{{.Category}}</td>
     <td class="c-what">{{.What}}{{with .Request}} <a class="tag" href="/admin/treasurer/requests#r{{.}}" title="Approved request">Request</a>{{end}}</td>
     {{if not $in}}<td class="c-who">{{.Who}}</td>{{end}}
     <td class="c-amt right nowrap money-amt">{{money .Cents}}</td>
+    {{if not $in}}<td class="c-paid">{{if $m.CanRemove}}<form method="post" action="/admin/treasurer/entries/{{.ID}}/paid">{{with $m.Cat}}<input type="hidden" name="cat" value="{{.}}">{{end}}{{if $m.Unpaid}}<input type="hidden" name="unpaid" value="1">{{end}}{{if .Paid}}<button class="ghost mini paid-tick on" title="{{.PaidLabel}}">{{icon "check"}}Paid</button>{{else}}<input type="hidden" name="paid" value="1"><button class="ghost mini paid-tick {{if index $m.LateIDs .ID}}late{{else}}due{{end}}" title="Mark paid">Not paid</button>{{end}}</form>{{else if .Paid}}<span class="paid-tick on" title="{{.PaidLabel}}">{{icon "check"}}Paid</span>{{else}}<span class="paid-tick {{if index $m.LateIDs .ID}}late{{else}}due{{end}}">Not paid</span>{{end}}</td>{{end}}
     <td class="c-rcpt">{{template "money-receipt" .}}</td>
     <td class="c-act right"><div class="acts">
       <a class="link" href="/admin/treasurer/entries/{{.ID}}">{{icon "pencil"}}Edit</a>
       {{if $m.CanRemove}}<form method="post" action="/admin/treasurer/entries/{{.ID}}/remove"><button class="link danger">{{icon "trash"}}Remove</button></form>{{end}}
     </div></td>
   </tr>
-  {{else}}<tr><td colspan="7" class="empty">{{if $in}}No income lines{{else}}No expenses{{end}} for {{$m.Year}}{{with $m.Cat}} in {{.}}{{end}} yet.</td></tr>
+  {{else}}<tr><td colspan="9" class="empty">{{if $m.Unpaid}}Everything’s paid{{else}}{{if $in}}No income lines{{else}}No expenses{{end}} for {{$m.Year}}{{with $m.Cat}} in {{.}}{{end}} yet{{end}}.</td></tr>
   {{end}}
   </tbody>
 </table></div>
+{{if and (not $in) $m.Entries}}{{if $m.CanRemove}}<form id="pick-form" class="save-bar pick-bar no-print" method="post" action="/admin/treasurer/entries/paid" hidden>
+  <input type="hidden" name="year" value="{{$m.Year}}">{{with $m.Cat}}<input type="hidden" name="cat" value="{{.}}">{{end}}{{if $m.Unpaid}}<input type="hidden" name="unpaid" value="1">{{end}}{{else}}<div id="pick-form" class="save-bar pick-bar no-print" hidden>{{end}}
+  <p class="pick-sum"><span class="pick-n muted"></span> <strong class="pick-total"></strong></p>
+  {{if $m.CanRemove}}<button>{{icon "check"}}Mark paid</button>{{end}}
+  <button type="button" class="ghost pick-clear">Clear</button>
+{{if $m.CanRemove}}</form>{{else}}</div>{{end}}
+<script>
+// Ticking expenses adds them up in the bar along the bottom.
+(function(){var f=document.getElementById('pick-form');if(!f)return;
+var boxes=[].slice.call(document.querySelectorAll('input[form=pick-form][name=id]')),all=document.getElementById('pick-all');
+function fmt(c){return (c<0?'-$':'$')+(Math.abs(c)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function sum(){var n=0,c=0;boxes.forEach(function(b){var tr=b.closest('tr');tr.classList.toggle('row-on',b.checked);if(b.checked){n++;c+=+tr.dataset.cents}});
+  f.hidden=!n;f.querySelector('.pick-n').textContent=n+' selected';f.querySelector('.pick-total').textContent=fmt(c);
+  if(all){all.checked=n>0&&n===boxes.length;all.indeterminate=n>0&&n<boxes.length}}
+boxes.forEach(function(b){b.addEventListener('change',sum)});
+if(all)all.addEventListener('change',function(){boxes.forEach(function(b){b.checked=all.checked});sum()});
+f.querySelector('.pick-clear').addEventListener('click',function(){boxes.forEach(function(b){b.checked=false});sum()});
+sum()})();
+</script>{{end}}
 {{template "money-form-js"}}
 {{template "foot" .}}{{end}}
 

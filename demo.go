@@ -239,7 +239,8 @@ func seedDemo(s *Store, loc *time.Location) error {
 	// Treasurer: a few lines, and a spending request waiting for answers.
 	for _, e := range []LedgerEntry{
 		{Kind: "expense", Date: day(-12), Cents: 18450, Category: "Club Rides & Promotional Items", What: "Water bottles for the century rest stop", Who: "Avery Lindqvist"},
-		{Kind: "expense", Date: day(-30), Cents: 9900, Category: "Insurance", What: "League club insurance"},
+		{Kind: "expense", Date: day(-30), Cents: 9900, Category: "Insurance", What: "League club insurance", Paid: day(-26), PaidBy: "Demo"},
+		{Kind: "expense", Date: day(-60), Cents: 10600, Category: "Office Expenses:PO Box Rental", What: "PO Box, half year", Who: "Sam Ritter"},
 		{Kind: "income", Date: day(-20), Cents: 50000, Category: "Sponsorships", What: "Bike shop sponsorship"},
 	} {
 		e.AddedBy, e.Added = "Demo", now.UTC()

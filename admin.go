@@ -369,6 +369,7 @@ var flashText = map[string]string{
 	"admin-removed":        "Admin removed. They can’t log in anymore.",
 	"money-added":          "Added.",
 	"money-saved":          "Saved.",
+	"money-paid":           "Marked paid.",
 	"money-restored":       "Put back.",
 	"money-dues":           "Saved.",
 	"money-budget":         "Saved.",
