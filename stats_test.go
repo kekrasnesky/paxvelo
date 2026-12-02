@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -49,8 +50,8 @@ func TestPageViewsCounted(t *testing.T) {
 	if p := w.Pages["/rides"]; p == nil || p.Views != 2 || p.Visitors != 1 {
 		t.Errorf("Our Rides = %+v, want 2 views by 1 visitor", p)
 	}
-	if p := w.Pages["/calendar/ride"]; p == nil || p.Views != 1 {
-		t.Errorf("ride pages should count together, got %+v", w.Pages)
+	if p := w.Pages["/calendar/ride/2026-11-03-tnr"]; p == nil || p.Views != 1 {
+		t.Errorf("each ride's page should count on its own, got %+v", w.Pages)
 	}
 	if len(w.From) != 1 || w.From["instagram.com"] != 1 {
 		t.Errorf("came from = %v, want only instagram.com once (the club's own site doesn't count)", w.From)
@@ -210,7 +211,7 @@ func TestOnlyMemberSendsAreMarked(t *testing.T) {
 
 func TestStatsPage(t *testing.T) {
 	a, h, admin := testApp(t)
-	a.stats.View("/rides", "instagram.com", "203.0.113.5", testPhone, time.Now())
+	a.stats.View("/rides", "instagram.com", "203.0.113.5", testPhone, time.Now().AddDate(0, 0, -7)) // last week: the counts are of finished weeks
 	if _, _, err := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com"}, 2026); err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +227,7 @@ func TestStatsPage(t *testing.T) {
 		t.Fatalf("stats page: %d %s", w.Code, w.Body)
 	}
 	page := w.Body.String()
-	for _, want := range []string{"Visitors each week", "Our Rides", "instagram.com", "100%</strong> on a phone", "November rides", "/calendar</a>"} {
+	for _, want := range []string{"visitors each week", "Joining", "I’m in", "Our Rides", "instagram.com", "100%</strong> on a phone", "November rides", "/calendar</a>"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("stats page should show %q", want)
 		}
@@ -248,6 +249,106 @@ func TestPagesReportViews(t *testing.T) {
 	for _, hash := range scriptHashes(w.Body.Bytes()) {
 		if !strings.Contains(csp, hash) {
 			t.Errorf("the page's script %s isn't allowed by its CSP", hash)
+		}
+	}
+}
+
+// A ride's own pages (its loaner page) count as the ride.
+func TestRidePagesCountByRide(t *testing.T) {
+	a, _, _ := testApp(t)
+	for in, want := range map[string]string{
+		"https://www.paxvelo.club/calendar/ride/s3-2026-11-04":        "/calendar/ride/s3-2026-11-04",
+		"https://www.paxvelo.club/calendar/ride/r12/loaner":           "/calendar/ride/r12",
+		"https://www.paxvelo.club/calendar/ride/s3-2026-11-04/lead/x": "/calendar/ride/s3-2026-11-04",
+	} {
+		if got, ok := a.statsPage(in); !ok || got != want {
+			t.Errorf("statsPage(%s) = %q, %v; want %q", in, got, ok, want)
+		}
+	}
+}
+
+// The Stats screen's answers: visitors against the 4 weeks before, the Join
+// steps, I'm ins by the week they were said, and each ride's row.
+func TestStatsViewAnswers(t *testing.T) {
+	a, _, _ := testApp(t)
+	now := time.Now()
+	ago := func(weeks int) time.Time { return now.AddDate(0, 0, -7*weeks) }
+	for i, paid := range []bool{true, false} {
+		m, _, err := a.store.Join(memberDetails{Name: "Pat Rider", Email: fmt.Sprintf("pat%d@example.com", i), Terms: true}, now.Year())
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.store.mu.Lock()
+		t2 := ago(2)
+		a.store.byEmail(m.Email).TermsAgreed = &t2
+		a.store.mu.Unlock()
+		if paid {
+			if err := a.store.SetPaid(m.ID, now.Year(), true); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	o, err := a.store.AddRide(CalRide{Date: ago(1).Format(time.DateOnly), Time: "08:00", Name: "Coffee Run"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.store.UpdateRide(o.Key, func(c *CalRide) error {
+		c.Riders = []RideRider{{ID: "a", Name: "Sam R", Added: ago(2)}, {ID: "b", Name: "Dana N", First: true, Added: ago(1)}}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Counted a week at a time, as they happen: 20 visitors six weeks ago,
+	// 30 two weeks ago, 5 of them on Join and one on the ride's page.
+	for i := range 20 {
+		a.stats.View("/", "", fmt.Sprintf("203.0.113.%d", i), testLaptop, ago(6))
+	}
+	for i := range 30 {
+		ip := fmt.Sprintf("203.0.113.%d", i)
+		a.stats.View("/", "", ip, testLaptop, ago(2))
+		if i < 5 {
+			a.stats.View("/join", "", ip, testLaptop, ago(2))
+		}
+	}
+	a.stats.View("/calendar/ride/"+o.Key, "", "203.0.113.1", testLaptop, ago(2))
+	a.stats.View("/", "", "198.51.100.1", testLaptop, now) // this week: not in the counts
+
+	v := a.statsView("", now)
+	if v.Visitors != 30 || !v.VisitChg.Up || v.VisitChg.Text != "50%" || v.SoFar != 1 {
+		t.Errorf("visitors = %d, change %+v, so far %d; want 30, up 50%%, 1", v.Visitors, v.VisitChg, v.SoFar)
+	}
+	if len(v.Visits.Bars) != statsWeeks || v.Visits.Bars[statsWeeks-2].N != 30 || !v.Visits.Bars[statsWeeks-1].Last {
+		t.Errorf("visitors chart = %+v", v.Visits.Bars)
+	}
+	if got := v.Visits.Ticks[len(v.Visits.Ticks)-1].N; got != 30 {
+		t.Errorf("chart top = %d, want 30 (lines every 10)", got)
+	}
+	if s := v.Join.Steps; s[0].N != 5 || s[1].N != 2 || s[1].Pct != 40 || s[2].N != 1 || s[2].Pct != 50 {
+		t.Errorf("join steps = %+v; want 5 looked, 2 filled in (40%%), 1 paid (50%%)", s)
+	}
+	if v.ImIns != 2 || v.Firsts != 1 || v.ImIn.Bars[statsWeeks-1].N != 1 {
+		t.Errorf("I'm ins = %d, firsts %d, last week %d; want 2, 1, 1", v.ImIns, v.Firsts, v.ImIn.Bars[statsWeeks-1].N)
+	}
+	if len(v.Rides) != 1 || v.Rides[0].Looked != 1 || v.Rides[0].In != 2 || v.Rides[0].Firsts != 1 {
+		t.Errorf("rides = %+v; want Coffee Run with 1 visitor, 2 I'm in, 1 first ride", v.Rides)
+	}
+	for _, p := range v.Pages {
+		if strings.HasPrefix(p.Href, "/calendar/ride/") {
+			t.Errorf("each ride belongs in the Rides table, not the page list: %+v", p)
+		}
+	}
+}
+
+func TestChartScale(t *testing.T) {
+	for most, want := range map[int][]int{0: {0, 1}, 3: {0, 1, 2, 3}, 13: {0, 5, 10, 15}, 108: {0, 50, 100, 150}, 1234: {0, 500, 1000, 1500}} {
+		c := statsChart{Bars: []statsBar{{N: most}}}
+		c.scale()
+		var got []int
+		for _, tk := range c.Ticks {
+			got = append(got, tk.N)
+		}
+		if fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Errorf("scale for %d = %v, want %v", most, got, want)
 		}
 	}
 }

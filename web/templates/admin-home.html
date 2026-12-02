@@ -66,39 +66,53 @@
 <div class="title-row"><h1>Stats</h1></div>
 
 <section class="card stats-chart">
-  <h2>Visitors each week</h2>
-  <div class="wk-chart">
-    {{range .Bars}}<a class="wk{{if .Shown}} on{{end}}{{if .ThisWeek}} now{{end}}" href="/admin/stats?week={{.Week}}" aria-label="Week of {{.Label}}: {{.Visitors}} visitors, {{.Views}} page views{{if .ThisWeek}} so far{{end}}"{{if .Shown}} aria-current="true"{{end}}>
-      <span class="wk-val">{{.Visitors}}</span>
-      <span class="wk-col"><span class="wk-bar" style="height:{{.Height}}%"></span></span>
-      <span class="wk-day">{{.Label}}</span>
-      <span class="wk-tip" aria-hidden="true">Week of {{.Label}}{{if .ThisWeek}}, so far{{end}}<br><strong>{{.Visitors}}</strong> visitors · {{.Views}} views</span>
-    </a>{{end}}
-  </div>
-  <details><summary>Show as a table</summary>
-    <div class="table-wrap"><table>
-      <thead><tr><th>Week of</th><th class="right">Visitors</th><th class="right">Page views</th></tr></thead>
-      <tbody>{{range .Bars}}<tr><td>{{.Label}}{{if .ThisWeek}} (so far){{end}}</td><td class="right">{{.Visitors}}</td><td class="right">{{.Views}}</td></tr>{{end}}</tbody>
-    </table></div>
-  </details>
+  <div class="title-row"><h2>Visitors</h2><span class="muted">last 4 weeks · this week so far: {{.SoFar}}</span></div>
+  <ul class="wrap-row tiles">
+    <li><strong>{{.Visitors}}</strong> visitors {{template "stats-chg" .VisitChg}}</li>
+    <li><strong>{{.Views}}</strong> page views {{template "stats-chg" .ViewChg}}</li>
+    <li><strong>{{.PhonePct}}%</strong> on a phone</li>
+  </ul>
+  {{template "stats-bars" .Visits}}
 </section>
 
-<h2 class="section">{{.WeekLabel}}</h2>
-<ul class="wrap-row tiles">
-  <li><strong>{{.Shown.Visitors}}</strong> {{if eq .Shown.Visitors 1}}visitor{{else}}visitors{{end}}</li>
-  <li><strong>{{.Shown.Views}}</strong> page {{if eq .Shown.Views 1}}view{{else}}views{{end}}</li>
-  <li><strong>{{.PhonePct}}%</strong> on a phone</li>
-</ul>
+<div class="st-two">
+<section class="card">
+  <div class="title-row"><h2>Joining</h2><span class="muted">last 4 weeks</span></div>
+  <div class="st-funnel">{{range .Join.Steps}}
+    <span>{{.Label}}</span><span class="right nowrap"><strong>{{.N}}</strong>{{if ge .Pct 0}} <span class="muted small" title="of the step before">{{.Pct}}%</span>{{end}}</span><span class="st-track"><span style="width:{{.Width}}%"></span></span>
+  {{end}}</div>
+  <p class="muted small">4 weeks before: {{index .Join.Prev 0}} looked · {{index .Join.Prev 1}} filled in · {{index .Join.Prev 2}} paid</p>
+</section>
+<section class="card stats-chart">
+  <div class="title-row"><h2>I’m in</h2><span class="muted">last 4 weeks</span></div>
+  <ul class="wrap-row tiles">
+    <li><strong>{{.ImIns}}</strong> I’m ins {{template "stats-chg" .ImInChg}}</li>
+    <li><strong>{{.Firsts}}</strong> first club {{if eq .Firsts 1}}ride{{else}}rides{{end}} {{template "stats-chg" .FirstChg}}</li>
+  </ul>
+  {{template "stats-bars" .ImIn}}
+</section>
+</div>
+
+<h2 class="section">Rides</h2>
+<div class="table-wrap"><table class="stack">
+  <thead><tr><th>Ride</th><th class="right">Visitors</th><th class="right">I’m in</th><th class="right">First ride</th></tr></thead>
+  <tbody>{{range .Rides}}<tr>
+    <td class="lead"><a href="/calendar/ride/{{.Key}}" target="_blank" rel="noopener">{{.Name}}</a>{{if .Cancelled}} <span class="muted small">cancelled</span>{{end}}<br><span class="muted small nowrap">{{.Date}}</span></td>
+    <td class="right">{{.Looked}}<span class="st-l"> visitors</span></td><td class="right">{{.In}}<span class="st-l"> I’m in</span></td><td class="right{{if not .Firsts}} st-none{{end}}">{{if .Firsts}}{{.Firsts}}<span class="st-l"> first {{if eq .Firsts 1}}ride{{else}}rides{{end}}</span>{{else}}<span class="muted">–</span>{{end}}</td>
+  </tr>{{else}}<tr><td colspan="4" class="empty">No ride page visits or I’m ins yet.</td></tr>{{end}}</tbody>
+</table></div>
+
+<div class="title-row section-row"><h2>Pages, {{.PagesFor}}</h2>{{if .Week}}<a href="/admin/stats">Last 4 weeks</a>{{end}}</div>
 <div class="stats-pair">
   <div class="table-wrap"><table>
     <thead><tr><th>Page</th><th class="right">Visitors</th><th class="right">Views</th></tr></thead>
     <tbody>{{range .Pages}}<tr><td><a href="{{.Href}}" target="_blank" rel="noopener">{{.Label}}</a></td><td class="right">{{.Visitors}}</td><td class="right">{{.Views}}</td></tr>
-    {{else}}<tr><td colspan="3" class="empty">No visits counted this week yet.</td></tr>{{end}}</tbody>
+    {{else}}<tr><td colspan="3" class="empty">No visits counted yet.</td></tr>{{end}}</tbody>
   </table></div>
   <div class="table-wrap"><table>
     <thead><tr><th>Came from</th><th class="right">Views</th></tr></thead>
     <tbody>{{range .From}}<tr><td>{{.Label}}</td><td class="right">{{.Views}}</td></tr>
-    {{else}}<tr><td colspan="2" class="empty">None this week.</td></tr>{{end}}</tbody>
+    {{else}}<tr><td colspan="2" class="empty">None.</td></tr>{{end}}</tbody>
   </table>
   </div>
 </div>
@@ -124,6 +138,25 @@
 {{end}}
 {{template "foot" .}}{{end}}
 
+
+{{/* A count's change from the 4 weeks before. */}}
+{{define "stats-chg"}}{{if .Text}}<span class="st-chg{{if .Up}} up{{else}} down{{end}}" title="4 weeks before: {{.Before}}">{{if .Up}}▲{{else}}▼{{end}} {{.Text}}</span>{{end}}{{end}}
+
+{{/* A column per finished week on a round-number scale (statsChart). */}}
+{{define "stats-bars"}}<div class="wk-chart" role="group" aria-label="{{.Unit}} each week">
+  <div class="wk-axis" aria-hidden="true">{{range .Ticks}}<span style="bottom:{{.Pct}}%"><i>{{.N}}</i></span>{{end}}</div>
+  {{$c := .}}{{range .Bars}}{{if $c.Link}}<a class="wk{{if .Shown}} on{{end}}{{if .Last}} last{{end}}" href="/admin/stats?week={{.Week}}"{{if .Shown}} aria-current="true"{{end}}{{else}}<span class="wk{{if .Last}} last{{end}}"{{end}} aria-label="Week of {{.Label}}: {{.N}} {{$c.Unit}}{{if $c.Link}}, {{.Views}} page views{{end}}">
+    <span class="wk-col"><span class="wk-bar" style="height:{{.Height}}%"><span class="wk-val">{{.N}}</span></span></span>
+    <span class="wk-day">{{.Label}}</span>
+    <span class="wk-tip" aria-hidden="true">Week of {{.Label}}<br><strong>{{.N}}</strong> {{$c.Unit}}{{if $c.Link}} · {{.Views}} views{{end}}</span>
+  {{if $c.Link}}</a>{{else}}</span>{{end}}{{end}}
+</div>
+<details><summary>Show as a table</summary>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Week of</th><th class="right">{{.Unit}}</th>{{if .Link}}<th class="right">Page views</th>{{end}}</tr></thead>
+    <tbody>{{range .Bars}}<tr><td>{{.Label}}</td><td class="right">{{.N}}</td>{{if $c.Link}}<td class="right">{{.Views}}</td>{{end}}</tr>{{end}}</tbody>
+  </table></div>
+</details>{{end}}
 
 {{define "guide"}}{{template "head" .}}
 <div class="guide">

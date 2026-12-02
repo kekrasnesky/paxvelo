@@ -72,6 +72,7 @@ func main() {
 	app := &App{cfg: cfg, store: store, site: site, limit: newLimiter(), stats: stats, weather: newWeather(cfg.SiteURL)}
 	if *demo {
 		app.weather.demoForecast()
+		seedDemoStats(stats, store, time.Now().In(cfg.Location))
 	}
 	app.mailer = newMailer(cfg, store, site)
 	app.mailer.stats = stats

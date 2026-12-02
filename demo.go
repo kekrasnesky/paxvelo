@@ -4,7 +4,7 @@ package main
 // empty DATA_DIR with members in every state, rides (weekly, one-off,
 // waiting, virtual, community, an event), riders, an invitation with
 // answers, a loaner request, treasurer lines, card payments, a spending request and two shared
-// photos, so every admin screen has something on it. Names are invented and every
+// photos, and made-up Stats counts and I'm ins, so every admin screen has something on it. Names are invented and every
 // address is at example.com, which can't receive mail.
 //
 // It refuses to touch a data folder that holds anything but a demo club, to
@@ -77,6 +77,12 @@ func seedDemo(s *Store, loc *time.Location) error {
 		{name: "Chris Delgado", email: mail("chris"), joined: now.AddDate(-2, 0, 0)},                 // email list only
 		{name: "Robin Achterberg", email: mail("robin"), joined: now.AddDate(-1, 0, 0), unsub: true}, // unsubscribed
 		{name: "Gabe Murphy-Ellis", email: mail("gabe"), plan: "individual", joined: now.AddDate(-4, 0, 0), paid: true},
+		// Joined on the website in the last two months, for Stats → Joining.
+		{name: "Noor Haddad", email: mail("noor"), plan: "individual", joined: now.AddDate(0, 0, -9), paid: true, webJoin: true},
+		{name: "Eli Brandt", email: mail("eli"), plan: "individual", joined: now.AddDate(0, 0, -16), paid: true, webJoin: true},
+		{name: "Ana Ruiz", email: mail("ana"), plan: "family", joined: now.AddDate(0, 0, -24), paid: true, webJoin: true},
+		{name: "Tom Kessler", email: mail("tom"), plan: "individual", joined: now.AddDate(0, 0, -38), paid: true, webJoin: true},
+		{name: "Ruth Okonjo", email: mail("ruth"), plan: "individual", joined: now.AddDate(0, 0, -45), webJoin: true},
 	}
 	var list []Member
 	for _, p := range people {
@@ -97,8 +103,11 @@ func seedDemo(s *Store, loc *time.Location) error {
 	for _, p := range people {
 		if m := s.byEmail(p.email); m != nil {
 			if p.webJoin {
-				m.WelcomePending, m.Unconfirmed = true, true
 				m.Level = "new"
+				m.TermsAgreed = &p.joined
+				if !p.paid {
+					m.WelcomePending, m.Unconfirmed = true, true
+				}
 			}
 			if p.paid {
 				m.PaidOn = map[int]time.Time{year: p.joined.AddDate(year-p.joined.Year(), 0, 0)}
@@ -172,6 +181,31 @@ func seedDemo(s *Store, loc *time.Location) error {
 		c.Riders = []RideRider{{ID: randHex(6), Name: "Priya Natarajan", Added: now.UTC()}}
 		return nil
 	}); err != nil {
+		return err
+	}
+
+	// I'm ins on the weekly rides of the last 12 weeks, for Stats.
+	names := []string{"Sam Ritter", "Priya Natarajan", "Avery Lindqvist", "Jordan Okafor", "Gabe Murphy-Ellis", "Noor Haddad", "Eli Brandt", "Ana Ruiz", "Kim Alvarez", "Lee Tran"}
+	s.mu.Lock()
+	for _, se := range s.d.Series {
+		for back := 1; back <= 84; back++ {
+			d := now.AddDate(0, 0, -back)
+			if !se.runsOn(d) {
+				continue
+			}
+			r, err := s.ride(seriesKey(se.ID, d.Format(time.DateOnly)), true)
+			if err != nil {
+				continue
+			}
+			n := 2 + (back*7+se.ID*3)%6
+			for i := range n {
+				r.Riders = append(r.Riders, RideRider{ID: randHex(6), Name: names[(i+back)%len(names)], First: i == n-1 && back%3 == 0, Added: d.AddDate(0, 0, -(i % 3)).UTC()})
+			}
+		}
+	}
+	err = s.save()
+	s.mu.Unlock()
+	if err != nil {
 		return err
 	}
 
@@ -331,4 +365,60 @@ func (w *weatherService) demoForecast() {
 	defer w.mu.Unlock()
 	w.points[spotKey(homeLat, homeLng)] = "demo"
 	w.hourly["demo"] = res
+}
+
+// seedDemoStats makes up 26 weeks of page counts for the Stats screen, so a
+// demo preview has something to show. A stats file that already has weeks is
+// left alone.
+func seedDemoStats(st *Stats, s *Store, now time.Time) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if len(st.d.Weeks) > 0 {
+		return
+	}
+	rides := s.Rides(now.AddDate(0, 0, -7*27), now.AddDate(0, 0, 14))
+	pages := []struct {
+		path  string
+		share int // percent of visitors who look at it
+	}{{"/", 80}, {"/calendar", 45}, {"/rides", 28}, {"/join", 14}, {"/membership", 9}, {"/gallery", 12}, {"/contact", 5}, {"/committee", 4}, {"/kit", 6}, {"/bike-safety", 3}}
+	from := []struct {
+		site  string
+		share int
+	}{{"instagram.com", 18}, {"google.com", 14}, {"facebook.com", 7}, {"strava.com", 5}}
+	start, _ := time.Parse(time.DateOnly, st.weekOf(now))
+	for i := 25; i >= 0; i-- {
+		id := start.AddDate(0, 0, -7*i).Format(time.DateOnly)
+		// Busier in spring and summer, a little noise week to week.
+		season := 60 + 50*int(start.AddDate(0, 0, -7*i).Month()%12)/12
+		visitors := season + (i*37)%23 - 11
+		if i == 0 { // this week, part done
+			visitors = visitors * (int(now.Weekday()+6)%7 + 1) / 7
+		}
+		w := &weekStats{Visitors: visitors, Phones: visitors * (60 + i%9) / 100, Pages: map[string]*pageStats{}, From: map[string]int{}}
+		for j, p := range pages {
+			v := visitors * p.share / 100
+			if v == 0 {
+				continue
+			}
+			views := v + v*((i+j)%5)/4
+			w.Pages[p.path] = &pageStats{Views: views, Visitors: v}
+			w.Views += views
+		}
+		for _, o := range rides { // each ride's page, looked at the week before it
+			d, _ := time.ParseInLocation(time.DateOnly, o.Date, now.Location())
+			if st.weekOf(d.AddDate(0, 0, -3)) != id {
+				continue
+			}
+			v := 6 + len(o.Riders)*3 + (len(o.Key)*5+i)%9
+			w.Pages["/calendar/ride/"+o.Key] = &pageStats{Views: v + v/3, Visitors: v}
+			w.Views += v + v/3
+		}
+		for j, f := range from {
+			if n := visitors * f.share / 100 * (3 + (i+j)%3) / 4; n > 0 {
+				w.From[f.site] = n
+			}
+		}
+		st.d.Weeks[id] = w
+	}
+	st.dirty = true
 }
