@@ -17,7 +17,6 @@
       {{if $r.IsRide}}<p class="ride-going">{{with $r.Riders}}<span class="in-faces" aria-hidden="true">{{range $i, $x := .}}{{if lt $i 4}}<span>{{$x.Initials}}</span>{{end}}{{end}}</span>{{len .}} {{if eq (len .) 1}}person is{{else}}people are{{end}} going{{end}}</p>{{end}}
     </div>
     <div class="ride-cta">
-      {{if and $r.IsRide .CanJoin}}<span class="ride-join">{{if not .Me}}<a class="btn" href="#going" data-sheet>{{icon "check"}}I’m in</a>{{end}}</span>{{end}}
       {{if not .Past}}<button class="btn btn-quiet ride-share" type="button" hidden>{{icon "share"}}Share</button>{{end}}
     </div>
   </div>

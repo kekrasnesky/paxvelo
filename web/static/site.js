@@ -699,7 +699,7 @@
             return;
           }
           setSheet(false);
-          ['.going-act','.in-dock','.ride-going','.ride-join'].forEach(function(sel){
+          ['.going-act','.in-dock','.ride-going'].forEach(function(sel){
             var o=d.querySelector(sel),n=nd.querySelector(sel);
             if(o&&n)o.replaceWith(d.importNode(n,true));else if(o)o.remove();
           });

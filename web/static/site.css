@@ -623,7 +623,6 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .ride-going .in-faces span:first-child{margin-left:0}
 .ride-cta{display:flex;flex-wrap:wrap;gap:.6rem}
 .ride-cta:not(:has(.btn:not([hidden]))){display:none}
-@media (max-width:1099px){.ride-join{display:none}} /* phones have I'm in along the bottom */
 .ride-stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr));gap:.9rem 1.2rem;margin:1.3rem 0 0}
 .ride-stats-row dt{color:var(--muted);font-size:.8rem}
 .ride-stats-row dd{margin:.15rem 0 0;font-size:1.2rem;font-weight:500;line-height:1.3}
