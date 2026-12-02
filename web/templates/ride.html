@@ -13,11 +13,11 @@
   <div class="ride-when">
     {{with $r.Badge}}<span class="date-badge" aria-hidden="true"><b>{{.Mon}}</b><strong>{{.Day}}</strong><span>{{.Wday}}</span></span>{{end}}
     <div class="ride-when-text">
-      <p class="ride-when-day">{{$r.DateLabel}}{{with $r.Time}} at {{timeLabel .}}{{end}}</p>
+      <p class="ride-when-day"><span class="d-long">{{$r.DateLabel}}{{with $r.Time}} at {{timeLabel .}}{{end}}</span><span class="d-short">{{$r.ShortDate}}{{with $r.Time}} · {{timeLabel .}}{{end}}</span></p>
       {{if $r.IsRide}}<p class="ride-going">{{with $r.Riders}}<span class="in-faces" aria-hidden="true">{{range $i, $x := .}}{{if lt $i 4}}<span>{{$x.Initials}}</span>{{end}}{{end}}</span>{{len .}} {{if eq (len .) 1}}person is{{else}}people are{{end}} going{{end}}</p>{{end}}
     </div>
     <div class="ride-cta">
-      {{if not .Past}}<button class="btn btn-quiet ride-share" type="button" hidden>{{icon "share"}}Share</button>{{end}}
+      {{if not .Past}}<button class="btn btn-quiet ride-share" type="button" hidden>{{icon "share"}}<span class="share-label">Share</span></button>{{end}}
     </div>
   </div>
   {{template "rider-bar" .}}
@@ -32,14 +32,14 @@
   {{$levels := $r.Levels}}{{$route := $r.RouteStats}}
   {{if or $levels $route (not $r.IsRide)}}<dl class="ride-stats-row">
     {{if not $r.IsRide}}<div><dt>What</dt><dd>{{template "kind-icon" $r}}{{$r.KindName}}{{if .Series}}, every week{{end}}</dd></div>{{end}}
-    {{with $levels}}{{if eq (len .) 1}}{{range .}}<div><dt>Level</dt><dd><span class="lvl lvl-{{.Key}}">{{.Name}}</span></dd></div><div><dt>Pace</dt><dd>{{.MPH}}</dd></div>{{end}}{{else}}<div class="lvl-row"><dt>Levels</dt><dd><ul class="lvl-list">{{range .}}<li><span class="lvl lvl-{{.Key}}">{{.Name}}</span> {{.MPH}}</li>{{end}}</ul></dd></div>{{end}}{{end}}
+    {{with $levels}}{{if eq (len .) 1}}{{range .}}<div><dt>Level</dt><dd><span class="lvl lvl-{{.Key}}">{{.Name}}</span><span class="lvl-mph">{{.MPH}}</span></dd></div>{{end}}{{else}}<div class="lvl-row"><dt>Levels</dt><dd><ul class="lvl-list">{{range .}}<li><span class="lvl lvl-{{.Key}}">{{.Name}}</span> {{.MPH}}</li>{{end}}</ul></dd></div>{{end}}{{end}}
     {{if $route}}<div><dt>Distance</dt><dd>{{$r.Route.Miles}}</dd></div><div><dt>Climbing</dt><dd>{{$r.Route.Feet}}</dd></div>{{end}}
   </dl>{{end}}
 
   <section class="ride-sec">
     <h2>Details</h2>
     <ul class="ride-details">
-      <li>{{icon "calendar"}}<span>{{$r.DateLabel}}{{with $r.Time}} at {{timeLabel .}}{{end}}</span>{{if not .Past}}<a class="btn btn-sm" href="/calendar/ride/{{$r.Key}}/calendar.ics" rel="nofollow">Add to calendar</a>{{end}}</li>
+      <li>{{icon "calendar"}}<span><span class="d-long">{{$r.DateLabel}}{{with $r.Time}} at {{timeLabel .}}{{end}}</span><span class="d-short">{{$r.ShortDate}}{{with $r.Time}} · {{timeLabel .}}{{end}}</span></span>{{if not .Past}}<a class="btn btn-sm" href="/calendar/ride/{{$r.Key}}/calendar.ics" rel="nofollow">Add to calendar</a>{{end}}</li>
       {{if $r.IsVirtual}}<li>{{icon "globe"}}<span class="virtual-where">{{if $r.OnZwift}}Virtual, on Zwift{{else}}Virtual: online or on an indoor trainer{{end}}</span></li>{{end}}
       {{$dir := $r.Directions}}{{with .RSVP}}{{$dir = $d.Directions}}{{end}}
       {{with $r.Place}}<li>{{icon "pin"}}<span>{{if $r.IsRide}}<span class="sr">Start: </span>{{end}}{{.}}{{with $dir}} · <a href="{{.}}" target="_blank" rel="noopener">Directions</a>{{end}}</span></li>{{else}}{{with $d.RSVP}}{{with .Event.Place}}<li>{{icon "pin"}}<span>{{.}}{{with $dir}} · <a href="{{.}}" target="_blank" rel="noopener">Directions</a>{{end}}</span></li>{{end}}{{end}}{{end}}
