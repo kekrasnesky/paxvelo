@@ -65,6 +65,10 @@
     </label>
     <button formaction="/admin/email/send" onclick="return confirm('Send this email to: '+this.form.audience.selectedOptions[0].text+'?')">{{icon "send"}}Send email</button>
   </div>
+  <div class="wrap-row mail-actions">
+    <label class="inline-label" title="Eastern time">Send at <input type="datetime-local" name="send_at" step="300"></label>
+    <button class="ghost" formaction="/admin/email/schedule" onclick="if(!this.form.send_at.value){this.form.send_at.focus();return false}return confirm('Schedule this email to: '+this.form.audience.selectedOptions[0].text+', '+this.form.send_at.value.replace('T',' ')+' Eastern?')">{{icon "calendar"}}Schedule</button>
+  </div>
 </form>
 <script>
 // The counts follow what the email is about.
@@ -94,9 +98,9 @@
     <td class="nowrap">{{datetime .Created}}</td>
     <td class="lead">{{.Subject}}</td>
     <td>{{or .Audience "Everyone"}}</td>
-    <td class="prog nowrap">{{progress .}}</td>
+    <td class="prog nowrap">{{if and (eq .Status "scheduled") .SendAt}}{{goesAt .SendAt}}{{else}}{{progress .}}{{end}}</td>
     <td class="st">{{statusLabel .Status}}{{with .LastError}}<span class="small err-text">{{.}}</span>{{end}}</td>
-    <td class="right act acts-cell">{{if eq .Status "sending"}}<form method="post" action="/admin/email/{{.ID}}/stop"><button class="link danger">{{icon "pause"}}Stop</button></form>{{else if eq .Status "paused"}}<form method="post" action="/admin/email/{{.ID}}/resume"><button class="link">{{icon "play"}}Resume</button></form>{{else}}<form method="post" action="/admin/email/{{.ID}}/reuse"><button class="link" title="Copy into the draft">{{icon "copy"}}Use again</button></form>{{end}}</td>
+    <td class="right act acts-cell">{{if eq .Status "scheduled"}}<form method="post" action="/admin/email/{{.ID}}/stop"><button class="link danger">{{icon "x"}}Cancel</button></form>{{else if eq .Status "sending"}}<form method="post" action="/admin/email/{{.ID}}/stop"><button class="link danger">{{icon "pause"}}Stop</button></form>{{else if eq .Status "paused"}}<form method="post" action="/admin/email/{{.ID}}/resume"><button class="link">{{icon "play"}}Resume</button></form>{{else}}<form method="post" action="/admin/email/{{.ID}}/reuse"><button class="link" title="Copy into the draft">{{icon "copy"}}Use again</button></form>{{end}}</td>
   </tr>
   {{else}}<tr><td colspan="6" class="empty">Nothing sent yet.</td></tr>
   {{end}}

@@ -446,6 +446,7 @@ var errorText = map[string]string{
 	"test-failed":       "The test didn’t send. Email → Sent log says why.",
 	"not-published":     "Publish the issue first: the email links to it on the website.",
 	"nobody":            "Nobody is in that group, so nothing was sent.",
+	"send-at":           "Pick a date and time still to come (Eastern) to send it.",
 	"no-member":         "That member isn’t on the list anymore.",
 	"email-taken":       "Another member already has that email. Nothing was changed.",
 	"not-family":        "Other adults can only be added to a Family plan.",
@@ -517,6 +518,10 @@ func flashFrom(r *http.Request) (flash, errMsg string) {
 		}
 	} else if code == "issue-tested" {
 		flash = "Test sent to " + q.Get("to") + ". Check that inbox: it’s the email members get, marked [Test]."
+	} else if code == "scheduled" {
+		flash = "Scheduled for " + q.Get("at") + ". Stop it below to cancel."
+	} else if code == "issue-scheduled" {
+		flash = "Newsletter scheduled for " + q.Get("at") + ". Stop it to cancel."
 	} else if code == "issue-sending" {
 		n, _ := strconv.Atoi(q.Get("n"))
 		flash = fmt.Sprintf("Sending the newsletter to %d %s. It keeps going in the background; follow it below or on Email → Sent log.", n, plural(n, "member", "members"))
@@ -1046,6 +1051,47 @@ func (a *App) sendAll(w http.ResponseWriter, r *http.Request) {
 	}
 	a.mailer.Wake()
 	back(w, r, "/admin/email?ok=sending")
+}
+
+// sendAtFrom reads the date and time typed for a scheduled email (club time,
+// Eastern unless TIMEZONE says otherwise) and checks it is still to come.
+func (a *App) sendAtFrom(r *http.Request) (time.Time, error) {
+	at, err := time.ParseInLocation("2006-01-02T15:04", strings.TrimSpace(r.FormValue("send_at")), a.cfg.Location)
+	switch {
+	case err != nil:
+		return time.Time{}, errors.New("Pick the date and time to send it.")
+	case at.Before(time.Now().Add(time.Minute)):
+		return time.Time{}, errors.New("That time has already passed. Pick one still to come.")
+	case at.After(time.Now().AddDate(1, 0, 0)):
+		return time.Time{}, errors.New("Pick a time within the next year.")
+	}
+	return at, nil
+}
+
+// scheduleAll queues the email to go out at a later time, instead of now.
+func (a *App) scheduleAll(w http.ResponseWriter, r *http.Request) {
+	d := draftFrom(r)
+	if d.Subject == "" || d.Body == "" {
+		a.store.SetDraft(d)
+		back(w, r, "/admin/email?err=empty")
+		return
+	}
+	topic := r.FormValue("topic")
+	if !a.isBoard(r) {
+		topic = "events"
+	}
+	at, err := a.sendAtFrom(r)
+	if err == nil {
+		_, err = a.store.ScheduleCampaign(0, topic, d.Subject, d.Body, r.FormValue("audience"), a.cfg.ThisYear(), at)
+	}
+	if err != nil {
+		a.store.SetDraft(d)
+		v := a.emailView(r)
+		v.Draft, v.Error = d, err.Error()
+		a.renderAdmin(w, r, http.StatusOK, "email", v)
+		return
+	}
+	back(w, r, "/admin/email?ok=scheduled&at="+url.QueryEscape(at.In(a.cfg.Location).Format("Mon, Jan 2, 3:04 PM MST")))
 }
 
 func (a *App) stopCampaign(w http.ResponseWriter, r *http.Request) {

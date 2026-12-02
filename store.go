@@ -169,7 +169,10 @@ type Campaign struct {
 	Body      string     `json:"body"`
 	Created   time.Time  `json:"created"`
 	Finished  *time.Time `json:"finished,omitempty"`
-	Status    string     `json:"status"`             // sending, sent, stopped, paused
+	Status    string     `json:"status"`            // scheduled, sending, sent, stopped, paused
+	SendAt    *time.Time `json:"send_at,omitempty"` // when a scheduled email goes out (UTC; shown in club time)
+	Group     string     `json:"group,omitempty"`   // a scheduled email's audience key, worked out when it goes
+	GroupYear int        `json:"group_year,omitempty"`
 	Audience  string     `json:"audience,omitempty"` // who it went to, e.g. "Unpaid for 2026"
 	Total     int        `json:"total"`
 	Sent      int        `json:"sent"`
@@ -827,25 +830,76 @@ func (s *Store) StartIssueCampaign(issue int, subject, body, audience string, ye
 }
 
 func (s *Store) startCampaign(issue int, topic, subject, body, audience string, year int) (Campaign, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	c := &Campaign{ID: s.d.NextCampaign, Subject: subject, Body: body, Created: time.Now().UTC(), Status: "sending", Audience: audienceLabel(audience, year), Issue: issue, Topic: topic}
+	return s.queueCampaign(issue, topic, subject, body, audience, year, nil)
+}
+
+// ScheduleCampaign is StartCampaign for a later time: the email waits as
+// "scheduled" and the background sender starts it then (StartDue). Who gets it
+// is worked out when it goes, so members who join or leave before then count.
+func (s *Store) ScheduleCampaign(issue int, topic, subject, body, audience string, year int, at time.Time) (Campaign, error) {
+	at = at.UTC()
+	return s.queueCampaign(issue, cleanTopic(topic), subject, body, audience, year, &at)
+}
+
+// pendingFor lists the members an email goes to right now. Caller holds s.mu.
+func (s *Store) pendingFor(topic, audience string, year int) []int {
+	var out []int
 	signed := s.signedWaivers(year)
 	for _, m := range s.d.Members {
 		if m.Emailable() && m.Wants(topic) && inAudience(*m, audience, year, signed) {
-			c.Pending = append(c.Pending, m.ID)
+			out = append(out, m.ID)
 		}
 	}
-	c.Total = len(c.Pending)
-	if c.Total == 0 {
+	return out
+}
+
+func (s *Store) queueCampaign(issue int, topic, subject, body, audience string, year int, at *time.Time) (Campaign, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c := &Campaign{ID: s.d.NextCampaign, Subject: subject, Body: body, Created: time.Now().UTC(), Status: "sending", Audience: audienceLabel(audience, year), Issue: issue, Topic: topic}
+	pending := s.pendingFor(topic, audience, year)
+	if len(pending) == 0 {
 		return Campaign{}, errors.New("Nobody matches that group yet, so nothing was sent.")
 	}
+	if at != nil {
+		c.Status, c.SendAt, c.Group, c.GroupYear = "scheduled", at, audience, year
+	} else {
+		c.Pending = pending
+	}
+	c.Total = len(pending)
 	s.d.NextCampaign++
 	s.d.Campaigns = append(s.d.Campaigns, c)
 	if issue == 0 {
 		s.d.Draft = EmailDraft{}
 	}
 	return *c, s.save()
+}
+
+// StartDue starts every scheduled email whose time has come, and says how many.
+// One that nobody matches any more is stopped, with the reason in its row.
+func (s *Store) StartDue(now time.Time) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n, changed := 0, false
+	for _, c := range s.d.Campaigns {
+		if c.Status != "scheduled" || c.SendAt == nil || c.SendAt.After(now) {
+			continue
+		}
+		changed = true
+		c.Pending = s.pendingFor(c.Topic, c.Group, c.GroupYear)
+		c.Total = len(c.Pending)
+		if c.Total == 0 {
+			c.LastError = "Nobody matched that group when it was time, so nothing was sent."
+			s.finish(c, "stopped")
+			continue
+		}
+		c.Status = "sending"
+		n++
+	}
+	if changed {
+		s.saveOrLog()
+	}
+	return n
 }
 
 // RecordSent adds a line to Email → Sent emails for an email that went out by
@@ -952,7 +1006,7 @@ func (s *Store) ResumeCampaign(id int) error {
 func (s *Store) StopCampaign(id int) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if c := s.campaign(id); c != nil && (c.Status == "sending" || c.Status == "paused") {
+	if c := s.campaign(id); c != nil && (c.Status == "scheduled" || c.Status == "sending" || c.Status == "paused") {
 		s.finish(c, "stopped")
 		return s.save()
 	}

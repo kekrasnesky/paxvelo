@@ -71,11 +71,14 @@ func (m *Mailer) run(ctx context.Context) {
 	var streak []int // members that failed in a row
 	streakCampaign := 0
 	for {
+		m.store.StartDue(time.Now()) // scheduled emails whose time has come
 		c, mem, ok := m.store.NextSend()
 		if !ok {
 			streak = nil
 			select {
 			case <-m.wake:
+				continue
+			case <-time.After(30 * time.Second): // look for scheduled emails
 				continue
 			case <-ctx.Done():
 				return

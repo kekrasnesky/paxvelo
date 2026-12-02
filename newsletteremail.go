@@ -236,6 +236,19 @@ func (a *App) sendIssueEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	subject := or(strings.TrimSpace(r.FormValue("subject")), issueSubject(is))
+	if r.FormValue("when") == "later" { // scheduled: the issue's text is kept as it is now
+		at, err := a.sendAtFrom(r)
+		if err != nil {
+			back(w, r, page+"?err=send-at#email-it")
+			return
+		}
+		if _, err := a.store.ScheduleCampaign(is.ID, topicNewsletter, subject, a.issueEmail(is), r.FormValue("audience"), a.cfg.ThisYear(), at); err != nil {
+			back(w, r, page+"?err=nobody#email-it")
+			return
+		}
+		back(w, r, page+"?ok=issue-scheduled&at="+url.QueryEscape(at.In(a.cfg.Location).Format("Mon, Jan 2, 3:04 PM MST"))+"#email-it")
+		return
+	}
 	c, err := a.store.StartIssueCampaign(is.ID, subject, a.issueEmail(is), r.FormValue("audience"), a.cfg.ThisYear())
 	if err != nil {
 		back(w, r, page+"?err=nobody#email-it")

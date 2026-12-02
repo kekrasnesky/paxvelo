@@ -365,6 +365,7 @@ func (a *App) routes() http.Handler {
 	mux.Handle("POST /admin/email/test", a.auth(a.sendTest))
 	mux.Handle("POST /admin/email/preview", a.auth(a.emailPreview))
 	mux.Handle("POST /admin/email/send", a.auth(a.sendAll))
+	mux.Handle("POST /admin/email/schedule", a.auth(a.scheduleAll))
 	mux.Handle("POST /admin/email/{id}/stop", a.auth(a.stopCampaign))
 	mux.Handle("POST /admin/email/{id}/resume", a.auth(a.resumeCampaign))
 	mux.Handle("POST /admin/email/{id}/reuse", a.auth(a.reuseCampaign))

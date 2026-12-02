@@ -168,10 +168,14 @@ window.addEventListener('beforeunload',function(e){if(dirty){e.preventDefault();
       <button onclick="return confirm('Email the {{$is.Label}} newsletter to: '+this.form.audience.selectedOptions[0].text+'?{{with .IssueSends}} It was already emailed {{len .}} time{{if gt (len .) 1}}s{{end}}.{{end}}')">{{icon "send"}}Send to members</button>
       {{end}}
     </div>
+    {{if $is.IsPublished}}<div class="wrap-row">
+      <label class="inline-label" title="Eastern time">Send at <input type="datetime-local" name="send_at" step="300"></label>
+      <button class="ghost" name="when" value="later" onclick="if(!this.form.send_at.value){this.form.send_at.focus();return false}return confirm('Schedule the {{$is.Label}} newsletter to: '+this.form.audience.selectedOptions[0].text+', '+this.form.send_at.value.replace('T',' ')+' Eastern?')">{{icon "calendar"}}Schedule</button>
+    </div>{{end}}
   </form>
   <div class="issue-email-frame" hidden><iframe title="Email preview" sandbox="allow-same-origin"></iframe></div>
   {{with .IssueSends}}<h3>Emailed</h3>
-  <ul class="plain issue-sends">{{range .}}<li>{{stamp .Created}} · {{or .Audience "Everyone"}} · {{.Sent}} of {{.Total}} sent{{if .Failed}}, <span class="err-text">{{.Failed}} failed</span>{{end}} · {{statusLabel .Status}}</li>{{end}}</ul>
+  <ul class="plain issue-sends">{{range .}}<li>{{stamp .Created}} · {{or .Audience "Everyone"}} · {{if and (eq .Status "scheduled") .SendAt}}{{goesAt .SendAt}} · Scheduled <form method="post" action="/admin/email/{{.ID}}/stop" class="inline"><button class="link danger">Cancel</button></form>{{else}}{{.Sent}} of {{.Total}} sent{{if .Failed}}, <span class="err-text">{{.Failed}} failed</span>{{end}} · {{statusLabel .Status}}{{end}}</li>{{end}}</ul>
   <p class="small"><a href="/admin/email/log?kind=Email+to+members">See each email in the sent log</a></p>{{end}}
 </section>
 <script>

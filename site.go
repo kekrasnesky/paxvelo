@@ -185,6 +185,7 @@ func newSite(cfg Config) (*Site, error) {
 			return template.HTML(`<time datetime="` + l.Format(time.RFC3339) + `">` + l.Format("Mon, Jan 2, 2006, 3:04:05 PM MST") + `</time>`)
 		},
 		"clock":        func(t time.Time) string { return t.In(cfg.Location).Format("3:04 PM") },
+		"goesAt":       func(t time.Time) string { return t.In(cfg.Location).Format("Mon, Jan 2, 3:04 PM MST") },
 		"statusLabel":  statusLabel,
 		"progress":     progress,
 		"hasPrefix":    strings.HasPrefix,
@@ -546,6 +547,8 @@ func (s *Site) isInfo(path string) bool {
 
 func statusLabel(status string) string {
 	switch status {
+	case "scheduled":
+		return "Scheduled"
 	case "sending":
 		return "Sending"
 	case "sent":
