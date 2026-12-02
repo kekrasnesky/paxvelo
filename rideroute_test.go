@@ -47,19 +47,19 @@ func TestRideRoute(t *testing.T) {
 	if loc := set("https://www.strava.com/routes/777"); !strings.Contains(loc, "ok=route") {
 		t.Fatalf("set route: %q", loc)
 	}
-	if p := page(); !strings.Contains(p, `href="https://www.strava.com/routes/777"`) || !strings.Contains(p, "On Strava") {
+	if p := page(); !strings.Contains(p, `href="https://www.strava.com/routes/777"`) || !strings.Contains(p, "The route on Strava") {
 		t.Error("before the site reads the route, the page should link to it on Strava")
 	}
 	a.store.saveRoute(Route{ID: "777", Name: "Hilly Loop", Distance: 40 * 1609.344, Elevation: 610, Checked: time.Now()})
 	p := page()
-	if !strings.Contains(p, `<span class="ride-stats"> · 40 mi · 2,000 ft</span>`) || !strings.Contains(p, "Hilly Loop</a>, 40 mi") || strings.Contains(p, "On Strava</a>") {
+	if !strings.Contains(p, `<dt>Distance</dt><dd>40 mi</dd></div><div><dt>Climbing</dt><dd>2,000 ft</dd>`) || !strings.Contains(p, "Hilly Loop</a>, 40 mi") || strings.Contains(p, "The route on Strava</a>") {
 		t.Error("the page should show the route's distance and climbing up top")
 	}
 	if got, _ := a.store.Ride(o.Key); got.Meta() != "40 mi" {
 		t.Errorf("calendar line = %q", got.Meta())
 	}
 	a.store.saveRoute(Route{ID: "777", Name: "Hilly Loop", Private: true, Checked: time.Now()})
-	if p := page(); strings.Contains(p, "Hilly Loop") || strings.Contains(p, "On Strava</a>") || strings.Contains(p, "ride-stats") {
+	if p := page(); strings.Contains(p, "Hilly Loop") || strings.Contains(p, "The route on Strava</a>") || strings.Contains(p, "<dt>Distance</dt>") {
 		t.Error("a private route shouldn't show")
 	}
 	set("")

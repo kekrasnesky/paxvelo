@@ -359,7 +359,7 @@ func (s *Site) renderContent(d contentData) error {
 			links = append(links, navLink{p.Path, p.Menu})
 		}
 	}
-	links = append(links, navLink{"/gallery", "Photo Gallery"}, navLink{"/kit", "Club Kit"}) // Share Photos has its own place in the menu
+	links = append(links, navLink{"/share-photos", "Submit Photos"}, navLink{"/kit", "Club Kit"}) // the gallery is Photos in the main menu
 	links = append(links, last...)
 	s.infoLinks.Store(&links)
 	feed := d.InstaFeed

@@ -76,10 +76,16 @@ const (
 	shapePad = 7.0
 )
 
-// shapePath fits a route's line into the box, north up and keeping its
-// proportions, and returns the SVG path and where the start dot goes. Points
-// too close to the last one kept are left out, so a long route stays short.
+// shapePath fits a route's line into the card's square box.
 func shapePath(line string) (path string, sx, sy float64, ok bool) {
+	return shapeFit(line, shapeBox, shapeBox, shapePad, 0.8)
+}
+
+// shapeFit fits a route's line into a bw×bh box, north up and keeping its
+// proportions, and returns the SVG path and where the start dot goes. Points
+// closer than step to the last one kept are left out, so a long route stays
+// short.
+func shapeFit(line string, bw, bh, pad, step float64) (path string, sx, sy float64, ok bool) {
 	pts := decodePolyline(line)
 	if len(pts) < 2 {
 		return "", 0, 0, false
@@ -94,9 +100,15 @@ func shapePath(line string) (path string, sx, sy float64, ok bool) {
 	if w <= 0 && h <= 0 {
 		return "", 0, 0, false
 	}
-	scale := (shapeBox - 2*shapePad) / math.Max(w, h)
-	ox := (shapeBox - w*scale) / 2
-	oy := (shapeBox - h*scale) / 2
+	scale := math.Inf(1)
+	if w > 0 {
+		scale = (bw - 2*pad) / w
+	}
+	if h > 0 {
+		scale = math.Min(scale, (bh-2*pad)/h)
+	}
+	ox := (bw - w*scale) / 2
+	oy := (bh - h*scale) / 2
 	xy := func(p [2]float64) (float64, float64) {
 		return ox + (p[1]-minLng)*k*scale, oy + (maxLat-p[0])*scale
 	}
@@ -105,7 +117,7 @@ func shapePath(line string) (path string, sx, sy float64, ok bool) {
 	fmt.Fprintf(&b, "M%.1f %.1f", lx, ly)
 	for i, p := range pts[1:] {
 		x, y := xy(p)
-		if i < len(pts)-2 && math.Hypot(x-lx, y-ly) < 0.8 {
+		if i < len(pts)-2 && math.Hypot(x-lx, y-ly) < step {
 			continue
 		}
 		fmt.Fprintf(&b, "L%.1f %.1f", x, y)
@@ -126,4 +138,17 @@ func (r *Route) Shape() template.HTML {
 		return ""
 	}
 	return template.HTML(fmt.Sprintf(`<svg class="rc-shape" viewBox="0 0 64 64" aria-hidden="true"><path d="%s"/><circle cx="%.1f" cy="%.1f" r="3.4"/></svg>`, path, sx, sy))
+}
+
+// Banner is the route drawn wide across the top of the ride page, for a
+// route Strava sent a line but no map picture for.
+func (r *Route) Banner() template.HTML {
+	if !r.Shown() || r.Line == "" {
+		return ""
+	}
+	path, sx, sy, ok := shapeFit(r.Line, 400, 150, 14, 1.2)
+	if !ok {
+		return ""
+	}
+	return template.HTML(fmt.Sprintf(`<svg viewBox="0 0 400 150" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="%s"/><circle cx="%.1f" cy="%.1f" r="3"/></svg>`, path, sx, sy))
 }

@@ -510,6 +510,8 @@ form:has(.kind-pick input:checked:not([value=""])) .event-word{display:inline}
 @media (max-width:767px){.next-rides li:nth-child(n+4){display:none}}
 .ride-tools{display:flex;flex-wrap:wrap;gap:.6rem;margin:1rem 0 0!important}
 @media (max-width:767px){.ride-tools .btn{flex:1 1 10rem}}
+/* Share, Ride alerts and Waiver code are for phones: not on a computer. */
+@media (hover:hover) and (pointer:fine) and (min-width:768px){.ride-page .ride-share,.ride-page .ride-tools{display:none!important}}
 .rider-bar{margin:0 0 1rem;padding:.5rem .9rem;border-radius:0 var(--r-md) var(--r-md) 0;border-left:4px solid #fc4c02;background:#fff;color:var(--ink);font-size:.95rem}
 .cal-msg{margin:0 0 .8rem!important;padding:.6rem .9rem;border-radius:0 var(--r-md) var(--r-md) 0;border-left:4px solid var(--ok);background:#fff;color:var(--ink);font-weight:500}
 .cal-err{display:flex;align-items:flex-start;gap:.6rem;border-color:var(--err);background:var(--err-bg);color:var(--err-ink)}
@@ -592,9 +594,56 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .lvl-list li:last-child{margin:0}
 .lvl-list .lvl{min-width:5.6rem;text-align:center}
 .ride-notes{margin:1rem 0 0;padding:.8rem 1rem;border-left:4px solid var(--rule);background:var(--card);white-space:pre-line}
-.ride-map{display:block;position:relative;margin:1rem 0 0;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
-.ride-map img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--tint-2)}
-.ride-map span{position:absolute;right:.5rem;bottom:.5rem;padding:.2rem .55rem;border-radius:var(--r-sm);background:rgba(255,255,255,.9);color:var(--red);font-size:.85rem;font-weight:500}
+/* A ride's page: the route across the top, then a date badge, who's going and
+   I'm in, a row of numbers, and Details / About / Route. */
+.ride-banner{display:block;margin:.3rem 0 1.1rem;aspect-ratio:16/9;overflow:hidden;border:1px solid var(--line);border-radius:var(--radius);background:var(--tint-2)}
+.ride-banner img{display:block;width:100%;height:100%;object-fit:cover}
+.ride-banner-shape svg{display:block;width:100%;height:100%}
+.ride-banner-shape path{fill:none;stroke:var(--red);stroke-width:3.5px;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
+.ride-banner-shape circle{fill:var(--card);stroke:var(--red);stroke-width:3px;vector-effect:non-scaling-stroke}
+@media (min-width:768px){.ride-banner{aspect-ratio:8/3}}
+.ride-chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 .45rem!important}
+.ride-chip{display:inline-flex;align-items:center;padding:.15rem .55rem;border-radius:var(--r-sm);font-size:.8rem;font-weight:600}
+.ride-chip .ic{margin-right:.3em}
+.ride-chip.on{background:var(--ok-bg);color:var(--ok-ink)}
+.ride-chip.off{background:var(--err-bg);color:var(--err-ink)}
+.ride-chip.community{background:var(--band);color:var(--ink)}
+.ride-when{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem 1rem;margin:.5rem 0 1.2rem}
+.date-badge{display:grid;flex:none;justify-items:center;width:3.4rem;overflow:hidden;border:1px solid var(--line);border-radius:var(--r-md);background:var(--card);box-shadow:var(--shadow-1);line-height:1.15;text-align:center}
+.date-badge b{display:block;width:100%;padding:.15rem 0;background:var(--red);color:var(--paper);font-size:.68rem;letter-spacing:.08em}
+.date-badge strong{padding-top:.1rem;font-family:var(--display);font-size:1.55rem;font-weight:700}
+.date-badge span{padding-bottom:.25rem;color:var(--muted);font-size:.7rem}
+.ride-when-text{flex:1 1 13rem;min-width:0}
+.ride-when-text p{margin:0}
+.ride-when-day{font-weight:500}
+.ride-going{display:flex;align-items:center;margin-top:.25rem!important;color:var(--muted);font-size:.85rem}
+.ride-going:empty{display:none}
+.ride-going .in-faces{display:flex;margin-right:.45rem}
+.ride-going .in-faces span{width:1.5rem;height:1.5rem;margin-left:-.4rem;border:2px solid var(--paper);border-radius:50%;background:var(--band);color:var(--ink);font-size:.55rem;font-weight:600;line-height:1.15rem;text-align:center}
+.ride-going .in-faces span:first-child{margin-left:0}
+.ride-cta{display:flex;flex-wrap:wrap;gap:.6rem}
+.ride-cta:not(:has(.btn:not([hidden]))){display:none}
+@media (max-width:1099px){.ride-join{display:none}} /* phones have I'm in along the bottom */
+.ride-stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr));gap:.9rem 1.2rem;margin:1.3rem 0 0}
+.ride-stats-row dt{color:var(--muted);font-size:.8rem}
+.ride-stats-row dd{margin:.15rem 0 0;font-size:1.2rem;font-weight:500;line-height:1.3}
+.ride-stats-row .lvl{font-size:.8rem;vertical-align:.15em}
+.ride-stats-row .lvl-row{grid-column:1/-1}
+.ride-stats-row .lvl-list li{font-size:.95rem}
+.ride-sec{margin-top:1.7rem}
+.ride-sec h2{margin:0 0 .6rem;font-size:1.3rem}
+.ride-sec>p{margin:0 0 .5rem}
+.ride-details{display:grid;gap:.75rem;margin:0;padding:0;list-style:none}
+.ride-details li{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .75rem;margin:0}
+.ride-details li>.ic{width:1.3rem;height:1.3rem;margin:0;color:var(--muted)}
+.ride-details li>span{flex:1 1 12rem;min-width:0}
+.ride-details li>.btn{margin-left:auto}
+.ride-weather-row strong{margin-right:.3rem;font-weight:600}
+.ride-about{white-space:pre-line}
+.host-club{display:flex;align-items:center;gap:.7rem;margin:.5rem 0 .7rem!important;padding-bottom:.7rem;border-bottom:1px solid var(--line)}
+.host-club img{border-radius:var(--r-md)}
+.host-club strong{font-size:1.05rem}
+.spot-role{display:block;color:var(--muted);font-size:.8rem;font-weight:400}
 /* Meeting minutes (/minutes) */
 .page .minutes{margin:1.2rem 0 0;padding:0;list-style:none}
 .minutes li{padding:1rem 0;border-top:1px solid var(--rule);scroll-margin-top:4.5rem}
@@ -628,7 +677,7 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .lead-form input[name=leader_name]{width:auto;min-width:11rem}
 /* Ride leaders: a small box under the ride, not a headline */
 .lead-act{padding:.8rem 1rem}
-.lead-act h2{margin-bottom:.3rem;font-size:1rem}
+.lead-act h2{margin-bottom:.3rem}
 .lead-act .spots{margin:.4rem 0 0}
 .lead-act .spot{gap:.4rem .8rem;margin-bottom:.35rem;padding:.4rem .7rem;font-size:.9rem}
 .lead-act .spot:last-child{margin-bottom:0}
@@ -712,9 +761,6 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .qr-big .qr{display:block;width:100%;height:auto}
 .qr-addr{margin-top:.8rem!important;font-size:1rem;word-break:break-all}
 /* The forecast at the start (weather.go) */
-.ride-weather{display:flex;gap:.6rem;align-items:flex-start;margin:.8rem 0 0!important;padding:.6rem .9rem;border-radius:var(--r-md);background:var(--info-bg);color:var(--info-ink);font-weight:400;line-height:1.45}
-.ride-weather svg{flex:none;width:1.25rem;height:1.25rem;margin-top:.1rem}
-.ride-weather strong{margin-right:.3rem;font-weight:600}
 .btn.push-btn.is-on{border-color:var(--ok);background:var(--ok-bg);color:var(--ok-ink)}
 .push-wrap{position:relative;display:inline-flex}
 .push-wrap:has(>.push-btn[hidden]){display:none}

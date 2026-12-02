@@ -58,11 +58,11 @@ func TestRideForecast(t *testing.T) {
 	a.readWeather(context.Background())
 	n := calls.Load()
 	page := func(key string) string { return do(t, h, nil, "GET", "/calendar/ride/"+key, "", nil).Body.String() }
-	if p := page(soon.Key); !strings.Contains(p, `class="ride-weather"`) || !strings.Contains(p, "<strong>8 AM</strong> 61°F · Mostly Sunny · 20% rain · wind SW 5 to 10 mph") {
+	if p := page(soon.Key); !strings.Contains(p, `class="ride-weather-row"`) || !strings.Contains(p, "<strong>8 AM</strong> 61°F · Mostly Sunny · 20% rain · wind SW 5 to 10 mph") {
 		t.Error("the ride page should show the forecast for 8 AM")
 	}
 	for _, k := range []string{zwift.Key, off.Key, far.Key} {
-		if strings.Contains(page(k), `class="ride-weather"`) {
+		if strings.Contains(page(k), `class="ride-weather-row"`) {
 			t.Errorf("%s shouldn't have a forecast", k)
 		}
 	}
@@ -72,7 +72,7 @@ func TestRideForecast(t *testing.T) {
 	}
 	// Without the weather service, pages still work.
 	a.weather = nil
-	if !strings.Contains(page(soon.Key), "Coffee Spin") || strings.Contains(page(soon.Key), `class="ride-weather"`) {
+	if !strings.Contains(page(soon.Key), "Coffee Spin") || strings.Contains(page(soon.Key), `class="ride-weather-row"`) {
 		t.Error("no weather service, no forecast")
 	}
 }

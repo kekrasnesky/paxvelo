@@ -575,6 +575,17 @@ func (o RideOcc) ShortDate() string {
 	return t.Format("Mon, Jan 2")
 }
 
+// dateBadge is the ride page's calendar-leaf date: DEC / 5 / Sat.
+type dateBadge struct{ Mon, Day, Wday string }
+
+func (o RideOcc) Badge() dateBadge {
+	t, err := time.Parse("2006-01-02", o.Date)
+	if err != nil {
+		return dateBadge{}
+	}
+	return dateBadge{strings.ToUpper(t.Format("Jan")), t.Format("2"), t.Format("Mon")}
+}
+
 func (o RideOcc) DateLabel() string {
 	t, err := time.Parse("2006-01-02", o.Date)
 	if err != nil {

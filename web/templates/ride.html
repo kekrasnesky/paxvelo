@@ -2,34 +2,66 @@
 {{define "content"}}{{with .Data}}{{$r := .Ride}}{{$d := .}}
 <article class="page ride-page">
   <p class="cal-back"><a href="/calendar?m={{slice $r.Date 0 7}}">← Club calendar</a></p>
+  {{with $r.Route}}{{if .Shown}}{{if .Map}}<a class="ride-banner" href="{{.URL}}" target="_blank" rel="noopener"><img src="{{.Map}}" alt="Map of the {{.Name}} route" loading="lazy"></a>{{else}}{{with .Banner}}<a class="ride-banner ride-banner-shape" href="{{$r.Route.URL}}" target="_blank" rel="noopener" aria-label="The {{$r.Route.Name}} route on Strava">{{.}}</a>{{end}}{{end}}{{end}}{{end}}
+
+  {{if or $r.Cancelled (and $r.IsOn (not .Past)) $r.Unofficial}}<p class="ride-chips">
+    {{if $r.Cancelled}}<span class="ride-chip off"{{with $r.StatusBy}} title="{{.}}{{with $r.StatusWhen}}, {{.}}{{end}}"{{end}}>{{icon "ban"}}Cancelled</span>
+    {{else if and $r.IsOn (not .Past)}}<span class="ride-chip on"{{with $r.StatusBy}} title="{{.}}{{with $r.StatusWhen}}, {{.}}{{end}}"{{end}}>{{icon "check"}}{{if $r.IsRide}}Ride is on{{else}}It’s on{{end}}</span>{{end}}
+    {{if $r.Unofficial}}<span class="ride-chip community">{{icon "globe"}}Community</span>{{end}}
+  </p>{{end}}
   <h1>{{$r.Name}}</h1>
-  <p class="lead">{{$r.DateLabel}}{{with $r.Time}} · {{timeLabel .}}{{end}}{{with $r.RouteStats}}<span class="ride-stats"> · {{.}}</span>{{end}}</p>
+  <div class="ride-when">
+    {{with $r.Badge}}<span class="date-badge" aria-hidden="true"><b>{{.Mon}}</b><strong>{{.Day}}</strong><span>{{.Wday}}</span></span>{{end}}
+    <div class="ride-when-text">
+      <p class="ride-when-day">{{$r.DateLabel}}{{with $r.Time}} at {{timeLabel .}}{{end}}</p>
+      {{if $r.IsRide}}<p class="ride-going">{{with $r.Riders}}<span class="in-faces" aria-hidden="true">{{range $i, $x := .}}{{if lt $i 4}}<span>{{$x.Initials}}</span>{{end}}{{end}}</span>{{len .}} {{if eq (len .) 1}}person is{{else}}people are{{end}} going{{end}}</p>{{end}}
+    </div>
+    <div class="ride-cta">
+      {{if and $r.IsRide .CanJoin}}<span class="ride-join">{{if not .Me}}<a class="btn" href="#going" data-sheet>{{icon "check"}}I’m in</a>{{end}}</span>{{end}}
+      {{if not .Past}}<button class="btn btn-quiet ride-share" type="button" hidden>{{icon "share"}}Share</button>{{end}}
+    </div>
+  </div>
   {{template "rider-bar" .}}
   <div class="ride-cols">
   <div class="ride-a">
 
-  {{if $r.Cancelled}}<p class="ride-status off" role="status">{{icon "ban"}}<span><strong>Cancelled</strong>{{with $r.StatusNote}} {{.}}{{end}}{{with $r.StatusBy}}<span class="ride-status-by">{{.}}{{with $r.StatusWhen}}, {{.}}{{end}}</span>{{end}}</span></p>
-  {{else if and $r.IsOn (not .Past)}}<p class="ride-status on" role="status">{{icon "check"}}<span><strong>{{if $r.IsRide}}Ride is on{{else}}It’s on{{end}}</strong>{{with $r.StatusNote}} {{.}}{{end}}{{with $r.StatusBy}}<span class="ride-status-by">{{.}}{{with $r.StatusWhen}}, {{.}}{{end}}</span>{{end}}</span></p>{{end}}
+  {{if $r.Cancelled}}{{with $r.StatusNote}}<p class="ride-status off" role="status">{{icon "ban"}}<span><strong>Cancelled</strong> {{.}}{{with $r.StatusBy}}<span class="ride-status-by">{{.}}{{with $r.StatusWhen}}, {{.}}{{end}}</span>{{end}}</span></p>{{end}}
+  {{else if and $r.IsOn (not .Past)}}{{with $r.StatusNote}}<p class="ride-status on" role="status">{{icon "check"}}<span><strong>{{if $r.IsRide}}Ride is on{{else}}It’s on{{end}}</strong> {{.}}{{with $r.StatusBy}}<span class="ride-status-by">{{.}}{{with $r.StatusWhen}}, {{.}}{{end}}</span>{{end}}</span></p>{{end}}{{end}}
 
   {{if $r.Unofficial}}<p class="ride-status community" role="note">{{icon "globe"}}<span><strong>Community {{$r.Noun}}</strong> Not a PaxVelo event: the club waiver and insurance don’t cover it.</span></p>{{end}}
 
-  {{with .Forecast}}<p class="ride-weather" title="National Weather Service forecast for the start">{{icon "cloud"}}<span><strong>{{.Hour}}</strong> {{.Line}}</span></p>{{end}}
-
-  {{with $r.Details}}<p class="ride-notes">{{.}}</p>{{end}}
-
-  {{with $r.Notes}}<p class="ride-notes">{{.}}</p>{{end}}
-
-  <dl class="facts">
-    {{if $r.IsVirtual}}<div><dt>Where</dt><dd class="virtual-where">{{if $r.OnZwift}}{{template "zwift"}} Virtual, on Zwift{{else}}Virtual: online or on an indoor trainer{{end}}</dd></div>{{end}}
-    {{with $r.Place}}<div><dt>{{if $r.IsRide}}Start{{else}}Where{{end}}</dt><dd>{{.}}{{if not $d.RSVP}}{{with $r.Directions}} · <a href="{{.}}" target="_blank" rel="noopener">Directions</a>{{end}}{{end}}</dd></div>{{else}}{{with $d.RSVP}}{{with .Event.Place}}<div><dt>Where</dt><dd>{{.}}</dd></div>{{end}}{{end}}{{end}}
-    {{with $r.Route}}{{if .Shown}}<div><dt>Route</dt><dd><a href="{{.URL}}" target="_blank" rel="noopener">{{.Name}}</a>, {{.Stats}}{{with .TimeLabel}}, about {{.}} of riding{{end}}</dd></div>{{end}}{{end}}
-    {{with $r.RouteOnStrava}}<div><dt>Route</dt><dd><a href="{{.}}" target="_blank" rel="noopener">On Strava</a></dd></div>{{end}}
-    {{with $r.Levels}}<div{{if gt (len .) 1}} class="lvl-row"{{end}}><dt>{{if gt (len .) 1}}Levels{{else}}Level{{end}}</dt><dd>{{if gt (len .) 1}}<ul class="lvl-list">{{range .}}<li><span class="lvl lvl-{{.Key}}">{{.Name}}</span> {{.MPH}}</li>{{end}}</ul>{{else}}{{range .}}<span class="lvl lvl-{{.Key}}">{{.Name}}</span> {{.MPH}}{{end}}{{end}}</dd></div>{{end}}
-    {{if not $r.IsRide}}{{with $r.Leaders}}<div><dt>{{$r.HostLabel}}</dt><dd>{{(index . 0).Name}}</dd></div>{{end}}{{end}}
-    {{with $r.StravaURL}}<div><dt>Strava</dt><dd><a href="{{.}}" target="_blank" rel="noopener">See the event</a>{{with $r.Strava}}{{if .Going}} · {{.Going}} going on Strava{{end}}{{end}}</dd></div>{{end}}
+  {{$levels := $r.Levels}}{{$route := $r.RouteStats}}
+  {{if or $levels $route (not $r.IsRide)}}<dl class="ride-stats-row">
     {{if not $r.IsRide}}<div><dt>What</dt><dd>{{template "kind-icon" $r}}{{$r.KindName}}{{if .Series}}, every week{{end}}</dd></div>{{end}}
-  </dl>
-  {{if .RSVP}}{{if not .Past}}<p class="ride-tools rsvp-tools">{{with .Directions}}<a class="btn" href="{{.}}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 18-8-8 18-2-8z"/></svg>Directions</a>{{end}}<a class="btn btn-quiet" href="/calendar/ride/{{$r.Key}}/calendar.ics" rel="nofollow">{{icon "calendar"}}Add to calendar</a><button class="btn btn-quiet ride-share" type="button" hidden>{{icon "share"}}Share</button></p>{{end}}{{else if not .Past}}<p class="ride-tools"><a class="btn btn-quiet" href="/calendar/ride/{{$r.Key}}/calendar.ics" rel="nofollow">{{icon "calendar"}}Add to calendar</a><button class="btn btn-quiet ride-share" type="button" hidden>{{icon "share"}}Share</button>{{if $r.IsRide}}{{template "push-btn"}}{{if $r.AsksWaiver}}<a class="btn btn-quiet" href="/qr/ride-waiver" title="For a new rider to scan">{{icon "qr"}}Waiver code</a>{{end}}{{end}}</p>{{end}}
+    {{with $levels}}{{if eq (len .) 1}}{{range .}}<div><dt>Level</dt><dd><span class="lvl lvl-{{.Key}}">{{.Name}}</span></dd></div><div><dt>Pace</dt><dd>{{.MPH}}</dd></div>{{end}}{{else}}<div class="lvl-row"><dt>Levels</dt><dd><ul class="lvl-list">{{range .}}<li><span class="lvl lvl-{{.Key}}">{{.Name}}</span> {{.MPH}}</li>{{end}}</ul></dd></div>{{end}}{{end}}
+    {{if $route}}<div><dt>Distance</dt><dd>{{$r.Route.Miles}}</dd></div><div><dt>Climbing</dt><dd>{{$r.Route.Feet}}</dd></div>{{end}}
+  </dl>{{end}}
+
+  <section class="ride-sec">
+    <h2>Details</h2>
+    <ul class="ride-details">
+      <li>{{icon "calendar"}}<span>{{$r.DateLabel}}{{with $r.Time}} at {{timeLabel .}}{{end}}</span>{{if not .Past}}<a class="btn btn-sm" href="/calendar/ride/{{$r.Key}}/calendar.ics" rel="nofollow">Add to calendar</a>{{end}}</li>
+      {{if $r.IsVirtual}}<li>{{icon "globe"}}<span class="virtual-where">{{if $r.OnZwift}}Virtual, on Zwift{{else}}Virtual: online or on an indoor trainer{{end}}</span></li>{{end}}
+      {{$dir := $r.Directions}}{{with .RSVP}}{{$dir = $d.Directions}}{{end}}
+      {{with $r.Place}}<li>{{icon "pin"}}<span>{{if $r.IsRide}}<span class="sr">Start: </span>{{end}}{{.}}{{with $dir}} · <a href="{{.}}" target="_blank" rel="noopener">Directions</a>{{end}}</span></li>{{else}}{{with $d.RSVP}}{{with .Event.Place}}<li>{{icon "pin"}}<span>{{.}}{{with $dir}} · <a href="{{.}}" target="_blank" rel="noopener">Directions</a>{{end}}</span></li>{{end}}{{end}}{{end}}
+      {{with .Forecast}}<li class="ride-weather-row" title="National Weather Service forecast for the start">{{icon "cloud"}}<span><strong>{{.Hour}}</strong> {{.Line}}</span></li>{{end}}
+      {{if not $r.IsRide}}{{with $r.Leaders}}<li>{{icon "users"}}<span>{{$r.HostLabel}}: {{(index . 0).Name}}</span></li>{{end}}{{end}}
+      {{with $r.StravaURL}}<li>{{icon "external"}}<span><a href="{{.}}" target="_blank" rel="noopener">Strava event</a>{{with $r.Strava}}{{if .Going}} · {{.Going}} going on Strava{{end}}{{end}}</span></li>{{end}}
+    </ul>
+    {{if and $r.IsRide (not .Past) (not .RSVP)}}<p class="ride-tools">{{template "push-btn"}}{{if $r.AsksWaiver}}<a class="btn btn-quiet ride-qr" href="/qr/ride-waiver" title="For a new rider to scan">{{icon "qr"}}Waiver code</a>{{end}}</p>{{end}}
+  </section>
+
+  {{if or $r.Details $r.Notes}}<section class="ride-sec">
+    <h2>About</h2>
+    {{with $r.Details}}<p class="ride-about">{{.}}</p>{{end}}
+    {{with $r.Notes}}<p class="ride-about">{{.}}</p>{{end}}
+  </section>{{end}}
+
+  {{if or $route $r.RouteOnStrava}}<section class="ride-sec">
+    <h2>Route</h2>
+    {{with $r.Route}}{{if .Shown}}<p><a href="{{.URL}}" target="_blank" rel="noopener">{{.Name}}</a>, {{.Stats}}{{with .TimeLabel}}, about {{.}} of riding{{end}}</p>{{end}}{{end}}
+    {{with $r.RouteOnStrava}}<p><a href="{{.}}" target="_blank" rel="noopener">The route on Strava</a></p>{{end}}
+  </section>{{end}}
   </div>
   {{if or .RSVP (and $r.IsRide (or .CanJoin $r.Riders))}}<aside class="ride-side">
   {{if .RSVP}}
@@ -59,11 +91,9 @@
       <button type="submit" class="btn">{{icon "check"}}I’m in</button>
     </form>{{end}}{{end}}
   </section>{{end}}
-
+  {{template "ride-host" .}}
   </aside>{{end}}
   <div class="ride-b">
-  {{with $r.Route}}{{if and .Shown .Map}}<a class="ride-map" href="{{.URL}}" target="_blank" rel="noopener"><img src="{{.Map}}" alt="Map of the {{.Name}} route" loading="lazy"><span>Route on Strava</span></a>{{end}}{{end}}
-
   {{with .Loaners}}<section class="cal-act loaner-act" id="loaner">
     <h2>Borrow a club bike</h2>
     <ul class="loaner-list">{{range .}}<li class="loaner-item{{if .Taken}} taken{{end}}">
@@ -72,17 +102,31 @@
     </li>{{end}}</ul>
   </section>{{end}}
 
-  {{if and $r.IsRide (or (not $r.Unofficial) .Past (and .CanManage .PINOn))}}<section class="cal-act lead-act">
-    {{if not $r.Unofficial}}<h2>{{if gt (len .Spots) 1}}Ride leaders{{else}}Ride leader{{end}}</h2>
+  {{if not (or .RSVP (and .Ride.IsRide (or .CanJoin .Ride.Riders)))}}{{template "ride-host" .}}{{end}}
+  </div>
+  </div>
+  {{if and $r.IsRide .CanJoin}}<div class="in-dock{{if .Me}} is-in{{end}}">
+    {{with .Me}}<div class="in-dock-who"><b>You’re in{{with .Group}} · {{.}}{{end}}</b><span>{{len $r.Riders}} going</span></div>
+    {{if and .First $r.AsksWaiver}}<a class="btn btn-sm" href="/ride-waiver">Sign the ride waiver</a>{{else}}<form class="out-form" method="post" action="/calendar/ride/{{$r.Key}}/out"><button type="submit" class="link-button">Can’t make it</button></form>{{end}}
+    {{else}}<div class="in-dock-who">{{with $r.Riders}}<b>{{len .}} going</b><span class="in-faces" aria-hidden="true">{{range $i, $x := .}}{{if lt $i 4}}<span>{{$x.Initials}}</span>{{end}}{{end}}</span>{{else}}<b>{{$r.ShortDate}}{{with $r.Time}} · {{timeLabel .}}{{end}}</b>{{end}}</div>
+    <a class="btn" href="#going" data-sheet>{{icon "check"}}I’m in</a>{{end}}
+  </div>{{end}}
+</article>
+{{end}}{{end}}
+
+{{/* Hosted by: the club and the ride leaders, with I’ll lead and the leader’s tools. */}}
+{{define "ride-host"}}{{if and $.Ride.IsRide (or (not $.Ride.Unofficial) .Past (and .CanManage .PINOn))}}<section class="cal-act lead-act">
+    {{if not $.Ride.Unofficial}}<h2>Hosted by</h2>
+    <p class="host-club"><img src="/static/img/app-192.png" width="40" height="40" alt=""><strong>PaxVelo</strong></p>
     <ul class="spots">
       {{range .Spots}}<li class="spot {{if .Leader}}led{{else}}open{{end}}">
         <div class="spot-who">
           {{with .Group}}<span class="spot-group">{{.}}</span>{{end}}
-          <strong>{{with .Leader}}{{.Name}}{{else}}Needs a leader{{end}}</strong>
+          <strong>{{with .Leader}}{{.Name}}{{else}}Needs a leader{{end}}</strong>{{if .Leader}}<span class="spot-role">Ride leader</span>{{end}}
         </div>
         <div class="spot-act">
-          {{if .CanLead}}<form class="lead-form" method="post" action="/calendar/ride/{{$r.Key}}/lead">
-            <input type="hidden" name="ft" value="{{$d.Token}}"><input type="hidden" name="group" value="{{.Group}}">
+          {{if .CanLead}}<form class="lead-form" method="post" action="/calendar/ride/{{$.Ride.Key}}/lead">
+            <input type="hidden" name="ft" value="{{$.Token}}"><input type="hidden" name="group" value="{{.Group}}">
             <span class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></span>
             <input name="leader_name" required maxlength="60" autocomplete="name" placeholder="Your name" aria-label="Your name{{with .Group}}, to lead {{.}}{{end}}">
             <button type="submit" class="btn">I’ll lead</button>
@@ -94,37 +138,27 @@
 
     {{if and .CanManage .PINOn}}<details class="ride-manage">
       <summary>Leading this ride?</summary>
-      <form class="ride-manage-form" method="post" action="/calendar/ride/{{$r.Key}}/status">
+      <form class="ride-manage-form" method="post" action="/calendar/ride/{{$.Ride.Key}}/status">
         <div class="pair">
           <label>Your name <input name="leader_name" required maxlength="60" autocomplete="name"></label>
           <label>Club PIN <input name="pin" required maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
         </div>
-        <label><span>Note <span class="opt">optional</span></span> <input name="note" maxlength="120" value="{{$r.StatusNote}}" placeholder="Rain · Meet at the back lot"></label>
+        <label><span>Note <span class="opt">optional</span></span> <input name="note" maxlength="120" value="{{$.Ride.StatusNote}}" placeholder="Rain · Meet at the back lot"></label>
         <div class="ride-manage-acts">
-          {{if $r.Cancelled}}<button type="submit" class="btn btn-quiet" name="status" value="open">{{icon "undo"}}Put it back on the calendar</button>
+          {{if $.Ride.Cancelled}}<button type="submit" class="btn btn-quiet" name="status" value="open">{{icon "undo"}}Put it back on the calendar</button>
           {{else}}<button type="submit" class="btn" name="status" value="on">{{icon "check"}}Ride is on</button>
-          <button type="submit" class="btn btn-quiet" name="status" value="cancel" data-confirm="Cancel {{$r.Name}} on {{$r.DateLabel}}? The club gets an email.">{{icon "ban"}}Cancel this ride</button>{{end}}
+          <button type="submit" class="btn btn-quiet" name="status" value="cancel" data-confirm="Cancel {{$.Ride.Name}} on {{$.Ride.DateLabel}}? The club gets an email.">{{icon "ban"}}Cancel this ride</button>{{end}}
         </div>
-        <label class="ride-manage-strava"><span>Strava route</span> <input name="route" value="{{$r.RouteURL}}" list="club-routes" inputmode="url" autocomplete="off" placeholder="https://www.strava.com/routes/…"></label>
-        {{template "club-routes" $d.ClubRoutes}}
+        <label class="ride-manage-strava"><span>Strava route</span> <input name="route" value="{{$.Ride.RouteURL}}" list="club-routes" inputmode="url" autocomplete="off" placeholder="https://www.strava.com/routes/…"></label>
+        {{template "club-routes" $.ClubRoutes}}
         <div class="ride-manage-acts">
-          <button type="submit" class="btn btn-quiet" formaction="/calendar/ride/{{$r.Key}}/route">{{icon "save"}}Save route</button>
+          <button type="submit" class="btn btn-quiet" formaction="/calendar/ride/{{$.Ride.Key}}/route">{{icon "save"}}Save route</button>
         </div>
-        <label><span>Strava event link</span> <input type="url" name="strava_url" value="{{$r.StravaURL}}" placeholder="https://www.strava.com/clubs/10197/group_events/…"></label>
+        <label><span>Strava event link</span> <input type="url" name="strava_url" value="{{$.Ride.StravaURL}}" placeholder="https://www.strava.com/clubs/10197/group_events/…"></label>
         <div class="ride-manage-acts">
-          <button type="submit" class="btn btn-quiet" formaction="/calendar/ride/{{$r.Key}}/strava">{{icon "save"}}Save link</button>
-          {{if not $r.Cancelled}}<button type="submit" class="link-button" formaction="/calendar/ride/{{$r.Key}}/stepdown" data-confirm="Step down? Someone else will need to lead.">Step down</button>{{end}}
+          <button type="submit" class="btn btn-quiet" formaction="/calendar/ride/{{$.Ride.Key}}/strava">{{icon "save"}}Save link</button>
+          {{if not $.Ride.Cancelled}}<button type="submit" class="link-button" formaction="/calendar/ride/{{$.Ride.Key}}/stepdown" data-confirm="Step down? Someone else will need to lead.">Step down</button>{{end}}
         </div>
       </form>
     </details>{{end}}
-  </section>{{end}}
-  </div>
-  </div>
-  {{if and $r.IsRide .CanJoin}}<div class="in-dock{{if .Me}} is-in{{end}}">
-    {{with .Me}}<div class="in-dock-who"><b>You’re in{{with .Group}} · {{.}}{{end}}</b><span>{{len $r.Riders}} going</span></div>
-    {{if and .First $r.AsksWaiver}}<a class="btn btn-sm" href="/ride-waiver">Sign the ride waiver</a>{{else}}<form class="out-form" method="post" action="/calendar/ride/{{$r.Key}}/out"><button type="submit" class="link-button">Can’t make it</button></form>{{end}}
-    {{else}}<div class="in-dock-who">{{with $r.Riders}}<b>{{len .}} going</b><span class="in-faces" aria-hidden="true">{{range $i, $x := .}}{{if lt $i 4}}<span>{{$x.Initials}}</span>{{end}}{{end}}</span>{{else}}<b>{{$r.ShortDate}}{{with $r.Time}} · {{timeLabel .}}{{end}}</b>{{end}}</div>
-    <a class="btn" href="#going" data-sheet>{{icon "check"}}I’m in</a>{{end}}
-  </div>{{end}}
-</article>
-{{end}}{{end}}
+  </section>{{end}}{{end}}

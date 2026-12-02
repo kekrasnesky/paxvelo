@@ -40,8 +40,8 @@ func albumIDs(a *App, album int) []int {
 // own page.
 func TestGallery(t *testing.T) {
 	a, h, admin := testApp(t)
-	if home := do(t, h, nil, "GET", "/", "", nil).Body.String(); !strings.Contains(home, `<a href="/gallery">Photo Gallery</a>`) {
-		t.Error("the Info menu should link to the gallery")
+	if home := do(t, h, nil, "GET", "/", "", nil).Body.String(); !strings.Contains(home, `<a href="/gallery">Photos</a>`) || !strings.Contains(home, `<a href="/share-photos">Submit Photos</a>`) {
+		t.Error("the main menu should link to the gallery as Photos, and Info to Submit Photos")
 	}
 	if page := do(t, h, nil, "GET", "/gallery", "", nil).Body.String(); !strings.Contains(page, "No photos yet.") {
 		t.Error("an empty gallery should ask for photos")
