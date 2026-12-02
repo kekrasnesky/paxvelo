@@ -76,6 +76,9 @@ func main() {
 	}
 	app.mailer = newMailer(cfg, store, site)
 	app.mailer.stats = stats
+	if *demo {
+		seedDemoEmail(store, stats, app.mailer.log, cfg.SiteURL, time.Now().In(cfg.Location))
+	}
 	app.refreshNewsletter()
 	app.ensureHeroPhone()
 	// The weekly media backup (deploy/setup.sh) copies this folder, so it has to exist.
@@ -371,8 +374,9 @@ func (a *App) routes() http.Handler {
 	mux.Handle("POST /admin/email/{id}/reuse", a.auth(a.reuseCampaign))
 	mux.Handle("POST /admin/email/discard", a.auth(a.discardDraft))
 	mux.Handle("POST /admin/email/draft", a.auth(a.saveDraft))
-	mux.Handle("GET /admin/email/log", a.boardOnly(a.sentLogPage))
-	mux.Handle("GET /admin/email/alerts", a.boardOnly(a.alertsPage)) // pushalerts.go
+	mux.Handle("GET /admin/email/overview", a.boardOnly(a.emailOverviewPage)) // emailoverview.go
+	mux.Handle("GET /admin/email/log", a.boardOnly(a.emailOverviewPage))      // the sent log is on the Overview
+	mux.Handle("GET /admin/email/alerts", a.boardOnly(a.alertsPage))          // pushalerts.go
 	mux.Handle("POST /admin/email/alerts", a.boardOnly(a.sendAlert))
 	mux.Handle("GET /admin/email/auto", a.boardOnly(a.autoPage))
 	mux.Handle("GET /admin/email/auto/{key}", a.boardOnly(a.autoEditPage))

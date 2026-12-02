@@ -25,7 +25,7 @@ import (
 )
 
 // Stats counts visits to the public pages, and opens and clicks on emails to
-// members, for the admin's Stats screen. It keeps totals only: nothing says
+// members, for the admin's Stats screen and Email → Overview. It keeps totals only: nothing says
 // who visited a page or which member opened an email.
 //
 // Pages: a few lines in site.js report each page view once the page has
@@ -517,8 +517,7 @@ type statsView struct {
 	Pages     []statsRow // most viewed first
 	From      []statsRow
 	Issues    []statsRow // every newsletter issue, all weeks together
-	Emails    []emailRow
-	ShownWeek weekStats // the picked week, or the last 4 weeks added up
+	ShownWeek weekStats  // the picked week, or the last 4 weeks added up
 }
 
 // statsChart is a column per finished week, oldest first, on a scale with
@@ -812,22 +811,6 @@ func (a *App) statsView(week string, now time.Time) statsView {
 		}
 	}
 
-	site := strings.TrimRight(a.cfg.SiteURL, "/")
-	for i, c := range a.store.Campaigns() { // newest first
-		if i == 20 {
-			break
-		}
-		e := a.stats.Email(c.ID)
-		row := emailRow{Campaign: c, Opened: e.Opened, Clicked: e.Clicked}
-		if c.Sent > 0 {
-			row.OpenPct, row.ClickPct = min(100, e.Opened*100/c.Sent), min(100, e.Clicked*100/c.Sent)
-		}
-		for _, l := range e.Links {
-			row.Links = append(row.Links, statsRow{Label: strings.TrimPrefix(l.URL, site), Href: l.URL, Visitors: l.People})
-		}
-		sort.SliceStable(row.Links, func(i, j int) bool { return row.Links[i].Visitors > row.Links[j].Visitors })
-		v.Emails = append(v.Emails, row)
-	}
 	return v
 }
 

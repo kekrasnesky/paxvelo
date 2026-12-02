@@ -114,7 +114,7 @@ func alertLink(raw, siteURL string) (string, bool) {
 	return u.String(), true
 }
 
-// ---- Email → Send an alert ----
+// ---- Email → Write → Phone alert ----
 
 type alertsView struct {
 	Title, Body, Pick, Path string // the form, kept on an error
@@ -158,7 +158,7 @@ func (a *App) renderAlerts(w http.ResponseWriter, r *http.Request, status int, a
 		}
 	}
 	av.Left, av.PerDay = max(0, alertsPerDay-av.Today), alertsPerDay
-	v := adminView{Title: "Send an alert", Tab: "alerts", Alerts: av, Error: errMsg}
+	v := adminView{Title: "Send an alert", Tab: "email", Alerts: av, Error: errMsg} // on Write, beside Email
 	if r.URL.Query().Get("ok") == "alert-sent" {
 		n, _ := strconv.Atoi(r.URL.Query().Get("n"))
 		v.Flash = "Sending to " + strconv.Itoa(n) + " " + plural(n, "phone", "phones") + "."

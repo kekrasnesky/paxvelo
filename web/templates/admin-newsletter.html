@@ -176,7 +176,7 @@ window.addEventListener('beforeunload',function(e){if(dirty){e.preventDefault();
   <div class="issue-email-frame" hidden><iframe title="Email preview" sandbox="allow-same-origin"></iframe></div>
   {{with .IssueSends}}<h3>Emailed</h3>
   <ul class="plain issue-sends">{{range .}}<li>{{stamp .Created}} · {{or .Audience "Everyone"}} · {{if and (eq .Status "scheduled") .SendAt}}{{goesAt .SendAt}} · Scheduled <form method="post" action="/admin/email/{{.ID}}/stop" class="inline"><button class="link danger">Cancel</button></form>{{else}}{{.Sent}} of {{.Total}} sent{{if .Failed}}, <span class="err-text">{{.Failed}} failed</span>{{end}} · {{statusLabel .Status}}{{end}}</li>{{end}}</ul>
-  <p class="small"><a href="/admin/email/log?kind=Email+to+members">See each email in the sent log</a></p>{{end}}
+  <p class="small"><a href="/admin/email/overview?kind=Email+to+members#log">See each email in the sent log</a></p>{{end}}
 </section>
 <script>
 // Preview: the email as a member gets it, with the subject typed.

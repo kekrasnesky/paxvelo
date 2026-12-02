@@ -81,7 +81,7 @@ func TestEmailUseAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := strconv.Itoa(a.store.Campaigns()[0].ID)
-	if page := do(t, h, c, "GET", "/admin/email", "", nil).Body.String(); !strings.Contains(page, `action="/admin/email/`+id+`/reuse"`) {
+	if page := do(t, h, c, "GET", "/admin/email/overview", "", nil).Body.String(); !strings.Contains(page, `action="/admin/email/`+id+`/reuse"`) {
 		t.Error("a sent email should have a Use again button")
 	}
 	a.store.SetDraft(EmailDraft{Subject: "Half-written"})

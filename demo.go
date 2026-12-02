@@ -4,7 +4,8 @@ package main
 // empty DATA_DIR with members in every state, rides (weekly, one-off,
 // waiting, virtual, community, an event), riders, an invitation with
 // answers, a loaner request, treasurer lines, card payments, a spending request and two shared
-// photos, and made-up Stats counts and I'm ins, so every admin screen has something on it. Names are invented and every
+// photos, made-up Stats counts and I'm ins, and months of sent email with open and click
+// counts (Email → Overview), so every admin screen has something on it. Names are invented and every
 // address is at example.com, which can't receive mail.
 //
 // It refuses to touch a data folder that holds anything but a demo club, to
@@ -21,6 +22,8 @@ import (
 	"image/jpeg"
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
 	"time"
 )
 
@@ -421,4 +424,114 @@ func seedDemoStats(st *Stats, s *Store, now time.Time) {
 		st.d.Weeks[id] = w
 	}
 	st.dirty = true
+}
+
+// seedDemoEmail makes up a few months of email for Email → Overview: emails
+// to members with open and click counts, and a sent log of what went out
+// each day (those emails, the automations, notices to the club inbox) with
+// two failures this week. A club that has emails already is left alone.
+func seedDemoEmail(s *Store, st *Stats, l *EmailLog, site string, now time.Time) {
+	if len(s.Campaigns()) > 0 || len(l.All()) > 0 {
+		return
+	}
+	var to []Member
+	for _, m := range s.Members() {
+		if m.Emailable() {
+			to = append(to, m)
+		}
+	}
+	if len(to) == 0 {
+		return
+	}
+	at := func(daysAgo, hour int) time.Time {
+		d := now.AddDate(0, 0, -daysAgo)
+		return time.Date(d.Year(), d.Month(), d.Day(), hour, 7, 0, 0, now.Location()).UTC()
+	}
+	site = strings.TrimRight(site, "/")
+	var entries []sentEmail // sorted by time before it's written, as a real log reads
+	emails := []struct {
+		subject, audience string
+		daysAgo           int
+		opened, clicked   int // percent
+		links             []string
+	}{
+		{"Winter group rides start Saturday", "Everyone", 3, 71, 30, []string{"/calendar", "/rides"}},
+		{"December club meeting: RSVP", "Everyone", 12, 64, 41, []string{"/rsvp/1"}},
+		{"Club kit order closes Friday", "Everyone", 26, 58, 22, []string{"/kit"}},
+		{"Fall Century: thank you, volunteers", "Everyone", 40, 60, 8, nil},
+		{"Dues for next year are open", "Paid for " + fmt.Sprint(now.Year()), 54, 55, 25, []string{"/membership"}},
+		{"New Tuesday evening ride", "Everyone", 68, 57, 18, []string{"/calendar"}},
+		{"Summer picnic photos", "Everyone", 85, 66, 35, []string{"/gallery"}},
+	}
+	s.mu.Lock()
+	for i := len(emails) - 1; i >= 0; i-- { // oldest first, like real ones
+		e := emails[i]
+		id := s.d.NextCampaign
+		s.d.NextCampaign++
+		t := at(e.daysAgo, 18)
+		done := t.Add(time.Duration(len(to)) * 2 * time.Second)
+		s.d.Campaigns = append(s.d.Campaigns, &Campaign{ID: id, Subject: e.subject, Body: "Made up for the demo.", Created: t, Finished: &done,
+			Status: "sent", Audience: e.audience, Total: len(to), Sent: len(to)})
+		es := &emailStats{Opened: len(to) * e.opened / 100, Clicked: len(to) * e.clicked / 100}
+		for j, u := range e.links {
+			es.Links = append(es.Links, linkStats{URL: site + u, People: max(1, es.Clicked-j*2)})
+		}
+		st.mu.Lock()
+		st.d.Emails[id] = es
+		st.dirty = true
+		st.mu.Unlock()
+		for k, m := range to {
+			entries = append(entries, sentEmail{Time: t.Add(time.Duration(k) * 2 * time.Second), Kind: mailCampaign, Campaign: id, To: m.Email, Name: m.Name, Subject: e.subject, Result: "sent"})
+		}
+	}
+	s.saveOrLog()
+	s.mu.Unlock()
+	st.Save() // now, not in a minute: a demo preview is often stopped sooner
+
+	autoID := map[string]int{}
+	for _, au := range s.Automations() {
+		autoID[au.Trigger] = au.ID
+	}
+	// The everyday trickle.
+	for d := 60; d >= 0; d-- {
+		m := to[d%len(to)]
+		add := func(kind string, auto int, subject string, hour int, name, addr string) {
+			entries = append(entries, sentEmail{Time: at(d, hour), Kind: kind, Campaign: auto, To: addr, Name: name, Subject: subject, Result: "sent"})
+		}
+		if d%3 == 0 {
+			add(mailSummary, 0, "Since yesterday: "+fmt.Sprint(2+d%4)+" notices", 9, "", "rides@example.com")
+		}
+		if d%4 == 1 {
+			add(mailConfirm, 0, "Confirm your email for PaxVelo", 11, m.Name, m.Email)
+		}
+		if d%6 == 2 {
+			add(mailWelcome, 0, "Welcome to PaxVelo, "+m.FirstName(), 15, m.Name, m.Email)
+		}
+		if id := autoID["expiring"]; id > 0 && d%5 == 0 {
+			add(mailAuto, id, "Your PaxVelo membership runs out soon", 10, m.Name, m.Email)
+		}
+		if id := autoID["unpaid"]; id > 0 && d%9 == 4 {
+			add(mailAuto, id, "Your PaxVelo dues", 10, m.Name, m.Email)
+		}
+		if id := autoID["renewed"]; id > 0 && d%7 == 3 {
+			add(mailAuto, id, "Thanks for renewing", 16, m.Name, m.Email)
+		}
+		if d%8 == 5 {
+			add(mailClub, 0, "Ride cancelled: Saturday Coffee Run", 7, "", "rides@example.com")
+		}
+		if d == 11 {
+			for _, r := range to[:min(8, len(to))] {
+				add(mailRSVPReminder, 0, "Tomorrow: December club meeting", 9, r.Name, r.Email)
+			}
+		}
+	}
+	pay := to[3%len(to)]
+	entries = append(entries, sentEmail{Time: at(2, 10).Add(time.Minute), Kind: mailAuto, Campaign: autoID["unpaid"], To: pay.Email, Name: pay.Name, Subject: "Your PaxVelo dues", Result: "failed", Error: "550 5.2.2 mailbox full"},
+		sentEmail{Time: at(4, 18).Add(-time.Minute), Kind: mailMyLink, To: "old.address@example.com", Subject: "Your PaxVelo membership link", Result: "failed", Error: "550 5.1.1 no such user"})
+	sort.SliceStable(entries, func(i, j int) bool { return entries[i].Time.Before(entries[j].Time) })
+	for _, e := range entries {
+		if e.Time.Before(time.Now()) {
+			l.Add(e)
+		}
+	}
 }

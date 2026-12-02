@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 )
 
 // -demo refuses a folder with real club data, an email server and a real
@@ -101,6 +102,7 @@ func demoApp(t *testing.T) (a *App, h http.Handler, admin *http.Cookie, store *S
 	a.mailer = newMailer(cfg, store, site)
 	t.Cleanup(a.mailer.bg.Wait)
 	a.mailer.stats = stats
+	seedDemoEmail(store, stats, a.mailer.log, cfg.SiteURL, time.Now().In(cfg.Location))
 	a.refreshNewsletter()
 	h = a.routes()
 	w := httptest.NewRecorder()
@@ -126,7 +128,7 @@ func TestDemoClubAdminPages(t *testing.T) {
 	}
 	pages := []string{"/admin", "/admin/app", "/admin/members", "/admin/members/1", "/admin/members/2", "/admin/waivers", "/admin/waivers/1",
 		"/admin/rides", "/admin/calendar", "/admin/rides/new", "/admin/rides/" + rideKey, "/admin/weekly/1", "/admin/loaners",
-		"/admin/rsvp", "/admin/rsvp/1", "/admin/email", "/admin/email/auto", "/admin/email/log", "/admin/email/alerts",
+		"/admin/rsvp", "/admin/rsvp/1", "/admin/email", "/admin/email/overview", "/admin/email/auto", "/admin/email/log", "/admin/email/alerts",
 		"/admin/newsletter", "/admin/gallery", "/admin/submitted", "/admin/pages", "/admin/home-photos", "/admin/board",
 		"/admin/kit", "/admin/minutes", "/admin/stats", "/admin/treasurer", "/admin/treasurer/income", "/admin/treasurer/payments",
 		"/admin/treasurer/requests", "/admin/treasurer/budget", "/admin/treasurer/reports", "/admin/admins", "/admin/security",
@@ -140,6 +142,9 @@ func TestDemoClubAdminPages(t *testing.T) {
 	}
 	if w := do(t, h, admin, "GET", "/admin/submitted/1/photo", "", nil); w.Code != http.StatusOK || !strings.HasPrefix(w.Header().Get("Content-Type"), "image/jpeg") {
 		t.Errorf("demo shared photo: %d %s", w.Code, w.Header().Get("Content-Type"))
+	}
+	if p := do(t, h, admin, "GET", "/admin/email/overview", "", nil).Body.String(); !strings.Contains(p, "Winter group rides start Saturday") || !strings.Contains(p, "%</strong> opened") || !strings.Contains(p, "550 5.2.2 mailbox full") {
+		t.Error("the demo's Email → Overview should show emails with opens, and a failure")
 	}
 	if p := do(t, h, admin, "GET", "/admin/app/search?q=tuesday", "", nil).Body.String(); !strings.Contains(p, "Tuesday Night Ride") {
 		t.Error("the admin app's search should find the demo's rides")

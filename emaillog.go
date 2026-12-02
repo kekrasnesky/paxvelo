@@ -16,7 +16,7 @@ import (
 
 // The sent log: every email the site sends or tries to send, newest last,
 // so admins can check what went out, to whom, and whether it worked (Email →
-// Sent log). It keeps who, when, what kind and the subject, never the body:
+// Overview, under Sent log). It keeps who, when, what kind and the subject, never the body:
 // some emails carry private links, like a password link. It's a file of its
 // own (data/email-log.jsonl), one email a line; once it's over 4 MB the
 // oldest half is dropped, which leaves years of a club's email.
@@ -49,7 +49,7 @@ const (
 type sentEmail struct {
 	Time     time.Time `json:"t"`
 	Kind     string    `json:"kind"`
-	Campaign int       `json:"campaign,omitempty"` // for an email to members, which one
+	Campaign int       `json:"campaign,omitempty"` // for an email to members, which one; for an automated email, which automation
 	To       string    `json:"to"`
 	Name     string    `json:"name,omitempty"`
 	Subject  string    `json:"subject"`
@@ -166,38 +166,26 @@ func (l *EmailLog) FailedSince(t time.Time) int {
 	return n
 }
 
-// ---- Admin: Email → Sent log ----
+// ---- Admin: the sent log, at the foot of Email → Overview ----
 
 type sentLogView struct {
-	Rows                   []sentEmail
-	Kinds                  []string
-	Kind, Result, Q        string
-	Shown, Total, More     int
-	Today, Week, WeekFails int
-	Live                   bool
+	Rows               []sentEmail
+	Kinds              []string
+	Kind, Result, Q    string
+	Shown, Total, More int
 }
 
 const sentLogPage = 300
 
-func (a *App) sentLogPage(w http.ResponseWriter, r *http.Request) {
+// sentLog is the log filtered by the page's search, kind and Failed only,
+// newest first.
+func (a *App) sentLog(r *http.Request, all []sentEmail) *sentLogView {
 	q := r.URL.Query()
-	v := &sentLogView{Kind: q.Get("kind"), Result: q.Get("result"), Q: strings.TrimSpace(q.Get("q")), Live: a.mailer.live(),
-		Kinds: []string{mailCampaign, mailAuto, mailWelcome, mailMoved, mailClub, mailSummary, mailSignup, mailConfirm, mailWaiverLink, mailMyLink, mailPassword, mailRequest, mailLoaner, mailTest}}
-	now := time.Now()
-	day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, a.cfg.Location)
+	v := &sentLogView{Kind: q.Get("kind"), Result: q.Get("result"), Q: strings.TrimSpace(q.Get("q")),
+		Kinds: []string{mailCampaign, mailAuto, mailWelcome, mailMoved, mailClub, mailSummary, mailSignup, mailConfirm, mailRSVPReminder, mailWaiverLink, mailMyLink, mailPassword, mailRequest, mailLoaner, mailTest}}
 	lq := strings.ToLower(v.Q)
-	all := a.mailer.log.All()
 	v.Total = len(all)
 	for _, e := range all {
-		if !e.Time.Before(day) {
-			v.Today++
-		}
-		if now.Sub(e.Time) < 7*24*time.Hour {
-			v.Week++
-			if e.Failed() {
-				v.WeekFails++
-			}
-		}
 		if (v.Kind != "" && e.Kind != v.Kind) || (v.Result == "failed" && !e.Failed()) ||
 			(lq != "" && !strings.Contains(strings.ToLower(e.To+" "+e.Name+" "+e.Subject), lq)) {
 			continue
@@ -208,6 +196,5 @@ func (a *App) sentLogPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	v.More = v.Shown - len(v.Rows)
-	av := adminView{Title: "Sent log", Tab: "sent-log", SentLog: v}
-	a.renderAdmin(w, r, http.StatusOK, "sent-log", av)
+	return v
 }

@@ -82,11 +82,11 @@ type adminView struct {
 	// CanNamePresident: the logged-in admin may choose who is president.
 	CanNamePresident bool
 	// Email tab
-	SentLog       *sentLogView // Email → Sent log
-	Alerts        *alertsView  // Email → Send an alert (pushalerts.go)
-	IssueSends    []Campaign   // the times a newsletter issue was emailed
+	EmailOverview *emailOverview // Email → Overview (emailoverview.go)
+	Alerts        *alertsView    // Email → Write → Phone alert (pushalerts.go)
+	IssueSends    []Campaign     // the times a newsletter issue was emailed
 	Audiences     []audienceOption
-	Campaigns     []Campaign
+	Busy          []Campaign // emails to members waiting for their time, sending or paused, on Write
 	Draft         EmailDraft
 	Welcome       WelcomeEmail
 	Moved         EmailDraft // the site-move email (moved.go)
@@ -443,7 +443,7 @@ var errorText = map[string]string{
 	"reuse-draft":       "There’s already an unsent email here, so the old one didn’t replace it. Send it, or press Discard draft, then try again.",
 	"kit-draft":         "There’s already an unsent email here, so the kit email didn’t replace it. Send it, or press Discard draft, then try again.",
 	"test-to":           "Type the email address to send the test to.",
-	"test-failed":       "The test didn’t send. Email → Sent log says why.",
+	"test-failed":       "The test didn’t send. The sent log on Email → Overview says why.",
 	"not-published":     "Publish the issue first: the email links to it on the website.",
 	"nobody":            "Nobody is in that group, so nothing was sent.",
 	"send-at":           "Pick a date and time still to come (Eastern) to send it.",
@@ -524,7 +524,7 @@ func flashFrom(r *http.Request) (flash, errMsg string) {
 		flash = "Newsletter scheduled for " + q.Get("at") + ". Stop it to cancel."
 	} else if code == "issue-sending" {
 		n, _ := strconv.Atoi(q.Get("n"))
-		flash = fmt.Sprintf("Sending the newsletter to %d %s. It keeps going in the background; follow it below or on Email → Sent log.", n, plural(n, "member", "members"))
+		flash = fmt.Sprintf("Sending the newsletter to %d %s. It keeps going in the background; follow it below or on Email → Overview.", n, plural(n, "member", "members"))
 	} else if code == "paid-many" {
 		n, _ := strconv.Atoi(q.Get("n"))
 		welcomes, _ := strconv.Atoi(q.Get("w"))
@@ -941,7 +941,7 @@ func (a *App) backup(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) emailView(r *http.Request) adminView {
 	v := adminView{
-		Title: "Send an email", Tab: "email", Campaigns: a.store.Campaigns(), Draft: a.store.Draft(),
+		Title: "Send an email", Tab: "email", Draft: a.store.Draft(),
 		Welcome: a.store.Welcome(), Moved: a.store.MovedEmail(), TestTo: a.cfg.AdminEmail, Live: a.mailer.live(), Year: a.cfg.ThisYear(),
 		Allowance:   emailAllowance{Sent: a.store.EmailsToday(), Limit: a.cfg.EmailLimit},
 		EmailPieces: append(slices.Clone(piecesMember), a.rsvpPieces()...),
@@ -957,9 +957,10 @@ func (a *App) emailView(r *http.Request) adminView {
 			v.Unpaid++
 		}
 	}
-	for _, c := range v.Campaigns {
-		if c.Status == "sending" {
-			v.Sending = true
+	for _, c := range a.store.Campaigns() {
+		if c.Status == "scheduled" || c.Status == "sending" || c.Status == "paused" {
+			v.Busy = append(v.Busy, c)
+			v.Sending = v.Sending || c.Status == "sending"
 		}
 	}
 	v.Audiences, v.Links = a.store.emailAudiences(v.Year, ""), a.editorLinks()
@@ -1097,14 +1098,23 @@ func (a *App) scheduleAll(w http.ResponseWriter, r *http.Request) {
 func (a *App) stopCampaign(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.Atoi(r.PathValue("id"))
 	a.store.StopCampaign(id)
-	back(w, r, "/admin/email?ok=stopped")
+	back(w, r, emailReturn(r)+"?ok=stopped")
 }
 
 func (a *App) resumeCampaign(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.Atoi(r.PathValue("id"))
 	a.store.ResumeCampaign(id)
 	a.mailer.Wake()
-	back(w, r, "/admin/email?ok=resumed")
+	back(w, r, emailReturn(r)+"?ok=resumed")
+}
+
+// emailReturn is where Stop and Resume go back to: the Overview when
+// pressed there, else Write.
+func emailReturn(r *http.Request) string {
+	if r.FormValue("from") == "overview" {
+		return "/admin/email/overview"
+	}
+	return "/admin/email"
 }
 
 // reuseCampaign copies a sent email's subject and text into the draft, to

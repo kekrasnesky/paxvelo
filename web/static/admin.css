@@ -768,6 +768,31 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
 .st-funnel+p{margin:0}
 .st-l{display:none}
 @media (max-width:600px){.stack .st-l{display:inline}.stack td.st-none{display:none}}
+/* Email → Overview (admin-mail.html): opened/clicked bars, today's limit, failures, automations */
+.em-pct{display:grid;grid-template-columns:minmax(min(100%,3rem),1fr) 2.6rem;gap:.5rem;align-items:center;min-width:min(100%,7rem);text-align:right;font-variant-numeric:tabular-nums}
+.em-pct .st-track{grid-column:auto;height:.6rem;margin:0}
+.em-camps .act{white-space:nowrap}
+@media (max-width:600px){.stack.em-camps td.em-bar{flex:1 0 100%}.em-camps .em-pct{grid-template-columns:minmax(0,1fr) 6.5rem;text-align:left}}
+.em-meter{display:block;height:.6rem;border:1px solid var(--line);border-radius:var(--pill);background:var(--tint);overflow:hidden}
+.em-meter span{display:block;height:100%;background:var(--ok)}
+.em-meter.high span{background:var(--warn)}
+.em-days{position:relative;display:grid;grid-template-columns:repeat(28,minmax(0,1fr));gap:2px;height:6rem;margin-top:1.5rem;border-bottom:1px solid var(--muted)}
+.em-day{display:flex;align-items:flex-end}
+.em-day span{display:block;width:100%;background:var(--red);border-radius:2px 2px 0 0}
+.em-day.today span{background:var(--ok)}
+.em-cap{position:absolute;left:0;right:0;border-top:1px dashed var(--muted);pointer-events:none}
+.em-cap i{position:absolute;right:0;bottom:2px;color:var(--muted);font-size:.75rem;font-style:normal}
+.em-axis{display:flex;justify-content:space-between}
+.tiles .em-bad strong{color:var(--err)}
+.em-fails,.em-autos{display:grid;margin:0;padding:0;list-style:none}
+.em-fails{gap:.5rem}
+.em-fails li{padding:.5rem .75rem;border-left:3px solid var(--err);border-radius:var(--r-sm);background:var(--err-bg);overflow-wrap:anywhere}
+.em-autos li{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:.75rem;align-items:center;padding:.45rem 0 .45rem .75rem;border-bottom:1px solid var(--line);border-left:3px solid var(--ok)}
+.em-autos li.is-off{border-left-color:var(--err)}
+.em-autos li.is-manual{border-left-color:var(--warn)}
+.seg a{padding:.38rem .7rem;font-size:.8rem}
+.seg a+a{border-left:0}
+.seg a[aria-current]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
 .stats-pair{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:0 1.25rem;align-items:start}
 .stats-pair .pad{margin:0;padding:.6rem .85rem}
 @media (max-width:800px){.stats-pair{grid-template-columns:minmax(0,1fr)}}
@@ -822,11 +847,9 @@ th[aria-sort=descending] button.sort::after{content:" ↓";color:inherit}
 @media (min-width:1100px){.ride-cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem 2.5rem}}
 
 /* Sent log */
-.log-nums{margin-top:1rem}
-.log-nums .bad dd,.log-nums .bad a{color:var(--red)}
 .log-filter .search{flex-wrap:wrap;max-width:none}
 .log-filter select{width:auto}
-tr.log-fail{background:#fdf2f1}
+tr.log-fail{background:var(--err-bg)}
 
 /* Emailing a newsletter issue */
 /* The issue editor with its preview beside it (computers): the page widens

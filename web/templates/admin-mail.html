@@ -1,42 +1,104 @@
-{{/* Email → Send an email (with the shared mail tools) and Sent log (admin.go, emaillog.go). */}}
+{{/* Email → Overview (emailoverview.go, with the sent log from emaillog.go) and Write (admin.go, with the shared mail tools). */}}
 
-{{define "sent-log"}}{{template "head" .}}{{with .SentLog}}
-<div class="title-row">
-  <h1>Sent log</h1>
+{{define "email-overview"}}{{template "head" .}}{{with .EmailOverview}}
+{{if not $.Live}}<p class="flash warn">Test mode: emails go to the server log.</p>{{end}}
+<div class="title-row"><h1>Email</h1><a class="btn" href="/admin/email">{{icon "pencil"}}Write an email</a></div>
+
+<section class="card stats-chart">
+  <div class="title-row"><h2>Emails to members</h2>{{if .Camps}}<span class="muted">last 4 · vs the 4 before</span>{{end}}</div>
+  {{if .Camps}}<ul class="wrap-row tiles">
+    <li><strong>{{.Open}}%</strong> opened {{template "em-chg" .OpenChg}}</li>
+    <li><strong>{{.Click}}%</strong> clicked a link {{template "em-chg" .ClkChg}}</li>
+    <li><strong>{{.Each}}</strong> members each</li>
+  </ul>
+  <div class="table-wrap"><table class="stack em-camps">
+    <thead><tr><th>Email</th><th class="right">Sent</th><th>Opened</th><th>Clicked</th><th><span class="sr">Actions</span></th></tr></thead>
+    <tbody>{{range $i, $c := .Camps}}<tr data-id="{{.ID}}"{{if ge $i 5}} class="em-more" hidden{{end}}>
+      <td class="lead">{{.Subject}}<br><span class="muted small">{{datetime .Created}} · {{or .Audience "Everyone"}}</span>{{with .Links}}<details class="small"><summary>Links clicked</summary><ul class="link-counts">{{range .}}<li><a href="{{.Href}}" target="_blank" rel="noopener">{{.Label}}</a> <span class="muted">{{.Visitors}} {{if eq .Visitors 1}}person{{else}}people{{end}}</span></li>{{end}}</ul></details>{{end}}</td>
+      <td class="right nowrap" data-label="Sent">{{if and (eq .Status "scheduled") .SendAt}}<span class="prog">{{goesAt .SendAt}}</span> <span class="st muted small">{{statusLabel .Status}}</span>{{else if or (eq .Status "sending") (eq .Status "paused")}}<span class="prog">{{progress .Campaign}}</span> <span class="st muted small">{{statusLabel .Status}}</span>{{else}}{{.Sent}}<span class="st-l"> sent</span>{{if .Failed}} <span class="err-text small">{{.Failed}} failed</span>{{end}}{{end}}</td>
+      <td class="em-bar" data-label="Opened"><span class="em-pct" title="{{.Opened}} of {{.Sent}}"><span class="st-track"><span style="width:{{.OpenPct}}%"></span></span><span>{{.OpenPct}}%<span class="st-l"> opened</span></span></span></td>
+      <td class="em-bar" data-label="Clicked"><span class="em-pct" title="{{.Clicked}} of {{.Sent}}"><span class="st-track"><span style="width:{{.ClickPct}}%"></span></span><span>{{.ClickPct}}%<span class="st-l"> clicked</span></span></span></td>
+      <td class="right act acts-cell">{{if eq .Status "scheduled"}}<form method="post" action="/admin/email/{{.ID}}/stop"><input type="hidden" name="from" value="overview"><button class="link danger">{{icon "x"}}Cancel</button></form>{{else if eq .Status "sending"}}<form method="post" action="/admin/email/{{.ID}}/stop"><input type="hidden" name="from" value="overview"><button class="link danger">{{icon "pause"}}Stop</button></form>{{else if eq .Status "paused"}}<form method="post" action="/admin/email/{{.ID}}/resume"><input type="hidden" name="from" value="overview"><button class="link">{{icon "play"}}Resume</button></form>{{else}}<form method="post" action="/admin/email/{{.ID}}/reuse"><button class="link" title="Copy into the draft">{{icon "copy"}}Use again</button></form>{{end}}</td>
+    </tr>{{end}}</tbody>
+  </table></div>
+  {{if gt (len .Camps) 5}}<p class="show-more"><button type="button" class="link" data-more="tr.em-more">Show all {{len .Camps}}</button></p>{{end}}
+  {{else}}<p class="empty">Nothing sent yet.</p>{{end}}
+</section>
+
+<div class="st-two">
+<section class="card stats-chart">
+  <div class="title-row"><h2>Today</h2>{{if .Today.Limit}}<span class="muted">starts over {{.Today.Resets}}</span>{{end}}</div>
+  <ul class="wrap-row tiles">
+    {{if .Today.Limit}}<li><strong>{{.Today.Left}}</strong> left of {{.Today.Limit}}</li>{{end}}
+    <li><strong>{{.Today.Sent}}</strong> sent today</li>
+  </ul>
+  {{if .Today.Limit}}<span class="em-meter{{if ge .Today.Percent 80}} high{{end}}" role="img" aria-label="{{.Today.Sent}} of {{.Today.Limit}} sent today"><span style="width:{{.Today.Percent}}%"></span></span>{{end}}
+  <div class="em-days" role="img" aria-label="Emails sent each day, last 28 days">
+    {{if .CapPct}}<span class="em-cap" style="bottom:{{.CapPct}}%"><i>{{.Today.Limit}} a day</i></span>{{else}}<span class="em-cap" style="bottom:100%"><i>{{.Top}}</i></span>{{end}}
+    {{range .Days}}<span class="em-day{{if .Today}} today{{end}}" title="{{.Label}}: {{.N}}"><span style="height:{{.Height}}%"></span></span>{{end}}
+  </div>
+  <div class="em-axis muted small"><span>{{(index .Days 0).Label}}</span><span>Today</span></div>
+</section>
+<section class="card stats-chart">
+  <div class="title-row"><h2>Failed</h2><span class="muted">last 7 days</span></div>
+  <ul class="wrap-row tiles">
+    <li{{if .WeekFails}} class="em-bad"{{end}}><strong>{{.WeekFails}}</strong> failed</li>
+    <li><strong>{{.Week}}</strong> sent</li>
+  </ul>
+  {{if .Fails}}<ul class="em-fails">{{range .Fails}}<li><span class="muted small"><span class="nowrap">{{datetime .Time}}</span> · {{.Kind}}</span><br><strong>{{or .Name .To}}</strong>{{if .Name}} <span class="muted small">{{.To}}</span>{{end}}{{with .Error}}<br><span class="err-text small">{{.}}</span>{{end}}</li>{{end}}</ul>
+  <p><a href="/admin/email/overview?result=failed#log">{{if .MoreFails}}All {{.WeekFails}} in the log{{else}}In the log{{end}}</a></p>{{end}}
+</section>
 </div>
-{{if not .Live}}<p class="flash warn">Test mode: emails go to the server log.</p>{{end}}
-<dl class="nums log-nums">
-  <div><dt>Today</dt><dd>{{.Today}}</dd></div>
-  <div><dt>Last 7 days</dt><dd>{{.Week}}</dd></div>
-  <div{{if .WeekFails}} class="bad"{{end}}><dt><a href="/admin/email/log?result=failed">Failed, last 7 days</a></dt><dd><a href="/admin/email/log?result=failed">{{.WeekFails}}</a></dd></div>
-</dl>
-<form class="wrap-row tools log-filter" method="get" action="/admin/email/log">
-  <div class="search"><input type="search" name="q" value="{{.Q}}" placeholder="Search address, name, or subject" aria-label="Search the sent log">
-  <select name="kind" aria-label="Kind of email"><option value="">Every kind</option>{{$k := .Kind}}{{range .Kinds}}<option{{if eq . $k}} selected{{end}}>{{.}}</option>{{end}}</select>
-  <label class="check"><input type="checkbox" name="result" value="failed"{{if eq .Result "failed"}} checked{{end}}> Failed only</label>
-  <button class="ghost">{{icon "search"}}Show</button>{{if or .Q .Kind .Result}} <a href="/admin/email/log">Clear</a>{{end}}</div>
-</form>
-<div class="table-wrap"><table class="tight cards">
-  <thead><tr><th>When</th><th>Kind</th><th>To</th><th>Subject</th><th>Result</th></tr></thead>
-  <tbody>
-  {{range .Rows}}<tr{{if .Failed}} class="log-fail"{{end}}>
-    <td class="nowrap" data-label="When">{{stamp .Time}}</td>
-    <td data-label="Kind">{{.Kind}}</td>
-    <td class="email" data-label="To">{{with .Name}}{{.}}<br>{{end}}<span class="muted small">{{.To}}</span></td>
-    <td data-label="Subject">{{.Subject}}</td>
-    <td data-label="Result">{{if .Failed}}<strong class="err-text">Failed</strong>{{with .Error}}<br><span class="muted small">{{.}}</span>{{end}}{{else if eq .Result "sent"}}<span class="paid">Sent</span>{{else}}<span class="muted">Test mode, not sent</span>{{end}}</td>
-  </tr>
-  {{else}}<tr><td colspan="5" class="empty">{{if or .Q .Kind .Result}}No emails match that.{{else}}No emails logged yet.{{end}}</td></tr>
-  {{end}}
-  </tbody>
-</table></div>
-{{if .More}}<p class="muted small">Showing the newest {{len .Rows}} of {{.Shown}}.</p>{{end}}
+
+<section class="card stats-chart">
+  <div class="title-row"><h2>Automations</h2><span class="muted">sent, last 4 weeks</span></div>
+  <ul class="em-autos">{{range .Autos}}<li class="{{if .Manual}}is-manual{{else if .Paused}}is-off{{else}}is-on{{end}}">
+    <span><a href="/admin/email/auto#a-{{.Key}}">{{.Name}}</a>{{if .Manual}} <span class="muted small">by hand</span>{{else if .Paused}} <span class="muted small">off</span>{{end}}</span>
+    <span class="em-pct"><span class="st-track"><span style="width:{{.Width}}%"></span></span>{{.N}}</span>
+  </li>{{end}}</ul>
+</section>
+
+{{with .Log}}<section class="card stats-chart" id="log">
+  <h2>Sent log</h2>
+  <form class="wrap-row tools log-filter" method="get" action="/admin/email/overview#log">
+    <div class="search"><input type="search" name="q" value="{{.Q}}" placeholder="Search address, name, or subject" aria-label="Search the sent log">
+    <select name="kind" aria-label="Kind of email"><option value="">Every kind</option>{{$k := .Kind}}{{range .Kinds}}<option{{if eq . $k}} selected{{end}}>{{.}}</option>{{end}}</select>
+    <label class="check"><input type="checkbox" name="result" value="failed"{{if eq .Result "failed"}} checked{{end}}> Failed only</label>
+    <button class="ghost">{{icon "search"}}Show</button>{{if or .Q .Kind .Result}} <a href="/admin/email/overview#log">Clear</a>{{end}}</div>
+  </form>
+  <div class="table-wrap"><table class="tight stack em-log">
+    <thead><tr><th>When</th><th>Kind</th><th>To</th><th>Subject</th><th>Result</th></tr></thead>
+    <tbody>
+    {{range $i, $e := .Rows}}<tr class="{{if .Failed}}log-fail{{end}}{{if ge $i 10}} log-more{{end}}"{{if ge $i 10}} hidden{{end}}>
+      <td class="nowrap muted small" data-label="When">{{stamp .Time}}</td>
+      <td data-label="Kind">{{.Kind}}</td>
+      <td class="lead email" data-label="To">{{with .Name}}{{.}}<br>{{end}}<span class="muted small">{{.To}}</span></td>
+      <td data-label="Subject">{{.Subject}}</td>
+      <td data-label="Result">{{if .Failed}}<strong class="err-text">Failed</strong>{{with .Error}}<br><span class="muted small">{{.}}</span>{{end}}{{else if eq .Result "sent"}}<span class="paid">Sent</span>{{else}}<span class="muted">Test mode, not sent</span>{{end}}</td>
+    </tr>
+    {{else}}<tr><td colspan="5" class="empty">{{if or .Q .Kind .Result}}No emails match that.{{else}}No emails logged yet.{{end}}</td></tr>
+    {{end}}
+    </tbody>
+  </table></div>
+  {{if gt (len .Rows) 10}}<p class="show-more"><button type="button" class="link" data-more="tr.log-more">Show {{if .More}}the newest {{len .Rows}} of {{.Shown}}{{else}}all {{.Shown}}{{end}}</button></p>{{end}}
+</section>{{end}}
+<script>
+document.querySelectorAll('[data-more]').forEach(function(b){b.addEventListener('click',function(){document.querySelectorAll(b.dataset.more).forEach(function(r){r.hidden=false});b.parentNode.remove()})});
+</script>
+{{if .Sending}}{{template "email-poll"}}{{end}}
 {{end}}{{template "foot" .}}{{end}}
+
+{{define "em-chg"}}{{if .Text}}<span class="st-chg{{if .Up}} up{{else}} down{{end}}" title="The 4 before: {{.Before}}%">{{if .Up}}▲{{else}}▼{{end}} {{.Text}}</span>{{end}}{{end}}
+
+{{/* Updates the rows of emails being sent (Write and Overview) until they finish. */}}
+{{define "email-poll"}}<script>
+(function poll(){setTimeout(function(){fetch('/admin/email/status').then(function(r){return r.json()}).then(function(list){var busy=false;list.forEach(function(c){var tr=document.querySelector('tr[data-id="'+c.id+'"]');if(!tr)return;var p=tr.querySelector('.prog'),s=tr.querySelector('.st');if(p)p.textContent=c.progress;if(s)s.textContent=c.status+(c.error?' – '+c.error:'');if(c.status==='Sending')busy=true;else tr.querySelector('.act').textContent=''});if(busy)poll()}).catch(poll)},3000)})();
+</script>{{end}}
 
 
 {{define "email"}}{{template "head" .}}
 {{if not .Live}}<p class="flash warn">Test mode: emails go to the server log.</p>{{end}}
-<div class="title-row"><h1>Send an email</h1>
+<div class="title-row"><h1>Send an email</h1>{{if .IsBoard}}{{template "write-mode" "email"}}{{end}}
   {{if and .Live (gt .Allowance.Limit 0)}}{{with .Allowance}}<p class="wrap-row allowance-pill" title="Emails sent since midnight UTC"><strong>{{.Left}} emails left today</strong> <span class="muted">· {{.Sent}} of {{.Limit}} sent, starts over {{.Resets}}</span> <span class="meter{{if ge .Percent 80}} high{{end}}" role="img" aria-label="{{.Sent}} of {{.Limit}} emails sent today"><span style="width:{{.Percent}}%"></span></span></p>{{end}}{{end}}
 </div>
 <form class="card compose mail-form" method="post">
@@ -90,28 +152,23 @@
   window.addEventListener('beforeunload',function(e){if(unsaved&&!leaving){save();e.preventDefault();e.returnValue=''}})})();
 </script>
 
-<div class="title-row section-row"><h2>Sent emails</h2><a href="/admin/stats">How many opened and clicked</a></div>
-<div class="table-wrap"><table class="sent-list stack">
-  <thead><tr><th>Date</th><th>Subject</th><th>Sent to</th><th>Progress</th><th>Status</th><th><span class="sr">Actions</span></th></tr></thead>
-  <tbody>
-  {{range $i, $c := .Campaigns}}<tr data-id="{{.ID}}"{{if ge $i 5}} class="sent-more" hidden{{end}}>
-    <td class="nowrap">{{datetime .Created}}</td>
-    <td class="lead">{{.Subject}}</td>
-    <td>{{or .Audience "Everyone"}}</td>
-    <td class="prog nowrap">{{if and (eq .Status "scheduled") .SendAt}}{{goesAt .SendAt}}{{else}}{{progress .}}{{end}}</td>
-    <td class="st">{{statusLabel .Status}}{{with .LastError}}<span class="small err-text">{{.}}</span>{{end}}</td>
-    <td class="right act acts-cell">{{if eq .Status "scheduled"}}<form method="post" action="/admin/email/{{.ID}}/stop"><button class="link danger">{{icon "x"}}Cancel</button></form>{{else if eq .Status "sending"}}<form method="post" action="/admin/email/{{.ID}}/stop"><button class="link danger">{{icon "pause"}}Stop</button></form>{{else if eq .Status "paused"}}<form method="post" action="/admin/email/{{.ID}}/resume"><button class="link">{{icon "play"}}Resume</button></form>{{else}}<form method="post" action="/admin/email/{{.ID}}/reuse"><button class="link" title="Copy into the draft">{{icon "copy"}}Use again</button></form>{{end}}</td>
-  </tr>
-  {{else}}<tr><td colspan="6" class="empty">Nothing sent yet.</td></tr>
-  {{end}}
-  </tbody>
-</table></div>
-{{if gt (len .Campaigns) 5}}<p class="show-more"><button type="button" class="link" onclick="document.querySelectorAll('tr.sent-more').forEach(function(r){r.hidden=false});this.parentNode.remove()">Show all {{len .Campaigns}}</button>{{if .IsBoard}} · <a href="/admin/email/log">Every email in the sent log</a>{{end}}</p>{{end}}
+{{if .Busy}}<section class="card em-busy">
+  <h2>Waiting and sending</h2>
+  <div class="table-wrap"><table class="sent-list stack">
+    <tbody>{{range .Busy}}<tr data-id="{{.ID}}">
+      <td class="lead">{{.Subject}}<br><span class="muted small">{{or .Audience "Everyone"}}</span></td>
+      <td class="prog nowrap">{{if and (eq .Status "scheduled") .SendAt}}{{goesAt .SendAt}}{{else}}{{progress .}}{{end}}</td>
+      <td class="st">{{statusLabel .Status}}{{with .LastError}}<span class="small err-text">{{.}}</span>{{end}}</td>
+      <td class="right act acts-cell">{{if eq .Status "scheduled"}}<form method="post" action="/admin/email/{{.ID}}/stop"><button class="link danger">{{icon "x"}}Cancel</button></form>{{else if eq .Status "sending"}}<form method="post" action="/admin/email/{{.ID}}/stop"><button class="link danger">{{icon "pause"}}Stop</button></form>{{else}}<form method="post" action="/admin/email/{{.ID}}/resume"><button class="link">{{icon "play"}}Resume</button></form>{{end}}</td>
+    </tr>{{end}}</tbody>
+  </table></div>
+</section>{{end}}
 {{template "mail-tools" .}}
-{{if .Sending}}<script>
-(function poll(){setTimeout(function(){fetch('/admin/email/status').then(function(r){return r.json()}).then(function(list){var busy=false;list.forEach(function(c){var tr=document.querySelector('tr[data-id="'+c.id+'"]');if(!tr)return;tr.querySelector('.prog').textContent=c.progress;tr.querySelector('.st').textContent=c.status+(c.error?' – '+c.error:'');if(c.status==='Sending')busy=true;else tr.querySelector('.act').textContent=''});if(busy)poll()}).catch(poll)},3000)})();
-</script>{{end}}
+{{if .Sending}}{{template "email-poll"}}{{end}}
 {{template "foot" .}}{{end}}
+
+{{/* Email or a phone alert: the two ways to write to members, on Write. */}}
+{{define "write-mode"}}<nav class="seg write-mode" aria-label="Send"><a class="btn ghost" href="/admin/email"{{if eq . "email"}} aria-current="page"{{end}}>{{icon "mail"}}Email</a><a class="btn ghost" href="/admin/email/alerts"{{if eq . "alert"}} aria-current="page"{{end}}>{{icon "bell"}}Phone alert</a></nav>{{end}}
 
 {{define "mail-tools"}}
 <script>

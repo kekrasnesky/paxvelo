@@ -124,17 +124,6 @@
   {{else}}<tr><td colspan="3" class="empty">No newsletter views counted yet.</td></tr>{{end}}</tbody>
 </table></div>
 
-<h2 class="section">Emails to members</h2>
-<div class="table-wrap"><table>
-  <thead><tr><th>Date</th><th>Subject</th><th class="right">Sent</th><th class="right">Opened</th><th class="right">Clicked a link</th></tr></thead>
-  <tbody>{{range .Emails}}<tr>
-    <td class="nowrap">{{datetime .Created}}</td>
-    <td>{{.Subject}}{{with .Links}}<details class="small"><summary>Links clicked</summary><ul class="link-counts">{{range .}}<li><a href="{{.Href}}" target="_blank" rel="noopener">{{.Label}}</a> <span class="muted">{{.Visitors}} {{if eq .Visitors 1}}person{{else}}people{{end}}</span></li>{{end}}</ul></details>{{end}}</td>
-    <td class="right">{{.Sent}}</td>
-    <td class="right nowrap">{{.Opened}} <span class="muted">({{.OpenPct}}%)</span></td>
-    <td class="right nowrap">{{.Clicked}} <span class="muted">({{.ClickPct}}%)</span></td>
-  </tr>{{else}}<tr><td colspan="5" class="empty">No emails sent yet.</td></tr>{{end}}</tbody>
-</table></div>
 {{end}}
 {{template "foot" .}}{{end}}
 
@@ -472,7 +461,7 @@
     <li><b>Signs to print</b> (Rides tab) has QR codes for Join, the ride waiver and the calendar, one sign per sheet. On a ride’s page, <b>Waiver code</b> fills a phone screen with the waiver’s code, for a leader to hold up for a new rider at the start.</li>
     <li>A ride’s <b>Strava route</b> (paste its link, or pick a club route) shows its distance and climbing at the top of the ride page. Rides in the next six days show the National Weather Service forecast for their start.</li>
     <li><b>I’m in</b> on a group ride’s page: a name, a pace group if there are several, an optional email for changes, and a <b>First club ride</b> tick. The page shows who’s going (first name and last initial) and the calendar shows the count; the same phone can say <b>Can’t make it</b>. First rides email the club inbox and show a <b>Sign the ride waiver</b> button. Cancelling or putting a ride back on emails everyone who left an email. Admins see names and emails on the ride’s admin page and can remove someone; emails are dropped 30 days after the ride.</li>
-    <li><b>Ride alerts</b> (the bell on the calendar and ride pages) put a notification on a rider’s phone when a ride coming up is cancelled or put back on, with the leader’s note. On an iPhone the button shows once PaxVelo is on the home screen (Share → Add to Home Screen). Once alerts are on, tapping the bell lets the rider choose <b>Ride changes</b> (cancelled or back on) and <b>Club news</b> (alerts the board sends from Email → Send an alert, at most five a day, opening the home page, the calendar, a ride or any page on this site). Nothing links a phone to a member; Email → Automations shows how many phones have each on.</li>
+    <li><b>Ride alerts</b> (the bell on the calendar and ride pages) put a notification on a rider’s phone when a ride coming up is cancelled or put back on, with the leader’s note. On an iPhone the button shows once PaxVelo is on the home screen (Share → Add to Home Screen). Once alerts are on, tapping the bell lets the rider choose <b>Ride changes</b> (cancelled or back on) and <b>Club news</b> (alerts the board sends from Email → Write → Phone alert, at most five a day, opening the home page, the calendar, a ride or any page on this site). Nothing links a phone to a member; Email → Automations shows how many phones have each on.</li>
     <li>Anyone can add a ride. It waits for approval on the <a href="/admin/calendar">Calendar</a> tab unless they typed the club PIN.</li></ul></div>
   <div class="card"><h3>Treasurer</h3><ol>
     {{if .Guide.Stripe}}<li>Card payments mark members paid by themselves. <a href="/admin/treasurer/payments">Treasurer → Payments</a> lists each one with Stripe’s fee and a link to it in Stripe, and who started paying and didn’t finish. A refund is done in Stripe; then press Undo on the member.</li>

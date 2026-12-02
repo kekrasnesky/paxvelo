@@ -227,9 +227,18 @@ func TestStatsPage(t *testing.T) {
 		t.Fatalf("stats page: %d %s", w.Code, w.Body)
 	}
 	page := w.Body.String()
-	for _, want := range []string{"visitors each week", "Joining", "I’m in", "Our Rides", "instagram.com", "100%</strong> on a phone", "November rides", "/calendar</a>"} {
+	for _, want := range []string{"visitors each week", "Joining", "I’m in", "Our Rides", "instagram.com", "100%</strong> on a phone"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("stats page should show %q", want)
+		}
+	}
+	if strings.Contains(page, "November rides") {
+		t.Error("emails' opens and clicks moved to Email → Overview")
+	}
+	page = do(t, h, admin, "GET", "/admin/email/overview", "", nil).Body.String()
+	for _, want := range []string{"November rides", "/calendar</a>", "100%"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("Email → Overview should show %q", want)
 		}
 	}
 	if w := do(t, h, nil, "GET", "/admin/stats", "", nil); w.Code == 200 {

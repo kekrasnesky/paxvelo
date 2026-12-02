@@ -902,7 +902,7 @@ func (s *Store) StartDue(now time.Time) int {
 	return n
 }
 
-// RecordSent adds a line to Email → Sent emails for an email that went out by
+// RecordSent adds a line to Email → Overview's emails to members for an email that went out by
 // itself, not through the background sender (the site-move email): already
 // "sent", nothing pending, so it is never sent again.
 func (s *Store) RecordSent(subject, body, audience string, n int) error {

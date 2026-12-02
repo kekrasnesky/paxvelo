@@ -200,7 +200,7 @@ func (a *App) runAutomations(now time.Time) {
 			if !a.store.MarkAutoSent(au.ID, m.ID, occ) {
 				continue
 			}
-			a.mailer.sendTo(mailAuto, 0, "", m, au.Subject, au.Body, nil) // a failure is in the sent log
+			a.mailer.sendTo(mailAuto, au.ID, "", m, au.Subject, au.Body, nil) // a failure is in the sent log; its number counts it on Email → Overview
 		}
 	}
 }

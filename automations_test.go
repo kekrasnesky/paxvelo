@@ -206,9 +206,9 @@ func TestSiteMoveSendFromAutomations(t *testing.T) {
 	if page := do(t, h, admin, "GET", "/admin/email/auto", "", nil).Body.String(); !strings.Contains(page, `value="`+strconv.Itoa(m.ID)+`" data-sent`) {
 		t.Error("the list should show it went")
 	}
-	// It also gets a line in Email → Sent emails.
-	if page := do(t, h, admin, "GET", "/admin/email", "", nil).Body.String(); !strings.Contains(page, "1 of 1 sent") {
-		t.Error("the Sent emails table should list the site-move send")
+	// It also gets a line in Email → Overview's emails to members.
+	if page := do(t, h, admin, "GET", "/admin/email/overview", "", nil).Body.String(); !strings.Contains(page, "· Site-move email</span>") {
+		t.Error("Emails to members should list the site-move send")
 	}
 }
 
