@@ -11,8 +11,8 @@ import (
 // Email → Overview answers four questions: how the emails to members did
 // (opens and clicks against the 4 before, counts only), how many emails
 // are left today, what failed this week and what each automation sent in
-// the last 4 weeks; the sent log sits under them. It's the board's; a
-// website admin's Email tab opens on Write.
+// the last 4 weeks; the sent log sits under them. Every admin sees the
+// counts; the sent log and who emails went to are the board's.
 func TestEmailOverview(t *testing.T) {
 	a, h, c := testApp(t)
 	a.cfg.EmailLimit = 300
@@ -69,12 +69,25 @@ func TestEmailOverview(t *testing.T) {
 		t.Error("/admin/email/log should open the overview's log, filtered")
 	}
 
+	// A website admin sees the counts, but not who emails went to: no sent
+	// log, no names or addresses on the failures, no links to Automations.
 	web, _, _ := adminLevels(t, a)
-	if loc := do(t, h, web, "GET", "/admin/email/overview", "", nil).Header().Get("Location"); loc != "/admin?err=board-only" {
-		t.Errorf("website admin opening the overview went to %q", loc)
+	wp := do(t, h, web, "GET", "/admin/email/overview", "", nil).Body.String()
+	for _, want := range []string{"<strong>60%</strong> opened", "Spring kickoff", "<strong>1</strong> failed", "550 no such user", "Welcome email"} {
+		if !strings.Contains(wp, want) {
+			t.Errorf("website admin's overview is missing %q", want)
+		}
 	}
-	if write := do(t, h, web, "GET", "/admin/email", "", nil).Body.String(); !strings.Contains(write, `href="/admin/email" class="current"`) && strings.Contains(write, `href="/admin/email/overview"`) {
-		t.Error("a website admin's Email tab should open on Write, with no Overview")
+	for _, not := range []string{`id="log"`, "gone@example.com", "pat@example.com", `href="/admin/email/auto`} {
+		if strings.Contains(wp, not) {
+			t.Errorf("website admin's overview shows %q", not)
+		}
+	}
+	if loc := do(t, h, web, "GET", "/admin/email/log", "", nil).Header().Get("Location"); loc != "/admin?err=board-only" {
+		t.Errorf("website admin opening the sent log went to %q", loc)
+	}
+	if !strings.Contains(wp, `href="/admin/email/overview"`) {
+		t.Error("website admins should have Overview in the Email menu")
 	}
 }
 

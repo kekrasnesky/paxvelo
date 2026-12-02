@@ -11,7 +11,9 @@ import (
 // Email → Overview: a card per question. How did the emails to members do
 // (opens and clicks, counts only, never whose), how many can still go today
 // under the provider's daily limit, did anything fail, and what each
-// automation sent; then the sent log (emaillog.go) to search.
+// automation sent; then the sent log (emaillog.go) to search. Every admin
+// sees the counts; who an email went to (the sent log, the failures' names
+// and addresses) and the links to Automations are the board's.
 
 type emailOverview struct {
 	Camps           []emailRow // newest first
@@ -27,7 +29,8 @@ type emailOverview struct {
 	Fails           []sentEmail // the failures in the last 7 days, newest first (at most 5)
 	MoreFails       int
 	Autos           []autoCount
-	Log             *sentLogView
+	Log             *sentLogView // nil for a website admin
+	Board           bool         // names and addresses, the log, links to Automations
 }
 
 type emailDayBar struct {
@@ -99,7 +102,7 @@ func pointsChange(now, before int) statsChange {
 
 func (a *App) emailOverviewPage(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
-	v := &emailOverview{Camps: a.emailRows(), Today: emailAllowance{Limit: a.cfg.EmailLimit}}
+	v := &emailOverview{Camps: a.emailRows(), Today: emailAllowance{Limit: a.cfg.EmailLimit}, Board: a.isBoard(r)}
 	var done []emailRow // finished sending, for the tiles
 	for _, c := range v.Camps {
 		switch c.Status {
@@ -169,7 +172,13 @@ func (a *App) emailOverviewPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	v.Autos = a.autoCounts(all, now)
-	v.Log = a.sentLog(r, all)
+	if v.Board {
+		v.Log = a.sentLog(r, all)
+	} else {
+		for i := range v.Fails { // when, what kind and why, not who
+			v.Fails[i].To, v.Fails[i].Name = "", ""
+		}
+	}
 	av := adminView{Title: "Email", Tab: "email-overview", EmailOverview: v, Live: a.mailer.live()}
 	av.Flash, av.Error = flashFrom(r)
 	a.renderAdmin(w, r, http.StatusOK, "email-overview", av)

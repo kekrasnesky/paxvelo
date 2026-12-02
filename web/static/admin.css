@@ -772,6 +772,7 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
 .em-pct{display:grid;grid-template-columns:minmax(min(100%,3rem),1fr) 2.6rem;gap:.5rem;align-items:center;min-width:min(100%,7rem);text-align:right;font-variant-numeric:tabular-nums}
 .em-pct .st-track{grid-column:auto;height:.6rem;margin:0}
 .em-camps .act{white-space:nowrap}
+@media (min-width:601px){.em-camps td.em-bar{padding-right:1rem}.em-camps .em-pct{grid-template-columns:4.5rem 2.6rem}}
 @media (max-width:600px){.stack.em-camps td.em-bar{flex:1 0 100%}.em-camps .em-pct{grid-template-columns:minmax(0,1fr) 6.5rem;text-align:left}}
 .em-meter{display:block;height:.6rem;border:1px solid var(--line);border-radius:var(--pill);background:var(--tint);overflow:hidden}
 .em-meter span{display:block;height:100%;background:var(--ok)}

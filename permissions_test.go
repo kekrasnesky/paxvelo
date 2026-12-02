@@ -39,7 +39,7 @@ var websiteAdminRoutes = map[string]bool{
 	"GET /admin/admins": true, "POST /admin/admins/password": true, "POST /admin/admins/paypal": true, "POST /admin/admins/{id}/president": true, // checked inside: canNamePresident
 	"GET /admin/backup":  true, // checked inside: president
 	"GET /admin/members": true, "GET /admin/members/{id}": true,
-	"GET /admin/email": true, "GET /admin/email/status": true, "POST /admin/email/test": true, "POST /admin/email/preview": true,
+	"GET /admin/email": true, "GET /admin/email/overview": true, "GET /admin/email/status": true, "POST /admin/email/test": true, "POST /admin/email/preview": true,
 	"POST /admin/email/send": true, "POST /admin/email/schedule": true, "POST /admin/email/{id}/stop": true, "POST /admin/email/{id}/resume": true, "POST /admin/email/{id}/reuse": true,
 	"POST /admin/email/discard": true, "POST /admin/email/draft": true,
 	"GET /admin/submitted": true, "POST /admin/submitted": true, "GET /admin/submitted/{id}/photo": true,

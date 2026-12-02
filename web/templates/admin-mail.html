@@ -45,15 +45,15 @@
     <li{{if .WeekFails}} class="em-bad"{{end}}><strong>{{.WeekFails}}</strong> failed</li>
     <li><strong>{{.Week}}</strong> sent</li>
   </ul>
-  {{if .Fails}}<ul class="em-fails">{{range .Fails}}<li><span class="muted small"><span class="nowrap">{{datetime .Time}}</span> · {{.Kind}}</span><br><strong>{{or .Name .To}}</strong>{{if .Name}} <span class="muted small">{{.To}}</span>{{end}}{{with .Error}}<br><span class="err-text small">{{.}}</span>{{end}}</li>{{end}}</ul>
-  <p><a href="/admin/email/overview?result=failed#log">{{if .MoreFails}}All {{.WeekFails}} in the log{{else}}In the log{{end}}</a></p>{{end}}
+  {{if .Fails}}<ul class="em-fails">{{range .Fails}}<li><span class="muted small"><span class="nowrap">{{datetime .Time}}</span> · {{.Kind}}</span>{{if or .Name .To}}<br><strong>{{or .Name .To}}</strong>{{if .Name}} <span class="muted small">{{.To}}</span>{{end}}{{end}}{{with .Error}}<br><span class="err-text small">{{.}}</span>{{end}}</li>{{end}}</ul>
+  {{if $.EmailOverview.Board}}<p><a href="/admin/email/overview?result=failed#log">{{if .MoreFails}}All {{.WeekFails}} in the log{{else}}In the log{{end}}</a></p>{{end}}{{end}}
 </section>
 </div>
 
 <section class="card stats-chart">
   <div class="title-row"><h2>Automations</h2><span class="muted">sent, last 4 weeks</span></div>
   <ul class="em-autos">{{range .Autos}}<li class="{{if .Manual}}is-manual{{else if .Paused}}is-off{{else}}is-on{{end}}">
-    <span><a href="/admin/email/auto#a-{{.Key}}">{{.Name}}</a>{{if .Manual}} <span class="muted small">by hand</span>{{else if .Paused}} <span class="muted small">off</span>{{end}}</span>
+    <span>{{if $.EmailOverview.Board}}<a href="/admin/email/auto#a-{{.Key}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}{{if .Manual}} <span class="muted small">by hand</span>{{else if .Paused}} <span class="muted small">off</span>{{end}}</span>
     <span class="em-pct"><span class="st-track"><span style="width:{{.Width}}%"></span></span>{{.N}}</span>
   </li>{{end}}</ul>
 </section>
