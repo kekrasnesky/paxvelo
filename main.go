@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 	_ "time/tzdata" // so TIMEZONE works on any server
@@ -37,6 +38,8 @@ type App struct {
 	stats   *Stats
 	push    pushSender      // ride alerts to phones (push.go)
 	weather *weatherService // ride forecasts (weather.go); nil in most tests
+
+	rideMailMu sync.Mutex // one ride leader's club email at a time (ridemail.go)
 }
 
 func main() {
@@ -97,6 +100,7 @@ func main() {
 	go app.stats.run(ctx)
 	go app.upcomingLoop(ctx)
 	go app.automationLoop(ctx)
+	go app.rideMailLoop(ctx)     // ridemail.go
 	if !localSite(cfg.SiteURL) { // a copy running on a computer leaves the weather service alone
 		go app.weatherLoop(ctx) // weather.go
 	}
@@ -227,6 +231,11 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /calendar/ride/{key}/in", a.imIn)            // imin.go
 	mux.HandleFunc("POST /calendar/ride/{key}/route", a.setRideRoute) // rideroute.go
 	mux.HandleFunc("POST /calendar/ride/{key}/out", a.imOut)
+	mux.HandleFunc("POST /calendar/ride/{key}/mail", a.startRideMail) // ridemail.go
+	mux.HandleFunc("POST /calendar/ride/{key}/mail/edit", a.editRideMail)
+	mux.HandleFunc("POST /calendar/ride/{key}/mail/now", a.sendRideMailNow)
+	mux.HandleFunc("POST /calendar/ride/{key}/mail/stop", a.stopRideMail)
+	mux.HandleFunc("GET /calendar/ride/{key}/mail/preview", a.previewRideMail)
 	mux.HandleFunc("POST /calendar/ride/{key}/rsvp", a.rsvpPublicAnswer) // rsvpcal.go
 
 	// Joining and leaving.
@@ -434,6 +443,8 @@ func (a *App) routes() http.Handler {
 	mux.Handle("GET /admin/rides/{key}", a.auth(a.rideEditPage))
 	mux.Handle("POST /admin/rides/{key}", a.auth(a.saveRideAdmin))
 	mux.Handle("POST /admin/rides/{key}/cancel", a.auth(a.cancelRideAdmin))
+	mux.Handle("POST /admin/rides/{key}/mail/stop", a.auth(a.adminStopRideMail)) // ridemail.go
+	mux.Handle("POST /admin/rides/{key}/mail/now", a.auth(a.adminSendRideMail))
 	mux.Handle("POST /admin/rides/{key}/riders/{id}/remove", a.auth(a.removeRiderAdmin))
 	mux.Handle("POST /admin/rides/{key}/approve", a.auth(a.approveRide))
 	mux.Handle("POST /admin/rides/{key}/delete", a.auth(a.deleteRideAdmin))

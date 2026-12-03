@@ -336,6 +336,20 @@
   <button class="ghost">{{icon "plus"}}Add to newsletter</button>
   {{else}}<a class="small" href="/admin/newsletter">Start a newsletter issue</a>{{end}}
 </form>{{end}}
+{{if not $f.New}}{{with $f.ClubMail}}<section class="card" id="club-email">
+  <h2>Club email {{if .Waiting}}<span class="tag tag-warn">Waiting</span>{{else}}<span class="tag tag-on">Sent</span>{{end}}</h2>
+  <dl class="facts">
+    <div><dt>From</dt><dd>{{.By}}</dd></div>
+    <div><dt>{{if .Waiting}}Goes{{else}}Sent{{end}}</dt><dd>{{.When}}</dd></div>
+    {{if not .Waiting}}<div><dt>To</dt><dd>{{.To}} members</dd></div>{{end}}
+    {{with .ReplyTo}}<div><dt>Replies to</dt><dd>{{.}}</dd></div>{{end}}
+  </dl>
+  {{if .Waiting}}<div class="act-row">
+    <a class="btn ghost" href="/calendar/ride/{{$f.Key}}/mail/preview" target="_blank" rel="noopener">{{icon "eye"}}Preview</a>
+    <form method="post" action="/admin/rides/{{$f.Key}}/mail/now"><button>{{icon "send"}}Send now</button></form>
+    <form method="post" action="/admin/rides/{{$f.Key}}/mail/stop"><button class="link danger" onclick="return confirm('Don’t send {{.By}}’s club email?')">{{icon "x"}}Don’t send</button></form>
+  </div>{{end}}
+</section>{{end}}{{end}}
 {{if not $f.New}}{{with $f.Riders}}<section class="card" id="riders">
   <h2>Who’s going <span class="tag">{{len .}}</span></h2>
   <table class="tight cards"><thead><tr><th>Name</th><th>Group</th><th>Email</th><th>First ride</th><th>Said so</th><th><span class="sr">Remove</span></th></tr></thead><tbody>

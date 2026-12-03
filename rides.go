@@ -154,6 +154,8 @@ type CalRide struct {
 	Held bool `json:"held,omitempty"`
 	// Strava is what the ride's Strava event says, for imported rides.
 	Strava *StravaInfo `json:"strava,omitempty"`
+	// ClubMail is its leader's email to the club, waiting or sent (ridemail.go).
+	ClubMail *RideMail `json:"club_mail,omitempty"`
 }
 
 // RideOcc is one ride on the calendar.
@@ -629,6 +631,10 @@ func occOf(r *CalRide) RideOcc {
 		st := *r.Strava
 		c.Strava = &st
 	}
+	if r.ClubMail != nil {
+		m := *r.ClubMail
+		c.ClubMail = &m
+	}
 	if r.SeriesID != 0 {
 		return RideOcc{Key: seriesKey(r.SeriesID, r.Date), CalRide: c}
 	}
@@ -747,6 +753,10 @@ func (s *Store) UpdateRide(key string, change func(r *CalRide) error) (RideOcc, 
 	}
 	test := *r
 	test.Leaders = append([]Leader(nil), r.Leaders...)
+	if r.ClubMail != nil { // its own copy, so a refused change leaves it alone
+		m := *r.ClubMail
+		test.ClubMail = &m
+	}
 	if err := change(&test); err != nil {
 		return RideOcc{}, err
 	}

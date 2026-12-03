@@ -52,6 +52,7 @@ type calView struct {
 	Starts     string       // Add to the Calendar's starting values by weekday (ridestarts.go)
 	Fresh      bool         // that form not typed in yet
 	Forecast   *Forecast    // the weather at the start (weather.go)
+	Mail       *mailView    // the leader's club email (ridemail.go)
 
 	Sub *subView // the Subscribe page (calfeed.go)
 
@@ -62,19 +63,24 @@ type calView struct {
 }
 
 var calFlash = map[string]string{
-	"led":       "You’re signed up to lead. Thanks!",
-	"stepped":   "Done. That spot needs a new leader now.",
-	"added":     "Ride added to the calendar. The club has been emailed.",
-	"held":      "Thanks! A club admin will look at your ride and approve it, and then it shows on the calendar. The club has been emailed.",
-	"cancelled": "Ride cancelled.",
-	"restored":  "Ride back on the calendar.",
-	"on":        "Marked as on. Thanks!",
-	"in":        "You’re in. See you there!",
-	"infirst":   "You’re in. Welcome to your first club ride!",
-	"out":       "Got it. You’re off the list.",
-	"strava":    "Strava event link saved.",
-	"route":     "Route saved.",
-	"rsvplink":  "If that email is on our list, your RSVP link is on its way.",
+	"led":         "You’re signed up to lead. Thanks!",
+	"stepped":     "Done. That spot needs a new leader now.",
+	"added":       "Ride added to the calendar. The club has been emailed.",
+	"held":        "Thanks! A club admin will look at your ride and approve it, and then it shows on the calendar. The club has been emailed.",
+	"cancelled":   "Ride cancelled.",
+	"restored":    "Ride back on the calendar.",
+	"on":          "Marked as on. Thanks!",
+	"in":          "You’re in. See you there!",
+	"infirst":     "You’re in. Welcome to your first club ride!",
+	"out":         "Got it. You’re off the list.",
+	"strava":      "Strava event link saved.",
+	"route":       "Route saved.",
+	"mailwait":    "Club email ready.",
+	"mailsaved":   "Saved.",
+	"mailsent":    "Club email sent.",
+	"mailstopped": "Not sent.",
+	"mailgone":    "That club email isn’t waiting anymore.",
+	"rsvplink":    "If that email is on our list, your RSVP link is on its way.",
 }
 
 var calError = map[string]string{
@@ -96,6 +102,10 @@ var calError = map[string]string{
 	"ridername": "Type your name.",
 	"email":     "That email doesn’t look right.",
 	"full":      "This ride is full.",
+	"mailsent":  "This ride’s club email has already gone.",
+	"mailride":  "This ride can’t email the club.",
+	"nomail":    "That club email isn’t waiting anymore.",
+	"mailtime":  "Pick a start time.",
 	"rsvplimit": "Too many links sent. Try again in an hour.",
 	// Answering a public RSVP on the calendar (rsvpcal.go).
 	"rsvpname":    "Type your name.",
@@ -327,6 +337,7 @@ func (a *App) ridePage(w http.ResponseWriter, r *http.Request) {
 	if v.CanManage {
 		v.ClubRoutes = a.store.ClubRoutes()
 	}
+	v.Mail = a.rideMailView(r, o, v.CanManage && v.PINOn)
 	if f, ok := a.forecastFor(o); ok {
 		v.Forecast = &f
 	}

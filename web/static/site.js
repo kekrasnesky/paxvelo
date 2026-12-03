@@ -207,6 +207,17 @@
     if(el.form)el.form.addEventListener('submit',function(){var v=el.value.trim();if(v)try{localStorage.setItem(NAME,v)}catch(e){}});
   });
 
+  // The leader's club email: the time left before it goes; the page
+  // reloads once it has gone
+  d.querySelectorAll('[data-left]').forEach(function(el){
+    var end=Date.now()+(+el.getAttribute('data-left'))*1000;
+    (function tick(){
+      var s=Math.max(0,Math.round((end-Date.now())/1000));
+      el.textContent=Math.floor(s/60)+':'+('0'+s%60).slice(-2);
+      if(s>0)setTimeout(tick,1000);else setTimeout(function(){location.replace(location.pathname)},25000);
+    })();
+  });
+
   // Forms that ask first (step down, cancel a ride): the question is in
   // data-confirm, on the form or the button pressed, since the page's
   // security policy won't run onsubmit=""

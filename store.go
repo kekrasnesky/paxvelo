@@ -181,6 +181,11 @@ type Campaign struct {
 	Pending   []int      `json:"pending,omitempty"` // member IDs still to send to
 	Issue     int        `json:"issue,omitempty"`   // the newsletter issue it is, when it's one
 	Topic     string     `json:"topic,omitempty"`   // newsletter, events, or "" for club news (emailtopics.go)
+	// A ride leader's club email (ridemail.go): sent as "Pat Rivera via
+	// PaxVelo", replies to the leader's address when they gave one.
+	FromName string `json:"from_name,omitempty"`
+	ReplyTo  string `json:"reply_to,omitempty"`
+	Ride     string `json:"ride,omitempty"` // the ride's key
 }
 
 type EmailDraft struct {
@@ -842,6 +847,30 @@ func (s *Store) startCampaign(issue int, topic, subject, body, audience string, 
 func (s *Store) ScheduleCampaign(issue int, topic, subject, body, audience string, year int, at time.Time) (Campaign, error) {
 	at = at.UTC()
 	return s.queueCampaign(issue, cleanTopic(topic), subject, body, audience, year, &at)
+}
+
+// StartRideCampaign queues a ride leader's email about a ride to members who
+// get calendar emails, from the leader by name (ridemail.go).
+func (s *Store) StartRideCampaign(ride, fromName, replyTo, subject, body string) (Campaign, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	pending := s.pendingFor(topicEvents, "all", 0)
+	if len(pending) == 0 {
+		return Campaign{}, errors.New("nobody gets calendar emails")
+	}
+	c := &Campaign{ID: s.d.NextCampaign, Subject: subject, Body: body, Created: time.Now().UTC(), Status: "sending",
+		Audience: audienceLabel("all", 0), Topic: topicEvents, Pending: pending, Total: len(pending),
+		FromName: fromName, ReplyTo: replyTo, Ride: ride}
+	s.d.NextCampaign++
+	s.d.Campaigns = append(s.d.Campaigns, c)
+	return *c, s.save()
+}
+
+// EmailableFor counts the members an email on topic would reach now.
+func (s *Store) EmailableFor(topic string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.pendingFor(topic, "all", 0))
 }
 
 // pendingFor lists the members an email goes to right now. Caller holds s.mu.

@@ -49,6 +49,7 @@ var websiteAdminRoutes = map[string]bool{
 	"GET /admin/calendar": true, "GET /admin/history": true, "GET /admin/rides/new": true, "POST /admin/rides/new": true,
 	"GET /admin/rides/{key}": true, "POST /admin/rides/{key}": true, "POST /admin/rides/{key}/cancel": true, "POST /admin/rides/{key}/riders/{id}/remove": true,
 	"POST /admin/rides/{key}/approve": true, "POST /admin/rides/{key}/delete": true,
+	"POST /admin/rides/{key}/mail/stop": true, "POST /admin/rides/{key}/mail/now": true,
 	"POST /admin/weekly": true, "GET /admin/weekly/{id}": true, "POST /admin/weekly/{id}": true, "POST /admin/weekly/{id}/delete": true,
 	"GET /admin/minutes": true,
 	"GET /admin/rsvp":    true, "POST /admin/rsvp": true, "POST /admin/rsvp/restore": true, "GET /admin/rsvp/{id}": true, "POST /admin/rsvp/{id}": true,

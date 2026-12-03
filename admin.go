@@ -339,6 +339,8 @@ var flashText = map[string]string{
 	"pin-saved":            "Saved. Members who type this PIN skip the review for photos and rides.",
 	"pin-off":              "The PIN is off. Shared photos and rides added without Strava wait for review.",
 	"waiver-deleted":       "Waiver deleted.",
+	"mail-stopped":         "Not sent.",
+	"mail-sent":            "Club email sent.",
 	"loaner-confirmed":     "Confirmed. The rider has been emailed.",
 	"loaner-declined":      "Declined. The rider has been emailed.",
 	"loaner-cancelled":     "Cancelled. The rider has been emailed, and the bike is free for that ride.",
@@ -399,6 +401,7 @@ var flashText = map[string]string{
 }
 
 var errorText = map[string]string{
+	"mail-gone":         "That club email isn’t waiting anymore.",
 	"none-ticked":       "Tick the photos first.",
 	"photo-gone":        "That photo is already gone. Reload the page.",
 	"name":              "Enter a name.",

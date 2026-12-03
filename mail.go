@@ -87,7 +87,7 @@ func (m *Mailer) run(ctx context.Context) {
 		if c.ID != streakCampaign {
 			streak, streakCampaign = nil, c.ID
 		}
-		err := m.sendCampaign(c.ID, c.Topic, mem, c.Subject, c.Body)
+		err := m.sendCampaign(c, mem)
 		m.store.RecordSend(c.ID, mem.ID, err)
 		if err != nil {
 			streak = append(streak, mem.ID)
@@ -155,23 +155,29 @@ func duesExpireText(mem Member) string {
 
 // sendCampaign sends a member their copy of an email to members, marked so
 // its opens and clicks are counted without saying whose it is (stats.go).
-func (m *Mailer) sendCampaign(id int, topic string, mem Member, subject, body string) error {
+func (m *Mailer) sendCampaign(c Campaign, mem Member) error {
 	var track *emailTrack
 	if m.stats != nil {
-		track = newEmailTrack(m.stats, m.cfg.SiteURL, id, mem)
+		track = newEmailTrack(m.stats, m.cfg.SiteURL, c.ID, mem)
 	}
-	return m.sendTo(mailCampaign, id, topic, mem, subject, body, track)
+	return m.sendToAs(mailCampaign, c.ID, c.Topic, mem, c.Subject, c.Body, track, c.FromName, c.ReplyTo)
 }
 
 // sendTo sends one personalized email to a member, of a kind for the sent log.
 // Its Unsubscribe link (and Gmail's one-click button) offers to stop just its
 // topic, if it has one (emailtopics.go).
 func (m *Mailer) sendTo(kind string, campaign int, topic string, mem Member, subject, body string, track *emailTrack) error {
+	return m.sendToAs(kind, campaign, topic, mem, subject, body, track, "", "")
+}
+
+// sendToAs is sendTo from someone by name ("Pat Rivera via PaxVelo"), with
+// replies to their address; "" keeps the club's.
+func (m *Mailer) sendToAs(kind string, campaign int, topic string, mem Member, subject, body string, track *emailTrack, fromName, replyTo string) error {
 	unsub := m.cfg.SiteURL + "/unsubscribe?t=" + url.QueryEscape(mem.Token)
 	if topic != "" {
 		unsub += "&from=" + topic
 	}
-	links := memberLinks{Mine: m.cfg.membershipURL(mem.Token), Unsub: unsub, Track: track}
+	links := memberLinks{Mine: m.cfg.membershipURL(mem.Token), Unsub: unsub, Track: track, FromName: fromName, ReplyTo: replyTo}
 	return m.send(kind, campaign, mem.Name, mem.Email, m.personalize(subject, mem), m.personalize(body, mem), links)
 }
 
@@ -274,6 +280,9 @@ func (m *Mailer) SendWelcome(mem Member) {
 type memberLinks struct {
 	Mine, Unsub string
 	Track       *emailTrack
+	// FromName and ReplyTo send it as someone else by name, with replies to
+	// them (a ride leader's club email, ridemail.go); "" = the club's.
+	FromName, ReplyTo string
 }
 
 // send sends one email. links are empty for an email that isn't to the member
@@ -304,7 +313,7 @@ func (m *Mailer) send(kind string, campaign int, toName, toEmail, subject, text 
 		m.log.Add(entry)
 		return nil
 	}
-	msg := m.build(toName, toEmail, subject, plain, htmlBody, links.Unsub)
+	msg := m.build(toName, toEmail, subject, plain, htmlBody, links)
 	// Every email comes through here, so a failure of any kind (a campaign,
 	// a password link, a ride notice) shows in the server log with the reason.
 	if err := m.deliver(toEmail, msg); err != nil {
@@ -318,12 +327,16 @@ func (m *Mailer) send(kind string, campaign int, toName, toEmail, subject, text 
 	return nil
 }
 
-func (m *Mailer) build(toName, toEmail, subject, text, htmlBody, unsubURL string) []byte {
+func (m *Mailer) build(toName, toEmail, subject, text, htmlBody string, links memberLinks) []byte {
 	var b bytes.Buffer
 	boundary := "pv-" + randHex(12)
 	hdr := func(k, v string) { b.WriteString(k + ": " + v + "\r\n") }
-	hdr("From", (&mail.Address{Name: m.cfg.FromName, Address: m.cfg.FromEmail}).String())
-	if r := m.cfg.ReplyTo; r != "" && !strings.EqualFold(r, m.cfg.FromEmail) {
+	unsubURL, from := links.Unsub, or(links.FromName, m.cfg.FromName)
+	hdr("From", (&mail.Address{Name: from, Address: m.cfg.FromEmail}).String())
+	if links.ReplyTo != "" {
+		// A ride leader's email: replies go to them.
+		hdr("Reply-To", (&mail.Address{Name: strings.TrimSuffix(from, " via "+m.cfg.FromName), Address: links.ReplyTo}).String())
+	} else if r := m.cfg.ReplyTo; r != "" && !strings.EqualFold(r, m.cfg.FromEmail) {
 		// Replies go to the club inbox: the sending address takes no mail.
 		hdr("Reply-To", (&mail.Address{Name: m.cfg.FromName, Address: r}).String())
 	}

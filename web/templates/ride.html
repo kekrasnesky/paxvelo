@@ -21,6 +21,24 @@
     </div>
   </div>
   {{template "rider-bar" .}}
+  {{with .Mail}}{{with .Waiting}}<section class="club-mail" id="club-email">
+    <h2>{{icon "mail"}}Club email in <b data-left="{{$d.Mail.Secs}}">{{.Left}}</b></h2>
+    <p class="club-mail-to">{{$d.Mail.Members}} members · {{.When}}</p>
+    <form class="ride-manage-form" method="post" action="/calendar/ride/{{$r.Key}}/mail/edit">
+      {{if $d.Mail.Edits}}<div class="pair">
+        <label>Start time <input type="time" name="time" value="{{$r.Time}}"></label>
+        <label>Start <input name="place" maxlength="120" value="{{$r.Place}}"></label>
+      </div>{{end}}
+      <label><span>Message <span class="opt">optional</span></span> <textarea name="mail_note" rows="3" maxlength="600">{{.Note}}</textarea></label>
+      <label><span>Replies to <span class="opt">optional</span></span> <input type="email" name="reply_to" maxlength="120" value="{{.ReplyTo}}" autocomplete="email"></label>
+      <div class="ride-manage-acts">
+        <button type="submit" class="btn btn-quiet">{{icon "save"}}Save</button>
+        <a class="btn btn-quiet" href="/calendar/ride/{{$r.Key}}/mail/preview" target="_blank" rel="noopener">{{icon "eye"}}Preview</a>
+        <button type="submit" class="btn" formaction="/calendar/ride/{{$r.Key}}/mail/now">{{icon "send"}}Send now</button>
+        <button type="submit" class="link-button" formaction="/calendar/ride/{{$r.Key}}/mail/stop" data-confirm="Don’t send the club email?">Don’t send</button>
+      </div>
+    </form>
+  </section>{{end}}{{end}}
   <div class="ride-cols">
   <div class="ride-a">
 
@@ -147,6 +165,14 @@
           {{else}}<button type="submit" class="btn" name="status" value="on">{{icon "check"}}Ride is on</button>
           <button type="submit" class="btn btn-quiet" name="status" value="cancel" data-confirm="Cancel {{$.Ride.Name}} on {{$.Ride.DateLabel}}? The club gets an email.">{{icon "ban"}}Cancel this ride</button>{{end}}
         </div>
+        {{with .Mail}}{{if .CanStart}}<div class="ride-manage-mail">
+          <label><span>Message to the club <span class="opt">optional</span></span> <textarea name="mail_note" rows="3" maxlength="600" placeholder="Coffee after at …"></textarea></label>
+          <label><span>Replies to <span class="opt">optional</span></span> <input type="email" name="reply_to" maxlength="120" autocomplete="email" placeholder="you@example.com"></label>
+          <div class="ride-manage-acts">
+            <button type="submit" class="btn btn-quiet" formaction="/calendar/ride/{{$.Ride.Key}}/mail">{{icon "mail"}}Email the club</button>
+            <span class="opt" title="Members who get calendar emails">{{.Members}} members</span>
+          </div>
+        </div>{{else}}{{with .Sent}}<p class="ride-manage-mail">{{icon "mail"}}Club email sent {{.When}} · {{.To}} members</p>{{end}}{{end}}{{end}}
         <label class="ride-manage-strava"><span>Strava route</span> <input name="route" value="{{$.Ride.RouteURL}}" list="club-routes" inputmode="url" autocomplete="off" placeholder="https://www.strava.com/routes/…"></label>
         {{template "club-routes" $.ClubRoutes}}
         <div class="ride-manage-acts">
