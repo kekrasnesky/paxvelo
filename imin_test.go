@@ -67,10 +67,13 @@ func TestImIn(t *testing.T) {
 		t.Errorf("first-ride notice: %+v", n)
 	}
 	mine := page(sam)
-	for _, want := range []string{"You’re in", "Can’t make it", `href="/ride-waiver"`, "Sam R."} {
+	for _, want := range []string{"Can’t make it", `href="/ride-waiver"`, "Sam R."} {
 		if !strings.Contains(mine, want) {
 			t.Errorf("Sam's page is missing %q", want)
 		}
+	}
+	if strings.Count(mine, `class="btn in-toggle" aria-pressed="true" aria-label`) != 2 {
+		t.Error("a first ride can still be taken back, beside the waiver and in the bar")
 	}
 	other := page(nil)
 	if !strings.Contains(other, "Sam R.") || strings.Contains(other, "You’re in") || strings.Contains(other, "sam@example.com") || strings.Contains(other, "Sam Rider") {
@@ -213,7 +216,8 @@ func TestVirtualRideNoWaiver(t *testing.T) {
 
 // On phones I'm in sits in a bar along the bottom of a ride's page (its form
 // becomes a sheet, site.js): who's going and I'm in, then "You're in" with
-// Can't make it, or the waiver for a first ride. Pace groups are buttons.
+// I'm in pressed (tap again for out), or the waiver for a first ride beside
+// it. Pace groups are buttons.
 func TestImInBar(t *testing.T) {
 	a, h, _ := rideApp(t)
 	day := func(n int) string { return a.today().AddDate(0, 0, n).Format("2006-01-02") }
@@ -246,7 +250,7 @@ func TestImInBar(t *testing.T) {
 		t.Fatal("no rider cookie")
 	}
 	mine := page(pat)
-	if !strings.Contains(mine, `<div class="in-dock is-in">`) || !strings.Contains(mine, "<b>You’re in · B group</b><span>1 going</span>") || strings.Count(mine, `class="out-form"`) != 2 {
+	if !strings.Contains(mine, `<div class="in-dock is-in">`) || !strings.Contains(mine, "<b>You’re in · B group</b><span>1 going</span>") || strings.Count(mine, `class="btn in-toggle" aria-pressed="true" aria-label`) != 2 {
 		t.Errorf("Pat's bar:\n%s", mine)
 	}
 	if other := page(nil); !strings.Contains(other, "<b>1 going</b>") || !strings.Contains(other, "<span>PR</span>") {

@@ -74,10 +74,9 @@
     <h2>Who’s going{{with $r.Riders}} <span class="going-n">{{len .}}</span>{{end}}</h2>
     {{with $r.Riders}}<ul class="going-list">{{range .}}<li>{{.ShortName}}{{with .Group}} <span class="spot-group">{{.}}</span>{{end}}</li>{{end}}</ul>{{end}}
     {{with .Me}}<div class="going-me">
-      <p><strong>You’re in</strong>{{with .Group}} · {{.}}{{end}}</p>
+      {{if $d.CanJoin}}{{template "in-toggle" $r}}{{else}}<p><strong>You’re in</strong></p>{{end}}{{with .Group}}<p>{{.}}</p>{{end}}
       {{if and .First $r.AsksWaiver}}<a class="btn" href="/ride-waiver">Sign the ride waiver</a>{{end}}
       {{if .First}}<a class="btn btn-quiet" href="/join">Join PaxVelo</a>{{end}}
-      {{if $d.CanJoin}}<form class="out-form" method="post" action="/calendar/ride/{{$r.Key}}/out"><button type="submit" class="link-button">Can’t make it</button></form>{{end}}
     </div>
     {{else}}{{if .CanJoin}}<form class="in-form" id="in-form" method="post" action="/calendar/ride/{{$r.Key}}/in" aria-label="I’m in: {{$r.Name}}">
       <div class="in-head"><span><strong>{{$r.Name}}</strong>{{$r.ShortDate}}{{with $r.Time}} · {{timeLabel .}}{{end}}</span><button type="button" class="in-close" aria-label="Close">{{icon "x"}}</button></div>
@@ -105,8 +104,8 @@
   </div>
   </div>
   {{if and $r.IsRide .CanJoin}}<div class="in-dock{{if .Me}} is-in{{end}}">
-    {{with .Me}}<div class="in-dock-who"><b>You’re in{{with .Group}} · {{.}}{{end}}</b><span>{{len $r.Riders}} going</span></div>
-    {{if and .First $r.AsksWaiver}}<a class="btn btn-sm" href="/ride-waiver">Sign the ride waiver</a>{{else}}<form class="out-form" method="post" action="/calendar/ride/{{$r.Key}}/out"><button type="submit" class="link-button">Can’t make it</button></form>{{end}}
+    {{with .Me}}{{if and .First $r.AsksWaiver}}<a class="btn btn-sm btn-quiet" href="/ride-waiver">Sign the ride waiver</a>{{else}}<div class="in-dock-who"><b>You’re in{{with .Group}} · {{.}}{{end}}</b><span>{{len $r.Riders}} going</span></div>{{end}}
+    {{template "in-toggle" $r}}
     {{else}}<div class="in-dock-who">{{with $r.Riders}}<b>{{len .}} going</b><span class="in-faces" aria-hidden="true">{{range $i, $x := .}}{{if lt $i 4}}<span>{{$x.Initials}}</span>{{end}}{{end}}</span>{{else}}<b>{{$r.ShortDate}}{{with $r.Time}} · {{timeLabel .}}{{end}}</b>{{end}}</div>
     <a class="btn" href="#going" data-sheet>{{icon "check"}}I’m in</a>{{end}}
   </div>{{end}}
@@ -161,3 +160,5 @@
       </form>
     </details>{{end}}
   </section>{{end}}{{end}}
+{{/* "I'm in", pressed: tapping it again takes this browser's rider off the ride (imin.go). */}}
+{{define "in-toggle"}}<form class="out-form" method="post" action="/calendar/ride/{{.Key}}/out"><button type="submit" class="btn in-toggle" aria-pressed="true" aria-label="I’m in" title="Can’t make it">{{icon "check"}}I’m in</button></form>{{end}}
