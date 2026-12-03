@@ -22,8 +22,11 @@ func TestDuesExpire(t *testing.T) {
 // not the welcome, and their page shows when their dues run out.
 func TestSiteMoveEmail(t *testing.T) {
 	a, h, admin := testApp(t)
-	year := a.cfg.ThisYear()
-	joined := time.Date(year-2, time.June, 3, 12, 0, 0, 0, time.UTC)
+	// Their join day came round three months ago, whatever today is: Ollie
+	// paid for the membership year that started then, Lee's ended then.
+	ago := time.Now().UTC().AddDate(0, -3, 0)
+	year := ago.Year()
+	joined := time.Date(year-2, ago.Month(), ago.Day(), 12, 0, 0, 0, time.UTC)
 	a.store.Import([]Member{
 		{Name: "Old Ollie", Email: "ollie@example.com", PaidYears: []int{year}, Joined: joined},
 		{Name: "Lapsed Lee", Email: "lee@example.com", PaidYears: []int{year - 1}, Joined: joined},
@@ -37,7 +40,7 @@ func TestSiteMoveEmail(t *testing.T) {
 	if loc := w.Header().Get("Location"); !strings.Contains(loc, "ok=moved") || !strings.Contains(loc, "dues=paid") {
 		t.Fatalf("after sending: %s", loc)
 	}
-	expire := time.Date(year+1, time.June, 3, 0, 0, 0, 0, time.UTC).Format("January 2, 2006")
+	expire := time.Date(year+1, ago.Month(), ago.Day(), 0, 0, 0, 0, time.UTC).Format("January 2, 2006")
 	for _, addr := range []string{"ollie@example.com", "lee@example.com"} {
 		got := box.to(a, addr)
 		if len(got) != 1 || got[0].subject != "PaxVelo has a new website" || !strings.Contains(got[0].body, "paid through "+expire) {

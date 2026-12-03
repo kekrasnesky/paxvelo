@@ -1006,7 +1006,7 @@ func TestStravaImportDoesNotCancelStartedRides(t *testing.T) {
 func TestStravaMergesIntoWebsiteEvent(t *testing.T) {
 	a, _, _ := rideApp(t)
 	today := a.today().Format("2006-01-02")
-	day := a.today().AddDate(0, 0, 5).Format("2006-01-02")
+	day := nextWeekday(a, time.Saturday) // no weekly ride that day
 	to := a.today().Add(importWindow).Format("2006-01-02")
 	meeting, _ := a.store.AddRide(CalRide{Date: day, Time: "18:00", Name: "December Club Meeting", Kind: "meeting", Details: "Upstairs", AddedBy: "Karl"})
 	ride, _ := a.store.AddRide(CalRide{Date: day, Time: "08:00", Name: "Gravel Morning", AddedBy: "Pat"})
@@ -1051,7 +1051,7 @@ func TestStravaMergesIntoWebsiteEvent(t *testing.T) {
 func TestStravaCopyFoldsIntoLaterWebsiteEvent(t *testing.T) {
 	a, _, _ := rideApp(t)
 	today := a.today().Format("2006-01-02")
-	day := a.today().AddDate(0, 0, 5).Format("2006-01-02")
+	day := nextWeekday(a, time.Saturday) // no weekly ride that day
 	to := a.today().Add(importWindow).Format("2006-01-02")
 	x := ExternalRide{External: "strava:9:" + day, Date: day, Time: "06:00", Name: "PaxVelo End of Year Meeting",
 		Strava: &StravaInfo{Organizer: "Sam S."}}
