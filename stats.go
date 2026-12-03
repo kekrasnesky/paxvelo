@@ -491,54 +491,60 @@ func siteHost(host string) string {
 
 // ---- The Stats screen ----
 
-// The screen answers three questions over the last four finished weeks,
-// next to the four before: are more people visiting, how many who look at
-// Join go on to join and pay, and how many say I'm in (and come for their
-// first club ride). Joins and I'm ins are counted from the club's own
-// records, never tied to a visit.
+// The screen shows one finished week at a time, next to the week before:
+// are more people visiting, how many who look at Join go on to join and
+// pay, and how many say I'm in (and come for their first club ride).
+// "Last 12 months" shows the same by month. Joins and I'm ins are counted
+// from the club's own records, never tied to a visit.
 
 type statsView struct {
-	Week      string // a week picked on the chart, by its Monday ("" = the last four weeks)
-	PagesFor  string // what the page list covers, like "last 4 weeks"
-	Visits    statsChart
-	SoFar     int // visitors this week so far
-	Visitors  int // last 4 weeks
-	Views     int
-	PhonePct  int
-	VisitChg  statsChange
-	ViewChg   statsChange
-	Join      statsFunnel
-	ImIn      statsChart
-	ImIns     int // last 4 weeks
-	Firsts    int
-	ImInChg   statsChange
-	FirstChg  statsChange
-	Rides     []rideStatsRow
-	Pages     []statsRow // most viewed first
-	From      []statsRow
-	Issues    []statsRow // every newsletter issue, all weeks together
-	ShownWeek weekStats  // the picked week, or the last 4 weeks added up
+	Long bool // the Last 12 months view
+
+	// The week view.
+	Week       string // the week shown, by its Monday
+	WeekName   string // "Nov 24 – 30"
+	Prev, Next string // the weeks either side, "" when there's none to show
+	SoFar      int    // visitors this week so far
+
+	Visitors int // the week, or the 12 months added up
+	Views    int
+	PhonePct int
+	VisitChg statsChange
+	ViewChg  statsChange
+	Join     statsFunnel
+	ImIns    int
+	Firsts   int
+	ImInChg  statsChange
+	FirstChg statsChange
+	Rides    []rideStatsRow
+	Pages    []statsRow // most viewed first
+	From     []statsRow
+
+	// The Last 12 months view.
+	Visits, ImIn statsChart
+	Joined       int // paid, of those who filled in the form
+	Months       []joinMonth
+	Issues       []statsRow // every newsletter issue, all weeks together
 }
 
-// statsChart is a column per finished week, oldest first, on a scale with
-// round numbers.
+// statsChart is a column per month, oldest first, on a scale with round
+// numbers.
 type statsChart struct {
 	Unit  string // "visitors"
-	Link  bool   // a column picks its week for the page list
 	Bars  []statsBar
 	Ticks []statsTick
 }
 
 type statsBar struct {
-	Week, Label string
+	Label, Name string // "Nov", "November 2026"
 	N, Views    int
 	Height      int // percent of the scale's top
-	Shown, Last bool
+	Last        bool
 }
 
 type statsTick struct{ N, Pct int }
 
-// statsChange is a count next to the same count four weeks before.
+// statsChange is a count next to the same count the week before.
 type statsChange struct {
 	Up, Down bool
 	Text     string // "12%" or, for small counts, "3"
@@ -562,7 +568,7 @@ func changeOf(now, before int) statsChange {
 }
 
 // statsFunnel: people who looked at Join, filled in the form, and of those
-// how many have paid, in the last 4 weeks and the 4 before.
+// how many have paid, in the week and the week before.
 type statsFunnel struct {
 	Steps []funnelStep
 	Prev  [3]int
@@ -572,6 +578,13 @@ type funnelStep struct {
 	Label    string
 	N, Width int // Width: percent of the first step
 	Pct      int // of the step before; -1 for the first
+}
+
+// joinMonth is a month's row in the Last 12 months view.
+type joinMonth struct {
+	Name                      string
+	Looked, Filled, Paid, Ins int
+	Firsts                    int
 }
 
 type rideStatsRow struct {
@@ -592,85 +605,77 @@ type emailRow struct {
 	Links             []statsRow
 }
 
-const (
-	statsWeeks  = 12 // on the charts
-	statsWindow = 4  // weeks added up for the counts
-)
+const statsMonths = 12
 
 func (a *App) statsAdmin(w http.ResponseWriter, r *http.Request) {
-	v := a.statsView(r.URL.Query().Get("week"), time.Now())
+	var v statsView
+	if r.URL.Query().Get("view") == "long" {
+		v = a.statsLong(time.Now())
+	} else {
+		v = a.statsView(r.URL.Query().Get("week"), time.Now())
+	}
 	a.renderAdmin(w, r, http.StatusOK, "stats", adminView{Title: "Stats", Tab: "stats", Stats: &v})
+}
+
+// joinCounts is how many filled in the join form between from and until,
+// and how many of them have paid. Family riders join with someone else.
+func (a *App) joinCounts(from, until time.Time) (filled, paid int) {
+	for _, m := range a.store.Members() {
+		if m.TermsAgreed == nil || m.FamilyOf != 0 || m.TermsAgreed.Before(from) || !m.TermsAgreed.Before(until) {
+			continue
+		}
+		filled++
+		if len(m.PaidYears) > 0 {
+			paid++
+		}
+	}
+	return filled, paid
+}
+
+func joinVisitors(w weekStats) int {
+	if p := w.Pages["/join"]; p != nil {
+		return p.Visitors
+	}
+	return 0
 }
 
 func (a *App) statsView(week string, now time.Time) statsView {
 	weeks := a.stats.Weeks()
+	loc := a.cfg.Location
 	current := a.stats.weekOf(now)
-	start, _ := time.Parse(time.DateOnly, current)
-	weekID := func(back int) string { return start.AddDate(0, 0, -7*back).Format(time.DateOnly) }
-	// last4 and prev4 are the finished weeks counted, newest first.
-	var last4, prev4 []string
-	for i := 1; i <= statsWindow; i++ {
-		last4, prev4 = append(last4, weekID(i)), append(prev4, weekID(i+statsWindow))
-	}
-	sum := func(ids []string, f func(weekStats) int) (n int) {
-		for _, id := range ids {
-			n += f(weeks[id])
-		}
-		return n
-	}
-	visitors := func(w weekStats) int { return w.Visitors }
-	views := func(w weekStats) int { return w.Views }
+	monday := func(id string) time.Time { t, _ := time.ParseInLocation(time.DateOnly, id, loc); return t }
+	day := func(t time.Time, days int) string { return t.AddDate(0, 0, days).Format(time.DateOnly) }
 
-	v := statsView{SoFar: weeks[current].Visitors}
-	v.Visitors, v.Views = sum(last4, visitors), sum(last4, views)
-	if v.Visitors > 0 {
-		v.PhonePct = sum(last4, func(w weekStats) int { return w.Phones }) * 100 / v.Visitors
-	}
-	v.VisitChg, v.ViewChg = changeOf(v.Visitors, sum(prev4, visitors)), changeOf(v.Views, sum(prev4, views))
-
-	// The visitors chart: the last 12 finished weeks, the empty ones too.
-	if _, ok := weeks[week]; ok && week != current {
+	// The last finished week, unless another finished one is picked.
+	v := statsView{SoFar: weeks[current].Visitors, Week: day(monday(current), -7)}
+	if t, err := time.ParseInLocation(time.DateOnly, week, loc); err == nil && t.Weekday() == time.Monday && week < current {
 		v.Week = week
 	}
-	v.Visits = statsChart{Unit: "visitors", Link: true}
-	for i := statsWeeks; i >= 1; i-- {
-		id := weekID(i)
-		ws := weeks[id]
-		v.Visits.Bars = append(v.Visits.Bars, statsBar{Week: id, Label: weekLabel(id), N: ws.Visitors, Views: ws.Views, Shown: id == v.Week, Last: i == 1})
+	start := monday(v.Week)
+	before, after := day(start, -7), day(start, 7)
+	v.WeekName = weekSpan(start)
+	for id := range weeks {
+		if id <= before {
+			v.Prev = before
+			break
+		}
 	}
-	v.Visits.scale()
+	if after < current {
+		v.Next = after
+	}
+
+	ws, prev := weeks[v.Week], weeks[before]
+	v.Visitors, v.Views = ws.Visitors, ws.Views
+	if v.Visitors > 0 {
+		v.PhonePct = ws.Phones * 100 / v.Visitors
+	}
+	v.VisitChg, v.ViewChg = changeOf(ws.Visitors, prev.Visitors), changeOf(ws.Views, prev.Views)
 
 	// Joining: from the club's records, by when the join form was sent.
-	from, _ := time.ParseInLocation(time.DateOnly, last4[len(last4)-1], a.cfg.Location)
-	prevFrom, _ := time.ParseInLocation(time.DateOnly, prev4[len(prev4)-1], a.cfg.Location)
-	until, _ := time.ParseInLocation(time.DateOnly, current, a.cfg.Location)
-	var filled, paid, prevFilled, prevPaid int
-	for _, m := range a.store.Members() {
-		if m.TermsAgreed == nil || m.FamilyOf != 0 {
-			continue
-		}
-		t := *m.TermsAgreed
-		switch {
-		case !t.Before(from) && t.Before(until):
-			filled++
-			if len(m.PaidYears) > 0 {
-				paid++
-			}
-		case !t.Before(prevFrom) && t.Before(from):
-			prevFilled++
-			if len(m.PaidYears) > 0 {
-				prevPaid++
-			}
-		}
-	}
-	joinVisitors := func(w weekStats) int {
-		if p := w.Pages["/join"]; p != nil {
-			return p.Visitors
-		}
-		return 0
-	}
-	looked := sum(last4, joinVisitors)
-	v.Join.Prev = [3]int{sum(prev4, joinVisitors), prevFilled, prevPaid}
+	filled, paid := a.joinCounts(start, start.AddDate(0, 0, 7))
+	prevFilled, prevPaid := a.joinCounts(start.AddDate(0, 0, -7), start)
+	looked := joinVisitors(ws)
+	v.Join.Prev = [3]int{joinVisitors(prev), prevFilled, prevPaid}
 	top := max(looked, filled, 1)
 	for i, s := range []struct {
 		label string
@@ -684,49 +689,42 @@ func (a *App) statsView(week string, now time.Time) statsView {
 	}
 
 	// I'm in: by the week each rider said so. Rides are looked up from
-	// before the chart starts to well after today, as people sign up ahead.
-	oldest, _ := time.ParseInLocation(time.DateOnly, weekID(statsWeeks+statsWindow), a.cfg.Location)
-	rides := a.store.Rides(oldest, now.AddDate(0, 6, 0))
-	ins, firsts := map[string]int{}, map[string]int{}
+	// before the week to well after today, as people sign up ahead.
+	rides := a.store.Rides(start.AddDate(0, 0, -14), now.AddDate(0, 6, 0))
+	var prevIns, prevFirsts int
 	for _, o := range rides {
 		for _, r := range o.Riders {
-			id := a.stats.weekOf(r.Added)
-			ins[id]++
-			if r.First {
-				firsts[id]++
+			switch a.stats.weekOf(r.Added) {
+			case v.Week:
+				v.ImIns++
+				if r.First {
+					v.Firsts++
+				}
+			case before:
+				prevIns++
+				if r.First {
+					prevFirsts++
+				}
 			}
 		}
 	}
-	v.ImIn = statsChart{Unit: "I'm ins"}
-	for i := statsWeeks; i >= 1; i-- {
-		id := weekID(i)
-		v.ImIn.Bars = append(v.ImIn.Bars, statsBar{Week: id, Label: weekLabel(id), N: ins[id], Last: i == 1})
-	}
-	v.ImIn.scale()
-	add := func(m map[string]int, ids []string) (n int) {
-		for _, id := range ids {
-			n += m[id]
-		}
-		return n
-	}
-	v.ImIns, v.Firsts = add(ins, last4), add(firsts, last4)
-	v.ImInChg, v.FirstChg = changeOf(v.ImIns, add(ins, prev4)), changeOf(v.Firsts, add(firsts, prev4))
+	v.ImInChg, v.FirstChg = changeOf(v.ImIns, prevIns), changeOf(v.Firsts, prevFirsts)
 
-	// Rides of the last 4 weeks and the next 2, with how many looked at
-	// each one's page (all weeks added up) and said I'm in.
+	// Rides of the week and the one after, with how many looked at each
+	// one's page (all weeks added up) and said I'm in.
 	looks := map[string]int{}
-	for _, ws := range weeks {
-		for path, p := range ws.Pages {
+	for _, w := range weeks {
+		for path, p := range w.Pages {
 			if key, ok := strings.CutPrefix(path, "/calendar/ride/"); ok {
 				looks[key] += p.Visitors
 			}
 		}
 	}
-	today := now.In(a.cfg.Location).Format(time.DateOnly)
-	soon := now.In(a.cfg.Location).AddDate(0, 0, 14).Format(time.DateOnly)
+	today := now.In(loc).Format(time.DateOnly)
+	last := day(start, 13)
 	for i := len(rides) - 1; i >= 0; i-- { // newest first
 		o := rides[i]
-		if o.Date < from.Format(time.DateOnly) || o.Date > soon {
+		if o.Date < v.Week || o.Date > last {
 			continue
 		}
 		row := rideStatsRow{Key: o.Key, Name: o.Name, Date: rideDay(o.Date), Looked: looks[o.Key], In: len(o.Riders), Upcoming: o.Date >= today, Cancelled: o.Cancelled}
@@ -740,58 +738,82 @@ func (a *App) statsView(week string, now time.Time) statsView {
 		}
 	}
 
-	// Pages: the week picked on the chart, or the last 4 weeks added up.
-	shown := last4
-	v.PagesFor = "last 4 weeks"
-	if v.Week != "" {
-		shown, v.PagesFor = []string{v.Week}, "week of "+weekLabel(v.Week)
-	}
-	v.ShownWeek = weekStats{Pages: map[string]*pageStats{}, From: map[string]int{}}
-	for _, id := range shown {
-		ws := weeks[id]
-		v.ShownWeek.Views += ws.Views
-		v.ShownWeek.Visitors += ws.Visitors
-		for path, p := range ws.Pages {
-			if strings.HasPrefix(path, "/calendar/ride/") {
-				path = "/calendar/ride" // each ride is in the Rides table
-			}
-			if v.ShownWeek.Pages[path] == nil {
-				v.ShownWeek.Pages[path] = &pageStats{}
-			}
-			v.ShownWeek.Pages[path].Views += p.Views
-			v.ShownWeek.Pages[path].Visitors += p.Visitors
+	v.Pages, v.From = a.statsPageRows([]weekStats{ws})
+	return v
+}
+
+// statsLong is the Last 12 months view: the same questions, by month.
+func (a *App) statsLong(now time.Time) statsView {
+	weeks := a.stats.Weeks()
+	loc := a.cfg.Location
+	n := now.In(loc)
+	first := time.Date(n.Year(), n.Month()-statsMonths+1, 1, 0, 0, 0, 0, loc)
+	month := func(t time.Time) string { return t.In(loc).Format("2006-01") }
+
+	v := statsView{Long: true}
+	visits, views, looked := map[string]int{}, map[string]int{}, map[string]int{}
+	var shown []weekStats
+	for id, ws := range weeks {
+		t, err := time.ParseInLocation(time.DateOnly, id, loc)
+		if err != nil || t.Before(first) {
+			continue
 		}
-		for site, n := range ws.From {
-			v.ShownWeek.From[site] += n
+		m := month(t) // a week counts in the month it starts in
+		visits[m] += ws.Visitors
+		views[m] += ws.Views
+		looked[m] += joinVisitors(ws)
+		shown = append(shown, ws)
+	}
+	ins, firsts, filled, paid := map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}
+	for _, o := range a.store.Rides(first.AddDate(0, -1, 0), now.AddDate(0, 6, 0)) {
+		for _, r := range o.Riders {
+			if r.Added.Before(first) {
+				continue
+			}
+			ins[month(r.Added)]++
+			if r.First {
+				firsts[month(r.Added)]++
+			}
+		}
+	}
+	for _, m := range a.store.Members() {
+		if m.TermsAgreed == nil || m.FamilyOf != 0 || m.TermsAgreed.Before(first) {
+			continue
+		}
+		filled[month(*m.TermsAgreed)]++
+		if len(m.PaidYears) > 0 {
+			paid[month(*m.TermsAgreed)]++
 		}
 	}
 
-	issues := map[string]string{} // newsletter address → its month
+	v.Visits, v.ImIn = statsChart{Unit: "visitors"}, statsChart{Unit: "I’m ins"}
+	for i := range statsMonths {
+		t := first.AddDate(0, i, 0)
+		m, name := month(t), t.Format("January 2006")
+		if i == statsMonths-1 {
+			name += ", so far"
+		}
+		v.Visits.Bars = append(v.Visits.Bars, statsBar{Label: t.Format("Jan"), Name: name, N: visits[m], Views: views[m], Last: i == statsMonths-1})
+		v.ImIn.Bars = append(v.ImIn.Bars, statsBar{Label: t.Format("Jan"), Name: name, N: ins[m], Last: i == statsMonths-1})
+		v.Visitors += visits[m]
+		v.Views += views[m]
+		v.ImIns += ins[m]
+		v.Firsts += firsts[m]
+		v.Joined += paid[m]
+		row := joinMonth{Name: name, Looked: looked[m], Filled: filled[m], Paid: paid[m], Ins: ins[m], Firsts: firsts[m]}
+		if row.Looked+row.Filled+row.Ins > 0 {
+			v.Months = append([]joinMonth{row}, v.Months...) // newest first
+		}
+	}
+	v.Visits.scale()
+	v.ImIn.scale()
+
+	v.Pages, v.From = a.statsPageRows(shown)
+
+	issues := map[string]string{}
 	for _, is := range a.store.Issues() {
 		issues[is.Path()] = "Newsletter, " + is.Label()
 	}
-	titles := map[string]string{}
-	for _, p := range a.pageRows() {
-		titles[p.Path] = p.Title
-	}
-	for _, l := range *a.site.infoLinks.Load() { // the menu's shorter names, like "Our Rides"
-		titles[l.Path] = l.Label
-	}
-	label := func(path string) string {
-		if t := or(issues[path], or(statsLabels[path], titles[path])); t != "" {
-			return t
-		}
-		return path
-	}
-	for path, p := range v.ShownWeek.Pages {
-		v.Pages = append(v.Pages, statsRow{Label: label(path), Href: path, Views: p.Views, Visitors: p.Visitors})
-	}
-	byViews(v.Pages)
-	for site, n := range v.ShownWeek.From {
-		v.From = append(v.From, statsRow{Label: site, Views: n})
-	}
-	byViews(v.From)
-
 	all := map[string]*statsRow{}
 	for _, ws := range weeks {
 		for path, p := range ws.Pages {
@@ -810,8 +832,63 @@ func (a *App) statsView(week string, now time.Time) statsView {
 			v.Issues = append(v.Issues, *row)
 		}
 	}
-
 	return v
+}
+
+// statsPageRows adds up the weeks' pages and the sites people came from, most
+// viewed first. Each ride's page is in the Rides table, so they're one row.
+func (a *App) statsPageRows(weeks []weekStats) (pages, from []statsRow) {
+	issues := map[string]string{} // newsletter address → its month
+	for _, is := range a.store.Issues() {
+		issues[is.Path()] = "Newsletter, " + is.Label()
+	}
+	titles := map[string]string{}
+	for _, p := range a.pageRows() {
+		titles[p.Path] = p.Title
+	}
+	for _, l := range *a.site.infoLinks.Load() { // the menu's shorter names, like "Our Rides"
+		titles[l.Path] = l.Label
+	}
+	label := func(path string) string {
+		if t := or(issues[path], or(statsLabels[path], titles[path])); t != "" {
+			return t
+		}
+		return path
+	}
+	byPath, sites := map[string]*statsRow{}, map[string]int{}
+	for _, ws := range weeks {
+		for path, p := range ws.Pages {
+			if strings.HasPrefix(path, "/calendar/ride/") {
+				path = "/calendar/ride"
+			}
+			if byPath[path] == nil {
+				byPath[path] = &statsRow{Label: label(path), Href: path}
+			}
+			byPath[path].Views += p.Views
+			byPath[path].Visitors += p.Visitors
+		}
+		for site, n := range ws.From {
+			sites[site] += n
+		}
+	}
+	for _, r := range byPath {
+		pages = append(pages, *r)
+	}
+	byViews(pages)
+	for site, n := range sites {
+		from = append(from, statsRow{Label: site, Views: n})
+	}
+	byViews(from)
+	return pages, from
+}
+
+// weekSpan is a week as "Nov 24 – 30", or "Dec 29 – Jan 4" across months.
+func weekSpan(monday time.Time) string {
+	sun := monday.AddDate(0, 0, 6)
+	if sun.Month() == monday.Month() {
+		return monday.Format("Jan 2") + " – " + sun.Format("2")
+	}
+	return monday.Format("Jan 2") + " – " + sun.Format("Jan 2")
 }
 
 // scale puts the chart on round numbers: lines every 1, 2 or 5 times a
@@ -851,14 +928,6 @@ var statsLabels = map[string]string{
 	"/": "Home", "/newsletter": "Newsletter", "/calendar": "Calendar", "/calendar/ride": "Ride pages",
 	"/join": "Join", "/membership": "My membership", "/unsubscribe": "Unsubscribe",
 	"/share-photos": "Share your photos", "/gallery": "Photo gallery",
-}
-
-func weekLabel(id string) string {
-	t, err := time.Parse(time.DateOnly, id)
-	if err != nil {
-		return id
-	}
-	return t.Format("Jan 2")
 }
 
 // rideDay is a ride's date as "Sat Nov 29".

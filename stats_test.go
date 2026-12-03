@@ -227,9 +227,15 @@ func TestStatsPage(t *testing.T) {
 		t.Fatalf("stats page: %d %s", w.Code, w.Body)
 	}
 	page := w.Body.String()
-	for _, want := range []string{"visitors each week", "Joining", "I’m in", "Our Rides", "instagram.com", "100%</strong> on a phone"} {
+	for _, want := range []string{"Joining", "I’m in", "Our Rides", "instagram.com", "100%</strong> on a phone", "Week before"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("stats page should show %q", want)
+		}
+	}
+	long := do(t, h, admin, "GET", "/admin/stats?view=long", "", nil).Body.String()
+	for _, want := range []string{"visitors each month", "By month", "Our Rides", "Newsletter issues"} {
+		if !strings.Contains(long, want) {
+			t.Errorf("Last 12 months should show %q", want)
 		}
 	}
 	if strings.Contains(page, "November rides") {
@@ -276,8 +282,9 @@ func TestRidePagesCountByRide(t *testing.T) {
 	}
 }
 
-// The Stats screen's answers: visitors against the 4 weeks before, the Join
-// steps, I'm ins by the week they were said, and each ride's row.
+// The Stats screen's answers: last week against the week before, the Join
+// steps, I'm ins by the week they were said, each ride's row, and the same
+// by month over the last 12 months.
 func TestStatsViewAnswers(t *testing.T) {
 	a, _, _ := testApp(t)
 	now := time.Now()
@@ -288,8 +295,8 @@ func TestStatsViewAnswers(t *testing.T) {
 			t.Fatal(err)
 		}
 		a.store.mu.Lock()
-		t2 := ago(2)
-		a.store.byEmail(m.Email).TermsAgreed = &t2
+		t1 := ago(1)
+		a.store.byEmail(m.Email).TermsAgreed = &t1
 		a.store.mu.Unlock()
 		if paid {
 			if err := a.store.SetPaid(m.ID, now.Year(), true); err != nil {
@@ -307,36 +314,33 @@ func TestStatsViewAnswers(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// Counted a week at a time, as they happen: 20 visitors six weeks ago,
-	// 30 two weeks ago, 5 of them on Join and one on the ride's page.
+	// Counted a week at a time, as they happen: 20 visitors two weeks ago,
+	// 30 last week, 5 of them on Join and one on the ride's page.
 	for i := range 20 {
-		a.stats.View("/", "", fmt.Sprintf("203.0.113.%d", i), testLaptop, ago(6))
+		a.stats.View("/", "", fmt.Sprintf("203.0.113.%d", i), testLaptop, ago(2))
 	}
 	for i := range 30 {
 		ip := fmt.Sprintf("203.0.113.%d", i)
-		a.stats.View("/", "", ip, testLaptop, ago(2))
+		a.stats.View("/", "", ip, testLaptop, ago(1))
 		if i < 5 {
-			a.stats.View("/join", "", ip, testLaptop, ago(2))
+			a.stats.View("/join", "", ip, testLaptop, ago(1))
 		}
 	}
-	a.stats.View("/calendar/ride/"+o.Key, "", "203.0.113.1", testLaptop, ago(2))
+	a.stats.View("/calendar/ride/"+o.Key, "", "203.0.113.1", testLaptop, ago(1))
 	a.stats.View("/", "", "198.51.100.1", testLaptop, now) // this week: not in the counts
 
 	v := a.statsView("", now)
 	if v.Visitors != 30 || !v.VisitChg.Up || v.VisitChg.Text != "50%" || v.SoFar != 1 {
 		t.Errorf("visitors = %d, change %+v, so far %d; want 30, up 50%%, 1", v.Visitors, v.VisitChg, v.SoFar)
 	}
-	if len(v.Visits.Bars) != statsWeeks || v.Visits.Bars[statsWeeks-2].N != 30 || !v.Visits.Bars[statsWeeks-1].Last {
-		t.Errorf("visitors chart = %+v", v.Visits.Bars)
-	}
-	if got := v.Visits.Ticks[len(v.Visits.Ticks)-1].N; got != 30 {
-		t.Errorf("chart top = %d, want 30 (lines every 10)", got)
+	if v.Next != "" || v.Prev == "" {
+		t.Errorf("last week should have a week before (%q) and none after (%q)", v.Prev, v.Next)
 	}
 	if s := v.Join.Steps; s[0].N != 5 || s[1].N != 2 || s[1].Pct != 40 || s[2].N != 1 || s[2].Pct != 50 {
 		t.Errorf("join steps = %+v; want 5 looked, 2 filled in (40%%), 1 paid (50%%)", s)
 	}
-	if v.ImIns != 2 || v.Firsts != 1 || v.ImIn.Bars[statsWeeks-1].N != 1 {
-		t.Errorf("I'm ins = %d, firsts %d, last week %d; want 2, 1, 1", v.ImIns, v.Firsts, v.ImIn.Bars[statsWeeks-1].N)
+	if v.ImIns != 1 || v.Firsts != 1 || v.ImInChg.Text != "" {
+		t.Errorf("I'm ins = %d, firsts %d, change %+v; want 1, 1, same as the week before", v.ImIns, v.Firsts, v.ImInChg)
 	}
 	if len(v.Rides) != 1 || v.Rides[0].Looked != 1 || v.Rides[0].In != 2 || v.Rides[0].Firsts != 1 {
 		t.Errorf("rides = %+v; want Coffee Run with 1 visitor, 2 I'm in, 1 first ride", v.Rides)
@@ -345,6 +349,30 @@ func TestStatsViewAnswers(t *testing.T) {
 		if strings.HasPrefix(p.Href, "/calendar/ride/") {
 			t.Errorf("each ride belongs in the Rides table, not the page list: %+v", p)
 		}
+	}
+
+	// The week before, picked.
+	if w := a.statsView(v.Prev, now); w.Visitors != 20 || w.Next != v.Week || w.ImIns != 1 {
+		t.Errorf("week before: %d visitors, next %q, %d I'm ins; want 20, %q, 1", w.Visitors, w.Next, w.ImIns, v.Week)
+	}
+	if w := a.statsView(a.stats.weekOf(now), now); w.Week != v.Week {
+		t.Errorf("this week isn't finished, so it shows last week, not %q", w.Week)
+	}
+
+	l := a.statsLong(now)
+	if len(l.Visits.Bars) != statsMonths || !l.Visits.Bars[statsMonths-1].Last {
+		t.Errorf("months chart = %+v", l.Visits.Bars)
+	}
+	if l.Visitors != 51 || l.ImIns != 2 || l.Firsts != 1 || l.Joined != 1 {
+		t.Errorf("12 months: %d visitors, %d I'm ins, %d firsts, %d joined; want 51, 2, 1, 1", l.Visitors, l.ImIns, l.Firsts, l.Joined)
+	}
+	var looked, filled int
+	for _, m := range l.Months {
+		looked += m.Looked
+		filled += m.Filled
+	}
+	if looked != 5 || filled != 2 {
+		t.Errorf("by month: %d looked, %d filled in; want 5, 2", looked, filled)
 	}
 }
 

@@ -734,6 +734,10 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
 .section-row{margin:2.75rem 0 .9rem}
 .stats-chart{margin-top:1.25rem}
 .stats-chart p{margin:0}
+.st-weeks{margin:0 0 1rem}
+.st-weeks strong{min-width:7.5rem;text-align:center}
+.st-weeks span.btn{opacity:.4;pointer-events:none}
+.st-weeks .muted{margin-left:auto}
 .wk-chart{position:relative;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px;height:13rem;padding-left:1.9rem;container-type:inline-size}
 .wk-axis{position:absolute;inset:1.4rem 0 1.5rem 1.9rem;pointer-events:none}
 .wk-axis span{position:absolute;left:0;right:0;border-top:1px dashed var(--line)}
@@ -743,8 +747,7 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
 .wk-col{grid-row:2;position:relative;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--muted)}
 .wk-bar{position:relative;display:block;width:min(1.75rem,60%);background:var(--red);border-radius:4px 4px 0 0}
 .wk-day{grid-row:3;line-height:1.5rem;white-space:nowrap}
-.wk.on .wk-val,.wk.last .wk-val{visibility:visible}
-.wk.on .wk-day{color:var(--ink);font-weight:500}
+.wk.last .wk-val{visibility:visible}
 .wk:hover .wk-bar,.wk:focus-visible .wk-bar{filter:brightness(.85)}
 .wk-tip{display:none;position:absolute;z-index:2;bottom:calc(100% - 1rem);left:50%;transform:translateX(-50%);padding:.45rem .65rem;border-radius:3px;background:var(--ink);color:var(--paper);font-size:.8rem;line-height:1.4;white-space:nowrap;pointer-events:none}
 .wk:nth-child(2) .wk-tip,.wk:nth-child(3) .wk-tip{left:0;transform:none}
