@@ -156,7 +156,7 @@ func (a *App) saveDocument(hdr *multipart.FileHeader) (path, original string, si
 // serveFiles serves uploaded minutes. Word files download instead of opening
 // in the browser, since browsers can't show them.
 func (a *App) serveFiles() http.HandlerFunc {
-	files := a.site.staticFiles("/files/", os.DirFS(a.filesDir()))
+	files := a.site.staticFiles("/files/", os.DirFS(a.filesDir()), true)
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Robots-Tag", "noindex")
 		if strings.HasSuffix(r.URL.Path, ".docx") {

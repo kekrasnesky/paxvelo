@@ -501,21 +501,24 @@ func (s *Site) notFound(w http.ResponseWriter, r *http.Request) {
 	w.Write(s.notFound404)
 }
 
-// staticFiles serves fonts, images, and photos under prefix. Versioned URLs
-// (?v=...) are cached by browsers for a year, since a new version gets a new URL.
-func (s *Site) staticFiles(prefix string, dir fs.FS) http.Handler {
+// staticFiles serves fonts, images, and photos under prefix. Browsers keep a
+// file for a year when its address never shows other bytes: a versioned URL
+// (?v=...), the home video's files, and everything in a write-once folder
+// (writeOnce: uploads, minutes and Instagram copies get a new random or post
+// name and are never written over). The rest, the site's own files without a
+// version, change only with a new release: a week. A missing file isn't kept.
+func (s *Site) staticFiles(prefix string, dir fs.FS, writeOnce bool) http.Handler {
 	files := http.StripPrefix(prefix, http.FileServer(http.FS(dir)))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasSuffix(r.URL.Path, "/") {
+		name := strings.TrimPrefix(r.URL.Path, prefix)
+		if fi, err := fs.Stat(dir, name); strings.HasSuffix(r.URL.Path, "/") || err != nil || fi.IsDir() {
 			s.notFound(w, r)
 			return
 		}
-		// Versioned addresses, and the home video's files (a new name for
-		// every video made), never change.
-		if r.URL.Query().Has("v") || strings.HasPrefix(r.URL.Path, "/media/video/") {
+		if writeOnce || r.URL.Query().Has("v") || strings.HasPrefix(r.URL.Path, "/media/video/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		} else {
-			w.Header().Set("Cache-Control", "public, max-age=86400")
+			w.Header().Set("Cache-Control", "public, max-age=604800")
 		}
 		files.ServeHTTP(w, r)
 	})

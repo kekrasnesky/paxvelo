@@ -142,8 +142,8 @@ func (a *App) routes() http.Handler {
 		}
 		mux.Handle(pattern, a.site.serveContent(path))
 	}
-	mux.Handle("GET /static/", a.site.staticFiles("/static/", a.site.static))
-	mux.Handle("GET /photos/", a.site.staticFiles("/photos/", a.site.photos))
+	mux.Handle("GET /static/", a.site.staticFiles("/static/", a.site.static, false))
+	mux.Handle("GET /photos/", a.site.staticFiles("/photos/", a.site.photos, false))
 	mux.HandleFunc("GET /manifest.webmanifest", a.appManifest) // app.go
 	mux.HandleFunc("GET /sw.js", a.serviceWorker)
 	mux.HandleFunc("GET /offline", a.offlinePage)
@@ -198,8 +198,8 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /newsletter", a.newsletterPage)
 	mux.HandleFunc("GET /newsletter/{slug}", a.newsletterPage)
 	mux.HandleFunc("POST /newsletter/subscribe", a.newsSignup) // newssignup.go
-	mux.Handle("GET /media/", a.site.staticFiles("/media/", os.DirFS(a.mediaDir())))
-	mux.Handle("GET /instagram/", a.site.staticFiles("/instagram/", os.DirFS(a.instaDir())))
+	mux.Handle("GET /media/", a.site.staticFiles("/media/", os.DirFS(a.mediaDir()), true))
+	mux.Handle("GET /instagram/", a.site.staticFiles("/instagram/", os.DirFS(a.instaDir()), true))
 
 	// Visit and email counts for the Stats screen (stats.go).
 	mux.HandleFunc("POST /admin/count", a.countView)
