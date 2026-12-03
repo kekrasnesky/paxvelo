@@ -77,12 +77,43 @@ func (o RideOcc) GoingCount() int {
 		return 0
 	case o.RSVP != nil:
 		return o.RSVP.Count.Coming
-	case len(o.Riders) > 0:
-		return len(o.Riders)
-	case o.Strava != nil:
-		return o.Strava.Going
 	}
-	return 0
+	return o.AllGoing()
+}
+
+// AllGoing is how many are riding: who said I'm in here and who joined the
+// Strava event, counting someone who did both once (matched by first name
+// and last initial, or first name alone when that's all they typed).
+func (o RideOcc) AllGoing() int {
+	n := len(o.Riders)
+	if o.Strava == nil {
+		return n
+	}
+	strava := o.Strava.Going
+	used := make([]bool, len(o.Strava.Names))
+	for _, r := range o.Riders {
+		for i, s := range o.Strava.Names {
+			if !used[i] && sameRider(r.Name, s) {
+				used[i] = true
+				strava--
+				break
+			}
+		}
+	}
+	return n + max(strava, 0)
+}
+
+// sameRider reports whether a name typed for I'm in is the Strava rider
+// shown as "Pat R.".
+func sameRider(typed, strava string) bool {
+	t, s := strings.Fields(strings.ToLower(typed)), strings.Fields(strings.ToLower(strava))
+	if len(t) == 0 || len(s) == 0 || t[0] != s[0] {
+		return false
+	}
+	if len(t) == 1 || len(s) == 1 {
+		return true
+	}
+	return []rune(t[len(t)-1])[0] == []rune(s[len(s)-1])[0]
 }
 
 // withWeather adds the forecast at each ride's start, where there is one

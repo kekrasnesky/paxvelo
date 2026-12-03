@@ -401,8 +401,8 @@ type stravaEvent struct {
 }
 
 // info is what the calendar keeps from the event.
-func (ev stravaEvent) info(going int) *StravaInfo {
-	st := &StravaInfo{Description: cleanNotes(ev.Description), Private: ev.Private, Going: going}
+func (ev stravaEvent) info(going []string) *StravaInfo {
+	st := &StravaInfo{Description: cleanNotes(ev.Description), Private: ev.Private, Going: len(going), Names: going}
 	if ev.SkillLevels != nil {
 		st.Pace = *ev.SkillLevels
 	}

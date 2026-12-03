@@ -14,7 +14,7 @@
     {{with $r.Badge}}<span class="date-badge" aria-hidden="true"><b>{{.Mon}}</b><strong>{{.Day}}</strong><span>{{.Wday}}</span></span>{{end}}
     <div class="ride-when-text">
       <p class="ride-when-day"><span class="d-long">{{$r.DateLabel}}{{with $r.Time}} at {{timeLabel .}}{{end}}</span><span class="d-short">{{$r.ShortDate}}{{with $r.Time}} · {{timeLabel .}}{{end}}</span></p>
-      {{if $r.IsRide}}<p class="ride-going">{{with $r.Riders}}<span class="in-faces" aria-hidden="true">{{range $i, $x := .}}{{if lt $i 4}}<span>{{$x.Initials}}</span>{{end}}{{end}}</span>{{len .}} {{if eq (len .) 1}}person is{{else}}people are{{end}} going{{end}}</p>{{end}}
+      {{if $r.IsRide}}<p class="ride-going">{{with $r.AllGoing}}{{with $r.Riders}}<span class="in-faces" aria-hidden="true">{{range $i, $x := .}}{{if lt $i 4}}<span>{{$x.Initials}}</span>{{end}}{{end}}</span>{{end}}{{.}} {{if eq . 1}}person is{{else}}people are{{end}} going{{end}}</p>{{end}}
     </div>
     <div class="ride-cta">
       {{if not .Past}}<button class="btn btn-quiet ride-share" type="button" hidden>{{icon "share"}}<span class="share-label">Share</span></button>{{end}}
@@ -122,9 +122,9 @@
   </div>
   </div>
   {{if and $r.IsRide .CanJoin}}<div class="in-dock{{if .Me}} is-in{{end}}">
-    {{with .Me}}{{if and .First $r.AsksWaiver}}<a class="btn btn-sm btn-quiet" href="/ride-waiver">Sign the ride waiver</a>{{else}}<div class="in-dock-who"><b>You’re in{{with .Group}} · {{.}}{{end}}</b><span>{{len $r.Riders}} going</span></div>{{end}}
+    {{with .Me}}{{if and .First $r.AsksWaiver}}<a class="btn btn-sm btn-quiet" href="/ride-waiver">Sign the ride waiver</a>{{else}}<div class="in-dock-who"><b>You’re in{{with .Group}} · {{.}}{{end}}</b><span>{{$r.AllGoing}} going</span></div>{{end}}
     {{template "in-toggle" $r}}
-    {{else}}<div class="in-dock-who">{{with $r.Riders}}<b>{{len .}} going</b><span class="in-faces" aria-hidden="true">{{range $i, $x := .}}{{if lt $i 4}}<span>{{$x.Initials}}</span>{{end}}{{end}}</span>{{else}}<b>{{$r.ShortDate}}{{with $r.Time}} · {{timeLabel .}}{{end}}</b>{{end}}</div>
+    {{else}}<div class="in-dock-who">{{with $r.AllGoing}}<b>{{.}} going</b>{{with $r.Riders}}<span class="in-faces" aria-hidden="true">{{range $i, $x := .}}{{if lt $i 4}}<span>{{$x.Initials}}</span>{{end}}{{end}}</span>{{end}}{{else}}<b>{{$r.ShortDate}}{{with $r.Time}} · {{timeLabel .}}{{end}}</b>{{end}}</div>
     <a class="btn" href="#going" data-sheet>{{icon "check"}}I’m in</a>{{end}}
   </div>{{end}}
 </article>

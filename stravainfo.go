@@ -25,15 +25,16 @@ import (
 
 // StravaInfo is what Strava says about an imported ride's event.
 type StravaInfo struct {
-	Description string  `json:"description,omitempty"`
-	Organizer   string  `json:"organizer,omitempty"` // "Patrick O."
-	OrganizerID int64   `json:"organizer_id,omitempty"`
-	Pace        int     `json:"pace,omitempty"`  // Strava's skill level: 1 casual, 2 tempo, 4 hammerfest
-	Going       int     `json:"going,omitempty"` // riders who joined the event on Strava
-	Lat         float64 `json:"lat,omitempty"`
-	Lng         float64 `json:"lng,omitempty"`
-	Private     bool    `json:"private,omitempty"` // only club members can see the event on Strava
-	RouteID     string  `json:"route_id,omitempty"`
+	Description string   `json:"description,omitempty"`
+	Organizer   string   `json:"organizer,omitempty"` // "Patrick O."
+	OrganizerID int64    `json:"organizer_id,omitempty"`
+	Pace        int      `json:"pace,omitempty"`  // Strava's skill level: 1 casual, 2 tempo, 4 hammerfest
+	Going       int      `json:"going,omitempty"` // riders who joined the event on Strava
+	Names       []string `json:"names,omitempty"` // their short names, only to count someone who also said I'm in once (AllGoing); never shown
+	Lat         float64  `json:"lat,omitempty"`
+	Lng         float64  `json:"lng,omitempty"`
+	Private     bool     `json:"private,omitempty"` // only club members can see the event on Strava
+	RouteID     string   `json:"route_id,omitempty"`
 }
 
 // Route is a Strava route the club rides.
@@ -128,10 +129,10 @@ func (o RideOcc) Meta() string {
 	if o.Route.Shown() {
 		parts = append(parts, o.Route.Miles())
 	}
-	switch { // who said "I'm in" here (imin.go), else who joined on Strava
+	switch { // who said "I'm in" here (imin.go) and on Strava, else who joined on Strava
 	case o.Cancelled:
 	case len(o.Riders) > 0:
-		parts = append(parts, fmt.Sprintf("%d going", len(o.Riders)))
+		parts = append(parts, fmt.Sprintf("%d going", o.AllGoing()))
 	case o.Strava != nil && o.Strava.Going > 0:
 		parts = append(parts, fmt.Sprintf("%d going on Strava", o.Strava.Going))
 	}
@@ -308,16 +309,20 @@ const (
 	maxRouteReads = 25
 )
 
-// readGoing counts the riders who joined each event on Strava.
-func readGoing(get func(string, any) error, ids []string) map[string]int {
-	going := map[string]int{}
+// readGoing reads who joined each event on Strava, as short names.
+func readGoing(get func(string, any) error, ids []string) map[string][]string {
+	going := map[string][]string{}
 	for i, id := range ids {
 		if i >= maxRSVPReads {
 			break
 		}
-		var athletes []json.RawMessage
+		var athletes []stravaAthlete
 		if err := get("/group_events/"+id+"/athletes?per_page=200", &athletes); err == nil {
-			going[id] = len(athletes)
+			names := make([]string, 0, len(athletes))
+			for _, at := range athletes {
+				names = append(names, at.shortName())
+			}
+			going[id] = names
 		}
 	}
 	return going
