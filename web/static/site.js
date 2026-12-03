@@ -64,16 +64,10 @@
     openHash();addEventListener('hashchange',openHash);
   }
 
-  // The kit order form adds up the total as sizes are filled in.
-  var kitForm=d.querySelector('.kit-form'),kitLive=kitForm&&kitForm.querySelector('.kit-live');
-  if(kitLive){
-    // Up to an item's limit at the member price, the rest at the regular price (kit.go priced).
-    var kitSum=function(){var c=0,n=0,used={};kitForm.querySelectorAll('input[data-each]').forEach(function(i){var q=Math.max(0,Math.min(5,parseInt(i.value,10)||0)),at=q,ds=i.dataset;
-        if(ds.limit){at=Math.min(q,Math.max(0,+ds.limit-(used[ds.item]||0)));used[ds.item]=(used[ds.item]||0)+at}
-        n+=q;c+=at*(+ds.each)+(q-at)*(+(ds.price||ds.each))});
-      kitLive.textContent=n?n+(n>1?' pieces':' piece')+' · $'+(c/100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,','):''};
-    kitForm.addEventListener('input',kitSum);kitSum();
-  }
+  // The kit page's − and + beside How many.
+  d.querySelectorAll('.kit-qty').forEach(function(q){var n=q.querySelector('input');
+    q.addEventListener('click',function(e){var b=e.target.closest('[data-step]');if(!b)return;
+      n.value=Math.max(+n.min,Math.min(+n.max,(parseInt(n.value,10)||1)+(+b.dataset.step)))})});
 
   // The header slides away while you scroll down the page and comes back as
   // soon as you scroll up, so phones get the whole screen for reading. It

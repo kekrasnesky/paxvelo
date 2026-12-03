@@ -183,6 +183,8 @@ func (a *App) routes() http.Handler {
 	// It's also the club kit store (kitpage.go).
 	mux.HandleFunc("GET /kit", a.kitPage)
 	mux.HandleFunc("POST /kit/order", a.kitOrder)
+	mux.HandleFunc("POST /kit/add", a.kitAdd)
+	mux.HandleFunc("POST /kit/remove", a.kitRemove)
 	// RSVPs: each member's own page to answer an invitation (rsvppage.go).
 	mux.HandleFunc("GET /rsvp/{id}", a.rsvpPage)
 	mux.HandleFunc("POST /rsvp/{id}", a.rsvpAnswer)

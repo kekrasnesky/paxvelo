@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -134,8 +135,10 @@ func (a *App) renderKit(w http.ResponseWriter, status int, v kitView) {
 	a.site.render(w, status, "kit", "/kit", title, v)
 }
 
-// kitOrder saves what a member reserved: boxes named q-<item>-<size number>.
-func (a *App) kitOrder(w http.ResponseWriter, r *http.Request) {
+// kitChange is a member changing their order from their link: adding a
+// piece (/kit/add), taking one out (/kit/remove) or saving their note
+// (/kit/order). change gets the order as it stands, to change in place.
+func (a *App) kitChange(w http.ResponseWriter, r *http.Request, change func(v kitView, want map[int]map[string]int, note *string) bool) {
 	r.Body = http.MaxBytesReader(w, r.Body, 32<<10)
 	r.ParseForm()
 	if !sameOrigin(r) {
@@ -157,21 +160,15 @@ func (a *App) kitOrder(w http.ResponseWriter, r *http.Request) {
 		a.renderKit(w, http.StatusBadRequest, v)
 		return
 	}
-	want := map[int]map[string]int{}
-	for _, it := range v.Items {
-		for i, size := range it.Sizes {
-			n, _ := strconv.Atoi(strings.TrimSpace(r.PostFormValue("q-" + strconv.Itoa(it.ID) + "-" + strconv.Itoa(i))))
-			if n > 0 {
-				if want[it.ID] == nil {
-					want[it.ID] = map[string]int{}
-				}
-				want[it.ID][size] = n
-			}
-		}
-	}
-	note := clip(strings.TrimSpace(r.PostFormValue("note")), 300)
-	_, err := a.store.PlaceKitOrder(*v.Member, want, note, time.Now())
+	ok := true
+	_, err := a.store.ChangeKitOrder(*v.Member, func(want map[int]map[string]int, note *string) {
+		ok = change(v, want, note)
+	}, time.Now())
 	switch {
+	case !ok:
+		v.Message = "Pick one of each, then add it again."
+		a.renderKit(w, http.StatusBadRequest, v)
+		return
 	case errors.Is(err, errKitClosed):
 		v.Message, v.Open = "The kit order just closed, so nothing changed. Email the club if you still need something.", false
 		a.renderKit(w, http.StatusConflict, v)
@@ -187,6 +184,64 @@ func (a *App) kitOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/kit?t="+url.QueryEscape(t)+"&saved=1#order", http.StatusSeeOther)
+}
+
+// kitItem is the item a form names, if members can order it.
+func (v kitView) kitItem(r *http.Request) (KitItem, bool) {
+	id, _ := strconv.Atoi(r.PostFormValue("item"))
+	for _, it := range v.Items {
+		if it.ID == id {
+			return it, true
+		}
+	}
+	return KitItem{}, false
+}
+
+// kitAdd adds a piece: its options (o0, o1…), size and how many.
+func (a *App) kitAdd(w http.ResponseWriter, r *http.Request) {
+	a.kitChange(w, r, func(v kitView, want map[int]map[string]int, _ *string) bool {
+		it, ok := v.kitItem(r)
+		if !ok {
+			return false
+		}
+		var picked []string
+		for n, o := range it.Options {
+			c := r.PostFormValue("o" + strconv.Itoa(n))
+			if !slices.Contains(o.Choices, c) {
+				return false
+			}
+			picked = append(picked, c)
+		}
+		size := r.PostFormValue("size")
+		if !slices.Contains(it.Sizes, size) {
+			return false
+		}
+		qty, _ := strconv.Atoi(strings.TrimSpace(r.PostFormValue("qty")))
+		qty = max(1, min(qty, maxKitQty))
+		if want[it.ID] == nil {
+			want[it.ID] = map[string]int{}
+		}
+		k := kitKey(strings.Join(picked, ", "), size)
+		want[it.ID][k] = min(want[it.ID][k]+qty, maxKitQty)
+		return true
+	})
+}
+
+// kitRemove takes a piece out: every one of it in that size and options.
+func (a *App) kitRemove(w http.ResponseWriter, r *http.Request) {
+	a.kitChange(w, r, func(v kitView, want map[int]map[string]int, _ *string) bool {
+		id, _ := strconv.Atoi(r.PostFormValue("item"))
+		delete(want[id], kitKey(r.PostFormValue("opts"), r.PostFormValue("size")))
+		return true
+	})
+}
+
+// kitOrder saves the note on a member's order.
+func (a *App) kitOrder(w http.ResponseWriter, r *http.Request) {
+	a.kitChange(w, r, func(_ kitView, _ map[int]map[string]int, note *string) bool {
+		*note = clip(strings.TrimSpace(r.PostFormValue("note")), 300)
+		return true
+	})
 }
 
 // contentPage is a content page as parsed (its words, not the whole page).

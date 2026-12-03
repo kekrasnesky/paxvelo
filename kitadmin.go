@@ -144,6 +144,7 @@ func (a *App) saveKitItem(w http.ResponseWriter, r *http.Request) {
 	if len(it.Sizes) == 0 {
 		it.Sizes = []string{"One size"}
 	}
+	it.Options = parseKitOptions(r.FormValue("options"))
 	if r.FormValue("photo_remove") != "" {
 		it.Photo = ""
 	}
@@ -159,6 +160,28 @@ func (a *App) saveKitItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	back(w, r, "/admin/kit?ok=kit-item#item-"+strconv.Itoa(saved))
+}
+
+// parseKitOptions reads the Options box: one option a line, "Fit:
+// Standard, Relaxed, Slim". A line with no name is called Option.
+func parseKitOptions(text string) []KitOption {
+	var out []KitOption
+	for _, line := range strings.Split(text, "\n") {
+		name, list, ok := strings.Cut(line, ":")
+		if !ok {
+			name, list = "Option", line
+		}
+		o := KitOption{Name: cleanLine(name, 30)}
+		for _, c := range strings.Split(list, ",") {
+			if c = cleanLine(c, 20); c != "" && !containsFold(o.Choices, c) {
+				o.Choices = append(o.Choices, c)
+			}
+		}
+		if o.Name != "" && len(o.Choices) > 0 && len(out) < 3 {
+			out = append(out, o)
+		}
+	}
+	return out
 }
 
 func containsFold(list []string, s string) bool {
@@ -272,10 +295,10 @@ func (a *App) kitCSV(w http.ResponseWriter, r *http.Request) {
 	}
 	var buf bytes.Buffer
 	cw := csv.NewWriter(&buf)
-	cw.Write([]string{"Name", "Email", "Item", "Size", "Qty", "Each", "Line total", "Order total", "Paid on", "Note"})
+	cw.Write([]string{"Name", "Email", "Item", "Options", "Size", "Qty", "Each", "Line total", "Order total", "Paid on", "Note"})
 	for _, o := range shop.RoundOrders(round) {
 		for _, l := range o.Lines {
-			cw.Write([]string{o.Name, o.Email, l.Name, l.Size, strconv.Itoa(l.Qty), moneyInput(l.Each), moneyInput(l.LineTotal()), moneyInput(o.Total()), o.PaidOn, o.Note})
+			cw.Write([]string{o.Name, o.Email, l.Name, l.Opts, l.Size, strconv.Itoa(l.Qty), moneyInput(l.Each), moneyInput(l.LineTotal()), moneyInput(o.Total()), o.PaidOn, o.Note})
 		}
 	}
 	cw.Flush()

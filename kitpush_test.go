@@ -1,6 +1,9 @@
 package main
 
 import (
+	"bytes"
+	"io"
+	"mime/multipart"
 	"net/http"
 	"net/url"
 	"strings"
@@ -18,8 +21,8 @@ func TestKitLimit(t *testing.T) {
 	if len(lines) != 3 || o.Total() != 2500+10000+10000 || o.Subsidy() != 7500 {
 		t.Fatalf("lines %+v, total %d, subsidy %d", lines, o.Total(), o.Subsidy())
 	}
-	if o.Summary() != "Club jersey M ×2, Club jersey L" || o.Qty(1, "M") != 2 {
-		t.Errorf("summary %q, qty %d", o.Summary(), o.Qty(1, "M"))
+	if o.Summary() != "Club jersey M ×2, Club jersey L" || o.Qty(1, "", "M") != 2 {
+		t.Errorf("summary %q, qty %d", o.Summary(), o.Qty(1, "", "M"))
 	}
 	if jersey.LimitLabel() != "on your first" {
 		t.Errorf("label %q", jersey.LimitLabel())
@@ -152,4 +155,74 @@ func TestKitAutomations(t *testing.T) {
 	if s := sent(); len(s) != 0 {
 		t.Errorf("sent twice: %q", s)
 	}
+}
+
+// A piece with options (Gender, Fit): members pick one of each and a size,
+// add it, and can take it out again; the member price goes on one whatever
+// the options, and the totals have a row for each mix.
+func TestKitOptions(t *testing.T) {
+	a, h, admin := testApp(t)
+	a.store.Import([]Member{{Name: "Pat Rider", Email: "pat@example.com", PaidYears: []int{a.cfg.ThisYear()}, Joined: time.Now().AddDate(-1, 0, 0)}})
+	pat, _ := a.store.MemberByEmail("pat@example.com")
+	ct, body := multipartForm(t, map[string]string{"id": "1", "name": "Classic jersey", "sizes": "S, M, L", "options": "Gender: Men, Women, men\r\nFit: Standard, Relaxed, Slim\r\n\r\njunk:", "member_price": "60", "price": "110", "limit": "1"})
+	if w := do(t, h, admin, "POST", "/admin/kit/items", ct, body); !strings.Contains(w.Header().Get("Location"), "ok=kit-item") {
+		t.Fatalf("saving: %s", w.Header().Get("Location"))
+	}
+	jersey := *a.store.Kit().Items[0]
+	if jersey.OptionText() != "Gender: Men, Women\nFit: Standard, Relaxed, Slim" || len(jersey.Variants()) != 6 || jersey.Variants()[1] != "Men, Relaxed" {
+		t.Fatalf("options: %q %q", jersey.OptionText(), jersey.Variants())
+	}
+	a.store.SetKitShop("Kit", true, time.Now().In(clubTZ).AddDate(0, 0, 7).Format("2006-01-02"), "")
+
+	page := do(t, h, nil, "GET", "/kit?t="+pat.Token, "", nil).Body.String()
+	if !strings.Contains(page, "<legend>Fit</legend>") || !strings.Contains(page, `name="o1" value="Slim" required`) || !strings.Contains(page, `name="size" value="M" required`) {
+		t.Fatalf("the form: %s", page)
+	}
+	add := func(f url.Values) int {
+		f.Set("t", pat.Token)
+		f.Set("item", "1")
+		ct, body := form(f)
+		return do(t, h, nil, "POST", "/kit/add", ct, body).Code
+	}
+	if c := add(url.Values{"o0": {"Men"}, "size": {"M"}}); c != http.StatusBadRequest {
+		t.Errorf("no fit picked: %d", c)
+	}
+	add(url.Values{"o0": {"Men"}, "o1": {"Standard"}, "size": {"M"}})
+	add(url.Values{"o0": {"Women"}, "o1": {"Relaxed"}, "size": {"L"}, "qty": {"2"}})
+	o, _ := a.store.KitOrderFor(pat.ID)
+	if o.Total() != 6000+2*11000 || o.Summary() != "Classic jersey Men, Standard, M, Classic jersey Women, Relaxed, L ×2" || o.Qty(1, "Women, Relaxed", "L") != 2 {
+		t.Fatalf("order: %+v", o)
+	}
+	page = do(t, h, nil, "GET", "/kit?t="+pat.Token, "", nil).Body.String()
+	if !strings.Contains(page, "Classic jersey · Women, Relaxed, L ×2 <span class=\"muted\">regular price</span>") {
+		t.Errorf("the order list: %s", page)
+	}
+	tally := a.store.Kit().Tally(a.store.Kit().RoundOrders(a.store.Kit().Round))
+	if len(tally) != 1 || strings.Join(tally[0].Cols, ",") != "M,L" || len(tally[0].Rows) != 2 || tally[0].Rows[0].Opts != "Men, Standard" || tally[0].Rows[1].Cells[1].Qty != 2 {
+		t.Errorf("tally: %+v", tally)
+	}
+	if page := do(t, h, admin, "GET", "/admin/kit", "", nil).Body.String(); !strings.Contains(page, "<th>Women, Relaxed</th>") {
+		t.Errorf("admin totals by option: %s", page)
+	}
+	if csv := do(t, h, admin, "GET", "/admin/kit/orders.csv", "", nil).Body.String(); !strings.Contains(csv, `Pat Rider,pat@example.com,Classic jersey,"Women, Relaxed",L,2,110.00`) {
+		t.Errorf("csv: %s", csv)
+	}
+
+	// Taking out the Men's jersey: the member price moves to a Women's one.
+	ct, body = form(url.Values{"t": {pat.Token}, "item": {"1"}, "opts": {"Men, Standard"}, "size": {"M"}})
+	do(t, h, nil, "POST", "/kit/remove", ct, body)
+	if o, _ := a.store.KitOrderFor(pat.ID); o.Total() != 6000+11000 || o.Summary() != "Classic jersey Women, Relaxed, L ×2" {
+		t.Errorf("after removing: %+v", o)
+	}
+}
+
+func multipartForm(t *testing.T, fields map[string]string) (string, io.Reader) {
+	t.Helper()
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	for k, v := range fields {
+		mw.WriteField(k, v)
+	}
+	mw.Close()
+	return mw.FormDataContentType(), &buf
 }

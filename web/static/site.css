@@ -1267,14 +1267,37 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
 .kit-price{font-size:1.05rem}
 .kit-price s{margin-left:.3rem;color:#7a716b}
 .kit-save{display:inline-block;margin-left:.3rem;padding:.05rem .5rem;border-radius:var(--pill);background:var(--ok-bg);color:var(--ok);font-size:.8rem;font-weight:500}
-.kit-sizes{display:grid;grid-template-columns:repeat(auto-fill,minmax(3.6rem,1fr));gap:6px;margin:.6rem 0 0;padding:0;border:0}
-.kit-sizes legend{margin-bottom:.35rem;padding:0;font-size:.85rem;color:var(--muted)}
-.kit-sizes label{display:grid;gap:2px;text-align:center;font-size:.8rem;font-weight:500}
-.kit-sizes input{width:100%;min-height:44px;padding:.3rem;border-color:var(--line);background:var(--paper);font-size:1rem;text-align:center}
-.kit-sizes input:not(:placeholder-shown){border-color:var(--red);background:#fff}
 .kit-note-box{display:grid;gap:.3rem;margin:0 0 .8rem}
 .kit-note-box textarea{padding:.5rem .7rem}
-.kit-live{min-height:1.5em;margin:0 0 .6rem;font-weight:500}
+/* A piece's choices, like Jakroo's: boxes in a grid, the picked one outlined. */
+.kit-buy{display:grid;gap:.9rem;margin-top:.8rem}
+.kit-items:has(.kit-buy){grid-template-columns:minmax(0,1fr)} /* ordering: one piece a row, like a shop page */
+@media (min-width:640px){
+  .kit-item:has(.kit-buy){display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:start}
+  .kit-item:has(.kit-buy) img{aspect-ratio:1;padding:24px}
+  .kit-item:has(.kit-buy) .kit-item-text{padding:1rem 1.4rem 1.4rem}
+}
+.kit-seg{display:grid;grid-template-columns:repeat(auto-fill,minmax(4.6rem,1fr));gap:6px;margin:0;padding:0;border:0}
+.kit-seg-size{grid-template-columns:repeat(auto-fill,minmax(3.3rem,1fr))}
+.kit-seg legend{display:flex;gap:.6rem;align-items:baseline;margin-bottom:.4rem;padding:0;font-size:.78rem;font-weight:500;letter-spacing:.06em;text-transform:uppercase}
+.kit-seg legend a{font-size:.85rem;letter-spacing:0;text-transform:none}
+.kit-seg label{position:relative;display:block}
+.kit-seg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.kit-seg span{display:grid;place-items:center;min-height:44px;padding:.3rem;border:1px solid var(--field);border-radius:var(--r-sm);background:#fff;font-size:.85rem;line-height:1.2;text-align:center}
+.kit-seg input:checked+span{border-color:var(--ink);outline:1px solid var(--ink);font-weight:500}
+.kit-seg input:focus-visible+span{box-shadow:var(--ring)}
+@media (hover:hover){.kit-seg label:hover input:not(:checked)+span{border-color:#a89a8f}}
+.kit-buy-row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:stretch}
+.kit-qty{display:inline-flex;border:1px solid var(--field);border-radius:var(--r-sm);background:#fff}
+.kit-qty button{min-width:44px;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-size:1.2rem;cursor:pointer}
+.kit-qty input{width:2.6rem;min-height:44px;padding:0;border:0;border-radius:0;background:none;text-align:center;-moz-appearance:textfield;appearance:textfield}
+.kit-qty input::-webkit-inner-spin-button,.kit-qty input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.kit-buy-row .btn{flex:1 1 9rem}
+.kit-line-end{display:inline-flex;gap:.4rem;align-items:center;white-space:nowrap}
+.kit-line-end form{display:contents}
+.kit-x{min-width:32px;min-height:32px;padding:0;border:0;border-radius:var(--pill);background:none;color:var(--muted);font-size:1.15rem;line-height:1;cursor:pointer}
+.kit-x:hover{background:var(--tint-2);color:var(--ink)}
+.kit-note-form{margin-top:1rem}
 .kit-store{margin-top:2rem;font-size:.95rem;color:#5d5550}
 .kit-small{margin:0;font-size:.88rem;color:#5d5550}
 .kit-mine{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.8rem;margin-top:1.2rem}

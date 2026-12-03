@@ -35,7 +35,7 @@
         {{if .Photo}}<img src="{{.Photo}}" alt="" width="56" height="56">{{else}}<span class="kit-nophoto">{{icon "camera"}}</span>{{end}}
         <span class="kit-row-name"><strong>{{.Name}}</strong>
           <span class="muted small">{{if .MemberPrice}}{{money .MemberPrice}} members{{with .Limit}} ({{.}} each){{end}}{{if .Price}} · {{money .Price}} regular{{end}}{{else}}<span class="tag tag-warn">No price</span>{{end}}{{if .Hidden}} <span class="tag">Hidden</span>{{end}}</span>
-          <span class="muted small">{{.SizeList}}</span></span>
+          <span class="muted small">{{range .Options}}{{.Name}}: {{len .Choices}} · {{end}}{{.SizeList}}</span></span>
         <span class="row-acts">
           <button class="link" form="up-{{.ID}}" title="Move up"{{if eq $i 0}} disabled{{end}}>{{icon "up"}}<span class="sr">Move up</span></button>
           <button class="link" form="down-{{.ID}}" title="Move down"{{if eq (inc $i) (len $s.Items)}} disabled{{end}}>{{icon "down"}}<span class="sr">Move down</span></button>
@@ -62,8 +62,9 @@
   {{if $k.Orders}}
   <p class="wrap-row kit-sums"><span><strong>{{len $k.Orders}}</strong> <span class="muted">{{if eq (len $k.Orders) 1}}order{{else}}orders{{end}}</span></span> <span><strong>{{$k.Paid}}</strong> <span class="muted">paid</span></span> <span><strong>{{money $k.PaidTotal}}</strong> <span class="muted">of {{money $k.Total}} in</span></span>{{if $k.Subsidy}} <span><strong>{{money $k.Subsidy}}</strong> <span class="muted">club pays</span></span>{{end}}</p>
   <div class="wrap-row kit-tally">{{range $k.Tally}}<div><h3>{{.Item}} <span class="muted small">{{.Total}}</span></h3>
-    <table class="tight"><thead><tr>{{range .Sizes}}<th>{{.Size}}</th>{{end}}</tr></thead>
-    <tbody><tr>{{range .Sizes}}<td title="{{.Paid}} paid">{{.Qty}}{{if lt .Paid .Qty}} <span class="muted small">({{.Paid}})</span>{{end}}</td>{{end}}</tr></tbody></table></div>{{end}}</div>
+    {{$fits := gt (len .Rows) 1}}{{if not $fits}}{{with index .Rows 0}}{{if .Opts}}{{$fits = true}}{{end}}{{end}}{{end}}
+    <table class="tight"><thead><tr>{{if $fits}}<td></td>{{end}}{{range .Cols}}<th>{{.}}</th>{{end}}</tr></thead>
+    <tbody>{{range .Rows}}<tr>{{if $fits}}<th>{{.Opts}}</th>{{end}}{{range .Cells}}<td title="{{.Paid}} paid">{{if .Qty}}{{.Qty}}{{if lt .Paid .Qty}} <span class="muted small">({{.Paid}})</span>{{end}}{{end}}</td>{{end}}</tr>{{end}}</tbody></table></div>{{end}}</div>
   <div class="table-wrap"><table>
     <thead><tr><th>Member</th><th>Order</th><th class="right">Total</th><th>Paid</th></tr></thead>
     <tbody>{{range $k.Orders}}<tr id="o{{.ID}}">
@@ -92,6 +93,7 @@
     <label>Name <input name="name" maxlength="80" required value="{{.Name}}" placeholder="Club jersey"></label>
     <label>Sizes <input name="sizes" value="{{if .Sizes}}{{.SizeList}}{{else}}XS, S, M, L, XL, 2XL, 3XL{{end}}" title="Separated by commas"></label>
   </div>
+  <label>Options <textarea name="options" rows="2" placeholder="Gender: Men, Women, Youth&#10;Fit: Standard, Relaxed, Slim" title="One a line: a name, then choices separated by commas">{{.OptionText}}</textarea></label>
   <label>Description <input name="desc" maxlength="300" value="{{.Desc}}"></label>
   <div class="pair kit-prices">
     <label>Member price <span class="money-in"><span aria-hidden="true">$</span><input name="member_price" inputmode="decimal" autocomplete="off" value="{{if .MemberPrice}}{{moneyInput .MemberPrice}}{{end}}"></span></label>

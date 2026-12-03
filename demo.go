@@ -335,8 +335,9 @@ func seedDemo(s *Store, loc *time.Location) error {
 		}
 	}
 
-	// An open kit order: the jersey's member price on one per member, the
-	// bibs at cost, and orders from paid-up members (one past the limit).
+	// An open kit order: the jersey (by gender and fit) $50 off on one per
+	// member, the bibs at cost, and orders from paid-up members (one past
+	// the limit).
 	return seedDemoKit(s, day)
 }
 
@@ -347,6 +348,7 @@ func seedDemoKit(s *Store, day func(int) string) error {
 	}
 	jersey, bibs := *k.Items[0], *k.Items[1]
 	jersey.MemberPrice, jersey.Price, jersey.Limit = 5000, 10000, 1
+	jersey.Options = []KitOption{{Name: "Gender", Choices: []string{"Men", "Women"}}, {Name: "Fit", Choices: []string{"Standard", "Relaxed", "Slim"}}}
 	bibs.MemberPrice, bibs.Price = 13000, 13000
 	for _, it := range []KitItem{jersey, bibs} {
 		if _, err := s.SaveKitItem(it); err != nil {
@@ -362,7 +364,7 @@ func seedDemoKit(s *Store, day func(int) string) error {
 		if !m.Paid() || n == 5 {
 			continue
 		}
-		want := map[int]map[string]int{jersey.ID: {[]string{"M", "L", "S", "XL", "M"}[n]: 1 + n%3/2}}
+		want := map[int]map[string]int{jersey.ID: {kitKey([]string{"Men, Standard", "Women, Relaxed", "Men, Slim"}[n%3], []string{"M", "L", "S", "XL", "M"}[n]): 1 + n%3/2}}
 		if n%2 == 0 {
 			want[bibs.ID] = map[string]int{[]string{"M", "L", "S", "XL", "M"}[n]: 1}
 		}

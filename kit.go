@@ -38,15 +38,16 @@ type KitShop struct {
 }
 
 type KitItem struct {
-	ID          int      `json:"id"`
-	Name        string   `json:"name"`
-	Desc        string   `json:"desc,omitempty"`
-	Photo       string   `json:"photo,omitempty"`
-	MemberPrice int64    `json:"member_price"`    // cents: what a member pays in the bulk order
-	Price       int64    `json:"price"`           // cents: the regular price (the team store)
-	Limit       int      `json:"limit,omitempty"` // how many each member gets at the member price; more are at the regular price. 0 = no limit
-	Sizes       []string `json:"sizes"`
-	Hidden      bool     `json:"hidden,omitempty"`
+	ID          int         `json:"id"`
+	Name        string      `json:"name"`
+	Desc        string      `json:"desc,omitempty"`
+	Photo       string      `json:"photo,omitempty"`
+	MemberPrice int64       `json:"member_price"`    // cents: what a member pays in the bulk order
+	Price       int64       `json:"price"`           // cents: the regular price (the team store)
+	Limit       int         `json:"limit,omitempty"` // how many each member gets at the member price; more are at the regular price. 0 = no limit
+	Sizes       []string    `json:"sizes"`
+	Options     []KitOption `json:"options,omitempty"` // like Gender (Men, Women, Youth) and Fit (Standard, Relaxed, Slim), picked with the size
+	Hidden      bool        `json:"hidden,omitempty"`
 }
 
 // Saving is how much the club's subsidy takes off the regular price.
@@ -62,6 +63,52 @@ func (i KitItem) Shown() bool { return !i.Hidden && i.MemberPrice > 0 }
 
 // SizeList is its sizes as the admin types them.
 func (i KitItem) SizeList() string { return strings.Join(i.Sizes, ", ") }
+
+// KitOption is one choice a member makes besides the size, like Fit.
+type KitOption struct {
+	Name    string   `json:"name"`
+	Choices []string `json:"choices"`
+}
+
+// OptionText is its options as the admin types them: "Fit: Standard, Slim",
+// one a line.
+func (i KitItem) OptionText() string {
+	var lines []string
+	for _, o := range i.Options {
+		lines = append(lines, o.Name+": "+strings.Join(o.Choices, ", "))
+	}
+	return strings.Join(lines, "\n")
+}
+
+// Variants are every mix of its options' choices, like "Men, Slim", in
+// order; one "" without options.
+func (i KitItem) Variants() []string {
+	out := []string{""}
+	for _, o := range i.Options {
+		var next []string
+		for _, v := range out {
+			for _, c := range o.Choices {
+				if v == "" {
+					next = append(next, c)
+				} else {
+					next = append(next, v+", "+c)
+				}
+			}
+		}
+		if len(next) > 0 {
+			out = next
+		}
+	}
+	return out
+}
+
+// kitKey is how an order asks for a fit and size (just the size without a fit).
+func kitKey(opts, size string) string {
+	if opts == "" {
+		return size
+	}
+	return opts + "\x00" + size
+}
 
 type KitOrder struct {
 	ID      int       `json:"id"`
@@ -81,6 +128,7 @@ type KitOrder struct {
 type KitLine struct {
 	Item int    `json:"item"`
 	Name string `json:"name"`
+	Opts string `json:"opts,omitempty"` // the options picked, like "Men, Slim"
 	Size string `json:"size"`
 	Qty  int    `json:"qty"`
 	Each int64  `json:"each"`           // cents
@@ -118,8 +166,46 @@ func (o KitOrder) Total() int64 {
 
 func (o KitOrder) Paid() bool { return o.PaidOn != "" }
 
-// Summary is the order on one line: "Club jersey M ×2, Bib shorts L". A
-// size split between member and regular price is one piece of it.
+// Choice is the line's options and size: "Men, Slim, M", or "M".
+func (l KitLine) Choice() string {
+	if l.Opts == "" {
+		return l.Size
+	}
+	return l.Opts + ", " + l.Size
+}
+
+// KitPick is one thing in an order, however it's priced: an item in one
+// mix of options and size.
+type KitPick struct {
+	Item        int
+	Name, Opts  string
+	Size        string
+	Qty, AtFull int // how many, and how many of those at the regular price
+	Total       int64
+}
+
+func (p KitPick) Choice() string { return KitLine{Opts: p.Opts, Size: p.Size}.Choice() }
+
+// Picks are the order's lines put together by item, options and size.
+func (o KitOrder) Picks() []KitPick {
+	var out []KitPick
+	for _, l := range o.Lines {
+		i := slices.IndexFunc(out, func(p KitPick) bool { return p.Item == l.Item && p.Opts == l.Opts && p.Size == l.Size })
+		if i < 0 {
+			out = append(out, KitPick{Item: l.Item, Name: l.Name, Opts: l.Opts, Size: l.Size})
+			i = len(out) - 1
+		}
+		out[i].Qty += l.Qty
+		out[i].Total += l.LineTotal()
+		if l.Full {
+			out[i].AtFull += l.Qty
+		}
+	}
+	return out
+}
+
+// Summary is the order on one line: "Club jersey Slim, M ×2, Bib shorts L".
+// A size split between member and regular price is one piece of it.
 func (o KitOrder) Summary() string {
 	type key struct {
 		item       int
@@ -128,7 +214,7 @@ func (o KitOrder) Summary() string {
 	var keys []key
 	qty := map[key]int{}
 	for _, l := range o.Lines {
-		k := key{l.Item, l.Name, l.Size}
+		k := key{l.Item, l.Name, l.Choice()}
 		if qty[k] == 0 {
 			keys = append(keys, k)
 		}
@@ -145,14 +231,14 @@ func (o KitOrder) Summary() string {
 	return strings.Join(parts, ", ")
 }
 
-// Qty is how many of an item in a size the order has (for the form).
-func (o *KitOrder) Qty(item int, size string) int {
+// Qty is how many of an item in a mix of options and size the order has.
+func (o *KitOrder) Qty(item int, opts, size string) int {
 	if o == nil {
 		return 0
 	}
 	n := 0
 	for _, l := range o.Lines {
-		if l.Item == item && l.Size == size {
+		if l.Item == item && l.Opts == opts && l.Size == size {
 			n += l.Qty
 		}
 	}
@@ -170,27 +256,33 @@ func (i KitItem) LimitLabel() string {
 	return fmt.Sprintf("on your first %d", i.Limit)
 }
 
-// priced splits how many of an item a member wants in each size into lines:
-// up to the item's limit at the member price, the rest at the regular price.
+// priced splits how many of an item a member wants in each mix of options
+// and size (kitKey) into lines: up to the item's limit at the member price,
+// whatever the options, and the rest at the regular price.
 func (i KitItem) priced(want map[string]int) []KitLine {
 	var lines []KitLine
 	left := i.Limit
 	limited := i.Limit > 0 && i.Price > i.MemberPrice
-	for _, size := range i.Sizes {
-		q := min(want[size], maxKitQty)
-		if q <= 0 {
-			continue
-		}
-		at := q
-		if limited {
-			at = min(q, left)
-			left -= at
-		}
-		if at > 0 {
-			lines = append(lines, KitLine{Item: i.ID, Name: i.Name, Size: size, Qty: at, Each: i.MemberPrice, Reg: i.Price})
-		}
-		if q > at {
-			lines = append(lines, KitLine{Item: i.ID, Name: i.Name, Size: size, Qty: q - at, Each: i.Price, Reg: i.Price, Full: true})
+	for _, v := range i.Variants() {
+		for _, size := range i.Sizes {
+			q := min(want[kitKey(v, size)], maxKitQty)
+			if q <= 0 {
+				continue
+			}
+			at := q
+			if limited {
+				at = min(q, left)
+				left -= at
+			}
+			l := KitLine{Item: i.ID, Name: i.Name, Opts: v, Size: size, Reg: i.Price}
+			if at > 0 {
+				l.Qty, l.Each = at, i.MemberPrice
+				lines = append(lines, l)
+			}
+			if q > at {
+				l.Qty, l.Each, l.Full = q-at, i.Price, true
+				lines = append(lines, l)
+			}
 		}
 	}
 	return lines
@@ -243,13 +335,20 @@ func (k KitShop) PayLink(total int64) string {
 	return k.PayURL
 }
 
-// KitTally is how many of each item in each size a round's orders add up
-// to: the bulk order for Jakroo.
+// KitTally is how many of each item in each mix of options and size a
+// round's orders add up to: the bulk order for Jakroo. Cols are the sizes
+// ordered; Rows, one per mix ordered (one with none for most items).
 type KitTally struct {
 	Item  string
-	Sizes []KitCount
+	Cols  []string
+	Rows  []KitTallyRow
 	Total int
 	Paid  int // pieces in paid orders
+}
+
+type KitTallyRow struct {
+	Opts  string
+	Cells []KitCount // one for each of Cols
 }
 
 type KitCount struct {
@@ -288,7 +387,7 @@ func (s *Store) Kit() KitShop {
 	k.Items = make([]*KitItem, len(s.d.Kit.Items))
 	for i, it := range s.d.Kit.Items {
 		c := *it
-		c.Sizes = slices.Clone(it.Sizes)
+		c.Sizes, c.Options = slices.Clone(it.Sizes), slices.Clone(it.Options)
 		k.Items[i] = &c
 	}
 	k.Orders = make([]*KitOrder, len(s.d.Kit.Orders))
@@ -419,6 +518,33 @@ var (
 func (s *Store) PlaceKitOrder(m Member, want map[int]map[string]int, note string, now time.Time) (KitOrder, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.placeKitOrder(m, want, note, now)
+}
+
+// ChangeKitOrder changes a member's order in the current round: change gets
+// what they have now (item ID → kitKey → how many) and their note, to change
+// in place. Prices are worked out again, as in PlaceKitOrder.
+func (s *Store) ChangeKitOrder(m Member, change func(want map[int]map[string]int, note *string), now time.Time) (KitOrder, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	want, note := map[int]map[string]int{}, ""
+	for _, o := range s.d.Kit.Orders {
+		if o.Member != m.ID || o.Round != s.d.Kit.Round {
+			continue
+		}
+		note = o.Note
+		for _, l := range o.Lines {
+			if want[l.Item] == nil {
+				want[l.Item] = map[string]int{}
+			}
+			want[l.Item][kitKey(l.Opts, l.Size)] += l.Qty
+		}
+	}
+	change(want, &note)
+	return s.placeKitOrder(m, want, note, now)
+}
+
+func (s *Store) placeKitOrder(m Member, want map[int]map[string]int, note string, now time.Time) (KitOrder, error) {
 	k := &s.d.Kit
 	if !k.IsOpen(now) {
 		return KitOrder{}, errKitClosed
@@ -493,56 +619,59 @@ func (k KitShop) Rounds() []int {
 // Tally adds up orders by item and size, in the store's order of items and
 // sizes, with anything no longer in the store at the end.
 func (k KitShop) Tally(orders []KitOrder) []KitTally {
-	type key struct{ name, size string }
+	type key struct{ name, fit, size string }
 	qty, paid := map[key]int{}, map[key]int{}
 	var names []string
-	sizes := map[string][]string{}
-	add := func(name, size string) {
-		if !slices.Contains(names, name) {
-			names = append(names, name)
-		}
-		if !slices.Contains(sizes[name], size) {
-			sizes[name] = append(sizes[name], size)
-		}
-	}
-	for _, it := range k.Items {
-		for _, sz := range it.Sizes {
-			sizes[it.Name] = append(sizes[it.Name], sz)
-		}
+	fits, sizes := map[string][]string{}, map[string][]string{}
+	for _, it := range k.Items { // store order first, then anything since removed
+		names = append(names, it.Name)
+		fits[it.Name] = append(fits[it.Name], it.Variants()...)
+		sizes[it.Name] = append(sizes[it.Name], it.Sizes...)
 	}
 	for _, o := range orders {
 		for _, l := range o.Lines {
-			qty[key{l.Name, l.Size}] += l.Qty
+			if !slices.Contains(names, l.Name) {
+				names = append(names, l.Name)
+			}
+			if !slices.Contains(fits[l.Name], l.Opts) {
+				fits[l.Name] = append(fits[l.Name], l.Opts)
+			}
+			if !slices.Contains(sizes[l.Name], l.Size) {
+				sizes[l.Name] = append(sizes[l.Name], l.Size)
+			}
+			qty[key{l.Name, l.Opts, l.Size}] += l.Qty
 			if o.Paid() {
-				paid[key{l.Name, l.Size}] += l.Qty
+				paid[key{l.Name, l.Opts, l.Size}] += l.Qty
 			}
-		}
-	}
-	for _, it := range k.Items { // store order first
-		for _, o := range orders {
-			for _, l := range o.Lines {
-				if l.Name == it.Name {
-					add(l.Name, l.Size)
-				}
-			}
-		}
-	}
-	for _, o := range orders {
-		for _, l := range o.Lines {
-			add(l.Name, l.Size)
 		}
 	}
 	var out []KitTally
 	for _, n := range names {
 		t := KitTally{Item: n}
+		rowFits := fits[n]
 		for _, sz := range sizes[n] {
-			if q := qty[key{n, sz}]; q > 0 {
-				t.Sizes = append(t.Sizes, KitCount{Size: sz, Qty: q, Paid: paid[key{n, sz}]})
-				t.Total += q
-				t.Paid += paid[key{n, sz}]
+			for _, f := range rowFits {
+				if qty[key{n, f, sz}] > 0 {
+					t.Cols = append(t.Cols, sz)
+					break
+				}
 			}
 		}
-		out = append(out, t)
+		for _, f := range rowFits {
+			row := KitTallyRow{Opts: f}
+			for _, sz := range t.Cols {
+				c := KitCount{Size: sz, Qty: qty[key{n, f, sz}], Paid: paid[key{n, f, sz}]}
+				row.Cells = append(row.Cells, c)
+				t.Total += c.Qty
+				t.Paid += c.Paid
+			}
+			if slices.ContainsFunc(row.Cells, func(c KitCount) bool { return c.Qty > 0 }) {
+				t.Rows = append(t.Rows, row)
+			}
+		}
+		if t.Total > 0 {
+			out = append(out, t)
+		}
 	}
 	return out
 }

@@ -45,26 +45,39 @@ func TestKitOrder(t *testing.T) {
 
 	// A visitor sees the prices but no form.
 	page = do(t, h, nil, "GET", "/kit", "", nil).Body.String()
-	if !strings.Contains(page, "Open now") || !strings.Contains(page, "$70.00") || !strings.Contains(page, "Save $25.00") || strings.Contains(page, "Reserve my kit") {
+	if !strings.Contains(page, "Open now") || !strings.Contains(page, "$70.00") || !strings.Contains(page, "Save $25.00") || strings.Contains(page, "Add to my order") {
 		t.Errorf("a visitor's page: %s", page)
 	}
 
 	// Pat's link shows the form, and remembers them on /kit.
 	w := do(t, h, nil, "GET", "/kit?t="+pat.Token, "", nil)
-	if !strings.Contains(w.Body.String(), "Reserve my kit") || !strings.Contains(w.Header().Get("Set-Cookie"), "pv_kit=") {
+	if !strings.Contains(w.Body.String(), "Add to my order") || !strings.Contains(w.Header().Get("Set-Cookie"), "pv_kit=") {
 		t.Errorf("a member's page: %s", w.Body)
 	}
-	// Jersey in M (size 2) and two bibs in L (size 3).
-	ct, body = form(url.Values{"t": {pat.Token}, "q-1-2": {"1"}, "q-2-3": {"2"}, "q-2-0": {"0"}, "note": {"Long legs"}})
-	if w := do(t, h, nil, "POST", "/kit/order", ct, body); w.Code != http.StatusSeeOther {
-		t.Fatalf("ordering: %d %s", w.Code, w.Body)
+	// A jersey in M, then a bib in L twice, and a note.
+	for _, f := range []url.Values{
+		{"t": {pat.Token}, "item": {"1"}, "size": {"M"}, "qty": {"1"}},
+		{"t": {pat.Token}, "item": {"2"}, "size": {"L"}},
+		{"t": {pat.Token}, "item": {"2"}, "size": {"L"}, "qty": {"1"}},
+	} {
+		ct, body = form(f)
+		if w := do(t, h, nil, "POST", "/kit/add", ct, body); w.Code != http.StatusSeeOther {
+			t.Fatalf("adding %v: %d %s", f, w.Code, w.Body)
+		}
+	}
+	ct, body = form(url.Values{"t": {pat.Token}, "note": {"Long legs"}})
+	do(t, h, nil, "POST", "/kit/order", ct, body)
+	// A size it doesn't come in changes nothing.
+	ct, body = form(url.Values{"t": {pat.Token}, "item": {"1"}, "size": {"XXXL"}})
+	if w := do(t, h, nil, "POST", "/kit/add", ct, body); w.Code != http.StatusBadRequest {
+		t.Errorf("a size that isn't there: %d", w.Code)
 	}
 	o, ok := a.store.KitOrderFor(pat.ID)
 	if !ok || o.Total() != 23000 || o.Summary() != "Club jersey M, Bib shorts L ×2" || o.Note != "Long legs" {
 		t.Fatalf("Pat's order: %+v", o)
 	}
 	page = do(t, h, nil, "GET", "/kit?t="+pat.Token+"&saved=1", "", nil).Body.String()
-	if !strings.Contains(page, "https://paypal.me/paxvelo/230.00USD") || !strings.Contains(page, "Save changes") {
+	if !strings.Contains(page, "https://paypal.me/paxvelo/230.00USD") || !strings.Contains(page, `action="/kit/remove"`) {
 		t.Errorf("after ordering, the pay button: %s", page)
 	}
 	if page := do(t, h, nil, "GET", "/membership?t="+pat.Token, "", nil).Body.String(); !strings.Contains(page, "See my order") || !strings.Contains(page, "2027 club kit order is open until") {
@@ -72,11 +85,11 @@ func TestKitOrder(t *testing.T) {
 	}
 
 	// Lee's dues ran out: no member price.
-	if page := do(t, h, nil, "GET", "/kit?t="+lee.Token, "", nil).Body.String(); !strings.Contains(page, "membership has run out") || strings.Contains(page, "Reserve my kit") {
+	if page := do(t, h, nil, "GET", "/kit?t="+lee.Token, "", nil).Body.String(); !strings.Contains(page, "membership has run out") || strings.Contains(page, "Add to my order") {
 		t.Errorf("a lapsed member's page: %s", page)
 	}
-	ct, body = form(url.Values{"t": {lee.Token}, "q-1-2": {"1"}})
-	if w := do(t, h, nil, "POST", "/kit/order", ct, body); w.Code != http.StatusBadRequest {
+	ct, body = form(url.Values{"t": {lee.Token}, "item": {"1"}, "size": {"M"}})
+	if w := do(t, h, nil, "POST", "/kit/add", ct, body); w.Code != http.StatusBadRequest {
 		t.Errorf("a lapsed member ordering: %d", w.Code)
 	}
 
@@ -84,19 +97,19 @@ func TestKitOrder(t *testing.T) {
 	if page := do(t, h, admin, "GET", "/admin/kit", "", nil).Body.String(); !strings.Contains(page, "Pat Rider") || !strings.Contains(page, "Mark paid") || !strings.Contains(page, "$0.00</strong> <span class=\"muted\">of $230.00") {
 		t.Errorf("the admin page: %s", page)
 	}
-	if csv := do(t, h, admin, "GET", "/admin/kit/orders.csv", "", nil).Body.String(); !strings.Contains(csv, "Pat Rider,pat@example.com,Bib shorts,L,2,80.00,160.00,230.00,,Long legs") {
+	if csv := do(t, h, admin, "GET", "/admin/kit/orders.csv", "", nil).Body.String(); !strings.Contains(csv, "Pat Rider,pat@example.com,Bib shorts,,L,2,80.00,160.00,230.00,,Long legs") {
 		t.Errorf("csv: %s", csv)
 	}
 	tally := a.store.Kit().Tally(a.store.Kit().RoundOrders(1))
-	if len(tally) != 2 || tally[0].Item != "Club jersey" || tally[1].Total != 2 || tally[1].Sizes[0].Size != "L" {
+	if len(tally) != 2 || tally[0].Item != "Club jersey" || tally[1].Total != 2 || tally[1].Cols[0] != "L" || len(tally[1].Rows) != 1 {
 		t.Errorf("tally: %+v", tally)
 	}
 
 	// Paid: it can't change from the member's link any more.
 	ct, body = form(url.Values{"paid": {"1"}})
 	do(t, h, admin, "POST", "/admin/kit/orders/"+strconv.Itoa(o.ID)+"/paid", ct, body)
-	ct, body = form(url.Values{"t": {pat.Token}, "q-1-2": {"3"}})
-	if w := do(t, h, nil, "POST", "/kit/order", ct, body); w.Code != http.StatusConflict {
+	ct, body = form(url.Values{"t": {pat.Token}, "item": {"1"}, "size": {"M"}, "qty": {"3"}})
+	if w := do(t, h, nil, "POST", "/kit/add", ct, body); w.Code != http.StatusConflict {
 		t.Errorf("changing a paid order: %d", w.Code)
 	}
 	if o, _ := a.store.KitOrderFor(pat.ID); !o.Paid() || o.Total() != 23000 {
