@@ -602,6 +602,7 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .ride-banner-shape path{fill:none;stroke:var(--red);stroke-width:3.5px;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
 .ride-banner-shape circle{fill:var(--card);stroke:var(--red);stroke-width:3px;vector-effect:non-scaling-stroke}
 @media (min-width:768px){.ride-banner{aspect-ratio:8/3}}
+@media (min-width:768px) and (hover:hover){.ride-banner{max-height:25svh}} /* a computer screen: the map leaves room for the title, details and I'm in */
 .ride-chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 .45rem!important}
 .ride-chip{display:inline-flex;align-items:center;padding:.15rem .55rem;border-radius:var(--r-sm);font-size:.8rem;font-weight:600}
 .ride-chip .ic{margin-right:.3em}
@@ -1448,7 +1449,8 @@ h1,h2{font-family:var(--display);font-weight:700;letter-spacing:-.01em;line-heig
 }
 
 /* ---------- Computers: page layouts. Phones keep the one column. ---------- */
-/* A ride or event: details on the left, Who's going (or the RSVP) beside them.
+/* A ride or event: details on the left, Who's going (or the RSVP) beside them
+   from the top, so I'm in shows without scrolling.
    The second row is flexible so a tall side column never spreads the left one. */
 @media (min-width:1100px){
   .ride-page{max-width:calc(1100px + 2 * var(--pad))}
@@ -1456,7 +1458,7 @@ h1,h2{font-family:var(--display);font-weight:700;letter-spacing:-.01em;line-heig
   .ride-cols>.ride-a{grid-column:1;grid-row:1}
   .ride-cols>.ride-b{grid-column:1;grid-row:2}
   .ride-cols>.ride-side{grid-column:2;grid-row:1/-1}
-  .ride-side>.cal-act:first-child{margin-top:1rem}
+  .ride-side>.cal-act:first-child{margin-top:2.1rem} /* level with the map, under Club calendar */
   .ride-side .in-form{grid-template-columns:1fr}
   .ride-side .in-form .btn{justify-self:stretch}
 }
@@ -1486,6 +1488,20 @@ h1,h2{font-family:var(--display);font-weight:700;letter-spacing:-.01em;line-heig
   .page-cal .lvl-key{gap:.3rem .8rem}
   .cal-grid td{height:8rem}
 }
+/* A computer screen fits the whole month: the weeks share the window's
+   height (15rem is the bar, title, month and day names above), and a ride
+   keeps to two lines: its name, then its levels as dots (the key is above
+   Coming up) beside its leaders; the hover card has the rest */
+@media (min-width:1280px) and (hover:hover){
+  .cal-grid td{height:clamp(5.2rem,calc((100svh - 15rem) / var(--weeks,5)),8rem)}
+  .cal-grid .cal-day{margin-bottom:.15rem}
+  .cal-grid .cal-ride{display:flow-root;margin-bottom:.2rem;padding:.2rem .4rem}
+  .cal-grid .cal-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .cal-grid .lvls{float:left;margin:.3rem .3rem 0 0;line-height:0}
+  .cal-grid .lvl{width:.6rem;height:.6rem;margin:0 .15rem 0 0;padding:0;font-size:0;vertical-align:top}
+  .cal-grid .cal-lead{margin-top:.1rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+}
+@media (min-width:1280px) and (hover:hover) and (max-height:820px){.cal-grid .cal-title{-webkit-line-clamp:1}} /* a laptop: one line of name */
 
 /* Join: the title and perks on the left, the form beside them */
 @media (min-width:1100px){

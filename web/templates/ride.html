@@ -1,6 +1,8 @@
 {{define "head"}}<meta name="robots" content="noindex">{{end}}
 {{define "content"}}{{with .Data}}{{$r := .Ride}}{{$d := .}}
 <article class="page ride-page">
+  <div class="ride-cols">
+  <div class="ride-a">
   <p class="cal-back"><a href="/calendar?m={{slice $r.Date 0 7}}">← Club calendar</a></p>
   {{with $r.Route}}{{if .Shown}}{{if .Map}}<a class="ride-banner" href="{{.URL}}" target="_blank" rel="noopener"><img src="{{.Map}}" alt="Map of the {{.Name}} route" loading="lazy"></a>{{else}}{{with .Banner}}<a class="ride-banner ride-banner-shape" href="{{$r.Route.URL}}" target="_blank" rel="noopener" aria-label="The {{$r.Route.Name}} route on Strava">{{.}}</a>{{end}}{{end}}{{end}}{{end}}
 
@@ -39,8 +41,6 @@
       </div>
     </form>
   </section>{{end}}{{end}}
-  <div class="ride-cols">
-  <div class="ride-a">
 
   {{if $r.Cancelled}}{{with $r.StatusNote}}<p class="ride-status off" role="status">{{icon "ban"}}<span><strong>Cancelled</strong> {{.}}{{with $r.StatusBy}}<span class="ride-status-by">{{.}}{{with $r.StatusWhen}}, {{.}}{{end}}</span>{{end}}</span></p>{{end}}
   {{else if and $r.IsOn (not .Past)}}{{with $r.StatusNote}}<p class="ride-status on" role="status">{{icon "check"}}<span><strong>{{if $r.IsRide}}Ride is on{{else}}It’s on{{end}}</strong> {{.}}{{with $r.StatusBy}}<span class="ride-status-by">{{.}}{{with $r.StatusWhen}}, {{.}}{{end}}</span>{{end}}</span></p>{{end}}{{end}}
