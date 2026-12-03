@@ -32,6 +32,18 @@ type kitView struct {
 	Message  string
 	MyLink   string // their membership page
 	StoreURL string // the team store, open all year
+	Ordering int    // members who've ordered this round, shown from kitShowCount
+}
+
+// kitShowCount: fewer members ordering than this isn't worth saying.
+const kitShowCount = 3
+
+// OrderingLabel is "14 members ordering", or nothing while it's only a few.
+func (v kitView) OrderingLabel() string {
+	if !v.Open || v.Ordering < kitShowCount {
+		return ""
+	}
+	return strconv.Itoa(v.Ordering) + " members ordering"
 }
 
 // CanOrder: the form shows.
@@ -72,7 +84,7 @@ func (a *App) rememberKit(w http.ResponseWriter, token string, maxAge int) {
 // kitView builds the page for a member's token ("" for a visitor).
 func (a *App) kitView(token string) kitView {
 	shop := a.store.Kit()
-	v := kitView{Shop: shop, Open: shop.IsOpen(time.Now()), StoreURL: a.cfg.KitURL, Token: token}
+	v := kitView{Shop: shop, Open: shop.IsOpen(time.Now()), StoreURL: a.cfg.KitURL, Token: token, Ordering: shop.Ordering()}
 	if p := a.site.contentPage("/kit"); p != nil {
 		v.Page = p
 	}

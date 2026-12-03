@@ -298,8 +298,10 @@ type storeData struct {
 	// (paysettings.go); once saved they replace paxvelo.conf's.
 	PaySettings PaySettings `json:"pay_settings,omitzero"`
 	// The membership emails (Thanks for renewing, Finish paying, Membership
-	// ran out) were added once (seedMemberAutos).
+	// ran out) were added once (seedMemberAutos), and the kit order emails
+	// (seedKitAutos).
 	MemberAutosSeeded bool `json:"member_autos_seeded,omitempty"`
+	KitAutosSeeded    bool `json:"kit_autos_seeded,omitempty"`
 }
 
 type Store struct {
@@ -426,6 +428,7 @@ func openStore(dir string) (*Store, error) {
 	s.seedRenewal()
 	s.seedPayNudge()
 	s.seedMemberAutos()
+	s.seedKitAutos()
 	s.tidyRiders(time.Now()) // imin.go
 	s.linkBoard()
 	return s, s.save()

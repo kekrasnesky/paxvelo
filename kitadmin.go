@@ -24,6 +24,7 @@ type kitAdminView struct {
 	Tally     []KitTally
 	Total     int64
 	PaidTotal int64
+	Subsidy   int64 // what the club pays toward the round's orders
 	Paid      int
 	Removed   *KitItem
 	Edit      int // the item whose box opens
@@ -44,6 +45,7 @@ func (a *App) kitAdmin(w http.ResponseWriter, r *http.Request) {
 	v.Tally = shop.Tally(v.Orders)
 	for _, o := range v.Orders {
 		v.Total += o.Total()
+		v.Subsidy += o.Subsidy()
 		if o.Paid() {
 			v.PaidTotal += o.Total()
 			v.Paid++
@@ -62,6 +64,15 @@ func (a *App) saveKitShop(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	open := r.FormValue("open") != ""
+	switch {
+	case open && closes == "":
+		back(w, r, "/admin/kit?err=kit-noclose")
+		return
+	case open && closes < time.Now().In(clubTZ).Format("2006-01-02"):
+		back(w, r, "/admin/kit?err=kit-past")
+		return
+	}
 	pay := strings.TrimSpace(r.FormValue("pay_url"))
 	if pay != "" {
 		if u, err := url.Parse(pay); err != nil || u.Scheme != "https" || u.Host == "" {
@@ -70,7 +81,7 @@ func (a *App) saveKitShop(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	name := cleanLine(r.FormValue("name"), 80)
-	if err := a.store.SetKitShop(name, r.FormValue("open") != "", closes, pay); err != nil {
+	if err := a.store.SetKitShop(name, open, closes, pay); err != nil {
 		back(w, r, "/admin/kit?err=save")
 		return
 	}
@@ -122,6 +133,8 @@ func (a *App) saveKitItem(w http.ResponseWriter, r *http.Request) {
 		back(w, r, "/admin/kit?err=kit-amount&item="+strconv.Itoa(id)+"#items")
 		return
 	}
+	it.Limit, _ = strconv.Atoi(strings.TrimSpace(r.FormValue("limit")))
+	it.Limit = max(0, min(it.Limit, maxKitQty))
 	it.Sizes = nil
 	for _, s := range strings.Split(r.FormValue("sizes"), ",") {
 		if s = cleanLine(s, 12); s != "" && !containsFold(it.Sizes, s) {
@@ -229,6 +242,9 @@ func (a *App) kitEmail(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		line := "- **" + it.Name + ":** " + money(it.MemberPrice)
+		if l := it.LimitLabel(); l != "" {
+			line += " " + l
+		}
 		if it.Saving() > 0 {
 			line += " (regular price " + money(it.Price) + ")"
 		}

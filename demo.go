@@ -334,6 +334,47 @@ func seedDemo(s *Store, loc *time.Location) error {
 			return err
 		}
 	}
+
+	// An open kit order: the jersey's member price on one per member, the
+	// bibs at cost, and orders from paid-up members (one past the limit).
+	return seedDemoKit(s, day)
+}
+
+func seedDemoKit(s *Store, day func(int) string) error {
+	k := s.Kit()
+	if len(k.Items) < 2 {
+		return nil
+	}
+	jersey, bibs := *k.Items[0], *k.Items[1]
+	jersey.MemberPrice, jersey.Price, jersey.Limit = 5000, 10000, 1
+	bibs.MemberPrice, bibs.Price = 13000, 13000
+	for _, it := range []KitItem{jersey, bibs} {
+		if _, err := s.SaveKitItem(it); err != nil {
+			return err
+		}
+	}
+	if err := s.SetKitShop("Club kit order", true, day(12), "https://paypal.me/example"); err != nil {
+		return err
+	}
+	now := time.Now()
+	n := 0
+	for _, m := range s.Members() {
+		if !m.Paid() || n == 5 {
+			continue
+		}
+		want := map[int]map[string]int{jersey.ID: {[]string{"M", "L", "S", "XL", "M"}[n]: 1 + n%3/2}}
+		if n%2 == 0 {
+			want[bibs.ID] = map[string]int{[]string{"M", "L", "S", "XL", "M"}[n]: 1}
+		}
+		o, err := s.PlaceKitOrder(m, want, "", now)
+		if err != nil {
+			return err
+		}
+		if n < 2 {
+			s.SetKitPaid(o.ID, true, now)
+		}
+		n++
+	}
 	return nil
 }
 

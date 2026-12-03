@@ -58,7 +58,12 @@ var autoTriggers = []autoTrigger{
 	{"waiver", "a member is marked paid", "if they haven’t signed this year’s waiver", false, "A reminder to sign: it’s skipped once they have.", "Members marked paid who haven’t signed this year’s waiver"},
 	{"expiring", "a member’s dues run out", "", true, "A renewal reminder: it’s skipped if they renew first.", "Paid-up members (on a Family plan, only the one who pays)"},
 	{"expired", "a member’s dues ran out", "if they haven’t renewed", false, "For members whose dues lapsed.", "Members who haven’t renewed (on a Family plan, only the one who pays)"},
+	{"kit_closing", "the kit order closes", "if they haven’t ordered", true, "A last call before the last day to order: it’s skipped once they’ve ordered.", "Paid-up members who haven’t ordered kit"},
+	{"kit_joined", "a new member is marked paid while the kit order is open", "if they haven’t ordered", false, "For members who joined after the kit email went out.", "New members who haven’t ordered kit"},
 }
+
+// kitTrigger: it only sends while the kit order is open.
+func kitTrigger(key string) bool { return strings.HasPrefix(key, "kit_") }
 
 func triggerFor(key string) (autoTrigger, bool) {
 	for _, t := range autoTriggers {
@@ -157,6 +162,23 @@ func (a *App) autoDue(au Automation, m Member) (due time.Time, occ string, ok bo
 			return
 		}
 		base = m.DuesExpire()
+	case "kit_closing", "kit_joined":
+		shop := a.store.KitWindow()
+		if !shop.Open || !m.Paid() {
+			return
+		}
+		if _, ordered := a.store.KitOrderFor(m.ID); ordered {
+			return
+		}
+		if au.Trigger == "kit_closing" {
+			base, _ = time.ParseInLocation("2006-01-02", shop.Closes, loc)
+			break
+		}
+		opened, err := time.ParseInLocation("2006-01-02", shop.Opened, loc)
+		base = m.lastPaidOn()
+		if err != nil || len(m.PaidYears) > 1 || base.Before(opened) { // a first payment, since the order opened
+			return
+		}
 	default:
 		return
 	}
@@ -183,8 +205,9 @@ func (a *App) runAutomations(now time.Time) {
 	}
 	today := clubDay(local, a.cfg.Location)
 	members := a.store.Members()
+	kitOpen := a.store.KitWindow().IsOpen(now)
 	for _, au := range a.store.Automations() {
-		if au.Paused || au.Subject == "" || au.Body == "" {
+		if au.Paused || au.Subject == "" || au.Body == "" || (kitTrigger(au.Trigger) && !kitOpen) {
 			continue
 		}
 		start := clubDay(au.Created, a.cfg.Location)
@@ -499,6 +522,51 @@ func (s *Store) seedMemberAutos() {
 		s.d.Automations = append(s.d.Automations, &au)
 	}
 	s.d.MemberAutosSeeded = true
+}
+
+// ---- Kit order emails ----
+
+// Two more, added once (KitAutosSeeded): a last call a few days before the
+// kit order closes, to paid-up members who haven't ordered, and the order
+// link for new members who join while it's open. Both only send while
+// it's open.
+
+const (
+	kitClosingSubject = "Last call for club kit, {first_name}"
+	kitClosingBody    = `Hi {first_name},
+
+The club kit order closes in a few days, and we haven’t seen yours yet. Members get the club price, and the club only orders once a year.
+
+[[Reserve my kit]({kit_link})]
+
+See you on the road!
+PaxVelo`
+
+	kitJoinedSubject = "Club kit for you, {first_name}"
+	kitJoinedBody    = `Hi {first_name},
+
+Welcome aboard! You joined just in time: the club kit order is open right now, and as a member you get the club price.
+
+[[Reserve my kit]({kit_link})]
+
+See you on the road!
+PaxVelo`
+)
+
+func (s *Store) seedKitAutos() {
+	if s.d.KitAutosSeeded {
+		return
+	}
+	now := time.Now().UTC()
+	for _, au := range []Automation{
+		{Name: "Kit order closing", Trigger: "kit_closing", Days: 3, Subject: kitClosingSubject, Body: kitClosingBody},
+		{Name: "Kit for new members", Trigger: "kit_joined", Days: 1, Subject: kitJoinedSubject, Body: kitJoinedBody},
+	} {
+		s.d.NextAuto++
+		au.ID, au.Created = s.d.NextAuto, now
+		s.d.Automations = append(s.d.Automations, &au)
+	}
+	s.d.KitAutosSeeded = true
 }
 
 // MarkAutoSent records that an automation is going to a member for a day,

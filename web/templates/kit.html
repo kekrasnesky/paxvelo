@@ -4,7 +4,7 @@
 
   <section class="section kit-shop" id="order">
     <h2>{{or .Shop.Name "The yearly bulk order"}}</h2>
-    {{if .Open}}<p class="kit-status open"><strong>Open now</strong>{{with .Shop.ClosesLabel}}, until {{.}}{{end}}. Members pay the club price.</p>
+    {{if .Open}}<p class="kit-status open"><strong>Open now</strong>{{with .Shop.ClosesLabel}}, until {{.}}{{end}}. Members pay the club price.{{with .OrderingLabel}} <span class="kit-count">{{.}}</span>{{end}}</p>
     {{else}}<p class="kit-status">Closed right now.</p>{{end}}
 
     {{if .Test}}<p class="kit-note">That was a test email, so this link isn’t anyone’s.</p>
@@ -18,7 +18,7 @@
 
     {{with .Order}}<div class="kit-order{{if $v.Saved}} just-saved{{end}}" tabindex="-1">
       <p class="kit-order-head">{{if $v.Saved}}Saved! {{end}}Your order{{if .Paid}} · <span class="kit-paid">Paid</span>{{end}}</p>
-      <ul class="kit-lines">{{range .Lines}}<li><span>{{.Name}} · {{.Size}}{{if gt .Qty 1}} ×{{.Qty}}{{end}}</span> <span>{{money .LineTotal}}</span></li>{{end}}</ul>
+      <ul class="kit-lines">{{range .Lines}}<li><span>{{.Name}} · {{.Size}}{{if gt .Qty 1}} ×{{.Qty}}{{end}}{{if .Full}} <span class="muted">regular price</span>{{end}}</span> <span>{{money .LineTotal}}</span></li>{{end}}</ul>
       <p class="kit-total"><span>Total</span> <strong>{{money .Total}}</strong></p>
       {{if .Paid}}<p class="kit-small">Thanks! We’ll let you know when the kit arrives.</p>
       {{else}}{{with $v.PayLink}}<p><a class="btn" href="{{.}}" target="_blank" rel="noopener">Pay {{money $v.Order.Total}} with PayPal</a></p>
@@ -34,9 +34,9 @@
         <div class="kit-item-text">
           <h3>{{.Name}}</h3>
           {{with .Desc}}<p>{{.}}</p>{{end}}
-          <p class="kit-price"><strong>{{money .MemberPrice}}</strong> <span class="muted">members</span>{{if .Saving}} <s title="Regular price">{{money .Price}}</s> <span class="kit-save">Save {{money .Saving}}</span>{{end}}</p>
+          <p class="kit-price"><strong>{{money .MemberPrice}}</strong> <span class="muted">members</span>{{if .Saving}} <s title="Regular price">{{money .Price}}</s> <span class="kit-save">Save {{money .Saving}}{{with .LimitLabel}} {{.}}{{end}}</span>{{end}}</p>
           {{if $v.CanOrder}}<fieldset class="kit-sizes"><legend>How many, by size</legend>
-            {{range $i, $s := .Sizes}}<label><span>{{$s}}</span><input name="q-{{$it.ID}}-{{$i}}" type="number" inputmode="numeric" min="0" max="5" value="{{with $v.Order}}{{with .Qty $it.ID $s}}{{.}}{{end}}{{end}}" placeholder="0" aria-label="{{$it.Name}}, size {{$s}}" data-each="{{$it.MemberPrice}}"></label>{{end}}
+            {{range $i, $s := .Sizes}}<label><span>{{$s}}</span><input name="q-{{$it.ID}}-{{$i}}" type="number" inputmode="numeric" min="0" max="5" value="{{with $v.Order}}{{with .Qty $it.ID $s}}{{.}}{{end}}{{end}}" placeholder="0" aria-label="{{$it.Name}}, size {{$s}}" data-each="{{$it.MemberPrice}}" data-item="{{$it.ID}}"{{if and $it.Limit $it.Saving}} data-limit="{{$it.Limit}}" data-price="{{$it.Price}}"{{end}}></label>{{end}}
           </fieldset>{{end}}
         </div>
       </li>{{end}}

@@ -434,6 +434,8 @@ var errorText = map[string]string{
 	"welcome":           "The welcome email needs a subject and a message.",
 	"save":              "Couldn’t save. Check the server log.",
 	"kit-date":          "Enter the last day as a date.",
+	"kit-noclose":       "Pick a last day to order before taking orders.",
+	"kit-past":          "That last day has passed. Pick a later one.",
 	"rsvp-title":        "Give the invitation a name.",
 	"rsvp-date":         "Enter the dates as dates.",
 	"rsvp-gone":         "That invitation isn’t here any more.",

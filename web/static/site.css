@@ -1236,6 +1236,7 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
 .kit-order:focus{outline:none}
 .kit-order-head{margin:0 0 .5rem;font-weight:500}
 .kit-paid{color:var(--ok)}
+.kit-count{display:inline-block;margin-left:.3rem;padding:.05rem .6rem;border-radius:var(--pill);background:var(--tint-2);font-size:.9rem;font-weight:500;white-space:nowrap}
 
 /* Success messages on every public form (signed, joined, shared, saved…):
    green, with a check that pops in as the message slides into place. Errors

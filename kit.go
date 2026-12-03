@@ -27,6 +27,7 @@ type KitShop struct {
 	Open     bool        `json:"open,omitempty"`    // taking orders (until Closes)
 	Closes   string      `json:"closes,omitempty"`  // last day to order, 2006-01-02; empty = until it's switched off
 	PayURL   string      `json:"pay_url,omitempty"` // a PayPal.me link: the member's total is added to it
+	Opened   string      `json:"opened,omitempty"`  // the day orders last opened, 2006-01-02 (for the new-member kit email)
 	Round    int         `json:"round"`
 	NextItem int         `json:"next_item,omitempty"`
 	Items    []*KitItem  `json:"items,omitempty"`
@@ -41,8 +42,9 @@ type KitItem struct {
 	Name        string   `json:"name"`
 	Desc        string   `json:"desc,omitempty"`
 	Photo       string   `json:"photo,omitempty"`
-	MemberPrice int64    `json:"member_price"` // cents: what a member pays in the bulk order
-	Price       int64    `json:"price"`        // cents: the regular price (the team store)
+	MemberPrice int64    `json:"member_price"`    // cents: what a member pays in the bulk order
+	Price       int64    `json:"price"`           // cents: the regular price (the team store)
+	Limit       int      `json:"limit,omitempty"` // how many each member gets at the member price; more are at the regular price. 0 = no limit
 	Sizes       []string `json:"sizes"`
 	Hidden      bool     `json:"hidden,omitempty"`
 }
@@ -81,7 +83,26 @@ type KitLine struct {
 	Name string `json:"name"`
 	Size string `json:"size"`
 	Qty  int    `json:"qty"`
-	Each int64  `json:"each"` // cents
+	Each int64  `json:"each"`           // cents
+	Reg  int64  `json:"reg,omitempty"`  // the regular price then, for what the club pays
+	Full bool   `json:"full,omitempty"` // past the item's limit: at the regular price
+}
+
+// Subsidy is what the club pays toward the line: the regular price less
+// what the member pays.
+func (l KitLine) Subsidy() int64 {
+	if l.Reg > l.Each {
+		return int64(l.Qty) * (l.Reg - l.Each)
+	}
+	return 0
+}
+
+func (o KitOrder) Subsidy() int64 {
+	var t int64
+	for _, l := range o.Lines {
+		t += l.Subsidy()
+	}
+	return t
 }
 
 // LineTotal is the line's price: each × how many.
@@ -97,13 +118,27 @@ func (o KitOrder) Total() int64 {
 
 func (o KitOrder) Paid() bool { return o.PaidOn != "" }
 
-// Summary is the order on one line: "Club jersey M ×2, Bib shorts L".
+// Summary is the order on one line: "Club jersey M ×2, Bib shorts L". A
+// size split between member and regular price is one piece of it.
 func (o KitOrder) Summary() string {
-	var parts []string
+	type key struct {
+		item       int
+		name, size string
+	}
+	var keys []key
+	qty := map[key]int{}
 	for _, l := range o.Lines {
-		s := l.Name + " " + l.Size
-		if l.Qty > 1 {
-			s += fmt.Sprintf(" ×%d", l.Qty)
+		k := key{l.Item, l.Name, l.Size}
+		if qty[k] == 0 {
+			keys = append(keys, k)
+		}
+		qty[k] += l.Qty
+	}
+	var parts []string
+	for _, k := range keys {
+		s := k.name + " " + k.size
+		if qty[k] > 1 {
+			s += fmt.Sprintf(" ×%d", qty[k])
 		}
 		parts = append(parts, s)
 	}
@@ -115,12 +150,61 @@ func (o *KitOrder) Qty(item int, size string) int {
 	if o == nil {
 		return 0
 	}
+	n := 0
 	for _, l := range o.Lines {
 		if l.Item == item && l.Size == size {
-			return l.Qty
+			n += l.Qty
 		}
 	}
-	return 0
+	return n
+}
+
+// LimitLabel is the item's limit as the page says it: "Save $75 on your first".
+func (i KitItem) LimitLabel() string {
+	switch {
+	case i.Limit <= 0 || i.Saving() == 0:
+		return ""
+	case i.Limit == 1:
+		return "on your first"
+	}
+	return fmt.Sprintf("on your first %d", i.Limit)
+}
+
+// priced splits how many of an item a member wants in each size into lines:
+// up to the item's limit at the member price, the rest at the regular price.
+func (i KitItem) priced(want map[string]int) []KitLine {
+	var lines []KitLine
+	left := i.Limit
+	limited := i.Limit > 0 && i.Price > i.MemberPrice
+	for _, size := range i.Sizes {
+		q := min(want[size], maxKitQty)
+		if q <= 0 {
+			continue
+		}
+		at := q
+		if limited {
+			at = min(q, left)
+			left -= at
+		}
+		if at > 0 {
+			lines = append(lines, KitLine{Item: i.ID, Name: i.Name, Size: size, Qty: at, Each: i.MemberPrice, Reg: i.Price})
+		}
+		if q > at {
+			lines = append(lines, KitLine{Item: i.ID, Name: i.Name, Size: size, Qty: q - at, Each: i.Price, Reg: i.Price, Full: true})
+		}
+	}
+	return lines
+}
+
+// Ordering is how many members have ordered in the current round.
+func (k KitShop) Ordering() int {
+	n := 0
+	for _, o := range k.Orders {
+		if o.Round == k.Round {
+			n++
+		}
+	}
+	return n
 }
 
 // kitSizes are a new item's sizes until the board changes them.
@@ -216,11 +300,23 @@ func (s *Store) Kit() KitShop {
 	return k
 }
 
+// KitWindow is the store's order window, without its items and orders.
+func (s *Store) KitWindow() KitShop {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	k := s.d.Kit
+	k.Items, k.Orders, k.Removed = nil, nil, nil
+	return k
+}
+
 // SetKitShop saves the order window and pay link.
 func (s *Store) SetKitShop(name string, open bool, closes, payURL string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	k := &s.d.Kit
+	if open && !k.Open {
+		k.Opened = time.Now().In(clubTZ).Format("2006-01-02")
+	}
 	k.Name, k.Open, k.Closes, k.PayURL = name, open, closes, payURL
 	return s.save()
 }
@@ -232,7 +328,7 @@ func (s *Store) NewKitRound(name string) error {
 	defer s.mu.Unlock()
 	k := &s.d.Kit
 	k.Round++
-	k.Open, k.Closes, k.Name = false, "", name
+	k.Open, k.Closes, k.Opened, k.Name = false, "", "", name
 	return s.save()
 }
 
@@ -329,13 +425,8 @@ func (s *Store) PlaceKitOrder(m Member, want map[int]map[string]int, note string
 	}
 	var lines []KitLine
 	for _, it := range k.Items {
-		if !it.Shown() {
-			continue
-		}
-		for _, size := range it.Sizes {
-			if q := want[it.ID][size]; q > 0 {
-				lines = append(lines, KitLine{Item: it.ID, Name: it.Name, Size: size, Qty: min(q, maxKitQty), Each: it.MemberPrice})
-			}
+		if it.Shown() {
+			lines = append(lines, it.priced(want[it.ID])...)
 		}
 	}
 	i := slices.IndexFunc(k.Orders, func(o *KitOrder) bool { return o.Member == m.ID && o.Round == k.Round })
