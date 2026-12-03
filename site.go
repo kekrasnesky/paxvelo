@@ -69,6 +69,7 @@ type Site struct {
 	notFound404 []byte
 	csp         string // the public pages' Content-Security-Policy (csp.go)
 	waiver      waiverText
+	copies      photoCopies // right-sized copies of page photos (photosizes.go)
 }
 
 // view is what every public template receives.
@@ -371,6 +372,7 @@ func (s *Site) renderContent(d contentData) error {
 		if err != nil {
 			return err
 		}
+		b = s.addSrcsets(b) // photosizes.go
 		pages[p.Path] = &Page{Path: p.Path, html: b, gz: gzipBytes(b), etag: etag(b)}
 	}
 	s.pages.Store(&pages)

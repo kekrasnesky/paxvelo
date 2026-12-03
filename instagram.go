@@ -57,7 +57,7 @@ func parseInstagramPosts(text string, limit int) ([]string, error) {
 var instaRowTpl = template.Must(template.New("").Parse(`<div class="insta{{if .Embeds}} insta-embeds{{end}}">
 {{- range .Cards}}{{with .Post}}<figure class="ig">
   <div class="ig-media">{{if .Video}}<video controls playsinline preload="none" poster="/instagram/{{.Cover}}" src="/instagram/{{.Video}}" aria-label="Video from Instagram{{with .CaptionLine}}: {{.}}{{end}}"></video>
-  {{- else}}<a href="{{.Link}}" target="_blank" rel="noopener"><img src="/instagram/{{.Cover}}" alt="{{with .CaptionLine}}{{.}}{{else}}Post from Instagram{{end}}" loading="lazy" decoding="async">{{if .IsVideo}}<span class="ig-play" aria-hidden="true"></span>{{end}}</a>{{end}}
+  {{- else}}<a href="{{.Link}}" target="_blank" rel="noopener"><img src="/instagram/{{.Cover}}" sizes="` + photoSizesInsta + `" alt="{{with .CaptionLine}}{{.}}{{else}}Post from Instagram{{end}}" loading="lazy" decoding="async">{{if .IsVideo}}<span class="ig-play" aria-hidden="true"></span>{{end}}</a>{{end}}
   {{- if gt .Count 1}}<span class="ig-count">1 / {{.Count}}</span>{{end}}</div>
   <figcaption>{{with .CaptionLine}}<p>{{.}}</p>{{end}}<a href="{{.Link}}" target="_blank" rel="noopener">{{if and .IsVideo (not .Video)}}Watch on Instagram{{else}}View on Instagram{{end}}</a>{{with .DateLabel}} · {{.}}{{end}}</figcaption>
 </figure>{{else}}<blockquote class="instagram-media" data-instgrm-permalink="{{.Link}}" data-instgrm-version="14"><a href="{{.Link}}" target="_blank" rel="noopener">View this post on Instagram</a></blockquote>{{end}}

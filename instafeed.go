@@ -379,6 +379,9 @@ func (a *App) downloadInsta(ctx context.Context, feed []InstaPost) {
 			}
 		}
 		keep[p.Cover], keep[p.Video] = true, true
+		for _, w := range galleryWidths { // its smaller copies (photosizes.go)
+			keep[filepath.Base(copySrc(p.Cover, w))] = true
+		}
 	}
 	entries, _ := os.ReadDir(dir)
 	for _, e := range entries {
