@@ -68,8 +68,8 @@ func TestAppJobs(t *testing.T) {
 	}
 
 	web, _, _ := adminLevels(t, a)
-	if strings.Contains(do(t, h, web, "GET", "/admin/app", "", nil).Body.String(), appPaidPath) {
-		t.Error("website admins shouldn't get Mark paid")
+	if app := do(t, h, web, "GET", "/admin/app", "", nil).Body.String(); strings.Contains(app, appPaidPath) || !strings.Contains(app, `href="/admin/rides/new"`) {
+		t.Error("website admins get Add a ride in place of Mark paid")
 	}
 	if w := do(t, h, web, "GET", appPaidPath, "", nil); w.Code != 303 {
 		t.Errorf("website admin on Mark paid: %d", w.Code)

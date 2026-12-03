@@ -104,6 +104,9 @@ func TestCardOnlyNoMarkPaid(t *testing.T) {
 	if page := do(t, h, admin, "GET", "/admin/members/"+itoa(m.ID), "", nil).Body.String(); !strings.Contains(page, "Mark paid") {
 		t.Error("the member page keeps Mark paid for cash and checks")
 	}
+	if app := do(t, h, admin, "GET", "/admin/app", "", nil).Body.String(); strings.Contains(app, `href="`+appPaidPath+`"`) || !strings.Contains(app, `href="/admin/rides/new"`) {
+		t.Error("card only: the app's Jobs row has Add a ride in place of Mark paid")
+	}
 	if w := do(t, h, admin, "GET", appPaidPath, "", nil); w.Code != http.StatusOK {
 		t.Errorf("the app's Mark paid page still opens: %d", w.Code)
 	}

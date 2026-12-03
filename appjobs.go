@@ -152,6 +152,8 @@ func (a *App) appJobTiles(r *http.Request, approvals int) appTileGroup {
 			}
 		}
 		g.Tiles = append(g.Tiles, appTile{"Mark paid", appPaidPath, "wallet", waiting})
+	} else {
+		g.Tiles = append(g.Tiles, appTile{"Add a ride", "/admin/rides/new", "plus", 0})
 	}
 	return g
 }
