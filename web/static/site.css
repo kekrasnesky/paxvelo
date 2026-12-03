@@ -511,7 +511,7 @@ form:has(.kind-pick input:checked:not([value=""])) .event-word{display:inline}
 .ride-tools{display:flex;flex-wrap:wrap;gap:.6rem;margin:1rem 0 0!important}
 @media (max-width:767px){.ride-tools .btn{flex:1 1 10rem}}
 /* Share, Ride alerts and Waiver code are for phones: not on a computer. */
-@media (hover:hover) and (pointer:fine) and (min-width:768px){.ride-page .ride-share,.ride-page .ride-tools{display:none!important}}
+@media (hover:hover) and (pointer:fine) and (min-width:768px){.ride-page .ride-share,.ride-page .ride-tools,.cal-actions .push-wrap,.cal-actions .cal-sub-btn{display:none!important}}
 .rider-bar{margin:0 0 1rem;padding:.5rem .9rem;border-radius:0 var(--r-md) var(--r-md) 0;border-left:4px solid #fc4c02;background:#fff;color:var(--ink);font-size:.95rem}
 .cal-msg{margin:0 0 .8rem!important;padding:.6rem .9rem;border-radius:0 var(--r-md) var(--r-md) 0;border-left:4px solid var(--ok);background:#fff;color:var(--ink);font-weight:500}
 .cal-err{display:flex;align-items:flex-start;gap:.6rem;border-color:var(--err);background:var(--err-bg);color:var(--err-ink)}
