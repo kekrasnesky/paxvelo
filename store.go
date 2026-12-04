@@ -877,8 +877,14 @@ func (s *Store) EmailableFor(topic string) int {
 func (s *Store) pendingFor(topic, audience string, year int) []int {
 	var out []int
 	signed := s.signedWaivers(year)
+	match := func(m Member) bool { return inAudience(m, audience, year, signed) }
+	if isRSVPAudience(audience) { // an invitation's people (rsvpmail.go)
+		if match = s.rsvpMatch(audience); match == nil {
+			return nil
+		}
+	}
 	for _, m := range s.d.Members {
-		if m.Emailable() && m.Wants(topic) && inAudience(*m, audience, year, signed) {
+		if m.Emailable() && m.Wants(topic) && match(*m) {
 			out = append(out, m.ID)
 		}
 	}
@@ -889,6 +895,9 @@ func (s *Store) queueCampaign(issue int, topic, subject, body, audience string, 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	c := &Campaign{ID: s.d.NextCampaign, Subject: subject, Body: body, Created: time.Now().UTC(), Status: "sending", Audience: audienceLabel(audience, year), Issue: issue, Topic: topic}
+	if isRSVPAudience(audience) {
+		c.Audience = s.rsvpAudienceLabel(audience)
+	}
 	pending := s.pendingFor(topic, audience, year)
 	if len(pending) == 0 {
 		return Campaign{}, errors.New("Nobody matches that group yet, so nothing was sent.")

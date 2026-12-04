@@ -120,10 +120,10 @@ document.querySelectorAll('[data-more]').forEach(function(b){b.addEventListener(
   </div>
   <div class="wrap-row mail-actions">
     <label class="inline-label">About
-      <select name="topic" class="email-topic">{{if .IsBoard}}<option value="">Club news and notices</option>{{end}}<option value="events">Rides and events</option></select>
+      <select name="topic" class="email-topic">{{if .IsBoard}}<option value="">Club news and notices</option>{{end}}<option value="events"{{if .AboutEvents}} selected{{end}}>Rides and events</option></select>
     </label>
     <label class="inline-label">Send to
-      <select name="audience">{{range .Audiences}}<option value="{{.Value}}" data-all="{{.Label}}" data-events="{{.Events}}">{{.Label}}</option>{{end}}</select>
+      <select name="audience">{{range .Audiences}}<option value="{{.Value}}" data-all="{{.Label}}" data-events="{{.Events}}"{{if eq .Value $.AudiencePick}} selected{{end}}>{{.Label}}</option>{{end}}</select>
     </label>
     <button formaction="/admin/email/send" onclick="return confirm('Send this email to: '+this.form.audience.selectedOptions[0].text+'?')">{{icon "send"}}Send email</button>
   </div>
@@ -135,7 +135,8 @@ document.querySelectorAll('[data-more]').forEach(function(b){b.addEventListener(
 <script>
 // The counts follow what the email is about.
 (function(){var f=document.querySelector('form.compose'),t=f&&f.querySelector('.email-topic');if(!t)return;
-  t.addEventListener('change',function(){f.querySelectorAll('select[name=audience] option').forEach(function(o){o.textContent=t.value==='events'?o.dataset.events:o.dataset.all})});
+  function counts(){f.querySelectorAll('select[name=audience] option').forEach(function(o){o.textContent=t.value==='events'?o.dataset.events:o.dataset.all})}
+  t.addEventListener('change',counts);counts();
 })();
 </script>
 <script>

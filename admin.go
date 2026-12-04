@@ -29,6 +29,8 @@ type adminView struct {
 	Me                                string // the logged-in admin's name
 	IsBoard                           bool   // on the board or president (permissions.go)
 	IsPresident                       bool   // the president or the setup password
+	AudiencePick                      string // Send an email's Send to, picked by a link (?to=)
+	AboutEvents                       bool   // and its About: rides and events
 	Nav                               adminNav
 	InApp                             bool           // the admin app's frame: its Home bar, not the menu bar (appframe.go)
 	Dashboard                         *dashboardView // Home
@@ -970,6 +972,11 @@ func (a *App) emailView(r *http.Request) adminView {
 		}
 	}
 	v.Audiences, v.Links = a.store.emailAudiences(v.Year, ""), a.editorLinks()
+	// An invitation's people (rsvpmail.go); Email them on its RSVP page
+	// picks one, about rides and events.
+	v.AudiencePick = r.URL.Query().Get("to")
+	v.Audiences = append(v.Audiences, a.store.rsvpAudiences(time.Now(), v.AudiencePick)...)
+	v.AboutEvents = isRSVPAudience(v.AudiencePick)
 	v.Flash, v.Error = flashFrom(r)
 	return v
 }

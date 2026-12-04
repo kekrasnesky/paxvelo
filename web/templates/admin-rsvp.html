@@ -38,6 +38,7 @@
 <div class="card wrap-row rsvp-acts">
   <form method="post" action="/admin/rsvp/{{$e.ID}}/email" class="inline"><button title="Drafts it on Send an email"{{if not $k.Open}} disabled{{end}}>{{icon "mail"}}Write the invitation email</button></form>
   <form method="post" action="/admin/rsvp/{{$e.ID}}/close" class="inline">{{if $e.Closed}}<input type="hidden" name="closed" value="0"><button class="ghost">{{icon "undo"}}Take RSVPs again</button>{{else}}<input type="hidden" name="closed" value="1"><button class="ghost">{{icon "ban"}}Stop taking RSVPs</button>{{end}}</form>
+  {{if $e.Replies}}<a class="btn ghost" href="/admin/email?to=rsvp-{{$e.ID}}-going" title="Coming or maybe">{{icon "mail"}}Email them</a>{{end}}
   <a class="btn ghost" href="/rsvp/{{$e.ID}}?t=test" target="_blank" rel="noopener" title="As members see it">{{icon "eye"}}See the page</a>
   <form method="post" action="/admin/rsvp/{{$e.ID}}/remove" class="inline rsvp-remove"><button class="link danger" title="Remove this invitation and its answers">{{icon "trash"}}Remove</button></form>
 </div>
@@ -87,6 +88,7 @@
 
   {{if $k.Waiting}}<details class="rsvp-waiting"><summary class="link">Current members who haven’t answered ({{len $k.Waiting}})</summary>
     <p class="small">{{range $i, $m := $k.Waiting}}{{if $i}}, {{end}}<a href="/admin/members/{{$m.ID}}">{{$m.Name}}</a>{{end}}</p>
+    {{if $k.Open}}<p><a class="btn ghost mini" href="/admin/email?to=rsvp-{{$e.ID}}-waiting">{{icon "mail"}}Email them</a></p>{{end}}
   </details>{{end}}
 </section>
 
