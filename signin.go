@@ -296,10 +296,17 @@ func (a *App) sendSigninLink(w http.ResponseWriter, r *http.Request) {
 	a.renderSignin(w, status, d)
 }
 
-func (a *App) mailSigninLink(m Member, next string) error {
-	code, digits := randHex(32), sixDigits()
+// addSigninLink keeps a new sign-in link and its 6-digit code for a member.
+func (a *App) addSigninLink(m Member, next string) (code, digits string, err error) {
+	code, digits = randHex(32), sixDigits()
 	h := codeHash(code)
-	if err := a.store.AddSignInLink(SignInLink{Hash: h, Member: m.ID, Next: next, Expires: time.Now().Add(signinLinkTTL).UTC(), Digits: digitsHash(h, digits)}); err != nil {
+	err = a.store.AddSignInLink(SignInLink{Hash: h, Member: m.ID, Next: next, Expires: time.Now().Add(signinLinkTTL).UTC(), Digits: digitsHash(h, digits)})
+	return code, digits, err
+}
+
+func (a *App) mailSigninLink(m Member, next string) error {
+	code, digits, err := a.addSigninLink(m, next)
+	if err != nil {
 		return err
 	}
 	link := strings.TrimRight(a.cfg.SiteURL, "/") + "/signin/link?c=" + url.QueryEscape(code)

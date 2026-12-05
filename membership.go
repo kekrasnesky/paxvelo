@@ -319,6 +319,13 @@ func (a *App) sendMembershipLink(w http.ResponseWriter, r *http.Request) {
 		} else if found && m.FamilyOf == 0 { // a rider's link is their family one, below
 			body := fmt.Sprintf("Hi %s,\n\nHere's the link to your PaxVelo membership page. Check your %d dues, and update your phone and emergency contact:\n\n[[My membership](%s)]\n\nKeep this email: the link is just for you, and it doesn't expire.",
 				or(m.FirstName(), "there"), a.cfg.ThisYear(), a.cfg.membershipURL(m.Token))
+			// The club's home-screen app keeps its own cookies (links open in
+			// the browser), so it signs in with a code instead (signin.go).
+			if canSignIn(m) {
+				if _, digits, err := a.addSigninLink(m, "/membership"); err == nil {
+					body += fmt.Sprintf("\n\nOn the club's app, type this code to sign in: **%s** (works for %d minutes)", digits, int(signinLinkTTL.Minutes()))
+				}
+			}
 			if err := a.mailer.SendMine(mailMyLink, m, "Your PaxVelo membership link", body); err != nil {
 				d.Message = "The email didn’t send. Try again later."
 				break

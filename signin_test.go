@@ -281,3 +281,20 @@ func TestSignedInImIn(t *testing.T) {
 		t.Errorf("out from another device: %+v", got.Riders)
 	}
 }
+
+// The My Membership link email has a sign-in code too, for the club's
+// home-screen app, and its Check your email page takes it.
+func TestMembershipLinkCode(t *testing.T) {
+	a, h, _ := testApp(t)
+	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, 2026)
+	a.store.d.Members[len(a.store.d.Members)-1].Unconfirmed = false
+	ct, body := form(url.Values{"email": {"pat@example.com"}})
+	p := do(t, h, nil, "POST", "/membership/link", ct, body).Body.String()
+	if !strings.Contains(p, `action="/signin/code"`) || !strings.Contains(p, `name="next" value="/membership"`) {
+		t.Fatalf("Check your email should have a code box: %s", p)
+	}
+	a.mailer.bg.Wait()
+	if l := a.store.d.SignInLinks; len(l) != 1 || l[0].Digits == "" || l[0].Next != "/membership" || l[0].Member != m.ID {
+		t.Fatalf("the membership email should carry a code: %+v", l)
+	}
+}
