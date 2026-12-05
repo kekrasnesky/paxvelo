@@ -1,0 +1,165 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"regexp"
+	"strings"
+	"time"
+)
+
+// Ride with GPS routes, beside Strava's: the Route box takes a
+// ridewithgps.com/routes/<n> link, kept as RouteID "rwgps-<n>" (or
+// "rwgps-<n>-<privacy code>" for an unlisted route's link) in the same
+// Store.Routes as Strava's. Ride with GPS shares a public route's name,
+// distance, climbing and track without an account or key
+// (/routes/<n>.json), so they're read when a ride sets one (readRouteSoon)
+// and weekly after that (rwgpsLoop), whether or not Strava is connected.
+// The track becomes the same encoded line Strava sends, so the ride page's
+// banner and the cards' shapes work as for a Strava route. Private routes
+// (403) show nothing, like Strava's.
+
+const rwgpsPrefix = "rwgps-"
+
+var (
+	rwgpsLinkRE    = regexp.MustCompile(`^(?:https?://)?(?:www\.)?ridewithgps\.com/routes/(\d{1,12})(?:[/?#].*)?$`)
+	rwgpsPrivacyRE = regexp.MustCompile(`[?&]privacy_code=([A-Za-z0-9]{1,64})(?:[&#]|$)`)
+)
+
+// parseRWGPS reads a Ride with GPS route link into its RouteID.
+func parseRWGPS(s string) (id string, ok bool) {
+	m := rwgpsLinkRE.FindStringSubmatch(s)
+	if m == nil {
+		return "", false
+	}
+	id = rwgpsPrefix + m[1]
+	if p := rwgpsPrivacyRE.FindStringSubmatch(s); p != nil {
+		id += "-" + p[1]
+	}
+	return id, true
+}
+
+// rwgpsParts splits a RouteID into the route's number and privacy code.
+func rwgpsParts(id string) (n, code string) {
+	n, code, _ = strings.Cut(strings.TrimPrefix(id, rwgpsPrefix), "-")
+	return n, code
+}
+
+// rwgpsBase is where routes are read from (a test server in tests).
+var rwgpsBase = "https://ridewithgps.com"
+
+func isRWGPS(id string) bool { return strings.HasPrefix(id, rwgpsPrefix) }
+
+// rwgpsRoute is what Ride with GPS sends for a route.
+type rwgpsRoute struct {
+	Name          string  `json:"name"`
+	Distance      float64 `json:"distance"`       // meters
+	ElevationGain float64 `json:"elevation_gain"` // meters
+	TrackPoints   []struct {
+		X float64 `json:"x"` // longitude
+		Y float64 `json:"y"` // latitude
+	} `json:"track_points"`
+}
+
+// maxLinePoints keeps a long route's line about the size of Strava's
+// summary line: plenty for a card's shape or the ride page's banner.
+const maxLinePoints = 400
+
+// readRWGPS reads one route from Ride with GPS and keeps it.
+func (a *App) readRWGPS(ctx context.Context, id string) Route {
+	r := Route{ID: id, Checked: time.Now().UTC()}
+	n, code := rwgpsParts(id)
+	u := rwgpsBase + "/routes/" + n + ".json"
+	if code != "" {
+		u += "?privacy_code=" + code
+	}
+	req, err := http.NewRequestWithContext(ctx, "GET", u, nil)
+	if err != nil {
+		r.Missing = true
+		a.store.saveRoute(r)
+		return r
+	}
+	req.Header.Set("User-Agent", "PaxVelo club site ("+a.cfg.SiteURL+")")
+	req.Header.Set("Accept", "application/json")
+	var rr rwgpsRoute
+	res, err := (&http.Client{Timeout: 20 * time.Second}).Do(req)
+	switch {
+	case err != nil: // try again next time; keep what we knew
+		return r
+	case res.StatusCode == http.StatusForbidden || res.StatusCode == http.StatusUnauthorized:
+		r.Private = true
+	case res.StatusCode != http.StatusOK:
+		r.Missing = true
+	default:
+		if err := json.NewDecoder(http.MaxBytesReader(nil, res.Body, 20<<20)).Decode(&rr); err != nil {
+			r.Missing = true
+			break
+		}
+		r.Name, r.Distance, r.Elevation = cleanName(rr.Name), rr.Distance, rr.ElevationGain
+		pts := make([][2]float64, 0, len(rr.TrackPoints))
+		for _, p := range rr.TrackPoints {
+			pts = append(pts, [2]float64{p.Y, p.X})
+		}
+		r.Line = encodePolyline(thinPoints(pts, maxLinePoints))
+	}
+	if res != nil {
+		res.Body.Close()
+	}
+	a.store.saveRoute(r)
+	return r
+}
+
+// thinPoints keeps at most n of a line's points, evenly, with both ends.
+func thinPoints(pts [][2]float64, n int) [][2]float64 {
+	if len(pts) <= n || n < 2 {
+		return pts
+	}
+	out := make([][2]float64, 0, n)
+	for i := 0; i < n-1; i++ {
+		out = append(out, pts[i*(len(pts)-1)/(n-1)])
+	}
+	return append(out, pts[len(pts)-1])
+}
+
+// rwgpsLoop reads the calendar's Ride with GPS routes not read in a week,
+// once an hour (a few at a time), so a changed route catches up.
+func (a *App) rwgpsLoop(ctx context.Context) {
+	t := time.NewTicker(time.Hour)
+	defer t.Stop()
+	for {
+		var ids []string
+		for _, id := range a.store.staleRoutes(a.store.rideRouteIDs(), 50) {
+			if isRWGPS(id) && len(ids) < 10 {
+				ids = append(ids, id)
+			}
+		}
+		for _, id := range ids {
+			c, cancel := context.WithTimeout(ctx, 30*time.Second)
+			a.readRWGPS(c, id)
+			cancel()
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+// routeSite names where a route lives, for its links.
+func routeSite(id string) string {
+	if isRWGPS(id) {
+		return "Ride with GPS"
+	}
+	return "Strava"
+}
+
+func rwgpsURL(id string) string {
+	n, code := rwgpsParts(id)
+	if code != "" {
+		return fmt.Sprintf("https://ridewithgps.com/routes/%s?privacy_code=%s", n, code)
+	}
+	return fmt.Sprintf("https://ridewithgps.com/routes/%s", n)
+}

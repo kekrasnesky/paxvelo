@@ -239,8 +239,8 @@
     <div class="wrap-row kind-opts">{{range eventKinds}}<label><input type="radio" name="kind" value="{{.Key}}" data-host="{{.Host}}"{{if eq .Key $kind}} checked{{end}}><span>{{.Name}}</span></label>{{end}}</div>
   </fieldset>{{end}}
 
-{{/* A ride's Strava route (rideroute.go): paste a link, or pick from the club's routes */}}
-{{define "route-field"}}<label>Strava route (optional) <input name="route" value="{{.}}" list="club-routes" inputmode="url" autocomplete="off" placeholder="https://www.strava.com/routes/…" title="Paste a Strava route link, or pick one of the club’s routes"></label>{{end}}
+{{/* A ride's route (rideroute.go, rwgps.go): paste a Strava or Ride with GPS link, or pick from the club's routes */}}
+{{define "route-field"}}<label>Route (optional) <input name="route" value="{{.}}" list="club-routes" inputmode="url" autocomplete="off" placeholder="Strava or Ride with GPS route link" title="Strava or Ride with GPS, or one of the club’s routes"></label>{{end}}
 {{define "club-routes"}}<datalist id="club-routes">{{range .}}<option value="{{.URL}}">{{.Name}} · {{.Miles}}</option>{{end}}</datalist>{{end}}
 {{define "strava-link"}}<label>Strava event link (optional) <input type="url" name="strava_url" value="{{.}}" placeholder="https://www.strava.com/clubs/10197/group_events/…" data-strava-preview></label>
   <div class="wrap-row strava-preview" data-strava-out hidden aria-live="polite"></div>{{end}}

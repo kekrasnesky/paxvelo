@@ -103,6 +103,7 @@ func main() {
 	go app.rideMailLoop(ctx)     // ridemail.go
 	if !localSite(cfg.SiteURL) { // a copy running on a computer leaves the weather service alone
 		go app.weatherLoop(ctx) // weather.go
+		go app.rwgpsLoop(ctx)   // rwgps.go: Ride with GPS routes, weekly
 	}
 	go app.sizeOldPhotos()
 	go app.convertOldMinutes() // Word minutes from before LibreOffice was installed

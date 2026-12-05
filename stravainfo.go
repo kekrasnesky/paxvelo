@@ -69,7 +69,10 @@ func (r *Route) Shown() bool {
 	return r != nil && !r.Checked.IsZero() && !r.Private && !r.Missing && r.Name != ""
 }
 
-func (r *Route) URL() string { return "https://www.strava.com/routes/" + r.ID }
+func (r *Route) URL() string { return routeURL(r.ID) }
+
+// Site is where the route lives: Strava or Ride with GPS (rwgps.go).
+func (r *Route) Site() string { return routeSite(r.ID) }
 
 func (r *Route) Miles() string { return fmt.Sprintf("%.0f mi", r.Distance/1609.344) }
 
@@ -338,6 +341,11 @@ func (a *App) readRoutes(get func(string, any) error, first []string) {
 
 // readRoute reads one route from Strava and keeps it.
 func (a *App) readRoute(get func(string, any) error, id string) Route {
+	if isRWGPS(id) { // not Strava's (rwgps.go)
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		return a.readRWGPS(ctx, id)
+	}
 	var sr stravaRoute
 	r := Route{ID: id, Checked: time.Now().UTC()}
 	if err := get("/routes/"+id, &sr); err != nil {

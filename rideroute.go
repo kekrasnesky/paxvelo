@@ -18,12 +18,15 @@ import (
 
 var routeLinkRE = regexp.MustCompile(`^(?:(?:https?://)?(?:www\.)?strava\.com/routes/)?(\d{1,20})(?:[/?#].*)?$`)
 
-// parseRoute reads the Route box: a Strava route link or its number, or
-// nothing. ok is false for anything else.
+// parseRoute reads the Route box: a Strava route link or its number, a Ride
+// with GPS route link (rwgps.go), or nothing. ok is false for anything else.
 func parseRoute(s string) (id string, ok bool) {
 	s = strings.TrimSpace(s)
 	if s == "" {
 		return "", true
+	}
+	if id, ok := parseRWGPS(s); ok { // rwgps.go
+		return id, true
 	}
 	m := routeLinkRE.FindStringSubmatch(s)
 	if m == nil {
@@ -35,6 +38,9 @@ func parseRoute(s string) (id string, ok bool) {
 func routeURL(id string) string {
 	if id == "" {
 		return ""
+	}
+	if isRWGPS(id) {
+		return rwgpsURL(id)
 	}
 	return "https://www.strava.com/routes/" + id
 }
@@ -66,6 +72,9 @@ func (o RideOcc) RouteOnStrava() string {
 	return routeURL(id)
 }
 
+// RouteSite is where the ride's route lives: Strava or Ride with GPS.
+func (o RideOcc) RouteSite() string { return routeSite(o.routeIDOf()) }
+
 // RouteStats is the route's distance and climbing for the top of the ride
 // page: "21 mi · 400 ft".
 func (o RideOcc) RouteStats() string {
@@ -76,7 +85,7 @@ func (o RideOcc) RouteStats() string {
 }
 
 // routeProblem is the message for a Route box that isn't a route.
-const routeProblem = "Paste the route’s Strava link, like https://www.strava.com/routes/123, or pick a club route."
+const routeProblem = "Paste the route’s Strava or Ride with GPS link, like https://www.strava.com/routes/123 or https://ridewithgps.com/routes/123, or pick a club route."
 
 // rideRouteIDs are the routes rides on the calendar set themselves, for the
 // hourly Strava import to read first.
@@ -111,6 +120,14 @@ func (s *Store) routeKnown(id string) bool {
 // its stats show on the ride page in a moment, when Strava is connected.
 func (a *App) readRouteSoon(id string) {
 	if id == "" || a.store.routeKnown(id) {
+		return
+	}
+	if isRWGPS(id) { // no account needed (rwgps.go)
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			a.readRWGPS(ctx, id)
+		}()
 		return
 	}
 	if _, ok := a.store.StravaLink(); !ok || !a.stravaReady() {
