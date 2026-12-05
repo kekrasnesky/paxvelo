@@ -16,6 +16,8 @@ func TestParseRouteRideWithGPS(t *testing.T) {
 		"ridewithgps.com/routes/123?privacy_code=Ab9x":      "rwgps-123-Ab9x",
 		"ridewithgps.com/routes/124?privacy_code=<b>":       "rwgps-124",
 		"https://www.ridewithgps.com/routes/77/":            "rwgps-77",
+		"https://ridewithgps.com/trips/300000000":           "rwgpstrip-300000000",
+		"ridewithgps.com/trips/31?privacy_code=Qq1":         "rwgpstrip-31-Qq1",
 		"https://www.strava.com/routes/3550943418851772710": "3550943418851772710",
 		"": "",
 	} {
@@ -23,13 +25,16 @@ func TestParseRouteRideWithGPS(t *testing.T) {
 			t.Errorf("parseRoute(%q) = %q %v, want %q", in, got, ok, want)
 		}
 	}
-	for _, bad := range []string{"https://ridewithgps.com/trips/123", "https://evil.com/ridewithgps.com/routes/1"} {
+	for _, bad := range []string{"https://ridewithgps.com/users/123", "https://evil.com/ridewithgps.com/routes/1"} {
 		if _, ok := parseRoute(bad); ok {
 			t.Errorf("parseRoute(%q) should be refused", bad)
 		}
 	}
 	if u := routeURL("rwgps-77"); u != "https://ridewithgps.com/routes/77" {
 		t.Errorf("routeURL = %q", u)
+	}
+	if u := routeURL("rwgpstrip-31-Qq1"); u != "https://ridewithgps.com/trips/31?privacy_code=Qq1" {
+		t.Errorf("routeURL for a trip = %q", u)
 	}
 	if u := routeURL("rwgps-123-Ab9x"); u != "https://ridewithgps.com/routes/123?privacy_code=Ab9x" {
 		t.Errorf("routeURL with a privacy code = %q", u)
@@ -55,6 +60,8 @@ func TestRideWithGPSRoute(t *testing.T) {
 				return
 			}
 			fmt.Fprint(w, `{"name":"Unlisted Loop","distance":16093.4,"elevation_gain":30,"track_points":[{"x":-76.6,"y":38.2},{"x":-76.5,"y":38.3}]}`)
+		case "/trips/300.json":
+			fmt.Fprint(w, `{"name":"Saturday Ride","distance":80467.2,"elevation_gain":400,"track_points":[{"x":-76.6,"y":38.2},{"x":-76.5,"y":38.3},{"x":-76.4,"y":38.2}]}`)
 		case "/routes/46.json":
 			http.Error(w, `{"errors":[{"error_code":"not_public"}]}`, http.StatusForbidden)
 		default:
@@ -80,6 +87,9 @@ func TestRideWithGPSRoute(t *testing.T) {
 	}
 	if m := a.readRWGPS(ctx, "rwgps-47"); !m.Missing {
 		t.Errorf("a missing route: %+v", m)
+	}
+	if tr := a.readRWGPS(ctx, "rwgpstrip-300"); !tr.Shown() || tr.Name != "Saturday Ride" || tr.Miles() != "50 mi" || tr.URL() != "https://ridewithgps.com/trips/300" || tr.Site() != "Ride with GPS" {
+		t.Errorf("a trip: %+v", tr)
 	}
 	if u := a.readRWGPS(ctx, "rwgps-48-Zz9"); !u.Shown() || u.Name != "Unlisted Loop" {
 		t.Errorf("an unlisted route with its privacy code: %+v", u)

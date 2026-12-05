@@ -12,7 +12,9 @@ import (
 
 // Ride with GPS routes, beside Strava's: the Route box takes a
 // ridewithgps.com/routes/<n> link, kept as RouteID "rwgps-<n>" (or
-// "rwgps-<n>-<privacy code>" for an unlisted route's link) in the same
+// "rwgps-<n>-<privacy code>" for an unlisted route's link), or a recorded
+// ride's ridewithgps.com/trips/<n> link ("rwgpstrip-<n>", read the same way
+// from /trips/<n>.json), in the same
 // Store.Routes as Strava's. Ride with GPS shares a public route's name,
 // distance, climbing and track without an account or key
 // (/routes/<n>.json), so they're read when a ride sets one (readRouteSoon)
@@ -21,10 +23,13 @@ import (
 // banner and the cards' shapes work as for a Strava route. Private routes
 // (403) show nothing, like Strava's.
 
-const rwgpsPrefix = "rwgps-"
+const (
+	rwgpsPrefix     = "rwgps-"
+	rwgpsTripPrefix = "rwgpstrip-"
+)
 
 var (
-	rwgpsLinkRE    = regexp.MustCompile(`^(?:https?://)?(?:www\.)?ridewithgps\.com/routes/(\d{1,12})(?:[/?#].*)?$`)
+	rwgpsLinkRE    = regexp.MustCompile(`^(?:https?://)?(?:www\.)?ridewithgps\.com/(routes|trips)/(\d{1,12})(?:[/?#].*)?$`)
 	rwgpsPrivacyRE = regexp.MustCompile(`[?&]privacy_code=([A-Za-z0-9]{1,64})(?:[&#]|$)`)
 )
 
@@ -34,23 +39,33 @@ func parseRWGPS(s string) (id string, ok bool) {
 	if m == nil {
 		return "", false
 	}
-	id = rwgpsPrefix + m[1]
+	id = rwgpsPrefix + m[2]
+	if m[1] == "trips" {
+		id = rwgpsTripPrefix + m[2]
+	}
 	if p := rwgpsPrivacyRE.FindStringSubmatch(s); p != nil {
 		id += "-" + p[1]
 	}
 	return id, true
 }
 
-// rwgpsParts splits a RouteID into the route's number and privacy code.
-func rwgpsParts(id string) (n, code string) {
-	n, code, _ = strings.Cut(strings.TrimPrefix(id, rwgpsPrefix), "-")
-	return n, code
+// rwgpsParts splits a RouteID into its kind ("routes" or "trips"), number
+// and privacy code.
+func rwgpsParts(id string) (kind, n, code string) {
+	kind, rest := "routes", strings.TrimPrefix(id, rwgpsPrefix)
+	if t, ok := strings.CutPrefix(id, rwgpsTripPrefix); ok {
+		kind, rest = "trips", t
+	}
+	n, code, _ = strings.Cut(rest, "-")
+	return kind, n, code
 }
 
 // rwgpsBase is where routes are read from (a test server in tests).
 var rwgpsBase = "https://ridewithgps.com"
 
-func isRWGPS(id string) bool { return strings.HasPrefix(id, rwgpsPrefix) }
+func isRWGPS(id string) bool {
+	return strings.HasPrefix(id, rwgpsPrefix) || strings.HasPrefix(id, rwgpsTripPrefix)
+}
 
 // rwgpsRoute is what Ride with GPS sends for a route.
 type rwgpsRoute struct {
@@ -70,8 +85,8 @@ const maxLinePoints = 400
 // readRWGPS reads one route from Ride with GPS and keeps it.
 func (a *App) readRWGPS(ctx context.Context, id string) Route {
 	r := Route{ID: id, Checked: time.Now().UTC()}
-	n, code := rwgpsParts(id)
-	u := rwgpsBase + "/routes/" + n + ".json"
+	kind, n, code := rwgpsParts(id)
+	u := rwgpsBase + "/" + kind + "/" + n + ".json"
 	if code != "" {
 		u += "?privacy_code=" + code
 	}
@@ -157,9 +172,9 @@ func routeSite(id string) string {
 }
 
 func rwgpsURL(id string) string {
-	n, code := rwgpsParts(id)
+	kind, n, code := rwgpsParts(id)
 	if code != "" {
-		return fmt.Sprintf("https://ridewithgps.com/routes/%s?privacy_code=%s", n, code)
+		return fmt.Sprintf("https://ridewithgps.com/%s/%s?privacy_code=%s", kind, n, code)
 	}
-	return fmt.Sprintf("https://ridewithgps.com/routes/%s", n)
+	return fmt.Sprintf("https://ridewithgps.com/%s/%s", kind, n)
 }

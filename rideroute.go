@@ -85,7 +85,7 @@ func (o RideOcc) RouteStats() string {
 }
 
 // routeProblem is the message for a Route box that isn't a route.
-const routeProblem = "Paste the route’s Strava or Ride with GPS link, like https://www.strava.com/routes/123 or https://ridewithgps.com/routes/123, or pick a club route."
+const routeProblem = "Paste a Strava route link (https://www.strava.com/routes/123), a Ride with GPS route or ride link (https://ridewithgps.com/routes/123 or /trips/123), or pick a club route."
 
 // rideRouteIDs are the routes rides on the calendar set themselves, for the
 // hourly Strava import to read first.

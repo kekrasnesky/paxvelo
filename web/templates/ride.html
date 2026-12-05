@@ -175,7 +175,7 @@
             <span class="opt" title="Members who get calendar emails">{{.Members}} members</span>
           </div>
         </div>{{else}}{{with .Sent}}<p class="ride-manage-mail">{{icon "mail"}}Club email sent {{.When}} · {{.To}} members</p>{{end}}{{end}}{{end}}
-        <label class="ride-manage-strava"><span>Route</span> <input name="route" value="{{$.Ride.RouteURL}}" list="club-routes" inputmode="url" autocomplete="off" placeholder="Strava or Ride with GPS route link"></label>
+        <label class="ride-manage-strava"><span>Route</span> <input name="route" value="{{$.Ride.RouteURL}}" list="club-routes" inputmode="url" autocomplete="off" placeholder="Strava or Ride with GPS link"></label>
         {{template "club-routes" $.ClubRoutes}}
         <div class="ride-manage-acts">
           <button type="submit" class="btn btn-quiet" formaction="/calendar/ride/{{$.Ride.Key}}/route">{{icon "save"}}Save route</button>
