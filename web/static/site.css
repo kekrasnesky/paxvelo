@@ -740,6 +740,13 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 /* Ride with GPS's logo mark, as they provide it */
 .rwgps-logo{display:inline-block;flex:none;width:1.41em;height:1em;margin-right:.3em;vertical-align:-.15em}
 .signin-code{margin-top:1.2rem}
+.code-box{position:relative;display:block;width:max-content;max-width:100%;margin-top:.35rem}
+.code-cells{display:none}
+.code-box.on .code-cells{display:flex;gap:.35rem}
+.code-cells i{display:flex;align-items:center;justify-content:center;width:2.4rem;height:3rem;border:1px solid var(--field);border-radius:var(--r-sm);background:#fff;font:600 1.4rem/1 var(--font);font-style:normal}
+.code-box.on:focus-within .code-cells i.cur{border-color:var(--red);box-shadow:var(--ring)}
+.code-box.on input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;background:transparent;color:transparent;caret-color:transparent;font-size:16px;letter-spacing:1.6rem}
+.code-box.on input:focus{outline:0;box-shadow:none}
 .ride-manage-acts{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem}
 .ride-manage-strava,.ride-manage-mail{margin-top:.6rem;padding-top:.9rem;border-top:1px solid var(--line)}
 /* The day's word on a ride: on (green) or cancelled (red), with the note and who said it */

@@ -321,12 +321,15 @@ func (a *App) sendMembershipLink(w http.ResponseWriter, r *http.Request) {
 				or(m.FirstName(), "there"), a.cfg.ThisYear(), a.cfg.membershipURL(m.Token))
 			// The club's home-screen app keeps its own cookies (links open in
 			// the browser), so it signs in with a code instead (signin.go).
+			// The code is in the subject too, so the phone's notification shows it.
+			subject := "Your PaxVelo membership link"
 			if canSignIn(m) {
 				if _, digits, err := a.addSigninLink(m, "/membership"); err == nil {
 					body += fmt.Sprintf("\n\nOn the club's app, type this code to sign in: **%s** (works for %d minutes)", digits, int(signinLinkTTL.Minutes()))
+					subject += " · code " + digits
 				}
 			}
-			if err := a.mailer.SendMine(mailMyLink, m, "Your PaxVelo membership link", body); err != nil {
+			if err := a.mailer.SendMine(mailMyLink, m, subject, body); err != nil {
 				d.Message = "The email didn’t send. Try again later."
 				break
 			}

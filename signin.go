@@ -8,6 +8,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -312,7 +313,8 @@ func (a *App) mailSigninLink(m Member, next string) error {
 	link := strings.TrimRight(a.cfg.SiteURL, "/") + "/signin/link?c=" + url.QueryEscape(code)
 	body := fmt.Sprintf("Hi %s,\n\nPress the button to sign in to the PaxVelo website. It works once, within %d minutes.\n\n[[Sign in](%s)]\n\nOr type this code on the sign-in page: **%s**\n\nDidn't ask for it? No action is needed.",
 		or(m.FirstName(), "there"), int(signinLinkTTL.Minutes()), link, digits)
-	return a.mailer.SendMine(mailSignIn, m, "Sign in to PaxVelo", body)
+	// The code is in the subject too, so the phone's notification shows it.
+	return a.mailer.SendMine(mailSignIn, m, "PaxVelo sign-in code: "+digits, body)
 }
 
 // sixDigits is a random code from 000000 to 999999.
@@ -450,4 +452,13 @@ func (c CalRide) leaderNameFor(m Member) string {
 		}
 	}
 	return ""
+}
+
+// signinCodeRe is a sign-in code at the end of an email's subject.
+var signinCodeRe = regexp.MustCompile(`(code:? )[0-9]{6}$`)
+
+// hideSigninCode keeps a sign-in code out of the sent log and server log:
+// admins see the subject there, and the code signs its member in.
+func hideSigninCode(subject string) string {
+	return signinCodeRe.ReplaceAllString(subject, "${1}······")
 }

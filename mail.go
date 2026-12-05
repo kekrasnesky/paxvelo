@@ -290,7 +290,7 @@ type memberLinks struct {
 // one-click Unsubscribe button.
 // Each one, sent or not, goes in the sent log (emaillog.go).
 func (m *Mailer) send(kind string, campaign int, toName, toEmail, subject, text string, links memberLinks) error {
-	entry := sentEmail{Time: time.Now().UTC(), Kind: kind, Campaign: campaign, To: toEmail, Name: toName, Subject: subject, Result: "sent"}
+	entry := sentEmail{Time: time.Now().UTC(), Kind: kind, Campaign: campaign, To: toEmail, Name: toName, Subject: hideSigninCode(subject), Result: "sent"}
 	htmlBody, err := m.site.renderEmail(subject, text, links, m.cfg.SiteURL)
 	if err != nil {
 		entry.Result, entry.Error = "failed", err.Error()
@@ -317,7 +317,7 @@ func (m *Mailer) send(kind string, campaign int, toName, toEmail, subject, text 
 	// Every email comes through here, so a failure of any kind (a campaign,
 	// a password link, a ride notice) shows in the server log with the reason.
 	if err := m.deliver(toEmail, msg); err != nil {
-		log.Printf("email to %s failed (%q): %v", toEmail, subject, err)
+		log.Printf("email to %s failed (%q): %v", toEmail, entry.Subject, err)
 		entry.Result, entry.Error = "failed", err.Error()
 		m.log.Add(entry)
 		return err

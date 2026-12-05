@@ -11,7 +11,7 @@
   <p class="lead">If {{.Email}} is on our member list, a sign-in link is on its way.</p>
   <form class="join signin-code" method="post" action="/signin/code">
     <input type="hidden" name="email" value="{{.Email}}"><input type="hidden" name="next" value="{{.Next}}">
-    <label>Code from the email <input name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7"></label>
+    <label>Code from the email {{template "code-box"}}</label>
     <button class="btn" type="submit">{{icon "check"}}Sign in</button>
     <p class="msg{{if .Message}} err{{end}}" role="status">{{.Message}}</p>
   </form>

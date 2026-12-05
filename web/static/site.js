@@ -199,6 +199,21 @@
     });
   }
 
+  // The sign-in code box: one input (so the phone can fill it from Mail),
+  // with its digits shown in six boxes.
+  d.querySelectorAll('.code-box').forEach(function(box){
+    var inp=box.querySelector('input'),cells=box.querySelectorAll('.code-cells i');
+    function show(){
+      var v=inp.value.replace(/\D/g,'').slice(0,6);
+      if(inp.value!==v)inp.value=v;
+      cells.forEach(function(c,i){c.textContent=v[i]||'';c.classList.toggle('cur',i===Math.min(v.length,5))});
+      if(v.length===6&&inp.form&&!inp.form.dataset.sent&&box.dataset.typed){inp.form.dataset.sent='1';inp.form.requestSubmit()}
+    }
+    box.classList.add('on');
+    inp.addEventListener('input',function(){box.dataset.typed='1';show()});
+    show();
+  });
+
   // Ride forms remember the name typed, so a leader types it once per browser
   var NAME='pv-leader-name';
   function savedName(){try{return localStorage.getItem(NAME)||''}catch(e){return ''}}

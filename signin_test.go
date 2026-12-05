@@ -220,6 +220,14 @@ func TestSignInCode(t *testing.T) {
 	if l := a.store.d.SignInLinks; len(l) != 1 || l[0].Digits == "" {
 		t.Fatalf("the email's code should be kept as a hash: %+v", l)
 	}
+	for _, e := range a.mailer.log.All() {
+		if e.Kind == mailSignIn && e.Subject != "PaxVelo sign-in code: ······" {
+			t.Errorf("the code shows in the subject (for the phone's notification), not in the sent log: %q", e.Subject)
+		}
+	}
+	if hideSigninCode("Your PaxVelo membership link · code 123456") != "Your PaxVelo membership link · code ······" {
+		t.Error("the membership email's code should be hidden in the log too")
+	}
 	// A link with a known code.
 	a.store.d.SignInLinks = nil
 	a.store.AddSignInLink(SignInLink{Hash: "h1", Member: m.ID, Next: "/calendar", Expires: time.Now().Add(time.Minute), Digits: digitsHash("h1", "042917")})

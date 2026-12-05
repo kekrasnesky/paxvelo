@@ -187,7 +187,7 @@ adult on their Family plan. */}}
   <p class="lead">If {{.Email}} is on our member list, your link is on its way.</p>
   <form class="join signin-code" method="post" action="/signin/code">
     <input type="hidden" name="email" value="{{.Email}}"><input type="hidden" name="next" value="/membership">
-    <label>Code from the email <input name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7"></label>
+    <label>Code from the email {{template "code-box"}}</label>
     <button class="btn" type="submit">{{icon "check"}}Sign in</button>
   </form>
   <p>Not there in a few minutes? Check spam, or email <a href="mailto:PaxVeloClub@gmail.com">PaxVeloClub@gmail.com</a>.</p>
