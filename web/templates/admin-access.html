@@ -142,12 +142,13 @@
 {{with .RWGPS}}<section class="card sec-card" id="rwgps">
   <h2>Ride with GPS <span class="sec-on{{if not .Set}} off{{end}}">{{if .Set}}On{{else}}Off{{end}}</span></h2>
   <form method="post" action="/admin/rwgps" autocomplete="off">
+    <label class="field">API key <input type="password" name="key" placeholder="{{.Key}}" spellcheck="false" autocomplete="new-password" title="Not the secret"></label>
     <div class="field-row">
-      <label class="field">API key <input type="password" name="key" placeholder="{{.Key}}" spellcheck="false" autocomplete="new-password" title="ridewithgps.com/api/api_clients"></label>
-      <label class="field">Auth token <input type="password" name="token" spellcheck="false" autocomplete="new-password" title="ridewithgps.com/api/api_clients → Basic Authentication"></label>
+      <label class="field">Ride with GPS email <input type="email" name="email" spellcheck="false" autocomplete="off"></label>
+      <label class="field">Ride with GPS password <input type="password" name="password" autocomplete="new-password"></label>
     </div>
     {{if .Saved}}<label class="check"><input type="checkbox" name="remove" value="1"> Remove the keys</label>{{end}}
-    <div class="wrap-row"><button>{{icon "save"}}Save</button>{{with .By}}<span class="muted small">{{.}}{{with $.RWGPS.At}}, {{date .}}{{end}}</span>{{end}}</div>
+    <div class="wrap-row"><button>{{icon "save"}}Save</button><a class="btn ghost" href="https://ridewithgps.com/api/api_clients" target="_blank" rel="noopener">API clients</a>{{with .By}}<span class="muted small">{{.}}{{with $.RWGPS.At}}, {{date .}}{{end}}</span>{{end}}</div>
   </form>
 </section>{{end}}
 
