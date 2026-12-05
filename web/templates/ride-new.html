@@ -4,38 +4,49 @@
   <p class="cal-back"><a href="/calendar">← Club calendar</a></p>
   <h1>Add to the Calendar</h1>
   {{template "rider-bar" .}}
-  <form class="join" method="post" action="/calendar/new"{{with .Starts}} data-starts="{{.}}"{{end}}{{if .Fresh}} data-fresh{{end}}>
+  <form class="join" method="post" action="/calendar/new" data-draft{{with .Starts}} data-starts="{{.}}"{{end}}{{if .Fresh}} data-fresh{{end}}>
     <input type="hidden" name="ft" value="{{.Token}}">
     <div class="hp" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></div>
     <fieldset class="kind-pick"><legend>What is it?</legend>
-      {{$kind := .Form.Kind}}{{range eventKinds}}<label class="check-row"><input type="radio" name="kind" value="{{.Key}}"{{if eq .Key $kind}} checked{{end}}> {{.Name}}</label>{{end}}
+      {{$kind := .Form.Kind}}{{range eventKinds}}<label><input type="radio" name="kind" value="{{.Key}}"{{if eq .Key $kind}} checked{{end}}><span>{{.Name}}</span></label>{{end}}
     </fieldset>
     <fieldset class="kind-pick official-pick"><legend>Is this a PaxVelo event?</legend>
-      <label class="check-row"><input type="radio" name="official" value="yes" required{{if eq .FormOfficial "yes"}} checked{{end}}> Yes</label>
-      <label class="check-row"><input type="radio" name="official" value="no"{{if eq .FormOfficial "no"}} checked{{end}}> No</label>
+      <label><input type="radio" name="official" value="yes" required{{if eq .FormOfficial "yes"}} checked{{end}}><span>Yes</span></label>
+      <label><input type="radio" name="official" value="no"{{if eq .FormOfficial "no"}} checked{{end}}><span>No</span></label>
     </fieldset>
+    <label class="check-row virtual-pick"><input type="checkbox" name="virtual"{{if .Form.IsVirtual}} checked{{end}}> <span>Virtual: on Zwift, another app or an indoor trainer</span></label>
+    <input type="hidden" name="virtual_was" value="{{if .Form.IsVirtual}}1{{else}}0{{end}}"><input type="hidden" name="virtual_set" value="{{.Form.Virtual}}">
+    <label class="check-row zwift-pick"><input type="checkbox" name="zwift"{{if or .Form.OnZwift (not .Form.IsVirtual)}} checked{{end}}> <span>{{template "zwift"}} Show the Zwift logo <span class="opt">untick it for another app, like Rouvy or Zoom</span></span></label>
+    <input type="hidden" name="zwift_was" value="{{if or .Form.OnZwift (not .Form.IsVirtual)}}1{{else}}0{{end}}"><input type="hidden" name="zwift_set" value="{{.Form.ZwiftLogo}}">
     {{if .SignedName}}<p class="ride-manage-who">{{icon "check"}}Signed in as {{.SignedName}}</p>
-    {{else}}<label><span>Your name <a class="opt" href="/signin?next=/calendar/new">Sign in</a></span> <input name="leader_name" value="{{.FormName}}" required maxlength="60" autocomplete="name"></label>{{end}}
+    {{else}}<label><span>Your name <a class="opt" href="/signin?next=/calendar/new" data-keep-draft>Sign in</a></span> <input name="leader_name" value="{{.FormName}}" required maxlength="60" autocomplete="name"></label>{{end}}
     <div class="pair">
       <label>Date <input type="date" name="date" value="{{.Form.Date}}" required></label>
       <label>Start time <input type="time" name="time" value="{{.Form.Time}}"></label>
     </div>
     <label>Name <input name="name" value="{{.Form.Name}}" required maxlength="80" placeholder="Saturday coffee ride, or Holiday party"></label>
-    <label><span>Where <span class="opt">optional</span></span> <input name="place" value="{{.Form.Place}}" maxlength="100" placeholder="Leonardtown Square"></label>
-    <label><span><span class="ride-word">Pace or distance</span><span class="event-word">What it’s about</span> <span class="opt">optional</span></span> <input name="details" value="{{.Form.Details}}" maxlength="100" placeholder="Casual · 30 mi"></label>
-    <label class="check-row virtual-pick"><input type="checkbox" name="virtual"{{if .Form.IsVirtual}} checked{{end}}> <span>Virtual: on Zwift, another app or an indoor trainer</span></label>
-    <input type="hidden" name="virtual_was" value="{{if .Form.IsVirtual}}1{{else}}0{{end}}"><input type="hidden" name="virtual_set" value="{{.Form.Virtual}}">
-    <label class="check-row zwift-pick"><input type="checkbox" name="zwift"{{if or .Form.OnZwift (not .Form.IsVirtual)}} checked{{end}}> <span>{{template "zwift"}} Show the Zwift logo <span class="opt">untick it for another app, like Rouvy or Zoom</span></span></label>
-    <input type="hidden" name="zwift_was" value="{{if or .Form.OnZwift (not .Form.IsVirtual)}}1{{else}}0{{end}}"><input type="hidden" name="zwift_set" value="{{.Form.ZwiftLogo}}">
+    <label class="in-person"><span><span class="ride-word">Start</span><span class="event-word">Location</span> <span class="opt">optional</span></span> <input name="place" value="{{.Form.Place}}" maxlength="100" placeholder="Leonardtown Square"></label>
     <label class="ride-only"><span>Pace groups <span class="opt">each group gets its own leader</span></span> <select name="pace">{{$pace := paceOf .Form.Groups}}{{range paceChoices}}<option value="{{.Value}}"{{if eq .Value $pace}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
-    <label><span>Route <span class="opt">optional</span></span> <input name="route" value="{{.Form.RouteURL}}" list="club-routes" inputmode="url" autocomplete="off" placeholder="Strava or Ride with GPS link"></label>
-    {{template "route-picker" .}}{{template "club-routes" .ClubRoutes}}
-    <label><span>Strava event link <span class="opt">optional, add it later if you like</span></span> <input type="url" name="strava_url" value="{{.Form.StravaURL}}" placeholder="https://www.strava.com/clubs/10197/group_events/…"></label>
-    <label><span>Hosted by <span class="opt">optional</span></span> <input name="hosted_by" value="{{.Form.HostedBy}}" maxlength="80" placeholder="Southern Maryland Gran Fondo"></label>
-    <label><span>Event website <span class="opt">optional</span></span> <input name="event_url" value="{{.Form.EventURL}}" maxlength="400" inputmode="url" autocomplete="off" placeholder="https://…"></label>
-    {{if and .PINOn (not .Trusted)}}<label><span>Club PIN <span class="opt">optional</span></span> <input name="pin" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false">
+    {{/* Optional boxes: hidden behind the buttons under them until picked (site.js) */}}
+    <label data-more="details"><span><span class="ride-word">Pace or distance</span><span class="event-word">Description</span></span> <input name="details" value="{{.Form.Details}}" maxlength="100" placeholder="Casual · 30 mi"></label>
+    <div class="more-box in-person" data-more="route">
+      <label><span>Route</span> <input name="route" value="{{.Form.RouteURL}}" list="club-routes" inputmode="url" autocomplete="off" placeholder="Strava or Ride with GPS link"></label>
+      {{template "route-picker" .}}{{template "club-routes" .ClubRoutes}}
+    </div>
+    <label data-more="strava"><span>Strava event link</span> <input type="url" name="strava_url" value="{{.Form.StravaURL}}" placeholder="https://www.strava.com/clubs/10197/group_events/…"></label>
+    <label class="community-only" data-more="host"><span>Hosted by</span> <input name="hosted_by" value="{{.Form.HostedBy}}" maxlength="80" placeholder="Southern Maryland Gran Fondo"></label>
+    <label class="community-only" data-more="site"><span>Event website</span> <input name="event_url" value="{{.Form.EventURL}}" maxlength="400" inputmode="url" autocomplete="off" placeholder="https://…"></label>
+    {{if and .PINOn (not .Trusted)}}<label data-more="pin"><span>Club PIN</span> <input name="pin" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false">
       <span class="hint">With the PIN, it goes on the calendar right away. Without it, an admin approves it first.</span></label>
-    {{end}}<label class="check-row"><input type="checkbox" name="lead" checked> <span class="ride-word">I’ll lead this ride</span><span class="event-word">I’m hosting</span></label>
+    {{end}}<p class="more-row" hidden>
+      <button type="button" class="btn btn-quiet btn-sm" data-more-for="details">{{icon "plus"}}<span class="ride-word">Pace or distance</span><span class="event-word">Description</span></button>
+      <button type="button" class="btn btn-quiet btn-sm in-person" data-more-for="route">{{icon "plus"}}Route</button>
+      <button type="button" class="btn btn-quiet btn-sm" data-more-for="strava">{{icon "plus"}}Strava event</button>
+      <button type="button" class="btn btn-quiet btn-sm community-only" data-more-for="host">{{icon "plus"}}Hosted by</button>
+      <button type="button" class="btn btn-quiet btn-sm community-only" data-more-for="site">{{icon "plus"}}Event website</button>
+      {{if and .PINOn (not .Trusted)}}<button type="button" class="btn btn-quiet btn-sm" data-more-for="pin">{{icon "plus"}}Club PIN</button>{{end}}
+    </p>
+    <label class="check-row"><input type="checkbox" name="lead" checked> <span class="ride-word">I’ll lead this ride</span><span class="event-word">I’m hosting</span></label>
     <button class="btn" type="submit">{{icon "plus"}}Add to the calendar</button>
   </form>
 </article>

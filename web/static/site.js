@@ -235,6 +235,45 @@
     if(el.form)el.form.addEventListener('submit',function(){var v=el.value.trim();if(v)try{localStorage.setItem(NAME,v)}catch(e){}});
   });
 
+  // Add to the Calendar keeps what was typed when My routes or Sign in is
+  // opened from it (this tab only), and puts it back on the way back. A
+  // route just added on My routes comes back in the address (?route=).
+  var DRAFT='pv-ride-draft';
+  d.querySelectorAll('form[data-draft]').forEach(function(f){
+    var skip={ft:1,website:1,pin:1};
+    function fields(){return [].filter.call(f.elements,function(e){return e.name&&!skip[e.name]&&!/^(hidden|search|submit|button)$/.test(e.type)})}
+    f.querySelectorAll('[data-keep-draft]').forEach(function(el){el.addEventListener('click',function(){
+      var o={};
+      fields().forEach(function(e){if(e.type==='radio'||e.type==='checkbox')o[e.name+'='+e.value]=e.checked;else o[e.name]=e.value});
+      try{sessionStorage.setItem(DRAFT,JSON.stringify({path:location.pathname,o:o}))}catch(x){}
+    })});
+    if(!f.hasAttribute('data-fresh'))return;
+    var s=null;try{s=JSON.parse(sessionStorage.getItem(DRAFT));sessionStorage.removeItem(DRAFT)}catch(x){}
+    if(!s||s.path!==location.pathname)return;
+    var route=new URLSearchParams(location.search).get('route');
+    fields().forEach(function(e){
+      if(e.name==='route'&&route)return;
+      if(e.type==='radio'||e.type==='checkbox'){var k=e.name+'='+e.value;if(k in s.o)e.checked=s.o[k]}
+      else if(e.name in s.o)e.value=s.o[e.name];
+    });
+  });
+
+  // Optional boxes on Add to the Calendar wait behind their buttons; one
+  // with something in it shows.
+  d.querySelectorAll('.more-row').forEach(function(row){
+    var f=row.closest('form');row.hidden=false;
+    f.querySelectorAll('[data-more]').forEach(function(box){
+      var k=box.getAttribute('data-more'),btn=row.querySelector('[data-more-for="'+k+'"]');
+      var filled=[].some.call(box.querySelectorAll('input:not([type=hidden]):not([type=search]),select,textarea'),function(i){return i.value.trim()!==''});
+      if(filled||!btn){if(btn)btn.hidden=true;return}
+      box.hidden=true;
+      btn.addEventListener('click',function(){
+        box.hidden=false;btn.hidden=true;
+        var i=box.querySelector('input,select,textarea');if(i)i.focus();
+      });
+    });
+  });
+
   // The Route box's picker (myroutes.go): the member's own routes, most
   // recent first, each with its shape. Picking one fills the box,
   // and the route shows above the button.
@@ -292,6 +331,11 @@
       else if(e.key==='Escape'){toggle(false);open.focus()}
     });
     box.addEventListener('input',function(){if(data)showChosen()});
+    var back=new URLSearchParams(location.search).get('route'); // a route just added on My routes
+    if(back&&!form.hasAttribute('data-draft')){
+      box.value=back;var det=wrap.closest('details');if(det)det.open=true;
+      box.scrollIntoView({block:'center'});
+    }
     if(box.value.trim())load().then(showChosen);
   });
 

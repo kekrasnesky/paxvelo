@@ -14,7 +14,7 @@
   <button type="button" class="btn btn-quiet route-pick-open" aria-expanded="false">{{icon "pin"}}Pick a route</button>
   <div class="route-pick-panel" hidden><input type="search" placeholder="Search routes" aria-label="Search routes" autocomplete="off"><div class="route-pick-list"></div>
     <div class="route-pick-foot">{{if not .SignedName}}<a class="opt" href="/signin?next={{.Here}}">Sign in for my routes</a>
-    {{else}}{{if .RWGPSConnect}}<button type="submit" class="btn btn-quiet" formaction="/my-routes/rwgps?return={{.Here}}" formmethod="post" formnovalidate>{{template "rwgps-logo"}}Connect Ride with GPS</button>{{end}}<a class="opt" href="/my-routes">My routes</a>{{end}}</div></div>
+    {{else}}{{if .RWGPSConnect}}<button type="submit" class="btn btn-quiet" formaction="/my-routes/rwgps?return={{.Here}}" formmethod="post" formnovalidate data-keep-draft>{{template "rwgps-logo"}}Connect Ride with GPS</button>{{end}}<a class="opt" href="/my-routes?back={{.Here}}" data-keep-draft>My routes</a>{{end}}</div></div>
   <template class="rwgps-logo-t">{{template "rwgps-logo"}}</template>
 </div>{{end}}
 {{define "club-routes"}}<datalist id="club-routes">{{range .}}<option value="{{.URL}}">{{.Name}} · {{.Miles}}</option>{{end}}</datalist>{{end}}

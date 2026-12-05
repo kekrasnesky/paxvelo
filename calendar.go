@@ -605,6 +605,9 @@ func (a *App) newRidePage(w http.ResponseWriter, r *http.Request) {
 	if _, err := time.Parse("2006-01-02", v.Form.Date); err != nil {
 		v.Form.Date = a.today().Format("2006-01-02")
 	}
+	if id, ok := parseRoute(r.URL.Query().Get("route")); ok { // back from My routes with a route just added
+		v.Form.RouteID = id
+	}
 	v.ClubRoutes = a.store.ClubRoutes()
 	v.Starts, v.Fresh = a.rideStarts(), true
 	a.renderCal(w, http.StatusOK, "ride-new", "/calendar", "Add to the Calendar", v)
@@ -639,6 +642,13 @@ func (a *App) addRide(w http.ResponseWriter, r *http.Request) {
 	c.ZwiftLogo = readZwiftLogo(r, c.ZwiftLogo, c.Name, c.Place, c.Details)
 	route, routeOK := parseRoute(r.FormValue("route")) // rideroute.go
 	c.RouteID = route
+	if !c.Unofficial { // a PaxVelo event: the club hosts it, so the form hides Hosted by and Event website
+		c.HostedBy = ""
+		r.Form.Set("event_url", "")
+	}
+	if r.FormValue("virtual") != "" { // ticked Virtual: the form hides Start and Route
+		c.Place, c.RouteID, routeOK = "", "", true
+	}
 	eventURL, eventOK := eventLink(r.FormValue("event_url")) // hostedby.go
 	c.EventURL = eventURL
 	if !eventOK {

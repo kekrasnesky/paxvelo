@@ -108,3 +108,41 @@ func TestMyRoutes(t *testing.T) {
 		t.Error("each member has their own routes")
 	}
 }
+
+// From the Route box's My routes link, My routes links back to the form,
+// keeps the way back through removing, and adding a route goes straight
+// back to the form with it in the Route box.
+func TestMyRoutesBackToForm(t *testing.T) {
+	fakeRWGPS(t)
+	a, h, _ := rideApp(t)
+	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, 2026)
+	if loc := do(t, h, nil, "GET", "/my-routes?back=/calendar/new", "", nil).Header().Get("Location"); loc != "/signin?next="+url.QueryEscape("/my-routes?back=%2Fcalendar%2Fnew") {
+		t.Errorf("signing in first keeps the way back: %q", loc)
+	}
+	c := signIn(t, a, h, m, "")
+	if p := do(t, h, c, "GET", "/calendar/new", "", nil).Body.String(); !strings.Contains(p, `href="/my-routes?back=%2fcalendar%2fnew"`) {
+		t.Error("the picker's My routes link should say where it came from")
+	}
+	p := do(t, h, c, "GET", "/my-routes?back=/calendar/new", "", nil).Body.String()
+	if !strings.Contains(p, `<a href="/calendar/new">← Add to the Calendar</a>`) || !strings.Contains(p, `name="back" value="/calendar/new"`) {
+		t.Error("My routes should link back to the form")
+	}
+	if p := do(t, h, c, "GET", "/my-routes?back=https://evil.example", "", nil).Body.String(); strings.Contains(p, "evil.example") {
+		t.Error("only this site's pages are a way back")
+	}
+	if p := do(t, h, c, "GET", "/my-routes", "", nil).Body.String(); strings.Contains(p, `<p class="cal-back">`) {
+		t.Error("opened on its own, My routes has no way back")
+	}
+	ct, body := form(url.Values{"route": {"https://ridewithgps.com/routes/45"}, "back": {"/calendar/new"}})
+	loc := do(t, h, c, "POST", "/my-routes", ct, body).Header().Get("Location")
+	if loc != "/calendar/new?route="+url.QueryEscape("https://ridewithgps.com/routes/45") {
+		t.Fatalf("adding goes back to the form: %q", loc)
+	}
+	if p := do(t, h, c, "GET", loc, "", nil).Body.String(); !strings.Contains(p, `name="route" value="https://ridewithgps.com/routes/45"`) {
+		t.Error("the form should have the route in its Route box")
+	}
+	ct, body = form(url.Values{"id": {"rwgps-45"}, "back": {"/calendar/new"}})
+	if loc := do(t, h, c, "POST", "/my-routes/remove", ct, body).Header().Get("Location"); loc != "/my-routes?back=%2Fcalendar%2Fnew&ok=removed" {
+		t.Errorf("removing keeps the way back: %q", loc)
+	}
+}

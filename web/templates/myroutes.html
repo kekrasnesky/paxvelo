@@ -1,8 +1,9 @@
 {{define "head"}}<meta name="robots" content="noindex">{{end}}
 {{/* One route: its shape, name and numbers (a picker row in site.js looks the same). */}}
 {{define "route-row"}}<span class="route-mark">{{.Shape}}</span><span class="route-text"><strong>{{.Name}}</strong><small>{{with .Problem}}{{.}}{{else}}{{with .Stats}}{{.}} · {{end}}{{if eq .Site "Ride with GPS"}}{{template "rwgps-logo"}}{{end}}{{.Site}}{{end}}</small></span>{{end}}
-{{define "content"}}{{with .Data}}
+{{define "content"}}{{with .Data}}{{$d := .}}
 <article class="page page-narrow my-page">
+  {{with .Back}}<p class="cal-back"><a href="{{.}}">← {{$d.BackName}}</a></p>{{end}}
   <h1>My routes</h1>
   {{if .Added}}<p class="cal-msg" role="status">Route added.</p>{{else if .Removed}}<p class="cal-msg" role="status">Route removed.</p>{{end}}
   {{with .Flash}}<p class="cal-msg" role="status">{{.}}</p>{{end}}{{with .Error}}<p class="cal-msg cal-err" role="alert">{{.}}</p>{{end}}
@@ -11,7 +12,7 @@
   {{else}}<div class="route-conn"><span>{{template "rwgps-logo"}}Ride with GPS{{if not .Read.IsZero}} · {{.Routes}} public routes{{end}}</span>
     <form method="post" action="/my-routes/rwgps/disconnect"><button class="link-button" type="submit" data-confirm="Disconnect Ride with GPS? Its routes leave My routes, except ones on rides.">Disconnect</button></form></div>{{end}}
   {{else}}{{if .RWGPSOn}}<form class="route-conn" method="post" action="/my-routes/rwgps"><button class="btn btn-quiet" type="submit">{{template "rwgps-logo"}}Connect Ride with GPS</button></form>{{end}}{{end}}
-  <form class="join route-add" method="post" action="/my-routes">
+  <form class="join route-add" method="post" action="/my-routes">{{with .Back}}<input type="hidden" name="back" value="{{.}}">{{end}}
     <label><span>Route link</span> <input name="route" value="{{.Link}}" required inputmode="url" autocomplete="off" placeholder="Strava or Ride with GPS link"></label>
     <button class="btn" type="submit">{{icon "plus"}}Add route</button>
     <p class="msg{{if .Message}} err{{end}}" role="status">{{.Message}}</p>
@@ -19,7 +20,7 @@
   {{if .Routes}}<ul class="route-list">
     {{range .Routes}}<li class="route-item">
       <a class="route-row" href="{{.URL}}" target="_blank" rel="noopener" title="Open on {{.Site}}">{{template "route-row" .}}</a>
-      <form method="post" action="/my-routes/remove"><input type="hidden" name="id" value="{{.ID}}"><button class="route-remove" type="submit" title="Remove" aria-label="Remove {{.Name}}" data-confirm="Remove {{.Name}} from My routes?">{{icon "x"}}</button></form>
+      <form method="post" action="/my-routes/remove"><input type="hidden" name="id" value="{{.ID}}">{{with $d.Back}}<input type="hidden" name="back" value="{{.}}">{{end}}<button class="route-remove" type="submit" title="Remove" aria-label="Remove {{.Name}}" data-confirm="Remove {{.Name}} from My routes?">{{icon "x"}}</button></form>
     </li>{{end}}
   </ul>{{else}}<p class="cal-none">No routes yet.</p>{{end}}
 </article>

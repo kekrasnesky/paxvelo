@@ -508,11 +508,22 @@ form:not(:has(input[name=virtual]:checked)) .zwift-pick{display:none!important}
 .cal-ride.cancelled .cal-kind{background:#8f8a86}
 .kind-icon{display:inline-block;width:1.1em;height:1.1em;margin-right:.3em;vertical-align:-.15em}
 /* Add to the calendar: a ride's pace groups and wording only for a ride. */
-.kind-pick{display:grid;gap:.3rem;margin:0;padding:0;border:0}
-.kind-pick legend{margin-bottom:.3rem;font-weight:500}
+.kind-pick{display:flex;flex-wrap:wrap;gap:.35rem;min-width:0;margin:0;padding:0;border:0}
+.kind-pick legend{float:left;width:100%;margin:0 0 .3rem;padding:0;font-size:.9rem;font-weight:500}
+.join .kind-pick label{position:relative;display:block}
+.kind-pick input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.kind-pick span{display:block;padding:.4rem .85rem;border:1px solid var(--field);border-radius:var(--pill);background:var(--card);font-size:.88rem;font-weight:500;line-height:1.2}
+.kind-pick input:checked+span{border-color:var(--red);background:var(--red);color:var(--paper)}
+.kind-pick input:focus-visible+span{box-shadow:var(--ring)}
+/* Optional boxes wait behind the buttons in .more-row (site.js). A virtual
+   ride has no start or route; only a community one has a host and website. */
+.more-box{display:grid;gap:.5rem}
+.more-row{display:flex;flex-wrap:wrap;gap:.4rem;margin:0}
+.join .more-row .btn{width:auto;margin:0}
+form:has(input[name=virtual]:checked) .in-person,form:not(:has(input[name=official][value=no]:checked)) .community-only{display:none!important}
 .event-word{display:none}
-form:has(.kind-pick input:checked:not([value=""])) .ride-word,form:has(.kind-pick input:checked:not([value=""])) .ride-only{display:none!important}
-form:has(.kind-pick input:checked:not([value=""])) .event-word{display:inline}
+form:has(input[name=kind]:checked:not([value=""])) .ride-word,form:has(input[name=kind]:checked:not([value=""])) .ride-only{display:none!important}
+form:has(input[name=kind]:checked:not([value=""])) .event-word{display:inline}
 /* The home page's next rides ({upcoming-rides}); phones show three */
 .next-rides{margin:16px 0 0}
 .next-rides .more{margin:.9rem 0 0}

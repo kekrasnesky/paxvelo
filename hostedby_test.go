@@ -97,3 +97,44 @@ func TestHostedByEvent(t *testing.T) {
 		t.Error("the weekly ride should be on the calendar")
 	}
 }
+
+// Add to the Calendar hides Hosted by and Event website for a PaxVelo
+// event, and Start and Route for a virtual one, so what was typed there
+// before is dropped too.
+func TestAddRideDropsHiddenBoxes(t *testing.T) {
+	a, h, _ := testApp(t)
+	a.store.SetClubPIN("8356")
+	date := a.today().AddDate(0, 0, 5).Format(time.DateOnly)
+	add := func(name string, v url.Values) CalRide {
+		v.Set("date", date)
+		v.Set("time", "07:30")
+		v.Set("name", name)
+		v.Set("leader_name", "Pat Rider")
+		v.Set("pin", "8356")
+		v.Set("ft", oldToken(a))
+		v.Set("hosted_by", "Bike Shop")
+		v.Set("event_url", "bikeshop.com")
+		v.Set("place", "Leonardtown Square")
+		v.Set("route", "https://www.strava.com/routes/123")
+		ct, body := form(v)
+		if w := do(t, h, nil, "POST", "/calendar/new", ct, body); w.Code != http.StatusSeeOther {
+			t.Fatalf("%s: %d", name, w.Code)
+		}
+		for _, r := range a.store.Rides(a.today(), a.today().AddDate(0, 0, 7)) {
+			if r.Name == name {
+				return r.CalRide
+			}
+		}
+		t.Fatalf("%s wasn't added", name)
+		return CalRide{}
+	}
+	if c := add("Club Ride", url.Values{"official": {"yes"}}); c.HostedBy != "" || c.EventURL != "" || c.Place == "" || c.RouteID == "" {
+		t.Errorf("a PaxVelo event has no host or website: %+v", c)
+	}
+	if c := add("Shop Ride", url.Values{"official": {"no"}}); c.HostedBy != "Bike Shop" || c.EventURL != "https://bikeshop.com" {
+		t.Errorf("a community ride keeps them: %+v", c)
+	}
+	if c := add("Zwift Night", url.Values{"official": {"yes"}, "virtual": {"on"}, "virtual_was": {"0"}}); c.Place != "" || c.RouteID != "" || !c.IsVirtual() {
+		t.Errorf("a virtual ride has no start or route: %+v", c)
+	}
+}

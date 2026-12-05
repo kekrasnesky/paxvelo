@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -206,18 +207,62 @@ type myRoutesData struct {
 	Message string
 	Added   bool
 	Removed bool
+	Back    string // the form that sent them here (the Route box's My routes link), to go back to
+}
+
+// myRoutesBack is the page My routes was opened from, when it's one of
+// this site's, so it can link back; "" otherwise.
+func myRoutesBack(r *http.Request) string { return safeNext(r.FormValue("back")) }
+
+// BackName names the page Back goes to.
+func (d myRoutesData) BackName() string {
+	switch {
+	case strings.HasPrefix(d.Back, "/calendar/new"):
+		return "Add to the Calendar"
+	case strings.HasPrefix(d.Back, "/calendar/ride/"):
+		return "Back to the ride"
+	}
+	return "Back"
+}
+
+// myRoutesHere is My routes' own address, keeping where it was opened from.
+func myRoutesHere(back, ok string) string {
+	q := url.Values{}
+	if ok != "" {
+		q.Set("ok", ok)
+	}
+	if back != "" {
+		q.Set("back", back)
+	}
+	if len(q) == 0 {
+		return "/my-routes"
+	}
+	return "/my-routes?" + q.Encode()
+}
+
+// formWithRoute is a form's address with a route to put in its Route box.
+func formWithRoute(back, id string) string {
+	sep := "?"
+	if strings.Contains(back, "?") {
+		sep = "&"
+	}
+	return back + sep + "route=" + url.QueryEscape(routeURL(id))
 }
 
 // myRoutesPage is /my-routes: a member's saved routes, with a box to add one.
 func (a *App) myRoutesPage(w http.ResponseWriter, r *http.Request) {
 	m, ok := a.signedIn(r)
 	if !ok {
-		http.Redirect(w, r, "/signin?next=/my-routes", http.StatusSeeOther)
+		next := "/my-routes"
+		if back := myRoutesBack(r); back != "" {
+			next = url.QueryEscape(myRoutesHere(back, ""))
+		}
+		http.Redirect(w, r, "/signin?next="+next, http.StatusSeeOther)
 		return
 	}
 	q := r.URL.Query()
 	d := myRoutesData{Name: m.Name, Added: q.Get("ok") == "added", Removed: q.Get("ok") == "removed",
-		Flash: myRoutesFlash[q.Get("ok")], Error: myRoutesError[q.Get("err")]}
+		Flash: myRoutesFlash[q.Get("ok")], Error: myRoutesError[q.Get("err")], Back: myRoutesBack(r)}
 	a.rwgpsView(&d, m)
 	d.Routes = a.store.SavedRoutes(m.ID)
 	a.renderMyRoutes(w, http.StatusOK, d)
@@ -264,7 +309,7 @@ func (a *App) addMyRoute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	typed := strings.TrimSpace(r.PostFormValue("route"))
-	d := myRoutesData{Name: m.Name, Link: typed}
+	d := myRoutesData{Name: m.Name, Link: typed, Back: myRoutesBack(r)}
 	a.rwgpsView(&d, m)
 	id, good := parseRoute(typed)
 	switch {
@@ -281,6 +326,10 @@ func (a *App) addMyRoute(w http.ResponseWriter, r *http.Request) {
 		if err := a.store.SaveRoute(m.ID, id, false); err != nil {
 			d.Message = "Couldn’t save it. Try again."
 			break
+		}
+		if d.Back != "" { // came from a ride form: back to it, with this route in its Route box
+			http.Redirect(w, r, formWithRoute(d.Back, id), http.StatusSeeOther)
+			return
 		}
 		http.Redirect(w, r, "/my-routes?ok=added", http.StatusSeeOther)
 		return
@@ -301,7 +350,7 @@ func (a *App) removeMyRoute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.store.RemoveSavedRoute(m.ID, r.PostFormValue("id"))
-	http.Redirect(w, r, "/my-routes?ok=removed", http.StatusSeeOther)
+	http.Redirect(w, r, myRoutesHere(myRoutesBack(r), "removed"), http.StatusSeeOther)
 }
 
 // routePick is the picker's list: the signed-in member's own routes, as
