@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -249,11 +250,15 @@ func TestDrawnSignature(t *testing.T) {
 		t.Fatalf("join with a drawn signature: %d %s", w.Code, w.Body)
 	}
 	ws := a.store.Waivers(a.cfg.ThisYear())
-	if len(ws) != 1 || len(ws[0].Drawing) == 0 {
-		t.Fatalf("the drawn signature should be kept: %+v", ws)
+	if len(ws) != 1 || !ws[0].Drawn || len(ws[0].Drawing) != 0 {
+		t.Fatalf("the drawn signature should be kept, in its own file: %+v", ws)
+	}
+	drawing, err := os.ReadFile(a.store.signatureFile(sigWaiver, ws[0].ID))
+	if err != nil || len(drawing) == 0 {
+		t.Fatalf("the signature's file: %v", err)
 	}
 	path := "/admin/waivers/" + strconv.Itoa(ws[0].ID)
-	if w := do(t, h, admin, "GET", path+"/signature.png", "", nil); w.Code != http.StatusOK || w.Header().Get("Content-Type") != "image/png" || !bytes.Equal(w.Body.Bytes(), ws[0].Drawing) {
+	if w := do(t, h, admin, "GET", path+"/signature.png", "", nil); w.Code != http.StatusOK || w.Header().Get("Content-Type") != "image/png" || !bytes.Equal(w.Body.Bytes(), drawing) {
 		t.Errorf("admins should see the signature: %d", w.Code)
 	}
 	if w := do(t, h, nil, "GET", path+"/signature.png", "", nil); w.Code == http.StatusOK {

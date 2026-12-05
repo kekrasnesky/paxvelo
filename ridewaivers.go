@@ -47,8 +47,9 @@ type RideWaiver struct {
 	Rider    string `json:"rider,omitempty"` // the rider under 18
 	RiderAge int    `json:"rider_age,omitempty"`
 
-	Signature string    `json:"signature"` // the name they typed to sign
-	Drawing   []byte    `json:"drawing,omitempty"`
+	Signature string    `json:"signature"`         // the name they typed to sign
+	Drawn     bool      `json:"drawn,omitempty"`   // drawn, not just typed; the drawing is its own file (signatures.go)
+	Drawing   []byte    `json:"drawing,omitempty"` // the drawing, only on its way to its file
 	Signed    time.Time `json:"signed"`
 	Version   string    `json:"version"` // the text they signed, in the store's waiver texts
 	IP        string    `json:"ip,omitempty"`
@@ -111,6 +112,7 @@ func (s *Store) SignRideWaiver(w RideWaiver, text waiverText, loc *time.Location
 	if m := s.byEmail(w.Email); m != nil {
 		w.MemberID = m.ID
 	}
+	s.fileDrawing(sigRide, w.ID, &w.Drawing, &w.Drawn)
 	s.d.RideWaivers = append(s.d.RideWaivers, &w)
 	return w, true, s.save()
 }
@@ -190,7 +192,11 @@ func (s *Store) DeleteRideWaiver(id int) error {
 	if len(s.d.RideWaivers) == n {
 		return nil
 	}
-	return s.save()
+	if err := s.save(); err != nil {
+		return err
+	}
+	s.removeDrawing(sigRide, id)
+	return nil
 }
 
 // ---- The public page ----
@@ -327,13 +333,13 @@ func (a *App) adminRideWaiver(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) rideWaiverSignature(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.Atoi(r.PathValue("id"))
-	signed, _, ok := a.store.SignedRideWaiver(id)
-	if !ok || len(signed.Drawing) == 0 {
+	drawing, ok := a.store.RideWaiverDrawing(id)
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
 	w.Header().Set("Content-Type", "image/png")
-	w.Write(signed.Drawing)
+	w.Write(drawing)
 }
 
 func (a *App) deleteRideWaiver(w http.ResponseWriter, r *http.Request) {
@@ -366,7 +372,7 @@ func (a *App) exportRideWaivers(w http.ResponseWriter, r *http.Request) {
 		if s.Minor {
 			minor, age = "Yes", strconv.Itoa(s.RiderAge)
 		}
-		if len(s.Drawing) > 0 {
+		if s.Drawn {
 			drawn = "Yes"
 		}
 		if m, ok := a.store.MemberByID(s.MemberID); ok && s.MemberID != 0 {

@@ -88,6 +88,10 @@ func main() {
 	if err := os.MkdirAll(app.receiptsDir(), 0o700); err != nil {
 		log.Printf("receipts folder: %v", err)
 	}
+	// And the nightly one copies the drawn signatures (signatures.go).
+	if err := os.MkdirAll(store.signaturesDir(), 0o700); err != nil {
+		log.Printf("signatures folder: %v", err)
+	}
 	if err := app.rebuildContent(); err != nil {
 		log.Fatal(err)
 	}

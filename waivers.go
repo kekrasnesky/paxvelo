@@ -92,9 +92,11 @@ type Waiver struct {
 	Version   string    `json:"version"` // the text they signed, in the store's waiver texts
 	Where     string    `json:"where"`   // "Join form" or "Membership page"
 	IP        string    `json:"ip,omitempty"`
-	// The signature they drew with a finger, stylus or mouse, a PNG. Empty
-	// for a typed-only signature: without JavaScript, or for someone who
-	// can't draw one.
+	// Drawn says they drew the signature with a finger, stylus or mouse;
+	// false for a typed-only signature: without JavaScript, or for someone
+	// who can't draw one. The drawing, a PNG, is its own file
+	// (signatures.go); Drawing holds it only on its way there.
+	Drawn   bool   `json:"drawn,omitempty"`
 	Drawing []byte `json:"drawing,omitempty"`
 	// Who it covers: the member themselves, or a rider under 18 they signed
 	// for as parent or guardian, with the rider's age and the guardian's phone,
@@ -175,13 +177,13 @@ func signatureImage(dataURL string) ([]byte, bool) {
 // waiverSignature serves the signature drawn on a waiver, for its signed copy.
 func (a *App) waiverSignature(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.Atoi(r.PathValue("id"))
-	signed, _, ok := a.store.SignedWaiver(id)
-	if !ok || len(signed.Drawing) == 0 {
+	drawing, ok := a.store.WaiverDrawing(id)
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
 	w.Header().Set("Content-Type", "image/png")
-	w.Write(signed.Drawing)
+	w.Write(drawing)
 }
 
 // ---- Store ----
@@ -213,6 +215,7 @@ func (s *Store) SignWaiver(w Waiver, text waiverText) (Waiver, bool, error) {
 	}
 	s.d.NextWaiver++
 	w.ID, w.Name, w.Email, w.Signed, w.Version = s.d.NextWaiver, m.Name, m.Email, time.Now().UTC(), text.Version
+	s.fileDrawing(sigWaiver, w.ID, &w.Drawing, &w.Drawn)
 	s.d.Waivers = append(s.d.Waivers, &w)
 	return w, true, s.save()
 }
@@ -308,7 +311,11 @@ func (s *Store) DeleteWaiver(id int) error {
 	if len(s.d.Waivers) == n {
 		return nil
 	}
-	return s.save()
+	if err := s.save(); err != nil {
+		return err
+	}
+	s.removeDrawing(sigWaiver, id)
+	return nil
 }
 
 // SignedWaiver returns a signed waiver and the text that was signed.
@@ -620,7 +627,7 @@ func (a *App) exportWaivers(w http.ResponseWriter, r *http.Request) {
 		if !s.Minor && !s.Household {
 			riderEmail = s.Email
 		}
-		if len(s.Drawing) > 0 {
+		if s.Drawn {
 			drawn = "Yes"
 		}
 		if s.Minor {

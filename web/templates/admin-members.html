@@ -233,7 +233,7 @@ body.addEventListener('submit',function(e){var f=e.target;if(!f.classList.contai
     <td data-label="Rider">{{.RiderName}}{{if .Minor}} <span class="tag">Under 18, age {{.RiderAge}}</span><br><span class="muted small">Signed by {{.Name}}, parent or guardian</span>{{end}}</td>
     <td class="email" data-label="Email"><a href="mailto:{{.Email}}">{{.Email}}</a></td>
     <td data-label="Bike">{{if .Loaner}}<span class="tag">Loaner</span>{{else}}Own{{end}}</td>
-    <td data-label="Signed as">{{if .Drawing}}<img class="sig-thumb" src="/admin/ride-waivers/{{.ID}}/signature.png" alt="Signature drawn by {{.Signature}}" loading="lazy"><br>{{end}}{{.Signature}}{{if not .Drawing}} <span class="muted small">(typed)</span>{{end}}</td>
+    <td data-label="Signed as">{{if .Drawn}}<img class="sig-thumb" src="/admin/ride-waivers/{{.ID}}/signature.png" alt="Signature drawn by {{.Signature}}" loading="lazy"><br>{{end}}{{.Signature}}{{if not .Drawn}} <span class="muted small">(typed)</span>{{end}}</td>
     <td class="nowrap" data-label="Signed">{{datetime .Signed}}</td>
     <td data-label="Member">{{if .MemberID}}<a href="/admin/members/{{.MemberID}}">Member</a>{{else}}<span class="muted">—</span>{{end}}</td>
     <td class="right cell-act"><a href="/admin/ride-waivers/{{.ID}}">View signed copy</a></td>
@@ -262,7 +262,7 @@ body.addEventListener('submit',function(e){var f=e.target;if(!f.classList.contai
   {{range .Waivers}}<tr>
     <td data-label="Rider">{{.RiderName}}{{if .Minor}} <span class="tag">Under 18, age {{.RiderAge}}</span><br><span class="muted small">Signed by {{.Name}}, parent or guardian</span>{{else if .Household}}<br><span class="muted small">On {{.Name}}’s family membership</span>{{end}}</td>
     <td class="email" data-label="Email">{{$e := .Email}}{{if .Household}}{{$e = .RiderEmail}}{{end}}<a href="mailto:{{$e}}">{{$e}}</a></td>
-    <td data-label="Signed as">{{if .Drawing}}<img class="sig-thumb" src="/admin/waivers/{{.ID}}/signature.png" alt="Signature drawn by {{.Signature}}" loading="lazy"><br>{{end}}{{.Signature}}{{if not .Drawing}} <span class="muted small">(typed)</span>{{end}}</td>
+    <td data-label="Signed as">{{if .Drawn}}<img class="sig-thumb" src="/admin/waivers/{{.ID}}/signature.png" alt="Signature drawn by {{.Signature}}" loading="lazy"><br>{{end}}{{.Signature}}{{if not .Drawn}} <span class="muted small">(typed)</span>{{end}}</td>
     <td class="nowrap" data-label="Signed">{{datetime .Signed}}</td>
     <td data-label="Where">{{.Where}}</td>
     <td class="right cell-act"><a href="/admin/waivers/{{.ID}}">View signed copy</a></td>
@@ -283,17 +283,17 @@ body.addEventListener('submit',function(e){var f=e.target;if(!f.classList.contai
   <dt>Family membership of</dt><dd>{{.Name}}, {{.Email}}</dd>
   {{else}}<dt>Member</dt><dd>{{.Name}}, {{.Email}}</dd>{{end}}
   <dt>Printed name</dt><dd>{{.Signature}}</dd>
-  <dt>Signature</dt><dd>{{if .Drawing}}Drawn with a finger, stylus or mouse (below){{else}}Typed name only{{end}}</dd>
+  <dt>Signature</dt><dd>{{if .Drawn}}Drawn with a finger, stylus or mouse (below){{else}}Typed name only{{end}}</dd>
   <dt>Signed</dt><dd>{{datetime .Signed}}</dd>
   <dt>Where</dt><dd>{{.Where}}, {{$.SiteURL}}{{with .IP}}, from IP address {{.}}{{end}}</dd>
   <dt>Covers</dt><dd>January 1 to December 31, {{.Year}}</dd>
   <dt>Waiver version</dt><dd>{{.Version}}</dd>
 </dl>
-{{if .Minor}}<p>As the rider’s parent or legal guardian, they ticked “I’m this rider’s parent or legal guardian. I have read and agree to the waiver and to the release for parents and guardians, for them.” and {{if .Drawing}}signed{{else}}typed their name to sign{{end}} this text:</p>
-{{else}}<p>They ticked “I have read and agree to the waiver” and {{if .Drawing}}signed{{else}}typed their name to sign{{end}} this text:</p>{{end}}
+{{if .Minor}}<p>As the rider’s parent or legal guardian, they ticked “I’m this rider’s parent or legal guardian. I have read and agree to the waiver and to the release for parents and guardians, for them.” and {{if .Drawn}}signed{{else}}typed their name to sign{{end}} this text:</p>
+{{else}}<p>They ticked “I have read and agree to the waiver” and {{if .Drawn}}signed{{else}}typed their name to sign{{end}} this text:</p>{{end}}
 <div class="box waiver-copy">{{$.WaiverHTML}}</div>
 <div class="box sig-block">
-  <div><span class="sig-line">{{if .Drawing}}<img src="/admin/waivers/{{.ID}}/signature.png" alt="Signature drawn by {{.Signature}}">{{else}}<span class="sig-typed-name">{{.Signature}}</span>{{end}}</span><span class="muted small">{{if .Minor}}Parent or guardian’s signature{{else}}Participant’s signature{{end}}</span></div>
+  <div><span class="sig-line">{{if .Drawn}}<img src="/admin/waivers/{{.ID}}/signature.png" alt="Signature drawn by {{.Signature}}">{{else}}<span class="sig-typed-name">{{.Signature}}</span>{{end}}</span><span class="muted small">{{if .Minor}}Parent or guardian’s signature{{else}}Participant’s signature{{end}}</span></div>
   <div><span class="sig-line">{{.Signature}}</span><span class="muted small">Printed name</span></div>
   <div><span class="sig-line">{{date .Signed}}</span><span class="muted small">Date</span></div>
 </div>
@@ -310,16 +310,16 @@ body.addEventListener('submit',function(e){var f=e.target;if(!f.classList.contai
   <dt>Bike</dt><dd>{{.BikeLabel}}</dd>
   <dt>Member</dt><dd>{{with $.RideMember}}<a href="/admin/members/{{.ID}}">{{.Name}}</a>{{else}}<span class="muted">Not on the list</span>{{end}}</dd>
   <dt>Printed name</dt><dd>{{.Signature}}</dd>
-  <dt>Signature</dt><dd>{{if .Drawing}}Drawn with a finger, stylus or mouse (below){{else}}Typed name only{{end}}</dd>
+  <dt>Signature</dt><dd>{{if .Drawn}}Drawn with a finger, stylus or mouse (below){{else}}Typed name only{{end}}</dd>
   <dt>Signed</dt><dd>{{datetime .Signed}}</dd>
   <dt>Where</dt><dd>{{$.SiteURL}}/ride-waiver{{with .IP}}, from IP address {{.}}{{end}}</dd>
   <dt>Waiver version</dt><dd>{{.Version}}</dd>
 </dl>
-{{if .Minor}}<p>As the rider’s parent or legal guardian, they ticked “I have read and agree to the waiver” and “I’m this rider’s parent or legal guardian. I have read and agree to the waiver and to the release for parents and guardians, for them.” and {{if .Drawing}}signed{{else}}typed their name to sign{{end}} this text:</p>
-{{else}}<p>They ticked “I have read and agree to the waiver” and {{if .Drawing}}signed{{else}}typed their name to sign{{end}} this text:</p>{{end}}
+{{if .Minor}}<p>As the rider’s parent or legal guardian, they ticked “I have read and agree to the waiver” and “I’m this rider’s parent or legal guardian. I have read and agree to the waiver and to the release for parents and guardians, for them.” and {{if .Drawn}}signed{{else}}typed their name to sign{{end}} this text:</p>
+{{else}}<p>They ticked “I have read and agree to the waiver” and {{if .Drawn}}signed{{else}}typed their name to sign{{end}} this text:</p>{{end}}
 <div class="box waiver-copy">{{$.WaiverHTML}}</div>
 <div class="box sig-block">
-  <div><span class="sig-line">{{if .Drawing}}<img src="/admin/ride-waivers/{{.ID}}/signature.png" alt="Signature drawn by {{.Signature}}">{{else}}<span class="sig-typed-name">{{.Signature}}</span>{{end}}</span><span class="muted small">{{if .Minor}}Parent or guardian’s signature{{else}}Participant’s signature{{end}}</span></div>
+  <div><span class="sig-line">{{if .Drawn}}<img src="/admin/ride-waivers/{{.ID}}/signature.png" alt="Signature drawn by {{.Signature}}">{{else}}<span class="sig-typed-name">{{.Signature}}</span>{{end}}</span><span class="muted small">{{if .Minor}}Parent or guardian’s signature{{else}}Participant’s signature{{end}}</span></div>
   <div><span class="sig-line">{{.Signature}}</span><span class="muted small">Printed name</span></div>
   <div><span class="sig-line">{{date .Signed}}</span><span class="muted small">Date</span></div>
 </div>

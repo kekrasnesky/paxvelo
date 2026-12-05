@@ -435,6 +435,7 @@ func openStore(dir string) (*Store, error) {
 	s.albumize()
 	s.ensureRiders()
 	s.relinkWaivers()
+	s.fileDrawings() // signatures.go
 	s.seedTreasury()
 	s.seedFee()
 	s.seedKit()
@@ -503,6 +504,7 @@ func (s *Store) Snapshot() ([]byte, error) {
 		c.ResetHash, c.ResetExpires = "", nil
 		d.Admins[i] = &c
 	}
+	s.embedDrawings(&d)
 	return json.MarshalIndent(&d, "", "  ")
 }
 

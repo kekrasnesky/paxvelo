@@ -163,7 +163,7 @@ func TestRideWaiverMinor(t *testing.T) {
 		t.Fatalf("minor: %d %s", w.Code, w.Body.String())
 	}
 	ws := a.store.RideWaivers(a.cfg.ThisYear(), a.cfg.Location)
-	if len(ws) != 1 || !ws[0].Minor || ws[0].Rider != "Kid Newrider" || ws[0].RiderAge != 12 || ws[0].RiderName() != "Kid Newrider" || len(ws[0].Drawing) == 0 {
+	if len(ws) != 1 || !ws[0].Minor || ws[0].Rider != "Kid Newrider" || ws[0].RiderAge != 12 || ws[0].RiderName() != "Kid Newrider" || !ws[0].Drawn {
 		t.Fatalf("minor waiver %+v", ws)
 	}
 	if _, text, _ := a.store.SignedRideWaiver(ws[0].ID); !strings.Contains(string(text), "For Parents and Guardians") {
