@@ -285,6 +285,8 @@ func (a *App) routes() http.Handler {
 	mux.Handle("POST /admin/admins/paypal", a.auth(a.setPayPal))
 	mux.Handle("GET /admin/security", a.boardOnly(a.securityPage))
 	mux.Handle("POST /admin/security", a.boardOnly(a.securityAction))
+	mux.Handle("GET /admin/connections", a.president("/admin", a.connectionsPage))
+	mux.Handle("POST /admin/strava/app", a.president(connectionsPage, a.saveStravaApp))
 	mux.Handle("GET /admin", a.auth(a.attentionPage))
 	mux.Handle("GET /admin/app", a.auth(a.adminAppPage))         // adminapp.go: the admin phone app
 	mux.Handle("GET /admin/app/search", a.auth(a.appSearchPart)) // appsearch.go: its search box
@@ -310,7 +312,7 @@ func (a *App) routes() http.Handler {
 	mux.Handle("GET /admin/treasurer/payments.csv", a.boardOnly(a.paymentsDownload))
 	mux.Handle("POST /admin/treasurer/payments/with", a.boardOnly(a.payWith))
 	mux.Handle("POST /admin/treasurer/payments/auto", a.boardOnly(a.autoRenewSwitch)) // stripesub.go
-	mux.Handle("POST /admin/treasurer/payments/setup", a.treasurerOnly("/admin/treasurer/payments", a.savePaySetup))
+	mux.Handle("POST /admin/treasurer/payments/setup", a.president(connectionsPage, a.savePaySetup))
 	mux.Handle("POST /admin/treasurer/entries", a.boardOnly(a.addLedger))
 	mux.Handle("GET /admin/treasurer/entries/{id}", a.boardOnly(a.editLedgerPage))
 	mux.Handle("POST /admin/treasurer/entries/{id}", a.boardOnly(a.saveLedger))
@@ -426,9 +428,10 @@ func (a *App) routes() http.Handler {
 	mux.Handle("GET /admin/gallery/{id}", a.auth(a.albumAdminPage))
 	mux.Handle("POST /admin/gallery/{id}", a.auth(a.albumAction))
 	mux.Handle("GET /admin/rides", a.auth(a.ridesAdmin))
-	mux.Handle("POST /admin/strava/connect", a.boardOnly(a.stravaConnect))
-	mux.Handle("GET /admin/strava/callback", a.boardOnly(a.stravaConnectCallback))
-	mux.Handle("POST /admin/strava/disconnect", a.boardOnly(a.stravaDisconnect))
+	mux.Handle("POST /admin/strava/connect", a.president(connectionsPage, a.stravaConnect))
+	mux.Handle("GET /admin/strava/callback", a.president(connectionsPage, a.stravaConnectCallback))
+	mux.Handle("POST /admin/strava/disconnect", a.president(connectionsPage, a.stravaDisconnect))
+	mux.Handle("POST /admin/rwgps", a.president(connectionsPage, a.saveRWGPS))
 	mux.Handle("POST /admin/strava/sync", a.auth(a.stravaSyncNow))
 	mux.Handle("GET /admin/strava/preview", a.auth(a.stravaPreviewJSON))
 
@@ -472,8 +475,8 @@ func (a *App) routes() http.Handler {
 	mux.Handle("POST /admin/home-video/{kind}/remove", a.boardOnly(a.removeHeroVideo))
 	mux.Handle("GET /admin/instagram", a.boardOnly(a.instagramAdmin))
 	mux.Handle("POST /admin/instagram", a.boardOnly(a.saveInstagram))
-	mux.Handle("POST /admin/instagram/connect", a.boardOnly(a.instagramConnect))
-	mux.Handle("POST /admin/instagram/disconnect", a.boardOnly(a.instagramDisconnect))
+	mux.Handle("POST /admin/instagram/connect", a.president(connectionsPage, a.instagramConnect))
+	mux.Handle("POST /admin/instagram/disconnect", a.president(connectionsPage, a.instagramDisconnect))
 	mux.Handle("POST /admin/instagram/sync", a.boardOnly(a.instagramSyncNow))
 	mux.Handle("GET /admin/rsvp", a.auth(a.rsvpAdmin))
 	mux.Handle("POST /admin/rsvp", a.auth(a.saveRSVPEvent))

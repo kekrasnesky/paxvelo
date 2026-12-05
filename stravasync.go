@@ -307,13 +307,14 @@ func (s *Store) ImportStrava(rides []ExternalRide, from, to string) (importResul
 
 func (a *App) stravaConnect(w http.ResponseWriter, r *http.Request) {
 	if !a.stravaReady() {
-		back(w, r, "/admin/rides?err=nostrava")
+		back(w, r, connectionsPage+"?err=nostrava")
 		return
 	}
 	ts := strconv.FormatInt(time.Now().Unix(), 10)
 	state := ts + "." + sign(a.stravaKey(), "import|"+ts)
+	stravaID, _ := a.stravaApp()
 	q := url.Values{
-		"client_id": {a.cfg.StravaClientID}, "response_type": {"code"}, "approval_prompt": {"force"},
+		"client_id": {stravaID}, "response_type": {"code"}, "approval_prompt": {"force"},
 		"redirect_uri": {a.cfg.SiteURL + "/admin/strava/callback"}, "scope": {"read"}, "state": {state},
 	}
 	http.Redirect(w, r, a.cfg.StravaAPI+"/oauth/authorize?"+q.Encode(), http.StatusSeeOther)
@@ -324,11 +325,11 @@ func (a *App) stravaConnectCallback(w http.ResponseWriter, r *http.Request) {
 	ts, sig, _ := strings.Cut(q.Get("state"), ".")
 	n, err := strconv.ParseInt(ts, 10, 64)
 	if err != nil || !hmac.Equal([]byte(sig), []byte(sign(a.stravaKey(), "import|"+ts))) || time.Since(time.Unix(n, 0)) > 15*time.Minute {
-		back(w, r, "/admin/rides?err=connect")
+		back(w, r, connectionsPage+"?err=connect")
 		return
 	}
 	if q.Get("code") == "" {
-		back(w, r, "/admin/rides?err=connect")
+		back(w, r, connectionsPage+"?err=connect")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
@@ -336,34 +337,34 @@ func (a *App) stravaConnectCallback(w http.ResponseWriter, r *http.Request) {
 	tok, err := a.stravaToken(ctx, url.Values{"code": {q.Get("code")}, "grant_type": {"authorization_code"}})
 	if err != nil {
 		log.Printf("strava connect: %v", err)
-		back(w, r, "/admin/rides?err=connect")
+		back(w, r, connectionsPage+"?err=connect")
 		return
 	}
 	link := &StravaLink{Athlete: tok.Athlete.shortName(), RefreshToken: tok.RefreshToken, AccessToken: tok.AccessToken, Expires: tok.ExpiresAt}
 	if err := a.store.SetStravaLink(link); err != nil {
-		back(w, r, "/admin/rides?err=save")
+		back(w, r, connectionsPage+"?err=save")
 		return
 	}
 	if _, err := a.syncStrava(ctx); err != nil {
-		back(w, r, "/admin/rides?ok=connected-error")
+		back(w, r, connectionsPage+"?ok=connected-error")
 		return
 	}
-	back(w, r, "/admin/rides?ok=connected")
+	back(w, r, connectionsPage+"?ok=connected")
 }
 
 func (a *App) stravaDisconnect(w http.ResponseWriter, r *http.Request) {
 	a.store.SetStravaLink(nil)
-	back(w, r, "/admin/rides?ok=disconnected")
+	back(w, r, connectionsPage+"?ok=disconnected")
 }
 
 func (a *App) stravaSyncNow(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 	defer cancel()
 	if _, err := a.syncStrava(ctx); err != nil {
-		back(w, r, "/admin/rides?err=sync")
+		back(w, r, connectionsPage+"?err=sync")
 		return
 	}
-	back(w, r, "/admin/rides?ok=synced")
+	back(w, r, connectionsPage+"?ok=synced")
 }
 
 type stravaTokenReply struct {
@@ -374,8 +375,9 @@ type stravaTokenReply struct {
 }
 
 func (a *App) stravaToken(ctx context.Context, form url.Values) (stravaTokenReply, error) {
-	form.Set("client_id", a.cfg.StravaClientID)
-	form.Set("client_secret", a.cfg.StravaClientSecret)
+	id, secret := a.stravaApp()
+	form.Set("client_id", id)
+	form.Set("client_secret", secret)
 	req, _ := http.NewRequestWithContext(ctx, "POST", a.cfg.StravaAPI+"/oauth/token", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	var tok stravaTokenReply

@@ -34,7 +34,7 @@ var adminGroups = []adminGroup{
 // securityGroup is who can get in and how: admin accounts, the club PIN and
 // backups. It sits in the corner of the bar rather than with the others.
 var securityGroup = adminGroup{"Security", "/admin/admins", []adminSection{
-	{"admins", "Admins", "/admin/admins"}, {"security", "Club PIN & access", "/admin/security"}}}
+	{"admins", "Admins", "/admin/admins"}, {"security", "Club PIN & access", "/admin/security"}, {"connections", "Connections", "/admin/connections"}}}
 
 type adminNav struct {
 	Groups   []navGroup
@@ -59,13 +59,13 @@ const moneyGroup = "Treasurer"
 
 // requests is the number of spending requests waiting for this admin's
 // answer, shown on Requests.
-func adminNavFor(tab string, attention int, board bool, requests int) adminNav {
+func adminNavFor(tab string, attention int, board, president bool, requests int) adminNav {
 	nav := adminNav{Security: navSection{Label: securityGroup.Label, Href: securityGroup.Href}}
 	for _, g := range append(adminGroups, securityGroup) {
 		if !board { // website admins: only the screens they can open
 			var keep []adminSection
 			for _, s := range g.Sections {
-				if !boardTabs[s.Tab] {
+				if !boardTabs[s.Tab] && !presidentTabs[s.Tab] {
 					keep = append(keep, s)
 				}
 			}
@@ -75,6 +75,15 @@ func adminNavFor(tab string, attention int, board bool, requests int) adminNav {
 			if len(keep) < len(g.Sections) {
 				g.Sections, g.Href = keep, keep[0].Href
 			}
+		}
+		if !president { // the board: all but the president's own screens
+			var keep []adminSection
+			for _, s := range g.Sections {
+				if !presidentTabs[s.Tab] {
+					keep = append(keep, s)
+				}
+			}
+			g.Sections = keep
 		}
 		ng := navGroup{Label: g.Label, Href: g.Href}
 		if g.Label == "Home" {

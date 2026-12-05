@@ -12,8 +12,8 @@ import (
 
 // The admin portal's ride pages: the Calendar tab (every ride, by month), a
 // page for adding or editing any ride (its details, pace groups, leaders, or
-// cancelling it), and the Rides tab (the weekly rides, the Strava import, and
-// who the club's admins on Strava are).
+// cancelling it), and the Rides tab (the weekly rides, and who the club's
+// admins on Strava are). The Strava import is on Security → Connections.
 
 func (a *App) ridesAdmin(w http.ResponseWriter, r *http.Request) {
 	today := a.today()

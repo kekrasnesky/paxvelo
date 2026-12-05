@@ -50,6 +50,8 @@ type Config struct {
 	StravaClubID       string // from STRAVA_URL unless set
 	StravaAPI          string // https://www.strava.com; tests point it elsewhere
 	RidesEmail         string // where ride leader notices go
+	RWGPSKey           string // Ride with GPS API key and token: routes read through their API (rwgps.go)
+	RWGPSToken         string
 	CalendarAPIKey     string // lets scripts change the calendar through /api
 
 	// Where the club's Instagram feed links point (Behold's feed server);
@@ -150,6 +152,8 @@ func loadConfig() (Config, error) {
 
 		StravaClientID:     get("STRAVA_CLIENT_ID", ""),
 		StravaClientSecret: get("STRAVA_CLIENT_SECRET", ""),
+		RWGPSKey:           get("RWGPS_API_KEY", ""),
+		RWGPSToken:         get("RWGPS_AUTH_TOKEN", ""),
 		StravaAPI:          strings.TrimRight(get("STRAVA_API", "https://www.strava.com"), "/"),
 		CalendarAPIKey:     get("CALENDAR_API_KEY", ""),
 

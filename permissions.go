@@ -62,6 +62,10 @@ func levelName(l adminLevel) string {
 	return "Website admin"
 }
 
+// presidentTabs are the admin screens only the president can open:
+// Security → Connections, the site's keys to outside services.
+var presidentTabs = map[string]bool{"connections": true}
+
 // boardTabs are the admin screens only the board (and president) can open.
 // Website admins don't see them in the menu.
 var boardTabs = map[string]bool{
@@ -75,7 +79,7 @@ var boardTabs = map[string]bool{
 // Home can leave it out for website admins.
 func boardHref(href string) bool {
 	for _, p := range []string{"/admin/waivers", "/admin/ride-waivers", "/admin/members.csv", "/admin/email/auto", "/admin/email/log", "/admin/email/alerts", "/admin/newsletter",
-		"/admin/pages", "/admin/home-photos", "/admin/board", "/admin/instagram", "/admin/security", "/admin/backup", "/admin/kit", appPaidPath} {
+		"/admin/pages", "/admin/home-photos", "/admin/board", "/admin/instagram", "/admin/security", "/admin/connections", "/admin/backup", "/admin/kit", appPaidPath} {
 		if href == p || strings.HasPrefix(href, p+"/") || strings.HasPrefix(href, p+"?") || strings.HasPrefix(href, p+"#") || strings.HasPrefix(href, p+".csv") {
 			return true
 		}

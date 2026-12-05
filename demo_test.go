@@ -131,7 +131,7 @@ func TestDemoClubAdminPages(t *testing.T) {
 		"/admin/rsvp", "/admin/rsvp/1", "/admin/email", "/admin/email/overview", "/admin/email/auto", "/admin/email/log", "/admin/email/alerts",
 		"/admin/newsletter", "/admin/gallery", "/admin/submitted", "/admin/pages", "/admin/home-photos", "/admin/board",
 		"/admin/kit", "/admin/minutes", "/admin/stats", "/admin/treasurer", "/admin/treasurer/income", "/admin/treasurer/payments",
-		"/admin/treasurer/requests", "/admin/treasurer/budget", "/admin/treasurer/reports", "/admin/admins", "/admin/security",
+		"/admin/treasurer/requests", "/admin/treasurer/budget", "/admin/treasurer/reports", "/admin/admins", "/admin/security", "/admin/connections",
 		"/admin/signs", "/admin/guide", "/calendar", "/calendar/ride/" + rideKey,
 		"/admin/app?q=ride", "/admin/app/today", "/admin/app/approvals", "/admin/app/paid", "/admin/app/search?q=example", "/admin/email/auto/morning-summary/preview", "/calendar/new"}
 	if p := do(t, h, admin, "GET", "/admin/rides/new", "", nil).Body.String(); !strings.Contains(p, "data-starts=") || !strings.Contains(p, "18:00") {
@@ -200,9 +200,9 @@ func TestDemoClubAdminPages(t *testing.T) {
 		for _, p := range pages {
 			lvl := levelOf("GET", p)
 			w := do(t, h, l.c, "GET", p, "", nil)
-			if lvl == "boardOnly" && l.refuse[lvl] {
-				if loc := w.Header().Get("Location"); w.Code != http.StatusSeeOther || loc != "/admin?err=board-only" {
-					t.Errorf("%s opening %s: %d %q, want Home with err=board-only", l.name, p, w.Code, loc)
+			if (lvl == "boardOnly" || lvl == "president") && l.refuse[lvl] {
+				if loc := w.Header().Get("Location"); w.Code != http.StatusSeeOther || loc != "/admin?err="+map[string]string{"boardOnly": "board-only", "president": "president-only"}[lvl] {
+					t.Errorf("%s opening %s: %d %q, want Home with its err", l.name, p, w.Code, loc)
 				}
 				continue
 			}

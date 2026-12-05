@@ -300,24 +300,7 @@ document.querySelectorAll('.money-form select[name=category]').forEach(function(
   </tr>{{end}}</tbody>
 </table></div>
 {{else}}<p class="empty">No card payments in {{$m.Year}}.</p>{{end}}
-{{with $p.Setup}}{{if .Can}}<details class="card pay-setup" id="setup"{{if not (or $p.CanCard $p.CanPayPal)}} open{{end}}>
-  <summary><h2>Card and PayPal setup</h2></summary>
-  <form method="post" action="/admin/treasurer/payments/setup" autocomplete="off">
-    <h3>Stripe</h3>
-    <div class="field-row">
-      <label class="field">Secret key <input type="password" name="secret" placeholder="{{or .Secret "sk_live_… or rk_live_…"}}" spellcheck="false" autocomplete="new-password" title="Stripe → Developers → API keys"></label>
-      <label class="field">Webhook signing secret <input type="password" name="webhook" placeholder="{{or .Webhook "whsec_…"}}" spellcheck="false" autocomplete="new-password" title="Stripe → Developers → Webhooks"></label>
-    </div>
-    <label class="field">Webhook address <input value="{{.Hook}}" readonly title="Events: checkout.session.completed, checkout.session.async_payment_succeeded, invoice.paid, customer.subscription.deleted"></label>
-    {{if .Secret}}<label class="check"><input type="checkbox" name="remove" value="1"> Remove the Stripe keys</label>{{end}}
-    <h3>PayPal</h3>
-    <div class="field-row">
-      <label class="field">Individual link <input type="url" name="paypal_individual" value="{{.PayPalInd}}" placeholder="https://www.paypal.com/…" spellcheck="false"></label>
-      <label class="field">Family link <input type="url" name="paypal_family" value="{{.PayPalFam}}" placeholder="https://www.paypal.com/…" spellcheck="false"></label>
-    </div>
-    <div class="wrap-row"><button>{{icon "save"}}Save</button>{{with .By}}<span class="muted small">{{.}}{{with $p.Setup.At}}, {{date .}}{{end}}</span>{{end}}</div>
-  </form>
-</details>{{end}}{{end}}
+{{with $p.Setup}}{{if .Can}}<p class="wrap-row"><a class="btn ghost" href="/admin/connections#stripe">{{icon "settings"}}Card and PayPal setup</a></p>{{end}}{{end}}
 {{template "foot" .}}{{end}}
 
 {{define "req-step"}}{{/* one answer (reqStep) */}}<li class="step {{with .D}}{{if .OK}}yes{{else}}no{{end}}{{else}}wait{{end}}"><span class="step-role">{{.Role}}</span> {{with .D}}<span title="{{date .At}}">{{.By}}</span>{{else}}<span class="muted">Waiting</span>{{end}}</li>{{end}}

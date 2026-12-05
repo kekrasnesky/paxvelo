@@ -22,7 +22,9 @@ import (
 // The track becomes the same encoded line Strava sends, for the cards'
 // shapes, and Map is Ride with GPS's own map picture (rwgpsMapURL), for the
 // ride page's banner and the leader's club email, like Strava's. Private routes
-// (403) show nothing, like Strava's.
+// show nothing, like Strava's. Ride with GPS turns the club's server away from
+// those public pages (418), so with RWGPS_API_KEY and RWGPS_AUTH_TOKEN set
+// they're read through its API (/api/v1/<routes|trips>/<n>.json) instead.
 
 const (
 	rwgpsPrefix     = "rwgps-"
@@ -87,7 +89,12 @@ const maxLinePoints = 400
 func (a *App) readRWGPS(ctx context.Context, id string) Route {
 	r := Route{ID: id, Checked: time.Now().UTC()}
 	kind, n, code := rwgpsParts(id)
+	key, token := a.rwgpsCreds()
+	api := key != "" && token != ""
 	u := rwgpsBase + "/" + kind + "/" + n + ".json"
+	if api {
+		u = rwgpsBase + "/api/v1/" + kind + "/" + n + ".json"
+	}
 	if code != "" {
 		u += "?privacy_code=" + code
 	}
@@ -99,6 +106,10 @@ func (a *App) readRWGPS(ctx context.Context, id string) Route {
 	}
 	req.Header.Set("User-Agent", "PaxVelo club site ("+a.cfg.SiteURL+")")
 	req.Header.Set("Accept", "application/json")
+	if api {
+		req.Header.Set("x-rwgps-api-key", key)
+		req.Header.Set("x-rwgps-auth-token", token)
+	}
 	var rr rwgpsRoute
 	res, err := (&http.Client{Timeout: 20 * time.Second}).Do(req)
 	if err != nil { // try again next time; keep what we knew
@@ -108,7 +119,9 @@ func (a *App) readRWGPS(ctx context.Context, id string) Route {
 	switch {
 	case res.StatusCode == http.StatusNotFound:
 		r.Missing = true
-	case res.StatusCode != http.StatusOK && rwgpsSaysPrivate(res):
+	case api && res.StatusCode == http.StatusForbidden: // the API's "not visible to user"
+		r.Private = true
+	case !api && res.StatusCode != http.StatusOK && rwgpsSaysPrivate(res):
 		r.Private = true
 	case res.StatusCode != http.StatusOK:
 		// Not an answer about the route (a block, a limit, a fault): its map
@@ -121,9 +134,24 @@ func (a *App) readRWGPS(ctx context.Context, id string) Route {
 		a.store.saveRoute(r)
 		return r
 	default:
-		if err := json.NewDecoder(http.MaxBytesReader(nil, res.Body, 20<<20)).Decode(&rr); err != nil {
+		var wrap struct{ Route, Trip *rwgpsRoute } // the API's {"route": …} or {"trip": …}
+		body := any(&rr)
+		if api {
+			body = &wrap
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(nil, res.Body, 20<<20)).Decode(body); err != nil {
 			r.Missing = true
 			break
+		}
+		if api {
+			if wrap.Trip != nil {
+				wrap.Route = wrap.Trip
+			}
+			if wrap.Route == nil {
+				r.Missing = true
+				break
+			}
+			rr = *wrap.Route
 		}
 		r.Name, r.Distance, r.Elevation = cleanName(rr.Name), rr.Distance, rr.ElevationGain
 		pts := make([][2]float64, 0, len(rr.TrackPoints))

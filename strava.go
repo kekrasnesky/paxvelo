@@ -20,7 +20,8 @@ import (
 // RSVPs post their ride on Strava themselves; the calendar links to it.
 
 func (a *App) stravaReady() bool {
-	return a.cfg.StravaClientID != "" && a.cfg.StravaClientSecret != "" && a.cfg.StravaClubID != ""
+	id, secret := a.stravaApp()
+	return id != "" && secret != "" && a.cfg.StravaClubID != ""
 }
 
 // stravaKey signs the state of the admin's Connect Strava step.

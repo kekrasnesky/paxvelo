@@ -88,24 +88,6 @@
 <div class="title-row">
   <h1>Rides</h1>
 </div>
-{{if not .StravaReady}}<p class="flash warn">Strava isn’t set up in paxvelo.conf.</p>{{end}}
-
-<h2 class="section">Strava import</h2>
-{{with .StravaLink}}
-<div class="card">
-  <p>Connected as <strong>{{.Athlete}}</strong>.</p>
-  <p class="small">{{with .LastSync}}Last checked {{datetime .}}.{{end}} {{with .LastResult}}{{.}}.{{end}}</p>
-  {{with .LastError}}<p class="flash err">The last import didn’t work: {{.}}</p>{{end}}
-  <div class="wrap-row">
-    <form method="post" action="/admin/strava/sync"><button>Import now</button></form>
-    <form method="post" action="/admin/strava/disconnect" onsubmit="return confirm('Stop importing Strava events? Events already on the calendar stay.')"><button class="link danger">Disconnect</button></form>
-  </div>
-</div>
-{{else}}
-<div class="card">
-  {{if .StravaReady}}<form method="post" action="/admin/strava/connect"><button>Connect Strava</button></form>{{end}}
-</div>
-{{end}}
 <h2 class="section">Coming up</h2>
 {{if .Held}}<div class="card held">
   <h2>Waiting for approval</h2>

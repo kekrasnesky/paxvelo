@@ -302,6 +302,12 @@ type storeData struct {
 	// The Stripe keys and PayPal links typed on Treasurer → Payments
 	// (paysettings.go); once saved they replace paxvelo.conf's.
 	PaySettings PaySettings `json:"pay_settings,omitzero"`
+	// The Ride with GPS API key and token typed on Security → Connections
+	// (rwgpsadmin.go); once saved they replace paxvelo.conf's.
+	RWGPS RWGPSKeys `json:"rwgps,omitzero"`
+	// The Strava application typed on Security → Connections
+	// (connections.go); once saved it replaces paxvelo.conf's.
+	StravaApp StravaApp `json:"strava_app,omitzero"`
 	// The membership emails (Thanks for renewing, Finish paying, Membership
 	// ran out) were added once (seedMemberAutos), and the kit order emails
 	// (seedKitAutos).

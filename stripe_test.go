@@ -513,7 +513,7 @@ func TestPayWithOnePlanPayPal(t *testing.T) {
 }
 
 // The Stripe keys and PayPal links can be typed on Payments instead of
-// paxvelo.conf, by the treasurer or the president only. Keys never go back
+// paxvelo.conf, by the president only (Security → Connections). Keys never go back
 // to the browser, a blank key stays as it was, and a key Stripe refuses
 // isn't saved.
 func TestPaySetup(t *testing.T) {
@@ -530,27 +530,27 @@ func TestPaySetup(t *testing.T) {
 		return do(t, h, c, "POST", "/admin/treasurer/payments/setup", ct, body).Header().Get("Location")
 	}
 
-	page := do(t, h, k.as(k.gabe), "GET", "/admin/treasurer/payments", "", nil).Body.String()
-	if !strings.Contains(page, `id="setup" open`) && !strings.Contains(page, `id="setup"`) || !strings.Contains(page, `value="https://paypal.example/conf"`) {
-		t.Error("the treasurer sees the setup, with the conf's PayPal link")
+	page := do(t, h, k.as(k.karl), "GET", "/admin/connections", "", nil).Body.String()
+	if !strings.Contains(page, `id="stripe"`) || !strings.Contains(page, `value="https://paypal.example/conf"`) {
+		t.Error("the president sees the setup, with the conf's PayPal link")
 	}
-	if page := do(t, h, k.as(k.allie), "GET", "/admin/treasurer/payments", "", nil).Body.String(); strings.Contains(page, `id="setup"`) {
-		t.Error("another board member doesn't see it")
+	if page := do(t, h, k.as(k.gabe), "GET", "/admin/connections", "", nil).Body.String(); strings.Contains(page, `id="stripe"`) {
+		t.Error("the treasurer doesn't see it")
 	}
-	if loc := post(k.as(k.allie), url.Values{"secret": {"sk_test_abc"}}); !strings.Contains(loc, "treasurer-only") || a.store.PaySettings().Set {
+	if loc := post(k.as(k.gabe), url.Values{"secret": {"sk_test_abc"}}); !strings.Contains(loc, "president-only") || a.store.PaySettings().Set {
 		t.Errorf("another board member can't save: %q", loc)
 	}
 
-	if loc := post(k.as(k.gabe), url.Values{"secret": {"sk_test_wrong"}, "webhook": {"whsec_test"}}); !strings.Contains(loc, "err=pay-secret-no") || a.store.PaySettings().Set {
+	if loc := post(k.as(k.karl), url.Values{"secret": {"sk_test_wrong"}, "webhook": {"whsec_test"}}); !strings.Contains(loc, "err=pay-secret-no") || a.store.PaySettings().Set {
 		t.Errorf("a key Stripe refuses isn't saved: %q", loc)
 	}
-	if loc := post(k.as(k.gabe), url.Values{"secret": {"pk_test_abc"}}); !strings.Contains(loc, "err=pay-secret") {
+	if loc := post(k.as(k.karl), url.Values{"secret": {"pk_test_abc"}}); !strings.Contains(loc, "err=pay-secret") {
 		t.Errorf("a publishable key is refused: %q", loc)
 	}
-	if loc := post(k.as(k.gabe), url.Values{"paypal_individual": {"http://paypal.example"}}); !strings.Contains(loc, "err=pay-paypal") {
+	if loc := post(k.as(k.karl), url.Values{"paypal_individual": {"http://paypal.example"}}); !strings.Contains(loc, "err=pay-paypal") {
 		t.Errorf("a PayPal link must be https: %q", loc)
 	}
-	if loc := post(k.as(k.gabe), url.Values{"secret": {"sk_test_abc"}, "webhook": {"whsec_test"}, "paypal_individual": {"https://paypal.example/new"}}); !strings.Contains(loc, "ok=pay-setup") {
+	if loc := post(k.as(k.karl), url.Values{"secret": {"sk_test_abc"}, "webhook": {"whsec_test"}, "paypal_individual": {"https://paypal.example/new"}}); !strings.Contains(loc, "ok=pay-setup") {
 		t.Fatalf("saved: %q", loc)
 	}
 	c := a.payCfg()
@@ -560,16 +560,16 @@ func TestPaySetup(t *testing.T) {
 	if got := a.payLink(m); got != a.cfg.SiteURL+"/pay/"+payCode(a.store, m.ID) {
 		t.Errorf("card payments are on: %q", got)
 	}
-	page = do(t, h, k.as(k.gabe), "GET", "/admin/treasurer/payments", "", nil).Body.String()
+	page = do(t, h, k.as(k.karl), "GET", "/admin/connections", "", nil).Body.String()
 	if strings.Contains(page, "sk_test_abc") || strings.Contains(page, "whsec_test") || !strings.Contains(page, `placeholder="sk_test_…_abc"`) && !strings.Contains(page, `placeholder="••••••••"`) {
 		t.Error("the keys never go back to the browser")
 	}
-	if !strings.Contains(page, "Gabriel Murray") || !strings.Contains(page, "/stripe/webhook") {
+	if !strings.Contains(page, "Karl") || !strings.Contains(page, "/stripe/webhook") {
 		t.Error("who saved it, and the webhook address to give Stripe")
 	}
 
 	// Blank keys stay; clearing a PayPal link clears it (the conf's isn't used any more).
-	post(k.as(k.gabe), url.Values{"paypal_individual": {""}})
+	post(k.as(k.karl), url.Values{"paypal_individual": {""}})
 	if c := a.payCfg(); c.StripeSecretKey != "sk_test_abc" || c.StripeWebhookSecret != "whsec_test" || c.PayPalIndividual != "" {
 		t.Errorf("blank keys kept, PayPal cleared: %+v", a.store.PaySettings())
 	}

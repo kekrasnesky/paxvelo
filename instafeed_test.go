@@ -51,8 +51,8 @@ func TestInstagramFeed(t *testing.T) {
 	a.cfg.InstagramFeeds = feeds.URL
 	h := a.routes()
 
-	if page := do(t, h, admin, "GET", "/admin/instagram", "", nil).Body.String(); !strings.Contains(page, `name="feed"`) {
-		t.Error("the Instagram tab should ask for the feed link")
+	if page := do(t, h, admin, "GET", "/admin/connections", "", nil).Body.String(); !strings.Contains(page, `name="feed"`) {
+		t.Error("Connections should ask for the feed link")
 	}
 
 	// Only a Behold feed link is taken.
@@ -101,7 +101,7 @@ func TestInstagramFeed(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(a.instaDir(), "1.mp4")); err == nil {
 		t.Error("a video no longer shown should be removed")
 	}
-	if page := do(t, h, admin, "GET", "/admin/instagram", "", nil).Body.String(); !strings.Contains(page, "@paxvelo") || !strings.Contains(page, "Hill repeats") {
+	if page := do(t, h, admin, "GET", "/admin/connections", "", nil).Body.String() + do(t, h, admin, "GET", "/admin/instagram", "", nil).Body.String(); !strings.Contains(page, "@paxvelo") || !strings.Contains(page, "Hill repeats") {
 		t.Error("the admin tab should show the account and the latest posts")
 	}
 

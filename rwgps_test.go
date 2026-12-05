@@ -233,3 +233,138 @@ func TestRideWithGPSRefusesTheSite(t *testing.T) {
 		t.Error("it waits a day before asking again, not every save")
 	}
 }
+
+// With the club's Ride with GPS API key and token, routes and trips are read
+// through their API (which answers the server), not the public pages.
+func TestRideWithGPSAPI(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("x-rwgps-api-key") != "k1" || r.Header.Get("x-rwgps-auth-token") != "t1" {
+			w.WriteHeader(418)
+			return
+		}
+		switch r.URL.Path {
+		case "/api/v1/trips/7929529.json":
+			fmt.Fprint(w, `{"trip":{"id":7929529,"name":"Monster Cross 2016","distance":80524.7,"elevation_gain":986.678,"track_points":[{"x":-77.6,"y":37.4},{"x":-77.5,"y":37.5}]}}`)
+		case "/api/v1/routes/5.json":
+			if r.URL.Query().Get("privacy_code") == "Ab1" {
+				fmt.Fprint(w, `{"route":{"name":"Unlisted","distance":1609.3,"elevation_gain":0,"track_points":[{"x":-77.6,"y":37.4},{"x":-77.5,"y":37.5}]}}`)
+				return
+			}
+			http.Error(w, `{"errors":[{"message":"Forbidden"}]}`, http.StatusForbidden)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	old := rwgpsBase
+	rwgpsBase = srv.URL
+	defer func() { rwgpsBase = old }()
+
+	a, _, _ := testApp(t)
+	a.cfg.RWGPSKey, a.cfg.RWGPSToken = "k1", "t1"
+	ctx := context.Background()
+	if r := a.readRWGPS(ctx, "rwgpstrip-7929529"); !r.Shown() || r.Name != "Monster Cross 2016" || r.Miles() != "50 mi" || r.Feet() != "3,240 ft" || r.Line == "" || r.Map != "https://ridewithgps.com/trips/7929529/hover_preview@2x.png" {
+		t.Errorf("a trip through the API: %+v", r)
+	}
+	if r := a.readRWGPS(ctx, "rwgps-5"); !r.Private {
+		t.Errorf("a route the API won't show: %+v", r)
+	}
+	if r := a.readRWGPS(ctx, "rwgps-5-Ab1"); !r.Shown() || r.Name != "Unlisted" {
+		t.Errorf("an unlisted route with its code: %+v", r)
+	}
+	if r := a.readRWGPS(ctx, "rwgps-6"); !r.Missing {
+		t.Errorf("a route that isn't there: %+v", r)
+	}
+}
+
+// The key and token typed on Admin → Rides: tried on Ride with GPS first,
+// kept out of the page, used for reading routes, and removable.
+func TestRideWithGPSKeysInAdmin(t *testing.T) {
+	answer := http.StatusOK
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/users/current.json" {
+			if r.Header.Get("x-rwgps-api-key") != "key12345" || r.Header.Get("x-rwgps-auth-token") != "token6789" {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			w.WriteHeader(answer)
+			fmt.Fprint(w, `{"user":{"id":1}}`)
+			return
+		}
+		if r.URL.Path == "/api/v1/trips/7929529.json" && r.Header.Get("x-rwgps-api-key") == "key12345" {
+			fmt.Fprint(w, `{"trip":{"name":"Monster Cross 2016","distance":80524.7,"elevation_gain":986.678,"track_points":[{"x":-77.6,"y":37.4},{"x":-77.5,"y":37.5}]}}`)
+			return
+		}
+		w.WriteHeader(418)
+	}))
+	defer srv.Close()
+	old := rwgpsBase
+	rwgpsBase = srv.URL
+	defer func() { rwgpsBase = old }()
+
+	a, h, admin := testApp(t)
+	post := func(v url.Values) string {
+		ct, body := form(v)
+		return do(t, h, admin, "POST", "/admin/rwgps", ct, body).Header().Get("Location")
+	}
+	if loc := post(url.Values{"key": {"key12345"}, "token": {"nope"}}); !strings.Contains(loc, "err=rwgps-no") {
+		t.Errorf("a wrong token: %s", loc)
+	}
+	if loc := post(url.Values{"key": {"key12345"}}); !strings.Contains(loc, "err=rwgps-both") {
+		t.Errorf("one box: %s", loc)
+	}
+	answer = 418
+	if loc := post(url.Values{"key": {"key12345"}, "token": {"token6789"}}); !strings.Contains(loc, "err=rwgps-blocked") {
+		t.Errorf("turned away: %s", loc)
+	}
+	answer = http.StatusOK
+	if loc := post(url.Values{"key": {"key12345"}, "token": {"token6789"}}); !strings.Contains(loc, "ok=rwgps") {
+		t.Fatalf("good keys: %s", loc)
+	}
+	page := do(t, h, admin, "GET", "/admin/rides", "", nil).Body.String()
+	if strings.Contains(page, "key12345") || strings.Contains(page, "token6789") || !strings.Contains(page, "Connected") {
+		t.Error("the page should say Connected and never show the keys")
+	}
+	if r := a.readRWGPS(context.Background(), "rwgpstrip-7929529"); !r.Shown() || r.Feet() != "3,240 ft" {
+		t.Errorf("read with the saved keys: %+v", r)
+	}
+	post(url.Values{"remove": {"1"}})
+	if k, _ := a.rwgpsCreds(); k != "" {
+		t.Error("Remove should clear the keys")
+	}
+}
+
+// Security → Connections has every outside service; the Strava app typed
+// there replaces paxvelo.conf's.
+func TestConnectionsPage(t *testing.T) {
+	a, h, admin := testApp(t)
+	a.cfg.StravaClientID, a.cfg.StravaClientSecret, a.cfg.StravaClubID = "111", "confsecret999", "10197"
+	page := do(t, h, admin, "GET", "/admin/connections", "", nil).Body.String()
+	for _, want := range []string{`id="strava"`, `id="rwgps"`, `id="instagram"`, `id="email"`, `id="api"`, `name="client_id" value="111"`, "Connect Strava"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("Connections should have %q", want)
+		}
+	}
+	if strings.Contains(page, "confsecret999") {
+		t.Error("the Strava secret never goes back to the browser")
+	}
+	ct, body := form(url.Values{"client_id": {"abc"}, "secret": {"s"}})
+	if loc := do(t, h, admin, "POST", "/admin/strava/app", ct, body).Header().Get("Location"); !strings.Contains(loc, "err=strava-app") {
+		t.Errorf("a Client ID is a number: %s", loc)
+	}
+	ct, body = form(url.Values{"client_id": {"222"}, "secret": {"newsecret"}})
+	do(t, h, admin, "POST", "/admin/strava/app", ct, body)
+	if id, s := a.stravaApp(); id != "222" || s != "newsecret" {
+		t.Errorf("the saved app: %s %s", id, s)
+	}
+	ct, body = form(url.Values{"client_id": {"333"}}) // a blank secret keeps the one there
+	do(t, h, admin, "POST", "/admin/strava/app", ct, body)
+	if id, s := a.stravaApp(); id != "333" || s != "newsecret" {
+		t.Errorf("a blank secret: %s %s", id, s)
+	}
+	ct, body = form(url.Values{"remove": {"1"}})
+	do(t, h, admin, "POST", "/admin/strava/app", ct, body)
+	if id, _ := a.stravaApp(); id != "111" {
+		t.Errorf("removed: back to the conf's, got %s", id)
+	}
+}

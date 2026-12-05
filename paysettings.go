@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Card and PayPal setup on Treasurer → Payments: the Stripe keys and the
+// Card and PayPal setup on Security → Connections (linked from Payments): the Stripe keys and the
 // PayPal links, typed in the admin portal instead of paxvelo.conf. Until
 // they're saved once the conf's STRIPE_* and PAYPAL_*_URL are used; after
 // that the saved ones are (payCfg). Only the treasurer or the president can
@@ -76,7 +76,7 @@ type paySetupView struct {
 
 func (a *App) paySetupView(r *http.Request) paySetupView {
 	c, s := a.payCfg(), a.store.PaySettings()
-	return paySetupView{Can: a.canRemoveMoney(r), Secret: maskKey(c.StripeSecretKey), Webhook: maskKey(c.StripeWebhookSecret),
+	return paySetupView{Can: a.canManage(r), Secret: maskKey(c.StripeSecretKey), Webhook: maskKey(c.StripeWebhookSecret),
 		PayPalInd: c.PayPalIndividual, PayPalFam: c.PayPalFamily, Hook: a.cfg.SiteURL + "/stripe/webhook", By: s.By, At: s.At}
 }
 
@@ -84,7 +84,7 @@ func (a *App) paySetupView(r *http.Request) paySetupView {
 // secret key is tried on Stripe first, so a typo shows here and not when a
 // member presses Pay.
 func (a *App) savePaySetup(w http.ResponseWriter, r *http.Request) {
-	const to = "/admin/treasurer/payments"
+	const to = connectionsPage
 	r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
 	c := a.payCfg()
 	p := PaySettings{StripeSecretKey: c.StripeSecretKey, StripeWebhookSecret: c.StripeWebhookSecret}

@@ -263,25 +263,8 @@ document.querySelectorAll('.copy-link').forEach(function(b){b.addEventListener('
 {{define "instagram"}}{{template "head" .}}
 <div class="title-row">
   <h1>Instagram on the home page</h1>
+  <a class="btn ghost" href="/admin/connections#instagram">{{icon "settings"}}Behold feed</a>
 </div>
-
-<h2 class="section">The club’s Instagram feed</h2>
-{{with .InstagramLink}}
-<div class="card">
-  <p>Connected{{with .Username}} to <strong>@{{.}}</strong>{{end}} through Behold.</p>
-  <p class="small">{{with .LastSync}}Last checked {{datetime .}}.{{end}} {{with .LastResult}}{{.}}.{{end}} Feed: <span class="muted">{{.Feed}}</span></p>
-  {{with .LastError}}<p class="flash err">The last check didn’t work: {{.}}</p>{{end}}
-  <div class="wrap-row">
-    <form method="post" action="/admin/instagram/sync"><button>Check now</button></form>
-    <form method="post" action="/admin/instagram/disconnect" onsubmit="return confirm('Remove the Instagram feed? The home page goes back to Instagram’s embed for picked posts.')"><button class="link danger">Remove feed</button></form>
-  </div>
-</div>
-{{else}}
-<form class="card new-issue" method="post" action="/admin/instagram/connect">
-  <label>Behold feed link <input name="feed" type="url" placeholder="https://feeds.behold.so/…" required></label>
-  <button>Connect</button>
-</form>
-{{end}}
 
 <h2 class="section">Which posts</h2>
 <form class="card new-issue" method="post" action="/admin/instagram">

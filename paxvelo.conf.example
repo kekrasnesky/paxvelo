@@ -46,9 +46,15 @@ DONATE_URL=
 # These two values turn on the hourly import of the club's Strava events and
 # let club admins sign in with Strava on the calendar to change leaders.
 # Create a Strava API application (see README.md, "Ride calendar") and paste
-# its two values here.
+# its two values here, or type them on Security → Connections.
 STRAVA_CLIENT_ID=
 STRAVA_CLIENT_SECRET=
+# Optional: a Ride with GPS API key and authentication token
+# (ridewithgps.com/api/api_clients), or type them on Security → Connections instead. Ride with GPS turns the server away from
+# its public pages; with these the site reads route and trip links through
+# its API instead, for their distance, climbing and shape.
+RWGPS_API_KEY=
+RWGPS_AUTH_TOKEN=
 # Where "new ride leader" notices go. Defaults to ADMIN_EMAIL.
 RIDES_EMAIL=
 # A long random password for the calendar API (README.md, "Calendar API").

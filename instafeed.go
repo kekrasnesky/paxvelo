@@ -166,7 +166,7 @@ func (a *App) instagramConnect(w http.ResponseWriter, r *http.Request) {
 	feed := strings.TrimRight(strings.TrimSpace(r.FormValue("feed")), "/")
 	id, ok := strings.CutPrefix(feed, a.cfg.InstagramFeeds)
 	if !ok || !beholdFeedRE.MatchString(id) {
-		back(w, r, "/admin/instagram?err=igfeed")
+		back(w, r, connectionsPage+"?err=igfeed")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
@@ -174,35 +174,35 @@ func (a *App) instagramConnect(w http.ResponseWriter, r *http.Request) {
 	f, err := readBehold(ctx, feed)
 	if err != nil {
 		log.Printf("instagram connect: %v", err)
-		back(w, r, "/admin/instagram?err=igconnect")
+		back(w, r, connectionsPage+"?err=igconnect")
 		return
 	}
 	if err := a.store.SetInstagramLink(&InstagramLink{Feed: feed, Username: f.Username}); err != nil {
-		back(w, r, "/admin/instagram?err=save")
+		back(w, r, connectionsPage+"?err=save")
 		return
 	}
 	if err := a.syncInstagram(ctx); err != nil {
-		back(w, r, "/admin/instagram?ok=igconnected-error")
+		back(w, r, connectionsPage+"?ok=igconnected-error")
 		return
 	}
-	back(w, r, "/admin/instagram?ok=igconnected")
+	back(w, r, connectionsPage+"?ok=igconnected")
 }
 
 func (a *App) instagramDisconnect(w http.ResponseWriter, r *http.Request) {
 	a.store.SetInstagramLink(nil)
 	os.RemoveAll(a.instaDir())
 	a.rebuildContent()
-	back(w, r, "/admin/instagram?ok=igdisconnected")
+	back(w, r, connectionsPage+"?ok=igdisconnected")
 }
 
 func (a *App) instagramSyncNow(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
 	defer cancel()
 	if err := a.syncInstagram(ctx); err != nil {
-		back(w, r, "/admin/instagram?err=igsync")
+		back(w, r, connectionsPage+"?err=igsync")
 		return
 	}
-	back(w, r, "/admin/instagram?ok=igsynced")
+	back(w, r, connectionsPage+"?ok=igsynced")
 }
 
 // ---- Reading the feed ----

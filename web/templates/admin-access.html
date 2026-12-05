@@ -54,12 +54,6 @@
       </details></li>
     <li><details><summary><span>Setup password</span><span class="sec-on">On</span></summary>
       </details></li>
-    <li><details><summary><span>Calendar API key</span><span class="sec-on{{if not .APIOn}} off{{end}}">{{if .APIOn}}On{{else}}Off{{end}}</span></summary>
-      <p class="small"><strong>Import Strava events</strong></p>
-      <pre class="small">curl -X POST {{.SiteURL}}/api/strava/sync -H "Authorization: Bearer $CALENDAR_API_KEY"</pre>
-      <p class="small"><strong>Read rides</strong></p>
-      <pre class="small">curl "{{.SiteURL}}/api/rides?from=2026-11-01&amp;to=2026-11-30"</pre>
-      </details></li>
     <li><details><summary><span>Members’ own links</span><span class="sec-on">On</span></summary>
       </details></li>
   </ul>
@@ -120,3 +114,92 @@
 </div>
 {{template "foot" .}}{{end}}
 
+{{define "connections"}}{{template "head" .}}{{$c := .Connections}}
+<div class="title-row"><h1>Connections</h1></div>
+
+<section class="card sec-card" id="strava">
+  <h2>Strava <span class="sec-on{{if not .StravaLink}} off{{end}}">{{if .StravaLink}}On{{else}}Off{{end}}</span></h2>
+  {{with .StravaLink}}<p>Connected as <strong>{{.Athlete}}</strong>.</p>
+  <p class="small">{{with .LastSync}}Last checked {{datetime .}}.{{end}} {{with .LastResult}}{{.}}.{{end}}</p>
+  {{with .LastError}}<p class="flash err">The last import didn’t work: {{.}}</p>{{end}}
+  <div class="wrap-row">
+    <form method="post" action="/admin/strava/sync"><button>Import now</button></form>
+    <form method="post" action="/admin/strava/disconnect" onsubmit="return confirm('Stop importing Strava events? Events already on the calendar stay.')"><button class="link danger">Disconnect</button></form>
+  </div>
+  {{else}}{{if .StravaReady}}<form method="post" action="/admin/strava/connect"><button>Connect Strava</button></form>{{end}}{{end}}
+  <details{{if not .StravaReady}} open{{end}}><summary>Strava app</summary>
+  <form method="post" action="/admin/strava/app" autocomplete="off">
+    <div class="field-row">
+      <label class="field">Client ID <input name="client_id" value="{{$c.StravaID}}" inputmode="numeric" spellcheck="false" autocomplete="off" title="strava.com/settings/api"></label>
+      <label class="field">Client Secret <input type="password" name="secret" placeholder="{{$c.StravaSecret}}" spellcheck="false" autocomplete="new-password" title="strava.com/settings/api"></label>
+    </div>
+    <label class="field">Authorization Callback Domain <input value="{{$c.StravaHook}}" readonly></label>
+    {{if $c.StravaSaved}}<label class="check"><input type="checkbox" name="remove" value="1"> Remove the saved app</label>{{end}}
+    <div class="wrap-row"><button>{{icon "save"}}Save</button>{{with $c.StravaBy}}<span class="muted small">{{.}}{{with $c.StravaAt}}, {{date .}}{{end}}</span>{{end}}</div>
+  </form></details>
+</section>
+
+{{with .RWGPS}}<section class="card sec-card" id="rwgps">
+  <h2>Ride with GPS <span class="sec-on{{if not .Set}} off{{end}}">{{if .Set}}On{{else}}Off{{end}}</span></h2>
+  <form method="post" action="/admin/rwgps" autocomplete="off">
+    <div class="field-row">
+      <label class="field">API key <input type="password" name="key" placeholder="{{.Key}}" spellcheck="false" autocomplete="new-password" title="ridewithgps.com/api/api_clients"></label>
+      <label class="field">Auth token <input type="password" name="token" spellcheck="false" autocomplete="new-password" title="ridewithgps.com/api/api_clients → Basic Authentication"></label>
+    </div>
+    {{if .Saved}}<label class="check"><input type="checkbox" name="remove" value="1"> Remove the keys</label>{{end}}
+    <div class="wrap-row"><button>{{icon "save"}}Save</button>{{with .By}}<span class="muted small">{{.}}{{with $.RWGPS.At}}, {{date .}}{{end}}</span>{{end}}</div>
+  </form>
+</section>{{end}}
+
+<section class="card sec-card" id="instagram">
+  <h2>Instagram <span class="sec-on{{if not .InstagramLink}} off{{end}}">{{if .InstagramLink}}On{{else}}Off{{end}}</span></h2>
+  {{with .InstagramLink}}<p>Connected{{with .Username}} to <strong>@{{.}}</strong>{{end}} through Behold.</p>
+  <p class="small">{{with .LastSync}}Last checked {{datetime .}}.{{end}} {{with .LastResult}}{{.}}.{{end}} Feed: <span class="muted">{{.Feed}}</span></p>
+  {{with .LastError}}<p class="flash err">The last check didn’t work: {{.}}</p>{{end}}
+  <div class="wrap-row">
+    <form method="post" action="/admin/instagram/sync"><button>Check now</button></form>
+    <form method="post" action="/admin/instagram/disconnect" onsubmit="return confirm('Remove the Instagram feed? The home page goes back to Instagram’s embed for picked posts.')"><button class="link danger">Remove feed</button></form>
+    <a class="btn ghost" href="/admin/instagram">Posts</a>
+  </div>
+  {{else}}<form class="wrap-row" method="post" action="/admin/instagram/connect">
+    <label class="field">Behold feed link <input name="feed" type="url" placeholder="https://feeds.behold.so/…" required></label>
+    <button>Connect</button>
+  </form>{{end}}
+</section>
+
+{{with .PaySetup}}<section class="card sec-card" id="stripe">
+  <h2>Card and PayPal <span class="sec-on{{if not .Secret}} off{{end}}">{{if .Secret}}On{{else}}Off{{end}}</span></h2>
+  <form method="post" action="/admin/treasurer/payments/setup" autocomplete="off">
+    <h3>Stripe</h3>
+    <div class="field-row">
+      <label class="field">Secret key <input type="password" name="secret" placeholder="{{or .Secret "sk_live_… or rk_live_…"}}" spellcheck="false" autocomplete="new-password" title="Stripe → Developers → API keys"></label>
+      <label class="field">Webhook signing secret <input type="password" name="webhook" placeholder="{{or .Webhook "whsec_…"}}" spellcheck="false" autocomplete="new-password" title="Stripe → Developers → Webhooks"></label>
+    </div>
+    <label class="field">Webhook address <input value="{{.Hook}}" readonly title="Events: checkout.session.completed, checkout.session.async_payment_succeeded, invoice.paid, customer.subscription.deleted"></label>
+    {{if .Secret}}<label class="check"><input type="checkbox" name="remove" value="1"> Remove the Stripe keys</label>{{end}}
+    <h3>PayPal</h3>
+    <div class="field-row">
+      <label class="field">Individual link <input type="url" name="paypal_individual" value="{{.PayPalInd}}" placeholder="https://www.paypal.com/…" spellcheck="false"></label>
+      <label class="field">Family link <input type="url" name="paypal_family" value="{{.PayPalFam}}" placeholder="https://www.paypal.com/…" spellcheck="false"></label>
+    </div>
+    <div class="wrap-row"><button>{{icon "save"}}Save</button>{{with .By}}<span class="muted small">{{.}}{{with $.PaySetup.At}}, {{date .}}{{end}}</span>{{end}}</div>
+  </form>
+</section>{{end}}
+
+<section class="card sec-card" id="email">
+  <h2>Email (Brevo) <span class="sec-on{{if not $c.EmailOn}} off{{end}}">{{if $c.EmailOn}}On{{else}}Off{{end}}</span></h2>
+  <dl class="facts">
+    {{with $c.EmailFrom}}<div><dt>From</dt><dd>{{.}}</dd></div>{{end}}
+    {{with $c.EmailLogin}}<div><dt>SMTP login</dt><dd>{{.}}</dd></div>{{end}}
+    <div><dt>Set in</dt><dd>paxvelo.conf</dd></div>
+  </dl>
+</section>
+
+<section class="card sec-card" id="api">
+  <h2>Calendar API key <span class="sec-on{{if not $c.APIOn}} off{{end}}">{{if $c.APIOn}}On{{else}}Off{{end}}</span></h2>
+  <p class="small"><strong>Import Strava events</strong></p>
+  <pre class="small">curl -X POST {{.SiteURL}}/api/strava/sync -H "Authorization: Bearer $CALENDAR_API_KEY"</pre>
+  <p class="small"><strong>Read rides</strong></p>
+  <pre class="small">curl "{{.SiteURL}}/api/rides?from=2026-11-01&amp;to=2026-11-30"</pre>
+</section>
+{{template "foot" .}}{{end}}

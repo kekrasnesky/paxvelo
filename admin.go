@@ -131,6 +131,9 @@ type adminView struct {
 	Held        []RideOcc // rides added on the website, waiting for approval
 	StravaReady bool
 	StravaLink  *StravaLink
+	RWGPS       *rwgpsAdminView  // the Ride with GPS keys (rwgpsadmin.go)
+	Connections *connectionsView // Security → Connections (connections.go)
+	PaySetup    *paySetupView    // Stripe and PayPal, on Connections
 	APIEnabled  bool
 	SeriesForm  seriesForm
 	ClubRoutes  []Route      // the Route box's list on ride forms (rideroute.go)
@@ -249,7 +252,7 @@ func (a *App) renderAdmin(w http.ResponseWriter, r *http.Request, status int, na
 	}
 	if v.Tab != "" {
 		items, requests := a.attentionFor(r)
-		v.Nav = adminNavFor(v.Tab, len(items), a.canSeeMoney(r), requests)
+		v.Nav = adminNavFor(v.Tab, len(items), a.canSeeMoney(r), v.IsPresident, requests)
 	}
 	var buf bytes.Buffer
 	if err := a.site.admin.ExecuteTemplate(&buf, name, v); err != nil {
@@ -390,6 +393,8 @@ var flashText = map[string]string{
 	"series-deleted":       "Weekly ride removed. Dates that already had a leader stay on the calendar.",
 	"leader":               "Saved.",
 	"pay-setup":            "Saved.",
+	"rwgps":                "Saved.",
+	"strava-app":           "Saved.",
 	"minutes-added":        "Minutes uploaded.",
 	"minutes-converted":    "Uploaded, and turned into a PDF so anyone can read it in their browser. The Word file is kept too.",
 	"minutes-word":         "Uploaded as a Word file: the server can’t turn it into a PDF yet, so people need Word to open it.",
@@ -417,6 +422,11 @@ var errorText = map[string]string{
 	"pay-secret-no":     "Stripe didn’t accept that secret key.",
 	"pay-webhook":       "A Stripe signing secret starts with whsec_.",
 	"pay-paypal":        "A PayPal link starts with https://.",
+	"rwgps-both":        "Enter both the API key and the auth token.",
+	"strava-app":        "Enter the Client ID (a number) and the Client Secret.",
+	"rwgps-no":          "Ride with GPS didn’t accept that key and token.",
+	"rwgps-blocked":     "Ride with GPS is turning the server away. Ask developers@ridewithgps.com to allow it.",
+	"rwgps-down":        "Ride with GPS didn’t answer. Try again in a few minutes.",
 	"board-only":        "Only board members can do that.",
 	"loaner-answered":   "That request was already answered.",
 	"bike-size":         "Enter the bike’s size.",
