@@ -252,7 +252,7 @@ func TestSignInCode(t *testing.T) {
 	// Five wrong codes and the right one no longer works.
 	a.store.AddSignInLink(SignInLink{Hash: "h2", Member: m.ID, Expires: time.Now().Add(time.Minute), Digits: digitsHash("h2", "555555")})
 	for i := 0; i < signinCodeTries; i++ {
-		a.store.UseSignInCode(m.ID, "000000", randHex(8))
+		a.store.UseSignInCode(m.ID, "000000", randHex(8)) // wrong
 	}
 	if w := try("pat@example.com", "555555"); cookieNamed(w, signinCookie) != nil {
 		t.Error("too many wrong codes should stop the code working")

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"log"
 	"math/big"
 	"net/http"
 	"net/url"
@@ -127,7 +128,7 @@ func (s *Store) UseSignInLink(code, session string) (SignInLink, bool, error) {
 // UseSignInCode signs a member in with the 6-digit code from their email:
 // any of their links still waiting. Too many wrong codes and their links
 // stop working; they ask for a new email.
-func (s *Store) UseSignInCode(member int, digits, session string) (SignInLink, bool, error) {
+func (s *Store) UseSignInCode(member int, digits, session string) (SignInLink, bool, string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := time.Now()
@@ -138,20 +139,23 @@ func (s *Store) UseSignInCode(member int, digits, session string) (SignInLink, b
 		}
 	}
 	if len(mine) == 0 || s.byID(member) == nil {
-		return SignInLink{}, false, nil
+		return SignInLink{}, false, fmt.Sprintf("no code waiting (%d links in all)", len(s.d.SignInLinks)), nil
 	}
 	for _, i := range mine {
 		l := s.d.SignInLinks[i]
-		if l.Tries < signinCodeTries && l.Digits == digitsHash(l.Hash, digits) {
+		if l.Digits == digitsHash(l.Hash, digits) {
+			if l.Tries >= signinCodeTries {
+				return SignInLink{}, false, "right code, but too many wrong tries before it", nil
+			}
 			s.d.SignInLinks = append(s.d.SignInLinks[:i], s.d.SignInLinks[i+1:]...)
 			s.startSession(member, session, now)
-			return l, true, s.save()
+			return l, true, "", s.save()
 		}
 	}
 	for _, i := range mine {
 		s.d.SignInLinks[i].Tries++
 	}
-	return SignInLink{}, false, s.save()
+	return SignInLink{}, false, fmt.Sprintf("wrong code (%d waiting)", len(mine)), s.save()
 }
 
 // startSession adds a signed-in device for a member, dropping sessions not
@@ -348,16 +352,31 @@ func (a *App) useSigninCode(w http.ResponseWriter, r *http.Request) {
 	}
 	var l SignInLink
 	ok := false
-	if email, valid := cleanEmail(typed); valid && len(digits) == 6 {
-		if m, found := a.store.MemberByEmail(email); found && canSignIn(m) {
-			session := randHex(32)
-			var err error
-			if l, ok, err = a.store.UseSignInCode(m.ID, digits, session); err == nil && ok {
-				a.setSigninCookie(w, session, int(signinMaxAge.Seconds()))
-				a.rememberMember(w, m.Token, int(signinMaxAge.Seconds()))
-			} else {
-				ok = false
+	// Why a code was refused goes to the server log, by member number only.
+	email, valid := cleanEmail(typed)
+	m, found := a.store.MemberByEmail(email)
+	switch {
+	case !valid:
+		log.Printf("sign-in code refused: no email address with it")
+	case len(digits) != 6:
+		log.Printf("sign-in code refused: %d digits", len(digits))
+	case !found:
+		log.Printf("sign-in code refused: the address isn't a member's")
+	case !canSignIn(m):
+		log.Printf("sign-in code refused: member %d can't sign in (newsletter only)", m.ID)
+	default:
+		session := randHex(32)
+		var err error
+		var why string
+		if l, ok, why, err = a.store.UseSignInCode(m.ID, digits, session); err == nil && ok {
+			a.setSigninCookie(w, session, int(signinMaxAge.Seconds()))
+			a.rememberMember(w, m.Token, int(signinMaxAge.Seconds()))
+		} else {
+			ok = false
+			if err != nil {
+				why = err.Error()
 			}
+			log.Printf("sign-in code refused: member %d, %s", m.ID, why)
 		}
 	}
 	if !ok {

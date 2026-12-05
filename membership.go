@@ -312,6 +312,7 @@ func (a *App) sendMembershipLink(w http.ResponseWriter, r *http.Request) {
 	default:
 		if m, found := a.store.MemberByEmail(email); found && (m.Unconfirmed || m.RenewalWaiting()) {
 			// Their link is in the confirm email, which says what to press
+			log.Printf("membership link for member %d: sent the confirm email instead (no sign-in code)", m.ID)
 			if err := a.sendConfirm(m); err != nil {
 				d.Message = "The email didn’t send. Try again later."
 				break
@@ -323,7 +324,9 @@ func (a *App) sendMembershipLink(w http.ResponseWriter, r *http.Request) {
 			// the browser), so it signs in with a code instead (signin.go).
 			// The code is in the subject too, so the phone's notification shows it.
 			subject := "Your PaxVelo membership link"
-			if canSignIn(m) {
+			if !canSignIn(m) {
+				log.Printf("membership link for member %d: no sign-in code (newsletter only)", m.ID)
+			} else {
 				if _, digits, err := a.addSigninLink(m, "/membership"); err == nil {
 					body += fmt.Sprintf("\n\nOn the club's app, type this code to sign in: **%s** (works for %d minutes)", digits, int(signinLinkTTL.Minutes()))
 					subject += " · code " + digits
