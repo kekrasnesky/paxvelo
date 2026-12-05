@@ -208,6 +208,13 @@ func (s *Store) startSession(member int, session string, now time.Time) {
 
 // SessionMember finds the member a cookie's code signs in.
 func (s *Store) SessionMember(code string) (Member, bool) {
+	m, ok, _ := s.sessionSeen(code)
+	return m, ok
+}
+
+// sessionSeen is SessionMember, and whether this was the day's first visit
+// (Seen moved on), when the cookie is renewed (markSignedIn).
+func (s *Store) sessionSeen(code string) (Member, bool, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	h, now := codeHash(code), time.Now()
@@ -218,15 +225,17 @@ func (s *Store) SessionMember(code string) (Member, bool) {
 		}
 		m := s.byID(se.Member)
 		if m == nil || !canSignIn(*m) {
-			return Member{}, false
+			return Member{}, false, false
 		}
+		renewed := false
 		if now.Sub(se.Seen) > 24*time.Hour {
 			se.Seen = now.UTC()
 			s.save()
+			renewed = true
 		}
-		return *m, true
+		return *m, true, renewed
 	}
-	return Member{}, false
+	return Member{}, false, false
 }
 
 // EndSession signs a device out.
@@ -284,12 +293,17 @@ func (a *App) setSignedInMark(w http.ResponseWriter, m Member, maxAge int) {
 // markSignedIn keeps the initials cookie in step with the sign-in on each
 // page opened: set for a device signed in before it existed, cleared once
 // the sign-in has ended (signed out elsewhere, or the oldest of too many).
+// The day's first visit also renews both cookies for another 400 days, so a
+// device in use stays signed in; one unused for 400 days is signed out.
 func (a *App) markSignedIn(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if c, err := r.Cookie(signinCookie); err == nil && c.Value != "" && r.Method == http.MethodGet && !strings.HasPrefix(r.URL.Path, "/static/") {
 			mark, _ := r.Cookie(signedInMark)
-			if m, ok := a.store.SessionMember(c.Value); ok {
-				if mark == nil || mark.Value != url.QueryEscape(initials(m.Name)) {
+			if m, ok, renewed := a.store.sessionSeen(c.Value); ok {
+				if renewed {
+					a.setSigninCookie(w, c.Value, int(signinMaxAge.Seconds()))
+				}
+				if renewed || mark == nil || mark.Value != url.QueryEscape(initials(m.Name)) {
 					a.setSignedInMark(w, m, int(signinMaxAge.Seconds()))
 				}
 			} else {

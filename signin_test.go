@@ -403,6 +403,19 @@ func TestSignedInMark(t *testing.T) {
 	if cookieNamed(two(c, mark), signedInMark) != nil {
 		t.Error("nothing to change: no cookie sent")
 	}
+	// The day's first visit renews the sign-in for another 400 days; later
+	// ones that day leave it alone.
+	a.store.d.Sessions[len(a.store.d.Sessions)-1].Seen = time.Now().Add(-25 * time.Hour)
+	rw := two(c, mark)
+	if got := cookieNamed(rw, signinCookie); got == nil || got.Value != c.Value || got.MaxAge != int(signinMaxAge.Seconds()) || !got.HttpOnly {
+		t.Fatalf("the day's first visit should renew the sign-in cookie: %+v", got)
+	}
+	if cookieNamed(rw, signedInMark) == nil {
+		t.Error("and the initials with it")
+	}
+	if cookieNamed(two(c, mark), signinCookie) != nil {
+		t.Error("once a day, not on every page")
+	}
 	a.store.EndSession(c.Value) // signed out on another page, or dropped as the oldest
 	if got := cookieNamed(two(c, mark), signedInMark); got == nil || got.MaxAge >= 0 {
 		t.Error("an ended sign-in should clear the initials")
