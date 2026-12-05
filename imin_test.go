@@ -143,6 +143,27 @@ func TestImIn(t *testing.T) {
 	if got, _ := a.store.Ride(key); len(got.Riders) != 1 || got.Riders[0].Name != "Ann Lee" {
 		t.Errorf("after Sam's out: %+v", got.Riders)
 	}
+	// In, out and in again: back on the list, but the admins and the club
+	// inbox heard about Sam once.
+	for range 2 {
+		in(sam, url.Values{"rider_name": {"Sam Rider"}, "first": {"1"}})
+		if got, _ := a.store.Ride(key); len(got.Riders) != 2 {
+			t.Fatalf("Sam back in: %+v", got.Riders)
+		}
+		do(t, h, sam, "POST", "/calendar/ride/"+key+"/out", ct, body)
+	}
+	firsts := 0
+	for _, n := range clubNotices(a, notices) {
+		if strings.Contains(n.subject, "First ride: Sam") {
+			firsts++
+		}
+	}
+	if firsts != 1 {
+		t.Errorf("changing their mind shouldn't tell the club inbox again: %d first-ride notices", firsts)
+	}
+	if got, _ := a.store.Ride(key); len(got.Told) != 2 || got.Told[0] == sam.Value {
+		t.Errorf("told: Sam and Ann, by device hash: %q", got.Told)
+	}
 
 	// An admin sees names and emails, and removes someone.
 	rec := httptest.NewRecorder()
@@ -170,13 +191,13 @@ func TestTidyRiders(t *testing.T) {
 	a, _, _ := rideApp(t)
 	now := time.Now()
 	oldR, _ := a.store.AddRide(CalRide{Date: now.AddDate(0, 0, -40).Format("2006-01-02"), Name: "Old",
-		Riders: []RideRider{{ID: "a", Name: "Sam Rider", Email: "sam@example.com", Device: "d1"}}})
+		Riders: []RideRider{{ID: "a", Name: "Sam Rider", Email: "sam@example.com", Device: "d1"}}, Told: []string{"d1", "m3"}})
 	newR, _ := a.store.AddRide(CalRide{Date: now.AddDate(0, 0, -5).Format("2006-01-02"), Name: "Recent",
 		Riders: []RideRider{{ID: "b", Name: "Ann Lee", Email: "ann@example.com", Device: "d2"}}})
 	a.store.mu.Lock()
 	a.store.tidyRiders(now)
 	a.store.mu.Unlock()
-	if o, _ := a.store.Ride(oldR.Key); o.Riders[0].Email != "" || o.Riders[0].Device != "" || o.Riders[0].Name != "Sam Rider" {
+	if o, _ := a.store.Ride(oldR.Key); o.Riders[0].Email != "" || o.Riders[0].Device != "" || o.Riders[0].Name != "Sam Rider" || o.Told != nil {
 		t.Errorf("old ride: %+v", o.Riders)
 	}
 	if o, _ := a.store.Ride(newR.Key); o.Riders[0].Email == "" {

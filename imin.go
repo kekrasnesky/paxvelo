@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -92,6 +94,35 @@ func (a *App) ensureRiderCookie(w http.ResponseWriter, r *http.Request) string {
 	return a.deviceHash(code)
 }
 
+// toldKeys are how Told remembers a rider: the device, and the member when
+// signed in (another of their devices counts as them).
+func toldKeys(device string, member int) []string {
+	var k []string
+	if device != "" {
+		k = append(k, device)
+	}
+	if member != 0 {
+		k = append(k, "m"+strconv.Itoa(member))
+	}
+	return k
+}
+
+// tell records a rider as announced, and says whether they were new to it.
+func (c *CalRide) tell(device string, member int) bool {
+	keys, fresh := toldKeys(device, member), true
+	for _, k := range keys {
+		if slices.Contains(c.Told, k) {
+			fresh = false
+		}
+	}
+	for _, k := range keys {
+		if !slices.Contains(c.Told, k) {
+			c.Told = append(slices.Clone(c.Told), k)
+		}
+	}
+	return fresh
+}
+
 // riderOf is this device's entry on a ride, if any.
 func riderOf(c CalRide, device string, member int) *RideRider {
 	for i := range c.Riders {
@@ -162,7 +193,7 @@ func (a *App) imIn(w http.ResponseWriter, r *http.Request) {
 	if o, ok := a.store.Ride(key); ok && !o.AsksWaiver() {
 		first = false // no club waiver to sign for a virtual or community ride
 	}
-	isNew := false
+	tell := false
 	o, err := a.store.UpdateRide(key, func(c *CalRide) error {
 		if !a.canJoin(*c) {
 			return errClosed
@@ -180,7 +211,7 @@ func (a *App) imIn(w http.ResponseWriter, r *http.Request) {
 		if len(c.Riders) >= maxRiders {
 			return errRideFull
 		}
-		isNew = true
+		tell = c.tell(device, m.ID)
 		c.Riders = append(c.Riders, RideRider{ID: randHex(6), Name: name, Email: email, Group: group, First: first, Device: device, Member: m.ID, Added: time.Now().UTC()})
 		return nil
 	})
@@ -195,10 +226,10 @@ func (a *App) imIn(w http.ResponseWriter, r *http.Request) {
 		rideBack(w, r, key, "err="+or(rideErrCode(err), "noride")+"#going")
 		return
 	}
-	if isNew {
+	if tell { // once per person per ride, however often they change their mind
 		a.alertRiderIn(o, name, first)
 	}
-	if isNew && first {
+	if tell && first {
 		body := fmt.Sprintf("**%s** said they're coming to %s, their first club ride.", name, rideWhen(o))
 		if group != "" {
 			body += "\n\n- **Group:** " + group
@@ -299,5 +330,6 @@ func (s *Store) tidyRiders(now time.Time) {
 		for i := range c.Riders {
 			c.Riders[i].Email, c.Riders[i].Device = "", ""
 		}
+		c.Told = nil
 	}
 }

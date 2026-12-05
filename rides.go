@@ -140,8 +140,12 @@ type CalRide struct {
 	HostedBy string      `json:"hosted_by,omitempty"`
 	EventURL string      `json:"event_url,omitempty"`
 	Leaders  []Leader    `json:"leaders,omitempty"`
-	Riders   []RideRider `json:"riders,omitempty"`   // who said "I'm in" on the website (imin.go)
-	External string      `json:"external,omitempty"` // "strava:<event>:<date>", or an ID sent through the calendar API
+	Riders   []RideRider `json:"riders,omitempty"` // who said "I'm in" on the website (imin.go)
+	// Told is who the admins (and, for a first ride, the club inbox) already
+	// heard about: device hashes and "m<id>" for members, so tapping I'm in,
+	// Can't make it and I'm in again tells them once (imin.go).
+	Told     []string `json:"told,omitempty"`
+	External string   `json:"external,omitempty"` // "strava:<event>:<date>", or an ID sent through the calendar API
 	// Linked is a ride or event made on the website that a Strava event was
 	// merged into (stravasync.go): it keeps its own name, time, place and
 	// details, and only loses the link when the Strava event goes.
@@ -634,6 +638,7 @@ func occOf(r *CalRide) RideOcc {
 	c := *r
 	c.Leaders = append([]Leader(nil), r.Leaders...)
 	c.Riders = append([]RideRider(nil), r.Riders...)
+	c.Told = append([]string(nil), r.Told...)
 	c.Groups = append([]string(nil), r.Groups...)
 	if r.Strava != nil {
 		st := *r.Strava
