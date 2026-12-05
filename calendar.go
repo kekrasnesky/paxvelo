@@ -56,7 +56,7 @@ type calView struct {
 	ClubRoutes []Route      // the Route box's list (rideroute.go)
 	Starts     string       // Add to the Calendar's starting values by weekday (ridestarts.go)
 	Fresh      bool         // that form not typed in yet
-	Forecast   *Forecast    // the weather at the start (weather.go)
+	Forecast   *RideWeather // the weather over the ride (rideweather.go)
 	StartMap   string       // a map of the start, for a ride with no route picture (startpin.go)
 	Mail       *mailView    // the leader's club email (ridemail.go)
 

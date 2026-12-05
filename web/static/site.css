@@ -473,7 +473,21 @@ strong{font-weight:500}
 .wx-clear .rc-v .rc-ic,.wx-part .rc-v .rc-ic{color:var(--warn)}
 .wx-rain .rc-v .rc-ic,.wx-storm .rc-v .rc-ic,.wx-snow .rc-v .rc-ic{color:var(--info-ink)}
 .rc-sub{display:flex;align-items:flex-start;gap:.2rem;min-width:0;margin-top:.2rem;color:var(--muted);font-size:.7rem;line-height:1.25}
-.wx-rain .rc-sub,.wx-storm .rc-sub{color:var(--info-ink);font-weight:500}
+.wx-wet .rc-sub{color:var(--info-ink);font-weight:500}
+.rc-sub.rc-flag{align-self:flex-start;padding:.05rem .35rem;border-radius:var(--r-sm);font-weight:600}
+.flag-warn{background:var(--warn-bg);color:var(--warn-ink)}
+.flag-err{background:var(--err-bg);color:var(--err-ink)}
+/* The card's weather icon moves a little: the sun turns, clouds drift, rain
+   and snow bob, a storm flickers. Still for anyone who asks for less motion. */
+@keyframes wx-turn{to{transform:rotate(360deg)}}
+@keyframes wx-drift{50%{transform:translateX(.14rem)}}
+@keyframes wx-bob{50%{transform:translateY(.12rem)}}
+@keyframes wx-flash{0%,90%,100%{opacity:1}93%,97%{opacity:.35}}
+.wx-clear:not(.wx-night) .rc-v .rc-ic{animation:wx-turn 30s linear infinite}
+.wx-part .rc-v .rc-ic,.wx-cloud .rc-v .rc-ic,.wx-fog .rc-v .rc-ic,.wx-night.wx-clear .rc-v .rc-ic{animation:wx-drift 5s ease-in-out infinite}
+.wx-rain .rc-v .rc-ic,.wx-snow .rc-v .rc-ic{animation:wx-bob 2.4s ease-in-out infinite}
+.wx-storm .rc-v .rc-ic{animation:wx-flash 5s linear infinite}
+@media (prefers-reduced-motion:reduce){.rc-wx .rc-v .rc-ic{animation:none}}
 .rc-sub .rc-ic{flex:none;width:.85rem;height:.85rem;margin-top:.03rem}
 .rc-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem;margin-top:auto;padding:.6rem .95rem .7rem}
 .rc-foot .lvl{margin-right:.2rem}
@@ -679,7 +693,29 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .ride-details li>.ic{width:1.3rem;height:1.3rem;margin:0;color:var(--muted)}
 .ride-details li>span{flex:1 1 12rem;min-width:0}
 .ride-details li>.btn{margin-left:auto}
-.ride-weather-row strong{margin-right:.3rem;font-weight:600}
+/* The forecast over the ride (rideweather.go): warning chips, then each
+   hour from the start to the likely finish: icon, temperature, chance of
+   rain as a bar, the wind's arrow (pointing where it blows) and speed. */
+.ride-details li.ride-weather-row{align-items:flex-start}
+.wx-ride{flex:1 1 0;min-width:0}
+.wx-flags{display:flex;flex-wrap:wrap;gap:.35rem;margin:0 0 .55rem}
+.wx-flag{display:inline-flex;align-items:center;gap:.3rem;padding:.15rem .6rem;border-radius:var(--pill);font-size:.82rem;font-weight:600}
+.wx-flag .ic{width:.95rem;height:.95rem;margin:0}
+.wx-hours{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);max-width:26rem;margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:var(--r-md);background:var(--tint)}
+.wx-hours>li{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:center;gap:.2rem;min-width:0;padding:.45rem .1rem .4rem;font-variant-numeric:tabular-nums}
+.wx-hours>li+li{border-left:1px solid var(--line)}
+.wx-hours>li>span{flex:none} /* not the Details rows' flex:1 1 12rem */
+.wx-at{color:var(--muted);font-size:.7rem;font-weight:600;white-space:nowrap}
+.wx-hours .rc-ic{width:1.5rem;height:1.5rem;color:var(--muted)}
+.wx-hours .wx-clear .rc-ic,.wx-hours .wx-part .rc-ic{color:var(--warn)}
+.wx-hours .wx-rain .rc-ic,.wx-hours .wx-storm .rc-ic,.wx-hours .wx-snow .rc-ic{color:var(--info-ink)}
+.wx-hours strong{font-family:var(--display);font-size:1.05rem;font-weight:600;line-height:1}
+.wx-bar{display:flex;align-items:flex-end;width:.55rem;height:1.6rem;margin-top:.15rem;border-radius:var(--r-sm);background:var(--tint-2);overflow:hidden}
+.wx-bar>span{display:block;width:100%;background:var(--info-ink);opacity:.45}
+.wx-bar.wet>span{opacity:1}
+.wx-pct{min-height:1em;color:var(--info-ink);font-size:.68rem;font-weight:600;line-height:1}
+.wx-wind{display:inline-flex;align-items:center;gap:.1rem;color:var(--muted);font-size:.72rem;line-height:1}
+.wx-wind .ic{width:.85rem;height:.85rem;margin:0}
 .ride-about{white-space:pre-line}
 .host-club{display:flex;align-items:center;gap:.7rem;margin:.5rem 0 .7rem!important;padding-bottom:.7rem;border-bottom:1px solid var(--line)}
 .host-club img{border-radius:var(--r-md)}

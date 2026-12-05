@@ -14,11 +14,12 @@ import (
 
 // The forecast for a ride's start, from the US National Weather Service
 // (api.weather.gov: free, no account). Every 30 minutes the site reads the
-// hourly forecast for the starts of the rides in the next six days: the
-// start's map pin from its Strava event, or the club's home (Leonardtown)
-// when it has none. Ride pages show it from what was read, so a slow or
-// down weather service never slows a page. Virtual and cancelled rides get
-// none.
+// hourly forecast and the active alerts for the starts of the rides in the
+// next six days: the start's map pin from its Strava event, or the club's
+// home (Leonardtown) when it has none. Ride pages show it from what was
+// read, so a slow or down weather service never slows a page. Virtual and
+// cancelled rides get none. rideweather.go turns it into the ride's hours
+// and warnings.
 
 const (
 	weatherAhead = 6 * 24 * time.Hour // the hourly forecast reaches about a week
@@ -29,14 +30,15 @@ const (
 
 // Forecast is the weather for one hour.
 type Forecast struct {
-	At      time.Time
-	Temp    int
-	Unit    string // F
-	Short   string // "Partly Sunny"
-	Rain    int    // chance of rain, percent
-	Wind    string // "5 to 10 mph"
-	WindDir string // "SW"
-	Night   bool   // after dark: a moon instead of a sun on ride cards
+	At       time.Time
+	Temp     int
+	Unit     string // F
+	Short    string // "Partly Sunny"
+	Rain     int    // chance of rain, percent
+	Wind     string // "5 to 10 mph"
+	WindDir  string // "SW"
+	Night    bool   // after dark: a moon instead of a sun on ride cards
+	Humidity int    // relative humidity, percent, for the heat index
 }
 
 // Line is the forecast in a few words: "62°F · Partly Sunny · 10% rain ·
@@ -70,6 +72,12 @@ type weatherService struct {
 	mu     sync.Mutex
 	points map[string]string       // "38.29,-76.64" → its hourly forecast address
 	hourly map[string]hourlyResult // hourly forecast address → what it said
+	alerts map[string]alertResult  // place → its active alerts
+}
+
+type alertResult struct {
+	Alerts []weatherAlert
+	Read   time.Time
 }
 
 type hourlyResult struct {
@@ -79,7 +87,7 @@ type hourlyResult struct {
 
 func newWeather(siteURL string) *weatherService {
 	return &weatherService{Base: "https://api.weather.gov", agent: "PaxVelo club calendar (" + siteURL + ")",
-		points: map[string]string{}, hourly: map[string]hourlyResult{}}
+		points: map[string]string{}, hourly: map[string]hourlyResult{}, alerts: map[string]alertResult{}}
 }
 
 // spotKey rounds a place to about a kilometre, which is finer than the
@@ -104,32 +112,49 @@ func (a *App) rideStart(o RideOcc) (time.Time, bool) {
 	return t, err == nil
 }
 
-// forecastFor is the forecast at a ride's start, from what's been read.
-func (a *App) forecastFor(o RideOcc) (Forecast, bool) {
+// forecastFor is the forecast over a ride, from what's been read: its start
+// hour, each hour to its likely finish (weatherLength) and the warnings.
+func (a *App) forecastFor(o RideOcc) (RideWeather, bool) {
 	if a.weather == nil || o.Cancelled {
-		return Forecast{}, false
+		return RideWeather{}, false
 	}
 	lat, lng, ok := rideSpot(o)
 	at, okT := a.rideStart(o)
 	if !ok || !okT || at.Before(time.Now().Add(-time.Hour)) || at.After(time.Now().Add(weatherAhead)) {
-		return Forecast{}, false
+		return RideWeather{}, false
 	}
-	return a.weather.at(spotKey(lat, lng), at)
+	end := at.Add(weatherLength(o))
+	hours, alerts := a.weather.between(spotKey(lat, lng), at, end)
+	if len(hours) == 0 {
+		return RideWeather{}, false
+	}
+	return RideWeather{Forecast: hours[0], Hours: hours, Flags: weatherFlags(hours, alerts, at, end)}, true
 }
 
-func (w *weatherService) at(spot string, at time.Time) (Forecast, bool) {
+// between is the forecast for each hour from the one holding from to the
+// one holding the last minute before to, and the place's alerts; nothing
+// when what was read is over 6 hours old or doesn't reach the start.
+func (w *weatherService) between(spot string, from, to time.Time) ([]Forecast, []weatherAlert) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	h, ok := w.hourly[w.points[spot]]
 	if !ok || time.Since(h.Read) > 6*time.Hour {
-		return Forecast{}, false
+		return nil, nil
 	}
+	var out []Forecast
 	for _, p := range h.Periods {
-		if !at.Before(p.At) && at.Before(p.At.Add(time.Hour)) {
-			return p, true
+		if p.At.Add(time.Hour).After(from) && p.At.Before(to) {
+			out = append(out, p)
 		}
 	}
-	return Forecast{}, false
+	if len(out) == 0 || out[0].At.After(from) {
+		return nil, nil
+	}
+	var alerts []weatherAlert
+	if a, ok := w.alerts[spot]; ok && time.Since(a.Read) < 6*time.Hour {
+		alerts = a.Alerts
+	}
+	return out, alerts
 }
 
 func (w *weatherService) get(ctx context.Context, u string, out any) error {
@@ -194,6 +219,9 @@ func (w *weatherService) read(ctx context.Context, lat, lng float64) error {
 				Precip          struct {
 					Value *int `json:"value"`
 				} `json:"probabilityOfPrecipitation"`
+				Humidity struct {
+					Value *int `json:"value"`
+				} `json:"relativeHumidity"`
 			} `json:"periods"`
 		} `json:"properties"`
 	}
@@ -206,12 +234,63 @@ func (w *weatherService) read(ctx context.Context, lat, lng float64) error {
 		if p.Precip.Value != nil {
 			f.Rain = *p.Precip.Value
 		}
+		if p.Humidity.Value != nil {
+			f.Humidity = *p.Humidity.Value
+		}
 		res.Periods = append(res.Periods, f)
 	}
 	w.mu.Lock()
 	w.hourly[hourlyURL] = res
 	w.mu.Unlock()
+	return w.readAlerts(ctx, lat, lng)
+}
+
+// readAlerts reads the place's active alerts (heat advisory, winter storm
+// warning…).
+func (w *weatherService) readAlerts(ctx context.Context, lat, lng float64) error {
+	var res struct {
+		Features []struct {
+			Properties struct {
+				Event     string     `json:"event"`
+				Headline  string     `json:"headline"`
+				Severity  string     `json:"severity"`
+				Effective *time.Time `json:"effective"`
+				Onset     *time.Time `json:"onset"`
+				Ends      *time.Time `json:"ends"`
+				Expires   *time.Time `json:"expires"`
+			} `json:"properties"`
+		} `json:"features"`
+	}
+	if err := w.get(ctx, fmt.Sprintf("%s/alerts/active?point=%.4f,%.4f", strings.TrimRight(w.Base, "/"), lat, lng), &res); err != nil {
+		return err
+	}
+	out := alertResult{Read: time.Now()}
+	for _, f := range res.Features {
+		p := f.Properties
+		if p.Event == "" {
+			continue
+		}
+		a := weatherAlert{Event: p.Event, Headline: p.Headline, Severe: p.Severity == "Severe" || p.Severity == "Extreme"}
+		if a.From = firstTime(p.Onset, p.Effective); a.From.IsZero() {
+			a.From = out.Read
+		}
+		a.To = firstTime(p.Ends, p.Expires)
+		out.Alerts = append(out.Alerts, a)
+	}
+	w.mu.Lock()
+	w.alerts[spotKey(lat, lng)] = out
+	w.mu.Unlock()
 	return nil
+}
+
+// firstTime is the first of the times that's set.
+func firstTime(ts ...*time.Time) time.Time {
+	for _, t := range ts {
+		if t != nil && !t.IsZero() {
+			return *t
+		}
+	}
+	return time.Time{}
 }
 
 // readWeather reads the forecast for every place a ride starts in the next

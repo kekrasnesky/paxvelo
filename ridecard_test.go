@@ -82,7 +82,7 @@ func TestForecastOnCard(t *testing.T) {
 
 func TestRideCard(t *testing.T) {
 	ride := RideOcc{Key: "r1", CalRide: CalRide{Date: "2026-12-05", Time: "08:00", Name: "Saturday Long Ride", Place: "Riverside Park", Details: "38 miles"}}
-	ride.Weather = &Forecast{Temp: 48, Unit: "F", Short: "Sunny", Wind: "5 to 10 mph", WindDir: "NW"}
+	ride.Weather = &RideWeather{Forecast: Forecast{Temp: 48, Unit: "F", Short: "Sunny", Wind: "5 to 10 mph", WindDir: "NW"}}
 	ride.Riders = []RideRider{{Name: "Pat R."}, {Name: "Sam K."}}
 	card := string(rideCard(ride))
 	for _, want := range []string{

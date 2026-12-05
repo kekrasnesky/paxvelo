@@ -13,7 +13,8 @@ import (
 )
 
 // fakeNWS is the weather service: one grid point whose hourly forecast is
-// 61°F, mostly sunny, 20% rain, every hour for a week.
+// 61°F, mostly sunny, 20% rain, every hour for a week, under a Wind Advisory
+// (and a Small Craft Advisory, which doesn't matter on a bike).
 func fakeNWS(t *testing.T) (*httptest.Server, *atomic.Int32) {
 	var calls atomic.Int32
 	var srv *httptest.Server
@@ -33,6 +34,14 @@ func fakeNWS(t *testing.T) (*httptest.Server, *atomic.Int32) {
 					"shortForecast": "Mostly Sunny", "windSpeed": "5 to 10 mph", "windDirection": "SW", "probabilityOfPrecipitation": map[string]any{"value": 20}})
 			}
 			json.NewEncoder(w).Encode(map[string]any{"properties": map[string]any{"periods": ps}})
+		case r.URL.Path == "/alerts/active":
+			if r.URL.Query().Get("point") == "" {
+				t.Error("alerts are asked for a point")
+			}
+			week := time.Now().Add(7 * 24 * time.Hour).Format(time.RFC3339)
+			fmt.Fprintf(w, `{"features":[{"properties":{"event":"Small Craft Advisory","severity":"Minor","onset":null,"ends":"%s"}},
+				{"properties":{"event":"Wind Advisory","headline":"Wind Advisory until Friday","severity":"Moderate","onset":"%s","ends":null,"expires":"%s"}}]}`,
+				week, time.Now().Add(-time.Hour).Format(time.RFC3339), week)
 		default:
 			http.NotFound(w, r)
 		}
@@ -58,8 +67,18 @@ func TestRideForecast(t *testing.T) {
 	a.readWeather(context.Background())
 	n := calls.Load()
 	page := func(key string) string { return do(t, h, nil, "GET", "/calendar/ride/"+key, "", nil).Body.String() }
-	if p := page(soon.Key); !strings.Contains(p, `class="ride-weather-row"`) || !strings.Contains(p, "<strong>8 AM</strong> 61°F · Mostly Sunny · 20% rain · wind SW 5 to 10 mph") {
+	p := page(soon.Key)
+	if !strings.Contains(p, `class="ride-weather-row"`) || !strings.Contains(p, `title="8 AM: 61°F · Mostly Sunny · 20% rain · wind SW 5 to 10 mph"`) {
 		t.Error("the ride page should show the forecast for 8 AM")
+	}
+	if n := strings.Count(p, `class="wx-at"`); n != 2 || !strings.Contains(p, `<span class="wx-at">9 AM</span>`) {
+		t.Errorf("a ride of unknown length gets 2 hours, 8 and 9 AM: %d", n)
+	}
+	if !strings.Contains(p, `rotate(45deg)`) || !strings.Contains(p, `height:20%`) {
+		t.Error("each hour has its wind arrow (a SW wind blows to the NE) and rain bar")
+	}
+	if !strings.Contains(p, `title="Wind Advisory until Friday">`) || strings.Contains(p, "Small Craft") {
+		t.Error("the Wind Advisory is a chip, the Small Craft Advisory isn't")
 	}
 	for _, k := range []string{zwift.Key, off.Key, far.Key} {
 		if strings.Contains(page(k), `class="ride-weather-row"`) {

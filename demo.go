@@ -401,25 +401,41 @@ var demoRoutes = []struct {
 }
 
 // demoForecast fills the forecast with made-up weather for the coming week
-// at Leonardtown, so a demo preview's ride cards show it (the real forecast
-// isn't read when SITE_URL is localhost).
+// at Leonardtown, so a demo preview's ride cards and pages show it (the real
+// forecast isn't read when SITE_URL is localhost): a cold day, a windy one
+// with a Wind Advisory, rain that builds through the morning, storms.
 func (w *weatherService) demoForecast() {
 	looks := []struct {
 		short string
 		rain  int
-	}{{"Sunny", 0}, {"Partly Cloudy", 10}, {"Chance Light Rain", 60}, {"Mostly Cloudy", 20}, {"Mostly Sunny", 0}, {"Showers And Thunderstorms Likely", 70}, {"Patchy Fog", 10}}
+		wind  string
+		temp  int // added to the day's usual
+	}{{"Sunny", 0, "5 to 10 mph", 0}, {"Partly Cloudy", 10, "10 to 15 mph", -16}, {"Showers And Thunderstorms Likely", 70, "10 to 15 mph", 8},
+		{"Chance Light Rain", 60, "5 to 10 mph", 0}, {"Mostly Cloudy", 20, "15 to 25 mph", 0}, {"Mostly Sunny", 0, "5 mph", 0}, {"Patchy Fog", 10, "0 to 5 mph", 0}}
 	res := hourlyResult{Read: time.Now()}
+	alerts := alertResult{Read: time.Now()}
 	start := time.Now().Truncate(time.Hour)
+	today := time.Now().In(clubTZ).YearDay()
 	for h := 0; h < 24*7; h++ {
 		at := start.Add(time.Duration(h) * time.Hour)
-		l := looks[(at.YearDay())%len(looks)]
+		day := (at.In(clubTZ).YearDay() - today + 366) % 366 % len(looks) // tomorrow is cold, then storms, rain, wind
+		l := looks[day]
 		hour := at.In(clubTZ).Hour()
-		res.Periods = append(res.Periods, Forecast{At: at, Temp: 38 + 12 - abs(hour-14), Unit: "F", Short: l.short, Rain: l.rain, Wind: "5 to 10 mph", WindDir: "NW", Night: hour < 7 || hour >= 17})
+		rain := l.rain
+		if rain >= 30 { // builds to its worst at noon
+			rain = max(0, rain-5*abs(hour-12))
+		}
+		res.Periods = append(res.Periods, Forecast{At: at, Temp: 38 + 12 - abs(hour-14) + l.temp, Unit: "F", Short: l.short, Rain: rain, Wind: l.wind,
+			WindDir: compass[(day*5+hour/4)%len(compass)], Night: hour < 7 || hour >= 17, Humidity: 70})
+		if l.wind == "15 to 25 mph" && hour == 6 {
+			alerts.Alerts = append(alerts.Alerts, weatherAlert{Event: "Wind Advisory", Headline: "Wind Advisory from 6 AM to 8 PM", From: at, To: at.Add(14 * time.Hour)})
+		}
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.points[spotKey(homeLat, homeLng)] = "demo"
 	w.hourly["demo"] = res
+	w.alerts[spotKey(homeLat, homeLng)] = alerts
 }
 
 // seedDemoStats makes up 26 weeks of page counts for the Stats screen, so a
