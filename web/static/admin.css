@@ -98,17 +98,16 @@ input:disabled,textarea:disabled,select:disabled{background:#f6f3ef;color:var(--
 textarea{resize:vertical}
 /* Buttons, three kinds: the main action (solid red), other actions (white,
    outlined) and small actions in lists (underlined words, tinted on hover).
-   Each lifts on hover, sinks when pressed, and rings when tabbed to. */
+   Each lifts on hover, shrinks a little when pressed, and rings when tabbed to. */
 button,.btn{display:inline-block;padding:.72rem 1.1rem;border:1px solid var(--red);border-radius:var(--radius);background:var(--red);color:#fff;font:500 .9rem/1 var(--font);text-decoration:none;cursor:pointer;justify-self:start;box-shadow:var(--shadow-1);transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,transform .08s}
 button:hover,.btn:hover{background:var(--red-dark);border-color:var(--red-dark);box-shadow:0 4px 12px rgba(154,43,41,.28)}
-button:active,.btn:active{transform:translateY(1px);box-shadow:none}
+button:active,.btn:active{transform:scale(.96);box-shadow:none} /* admin.html listens for touches so iPhones show it */
 button:focus-visible,.btn:focus-visible{outline:none;box-shadow:var(--ring)}
 button:disabled,button[aria-disabled=true]{opacity:.45;cursor:not-allowed;box-shadow:none;transform:none}
 .ghost{border-color:var(--field);background:var(--card);color:var(--ink);box-shadow:var(--shadow-1)}
 .ghost:hover{border-color:var(--ink);background:var(--tint-2);color:var(--ink);box-shadow:var(--shadow-2)}
 .link{padding:.2rem .3rem;margin:-.2rem -.3rem;border:0;border-radius:4px;background:none;box-shadow:none;color:var(--ink);font-weight:400;text-decoration:underline;text-decoration-color:rgba(45,45,45,.35);text-underline-offset:3px}
 .link:hover{background:#efe8e0;border-color:transparent;box-shadow:none;color:var(--ink);text-decoration-color:currentColor}
-.link:active{transform:none}
 .link.light{color:var(--paper);text-decoration-color:rgba(245,242,236,.5)}
 .link.light:hover{background:rgba(255,255,255,.14);color:#fff}
 .danger{color:var(--red)}

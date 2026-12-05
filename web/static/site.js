@@ -1,6 +1,10 @@
 (function(){
   var d=document,root=d.documentElement;
 
+  // iPhones show a button's pressed look (:active) only on a page that
+  // listens for touches.
+  d.addEventListener('touchstart',function(){},{passive:true});
+
   // Phone menu. It covers the page, so while it's open everything behind it is
   // inert (keyboard and screen readers stay in the menu) and focus starts on
   // its first link.

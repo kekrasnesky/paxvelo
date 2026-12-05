@@ -35,6 +35,8 @@
 shrinkPicked();
 </script>
 <script>
+// iPhones show a button's pressed look (:active) only on a page that listens for touches.
+document.addEventListener('touchstart',function(){},{passive:true});
 // The top bar slides away while scrolling down and comes back on the way up;
 // rows pinned under it follow (--bar-top). Keyboard focus in it keeps it.
 (function(){
