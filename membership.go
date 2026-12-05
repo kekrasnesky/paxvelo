@@ -210,6 +210,7 @@ func (a *App) membershipPage(w http.ResponseWriter, r *http.Request) {
 // forgetMember is "Sign out of this device" on a member's page.
 func (a *App) forgetMember(w http.ResponseWriter, r *http.Request) {
 	a.rememberMember(w, "", -1)
+	a.forgetSignin(w, r) // and the site (signin.go)
 	http.Redirect(w, r, "/membership?out=1", http.StatusSeeOther)
 }
 

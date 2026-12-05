@@ -1,0 +1,207 @@
+package main
+
+import (
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// cookieNamed finds a cookie a response set.
+func cookieNamed(w interface{ Result() *http.Response }, name string) *http.Cookie {
+	for _, c := range w.Result().Cookies() {
+		if c.Name == name {
+			return c
+		}
+	}
+	return nil
+}
+
+// A member asks for a sign-in link by email; it answers the same for any
+// address, and only members get one.
+func TestSignInEmail(t *testing.T) {
+	a, h, _ := testApp(t)
+	a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, 2026)
+	ask := func(email string) string {
+		ct, body := form(url.Values{"email": {email}, "ft": {oldToken(a)}, "next": {"/calendar/new"}})
+		return do(t, h, nil, "POST", "/signin", ct, body).Body.String()
+	}
+	if p := ask("pat@example.com"); !strings.Contains(p, "Check your email") {
+		t.Fatal("asking for a link should say to check email")
+	}
+	if p := ask("nobody@example.com"); !strings.Contains(p, "Check your email") {
+		t.Error("an address that isn't a member's should get the same answer")
+	}
+	a.mailer.bg.Wait()
+	var got []sentEmail
+	for _, e := range a.mailer.log.All() {
+		if e.Kind == mailSignIn {
+			got = append(got, e)
+		}
+	}
+	if len(got) != 1 || got[0].To != "pat@example.com" {
+		t.Errorf("sign-in emails: %+v", got)
+	}
+	if links := a.store.d.SignInLinks; len(links) != 1 || links[0].Next != "/calendar/new" {
+		t.Errorf("waiting links: %+v", links)
+	}
+	if p := do(t, h, nil, "GET", "/signin", "", nil).Body.String(); !strings.Contains(p, `name="website"`) || !strings.Contains(p, `name="ft"`) {
+		t.Error("the sign-in form needs a honeypot and a form token")
+	}
+	if safeNext("//evil.example") != "" || safeNext("https://evil.example") != "" || safeNext("/calendar") != "/calendar" {
+		t.Error("only pages on this site can be gone back to")
+	}
+}
+
+// signIn signs a member in through a link, the way pressing it would.
+func signIn(t *testing.T, a *App, h http.Handler, m Member, next string) *http.Cookie {
+	t.Helper()
+	code := randHex(16)
+	if err := a.store.AddSignInLink(SignInLink{Hash: codeHash(code), Member: m.ID, Next: next, Expires: time.Now().Add(time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	ct, body := form(url.Values{"c": {code}})
+	w := do(t, h, nil, "POST", "/signin/link", ct, body)
+	c := cookieNamed(w, signinCookie)
+	if c == nil || c.Value == "" {
+		t.Fatalf("signing in should set the cookie: %v", w.Result().Cookies())
+	}
+	return c
+}
+
+// The emailed link signs in only when its button is pressed, once, and the
+// data file keeps only hashes.
+func TestSignInLink(t *testing.T) {
+	a, h, _ := testApp(t)
+	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, 2026)
+	code := "link-code-123"
+	a.store.AddSignInLink(SignInLink{Hash: codeHash(code), Member: m.ID, Next: "/calendar", Expires: time.Now().Add(time.Minute)})
+
+	w := do(t, h, nil, "GET", "/signin/link?c="+code, "", nil)
+	if !strings.Contains(w.Body.String(), "Sign in on this device") || len(w.Result().Cookies()) != 0 {
+		t.Fatal("opening the link should only show the Sign in button")
+	}
+	if rp := w.Header().Get("Referrer-Policy"); rp != "same-origin" {
+		t.Errorf("Referrer-Policy %q: no-referrer makes the button post Origin: null, which is refused", rp)
+	}
+	if _, ok := a.store.SignInLink(code); !ok {
+		t.Fatal("opening the link (an email scanner) must not use it up")
+	}
+	ct, body := form(url.Values{"c": {code}})
+	w = do(t, h, nil, "POST", "/signin/link", ct, body)
+	c := cookieNamed(w, signinCookie)
+	if w.Header().Get("Location") != "/calendar" || c == nil || c.Path != "/" || !c.HttpOnly || c.MaxAge < 300*24*3600 {
+		t.Fatalf("pressing it: %q %+v", w.Header().Get("Location"), c)
+	}
+	if mc := cookieNamed(w, memberCookie); mc == nil || mc.Value != m.Token {
+		t.Error("signing in should also open My Membership on this device")
+	}
+	if p := do(t, h, c, "GET", "/signin", "", nil).Body.String(); !strings.Contains(p, "Signed in") || !strings.Contains(p, "Pat Rider") {
+		t.Error("/signin should say who's signed in")
+	}
+	ct, body = form(url.Values{"c": {code}})
+	if p := do(t, h, nil, "POST", "/signin/link", ct, body).Body.String(); !strings.Contains(p, "expired or was already used") {
+		t.Error("a link works once")
+	}
+	raw, _ := os.ReadFile(filepath.Join(a.cfg.DataDir, "paxvelo.json"))
+	if strings.Contains(string(raw), c.Value) || strings.Contains(string(raw), code) {
+		t.Error("the data file must keep only hashes")
+	}
+
+	// An expired link.
+	a.store.AddSignInLink(SignInLink{Hash: codeHash("old"), Member: m.ID, Expires: time.Now().Add(-time.Minute)})
+	if p := do(t, h, nil, "GET", "/signin/link?c=old", "", nil).Body.String(); !strings.Contains(p, "expired") {
+		t.Error("an expired link should say so")
+	}
+
+	// Signing out ends the session, not just the cookie.
+	w = do(t, h, c, "POST", "/signout", "", nil)
+	if k := cookieNamed(w, signinCookie); k == nil || k.MaxAge >= 0 {
+		t.Error("signing out should clear the cookie")
+	}
+	if _, ok := a.store.SessionMember(c.Value); ok {
+		t.Error("signing out should end the session")
+	}
+	if p := do(t, h, c, "GET", "/signin", "", nil).Body.String(); !strings.Contains(p, "Email me a sign-in link") {
+		t.Error("an ended session shouldn't sign in")
+	}
+}
+
+// Signed in, a leader runs their ride without their name or the club PIN,
+// and a paid-up member's rides skip review.
+func TestSignedInLeader(t *testing.T) {
+	a, h, _ := rideApp(t)
+	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, 2026)
+	day := a.today().AddDate(0, 0, 2).Format("2006-01-02")
+	o, err := a.store.AddRide(CalRide{Date: day, Time: "08:00", Name: "Coffee Spin", Leaders: []Leader{{Name: "pat rider"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := signIn(t, a, h, m, "")
+
+	page := do(t, h, c, "GET", "/calendar/ride/"+o.Key, "", nil).Body.String()
+	if !strings.Contains(page, "Signed in as pat rider") || strings.Contains(page, `name="pin"`) || !strings.Contains(page, `name="status" value="on"`) {
+		t.Fatal("a signed-in leader should get the tools without name or PIN, even with no club PIN set")
+	}
+	if p := do(t, h, nil, "GET", "/calendar/ride/"+o.Key, "", nil).Body.String(); strings.Contains(p, `name="status"`) {
+		t.Error("with no club PIN, someone not signed in gets no leader tools")
+	}
+	ct, body := form(url.Values{"status": {statusOn}})
+	if loc := do(t, h, c, "POST", "/calendar/ride/"+o.Key+"/status", ct, body).Header().Get("Location"); !strings.Contains(loc, "ok=on") {
+		t.Fatalf("status signed in: %q", loc)
+	}
+	if got, _ := a.store.Ride(o.Key); !got.IsOn() || got.StatusBy != "pat rider" {
+		t.Errorf("after on: %+v", got.CalRide)
+	}
+
+	// Someone else's ride: signed in doesn't make them its leader.
+	other, _ := a.store.AddRide(CalRide{Date: day, Time: "09:00", Name: "Hill Repeats", Leaders: []Leader{{Name: "Jane Doe"}}})
+	ct, body = form(url.Values{"status": {statusCancel}})
+	if loc := do(t, h, c, "POST", "/calendar/ride/"+other.Key+"/status", ct, body).Header().Get("Location"); strings.Contains(loc, "ok=") {
+		t.Errorf("someone else's ride: %q", loc)
+	}
+
+	// I'll lead, signed in: their name, and the spot remembers them.
+	open, _ := a.store.AddRide(CalRide{Date: day, Time: "10:00", Name: "Open Ride"})
+	if p := do(t, h, c, "GET", "/calendar/ride/"+open.Key, "", nil).Body.String(); strings.Contains(p, `name="leader_name"`) {
+		t.Error("I'll lead shouldn't ask a signed-in member's name")
+	}
+	ct, body = form(url.Values{"ft": {oldToken(a)}})
+	if loc := do(t, h, c, "POST", "/calendar/ride/"+open.Key+"/lead", ct, body).Header().Get("Location"); !strings.Contains(loc, "ok=led") {
+		t.Fatalf("lead signed in: %q", loc)
+	}
+	if got, _ := a.store.Ride(open.Key); len(got.Leaders) != 1 || got.Leaders[0].Name != "Pat Rider" || got.Leaders[0].Member != m.ID {
+		t.Errorf("leaders: %+v", got.Leaders)
+	}
+
+	// Adding a ride: held for an admin until their dues are paid.
+	add := func() CalRide {
+		ct, body := form(url.Values{"date": {day}, "time": {"07:00"}, "name": {"Dawn Patrol"}, "ft": {oldToken(a)}, "official": {"yes"}, "lead": {"on"}})
+		w := do(t, h, c, "POST", "/calendar/new", ct, body)
+		if w.Code != http.StatusSeeOther {
+			t.Fatalf("add ride: %d %s", w.Code, w.Body.String())
+		}
+		for _, r := range a.store.d.CalRides {
+			if r.Name == "Dawn Patrol" {
+				got := *r
+				a.store.d.CalRides = a.store.d.CalRides[:len(a.store.d.CalRides)-1]
+				return got
+			}
+		}
+		t.Fatal("ride not added")
+		return CalRide{}
+	}
+	if p := do(t, h, c, "GET", "/calendar/new", "", nil).Body.String(); !strings.Contains(p, "Signed in as Pat Rider") || strings.Contains(p, `name="leader_name"`) {
+		t.Error("Add to the Calendar shouldn't ask a signed-in member's name")
+	}
+	if r := add(); !r.Held || r.AddedBy != "Pat Rider" || r.Leaders[0].Member != m.ID {
+		t.Errorf("unpaid member's ride: %+v", r)
+	}
+	a.store.SetPaid(m.ID, time.Now().In(a.cfg.Location).Year(), true)
+	if r := add(); r.Held {
+		t.Error("a paid-up member's ride should go straight on the calendar")
+	}
+}

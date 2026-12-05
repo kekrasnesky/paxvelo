@@ -34,6 +34,7 @@ const (
 	mailPassword     = "Admin password link"
 	mailWaiverLink   = "Waiver link"
 	mailMyLink       = "Membership link"
+	mailSignIn       = "Sign-in link"
 	mailConfirm      = "Email check"
 	mailMoved        = "Site-move email"
 	mailAuto         = "Automated email"
@@ -182,7 +183,7 @@ const sentLogPage = 300
 func (a *App) sentLog(r *http.Request, all []sentEmail) *sentLogView {
 	q := r.URL.Query()
 	v := &sentLogView{Kind: q.Get("kind"), Result: q.Get("result"), Q: strings.TrimSpace(q.Get("q")),
-		Kinds: []string{mailCampaign, mailAuto, mailWelcome, mailMoved, mailClub, mailSummary, mailSignup, mailConfirm, mailRSVPReminder, mailWaiverLink, mailMyLink, mailPassword, mailRequest, mailLoaner, mailTest}}
+		Kinds: []string{mailCampaign, mailAuto, mailWelcome, mailMoved, mailClub, mailSummary, mailSignup, mailConfirm, mailRSVPReminder, mailWaiverLink, mailMyLink, mailSignIn, mailPassword, mailRequest, mailLoaner, mailTest}}
 	lq := strings.ToLower(v.Q)
 	v.Total = len(all)
 	for _, e := range all {

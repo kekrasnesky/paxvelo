@@ -34,6 +34,9 @@ type calView struct {
 	Flash, Error           string
 	ClubURL                string
 	PINOn                  bool   // the club PIN is set
+	SignedName             string // the member signed in on this device (signin.go)
+	Trusted                bool   // signed in with dues paid: rides they add skip review
+	LeadAs                 string // the name they lead this ride under, signed in
 	Token                  string // form token, for spam checks
 
 	// One ride
@@ -117,8 +120,12 @@ var calError = map[string]string{
 }
 
 func (a *App) calBase(r *http.Request) calView {
-	return calView{ClubURL: a.cfg.StravaURL, Token: a.formToken(), PINOn: a.store.ClubPIN() != "",
+	v := calView{ClubURL: a.cfg.StravaURL, Token: a.formToken(), PINOn: a.store.ClubPIN() != "",
 		Flash: calFlash[r.URL.Query().Get("ok")], Error: calError[r.URL.Query().Get("err")]}
+	if m, ok := a.signedIn(r); ok {
+		v.SignedName, v.Trusted = m.Name, m.Paid()
+	}
+	return v
 }
 
 func (a *App) renderCal(w http.ResponseWriter, status int, name, path, title string, v calView) {
@@ -334,10 +341,15 @@ func (a *App) ridePage(w http.ResponseWriter, r *http.Request) {
 	}
 	v := a.calBase(r)
 	a.rideRights(&v, o)
+	if v.LeadAs = a.leaderAs(r, o.CalRide); v.LeadAs != "" {
+		for i := range v.Spots { // nobody leads two groups of a ride
+			v.Spots[i].CanLead = false
+		}
+	}
 	if v.CanManage {
 		v.ClubRoutes = a.store.ClubRoutes()
 	}
-	v.Mail = a.rideMailView(r, o, v.CanManage && v.PINOn)
+	v.Mail = a.rideMailView(r, o, v.CanManage && (v.PINOn || v.LeadAs != ""))
 	if f, ok := a.forecastFor(o); ok {
 		v.Forecast = &f
 	}
@@ -426,6 +438,9 @@ func (a *App) signupPost(r *http.Request) (string, string) {
 		return "", "expired"
 	}
 	name := cleanName(r.FormValue("leader_name"))
+	if m, ok := a.signedIn(r); ok { // signed in: their name (signin.go)
+		name = m.Name
+	}
 	if name == "" {
 		return "", "name"
 	}
@@ -447,6 +462,11 @@ func (a *App) leaderPost(w http.ResponseWriter, r *http.Request) (string, string
 	if !sameOrigin(r) {
 		http.Error(w, "Blocked a request from another website.", http.StatusForbidden)
 		return "", "", false
+	}
+	if o, ok := a.store.Ride(r.PathValue("key")); ok {
+		if name := a.leaderAs(r, o.CalRide); name != "" { // signed in, and leading it (signin.go)
+			return name, "", true
+		}
 	}
 	name := cleanName(r.FormValue("leader_name"))
 	used, problem := a.checkPIN(r, r.FormValue("pin"))
@@ -478,6 +498,7 @@ func (a *App) leadRide(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	group := strings.TrimSpace(r.FormValue("group"))
+	me, _ := a.signedIn(r)
 	_, err := a.store.UpdateRide(key, func(c *CalRide) error {
 		current := c.leaderFor(group)
 		switch {
@@ -493,7 +514,7 @@ func (a *App) leadRide(w http.ResponseWriter, r *http.Request) {
 		if _, leading := c.groupOf(name); leading {
 			return errAlreadyLeading
 		}
-		c.setLeader(group, &Leader{Name: name, Since: time.Now().UTC()})
+		c.setLeader(group, &Leader{Name: name, Member: me.ID, Since: time.Now().UTC()})
 		return nil
 	})
 	if code := rideErrCode(err); code != "" {
@@ -618,7 +639,10 @@ func (a *App) addRide(w http.ResponseWriter, r *http.Request) {
 	v.Form, v.FormName, v.FormOfficial = c, r.FormValue("leader_name"), r.FormValue("official")
 	v.ClubRoutes, v.Starts = a.store.ClubRoutes(), a.rideStarts()
 	var pinProblem string
-	if code == "" {
+	me, signed := a.signedIn(r)
+	if code == "" && signed && me.Paid() { // a paid-up member, signed in (signin.go)
+		c.Held = false
+	} else if code == "" {
 		var viaPIN bool
 		viaPIN, pinProblem = a.checkPIN(r, r.FormValue("pin"))
 		c.Held = !viaPIN || pinProblem != ""
@@ -651,10 +675,11 @@ func (a *App) addRide(w http.ResponseWriter, r *http.Request) {
 	}
 	lead := r.FormValue("lead") != ""
 	if lead {
-		c.setLeader(c.groupNames()[0], &Leader{Name: name, Since: time.Now().UTC()})
+		c.setLeader(c.groupNames()[0], &Leader{Name: name, Member: me.ID, Since: time.Now().UTC()})
 	}
 	o, err := a.store.AddRide(c)
 	a.readRouteSoon(c.RouteID)
+	a.useRoute(r, c.RouteID) // on their shelf (myroutes.go)
 	if err != nil {
 		v.Error = "Couldn’t save it. Try again."
 		a.renderCal(w, http.StatusInternalServerError, "ride-new", "/calendar", "Add to the Calendar", v)

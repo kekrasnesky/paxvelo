@@ -214,6 +214,7 @@ func (a *App) rwgpsLoop(ctx context.Context) {
 		if a.store.rwgpsLibraryDue() {
 			a.readRWGPSLibraryNow() // rwgpslibrary.go
 		}
+		a.syncRWGPSMembers(ctx) // members' connected accounts (rwgpsconnect.go)
 		var ids []string
 		for _, id := range a.store.staleRoutes(a.store.rideRouteIDs(), 50) {
 			if isRWGPS(id) && len(ids) < 10 {

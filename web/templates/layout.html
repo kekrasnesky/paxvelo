@@ -4,6 +4,12 @@
 {{define "virtual-badge"}}{{if .IsVirtual}}{{if .OnZwift}}{{template "zwift"}}{{else}}<span class="virtual-tag" title="Virtual ride">Virtual</span>{{end}}{{end}}{{end}}
 {{/* An event's label on the calendar, like "Club meeting"; a meeting has a building beside it */}}
 {{/* The club's routes, for a Strava route box (rideroute.go) */}}
+{{/* The Route box's picker (myroutes.go, site.js): hidden until the script fills it; the datalist stays for no script. */}}
+{{define "route-picker"}}<div class="route-pick" data-route-pick hidden>
+  <div class="route-chosen" hidden></div>
+  <button type="button" class="btn btn-quiet route-pick-open" aria-expanded="false">{{icon "pin"}}Pick a route</button>
+  <div class="route-pick-panel" hidden><input type="search" placeholder="Search routes" aria-label="Search routes" autocomplete="off"><div class="route-pick-list"></div><a class="opt" href="/my-routes">{{if .SignedName}}My routes{{else}}Sign in for my routes{{end}}</a></div>
+</div>{{end}}
 {{define "club-routes"}}<datalist id="club-routes">{{range .}}<option value="{{.URL}}">{{.Name}} · {{.Miles}}</option>{{end}}</datalist>{{end}}
 {{/* The Ride alerts button (push.go, site.js): hidden until the browser can do phone notifications; once on, it opens the topic switches */}}
 {{define "push-btn"}}<span class="push-wrap"><button class="btn btn-quiet push-btn" type="button" hidden aria-expanded="false" aria-pressed="false" data-on="Alerts on" data-off="Ride alerts">{{icon "bell"}}<span>Ride alerts</span></button><span class="push-panel" role="group" aria-label="Ride alerts" hidden><button class="btn push-on" type="button" hidden>{{icon "bell"}}Notify this phone</button><span class="push-topics" hidden><label class="switch" title="A ride cancelled or back on"><input type="checkbox" value="changes" checked><span class="switch-track" aria-hidden="true"></span><span>Ride changes</span></label><label class="switch" title="Messages from the club"><input type="checkbox" value="news" checked><span class="switch-track" aria-hidden="true"></span><span>Club news</span></label><button class="push-off" type="button">Turn off alerts</button></span><span class="push-mail"><label><span>Cancellations by email</span><span class="push-mail-row"><input type="email" name="alert_email" maxlength="254" autocomplete="email" placeholder="you@example.com"><button class="btn btn-quiet push-mail-send" type="button">Email me</button></span></label><span class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></span><span class="push-mail-msg" role="status"></span></span></span></span>{{end}}
@@ -88,6 +94,7 @@
       <li><a href="/calendar">Club calendar</a></li>
       <li><a href="/calendar/subscribe">Subscribe to the calendar</a></li>
       <li><a href="/calendar/new">Add a ride or event</a></li>
+      <li><a href="/my-routes">My routes</a></li>
       <li><a href="/ride-waiver">Ride waiver</a></li>
     </ul></div>
     <div><p class="ftr-head">Club</p><ul>

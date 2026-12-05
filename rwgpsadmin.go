@@ -53,12 +53,19 @@ type rwgpsAdminView struct {
 	Saved bool   // typed here, not in paxvelo.conf
 	By    string
 	At    time.Time
+	// Members connecting their own accounts (rwgpsconnect.go)
+	AppID, AppSecret string // the secret masked
+	AppBy            string
+	AppAt            time.Time
+	Redirect         string // for the API client's Redirect URIs
+	Members          int    // connected
 }
 
 func (a *App) rwgpsAdminView() *rwgpsAdminView {
 	key, token := a.rwgpsCreds()
-	s := a.store.RWGPSKeys()
-	return &rwgpsAdminView{Set: key != "" && token != "", Key: maskKey(key), Saved: s.Key != "", By: s.By, At: s.At}
+	s, p := a.store.RWGPSKeys(), a.store.RWGPSApp()
+	return &rwgpsAdminView{Set: key != "" && token != "", Key: maskKey(key), Saved: s.Key != "", By: s.By, At: s.At,
+		AppID: p.ClientID, AppSecret: maskKey(p.Secret), AppBy: p.By, AppAt: p.At, Redirect: a.rwgpsRedirect(), Members: len(a.store.RWGPSMembers())}
 }
 
 // rwgpsTry asks Ride with GPS who a key and token belong to: "" when it

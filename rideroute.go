@@ -136,6 +136,9 @@ func (s *Store) rideRouteIDs() []string {
 	for _, c := range s.d.CalRides {
 		add(c.RouteID)
 	}
+	for _, sr := range s.d.SavedRoutes { // members' saved routes (myroutes.go)
+		add(sr.Route)
+	}
 	return out
 }
 
@@ -202,5 +205,6 @@ func (a *App) setRideRoute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.readRouteSoon(id)
+	a.useRoute(r, id) // on their shelf (myroutes.go)
 	rideBack(w, r, key, "ok=route")
 }

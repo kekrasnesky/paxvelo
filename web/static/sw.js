@@ -9,7 +9,7 @@
 var V='__V__',PAGES='pages-'+V,FILES='files-'+V,OFFLINE='/offline',MAX_PAGES=40;
 
 // Pages never saved: personal, forms, or only for admins.
-var PRIVATE=/^\/(admin|membership|rsvp|kit|unsubscribe|request-answer|e\/|strava|join|share-photos|ride-waiver|loaner|calendar\/new|calendar\/ride\/[^/]+\/loaner|minutes|files\/)/;
+var PRIVATE=/^\/(admin|membership|signin|signout|my-routes|rsvp|kit|unsubscribe|request-answer|e\/|strava|join|share-photos|ride-waiver|loaner|calendar\/new|calendar\/ride\/[^/]+\/loaner|minutes|files\/)/;
 
 self.addEventListener('install',function(e){
   e.waitUntil(caches.open(PAGES).then(function(c){return c.add(new Request(OFFLINE,{cache:'reload'}))}).then(function(){return self.skipWaiting()}));

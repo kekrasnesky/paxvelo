@@ -133,7 +133,7 @@
 {{end}}{{end}}
 
 {{/* Hosted by: the club and the ride leaders, with I’ll lead and the leader’s tools. */}}
-{{define "ride-host"}}{{if and $.Ride.IsRide (or (not $.Ride.Unofficial) .Past (and .CanManage .PINOn))}}<section class="cal-act lead-act">
+{{define "ride-host"}}{{if and $.Ride.IsRide (or (not $.Ride.Unofficial) .Past (and .CanManage (or .PINOn .LeadAs)))}}<section class="cal-act lead-act">
     {{if not $.Ride.Unofficial}}<h2>Hosted by</h2>
     <p class="host-club"><img src="/static/img/app-192.png" width="40" height="40" alt=""><strong>PaxVelo</strong></p>
     <ul class="spots">
@@ -146,7 +146,7 @@
           {{if .CanLead}}<form class="lead-form" method="post" action="/calendar/ride/{{$.Ride.Key}}/lead">
             <input type="hidden" name="ft" value="{{$.Token}}"><input type="hidden" name="group" value="{{.Group}}">
             <span class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></span>
-            <input name="leader_name" required maxlength="60" autocomplete="name" placeholder="Your name" aria-label="Your name{{with .Group}}, to lead {{.}}{{end}}">
+            {{if not $.SignedName}}<input name="leader_name" required maxlength="60" autocomplete="name" placeholder="Your name" aria-label="Your name{{with .Group}}, to lead {{.}}{{end}}">{{end}}
             <button type="submit" class="btn">I’ll lead</button>
           </form>{{end}}
         </div>
@@ -154,13 +154,14 @@
     </ul>{{end}}
     {{if .Past}}<p class="cal-note">This ride has already happened.</p>{{end}}
 
-    {{if and .CanManage .PINOn}}<details class="ride-manage">
+    {{if and .CanManage (or .PINOn .LeadAs)}}<details class="ride-manage"{{if .LeadAs}} open{{end}}>
       <summary>Leading this ride?</summary>
       <form class="ride-manage-form" method="post" action="/calendar/ride/{{$.Ride.Key}}/status">
-        <div class="pair">
-          <label>Your name <input name="leader_name" required maxlength="60" autocomplete="name"></label>
+        {{if .LeadAs}}<p class="ride-manage-who">{{icon "check"}}Signed in as {{.LeadAs}}</p>
+        {{else}}<div class="pair">
+          <label><span>Your name <a class="opt" href="/signin?next=/calendar/ride/{{$.Ride.Key}}">Sign in</a></span> <input name="leader_name" required maxlength="60" autocomplete="name"></label>
           <label>Club PIN <input name="pin" required maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-        </div>
+        </div>{{end}}
         <label><span>Note <span class="opt">optional</span></span> <input name="note" maxlength="120" value="{{$.Ride.StatusNote}}" placeholder="Rain · Meet at the back lot"></label>
         <div class="ride-manage-acts">
           {{if $.Ride.Cancelled}}<button type="submit" class="btn btn-quiet" name="status" value="open">{{icon "undo"}}Put it back on the calendar</button>
@@ -176,7 +177,7 @@
           </div>
         </div>{{else}}{{with .Sent}}<p class="ride-manage-mail">{{icon "mail"}}Club email sent {{.When}} · {{.To}} members</p>{{end}}{{end}}{{end}}
         <label class="ride-manage-strava"><span>Route</span> <input name="route" value="{{$.Ride.RouteURL}}" list="club-routes" inputmode="url" autocomplete="off" placeholder="Strava or Ride with GPS link"></label>
-        {{template "club-routes" $.ClubRoutes}}
+        {{template "route-picker" $}}{{template "club-routes" $.ClubRoutes}}
         <div class="ride-manage-acts">
           <button type="submit" class="btn btn-quiet" formaction="/calendar/ride/{{$.Ride.Key}}/route">{{icon "save"}}Save route</button>
         </div>

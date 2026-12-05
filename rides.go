@@ -101,6 +101,7 @@ type Leader struct {
 	StravaID    int64     `json:"strava_id,omitempty"`
 	StravaAdmin bool      `json:"strava_admin,omitempty"`
 	SetBy       string    `json:"set_by,omitempty"` // an admin who assigned them, if one did
+	Member      int       `json:"member,omitempty"` // the member who took the spot signed in (signin.go)
 	Since       time.Time `json:"since"`
 }
 

@@ -252,6 +252,18 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /stripe/webhook", a.stripeWebhook)
 	mux.HandleFunc("GET /unsubscribe", a.unsubscribePage)
 	mux.HandleFunc("POST /unsubscribe", a.unsubscribe)
+	mux.HandleFunc("GET /signin", a.signinPage) // signin.go
+	mux.HandleFunc("POST /signin", a.sendSigninLink)
+	mux.HandleFunc("GET /signin/link", a.signinLinkPage)
+	mux.HandleFunc("POST /signin/link", a.useSigninLink)
+	mux.HandleFunc("POST /signout", a.signOut)
+	mux.HandleFunc("GET /my-routes", a.myRoutesPage) // myroutes.go
+	mux.HandleFunc("POST /my-routes", a.addMyRoute)
+	mux.HandleFunc("POST /my-routes/remove", a.removeMyRoute)
+	mux.HandleFunc("GET /my-routes/pick", a.routePick)
+	mux.HandleFunc("POST /my-routes/rwgps", a.connectRWGPS) // rwgpsconnect.go
+	mux.HandleFunc("GET /my-routes/rwgps/back", a.rwgpsBack)
+	mux.HandleFunc("POST /my-routes/rwgps/disconnect", a.disconnectRWGPS)
 	mux.HandleFunc("GET /membership", a.membershipPage)
 	mux.HandleFunc("POST /membership", a.saveMembership)
 	mux.HandleFunc("POST /membership/emails", a.resubscribe)
@@ -437,6 +449,7 @@ func (a *App) routes() http.Handler {
 	mux.Handle("GET /admin/strava/callback", a.president(connectionsPage, a.stravaConnectCallback))
 	mux.Handle("POST /admin/strava/disconnect", a.president(connectionsPage, a.stravaDisconnect))
 	mux.Handle("POST /admin/rwgps", a.president(connectionsPage, a.saveRWGPS))
+	mux.Handle("POST /admin/rwgps/app", a.president(connectionsPage, a.saveRWGPSApp)) // rwgpsconnect.go
 	mux.Handle("POST /admin/strava/sync", a.auth(a.stravaSyncNow))
 	mux.Handle("GET /admin/strava/preview", a.auth(a.stravaPreviewJSON))
 

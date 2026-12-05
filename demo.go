@@ -144,6 +144,14 @@ func seedDemo(s *Store, loc *time.Location) error {
 	for _, r := range demoRoutes {
 		s.saveRoute(Route{ID: r.id, Name: r.name, Distance: r.miles * 1609.344, Elevation: r.feet / 3.28084, Checked: now.UTC(), Line: encodePolyline(r.line)})
 	}
+	// Avery (a ride leader) has them on My routes (myroutes.go).
+	if avery, ok := s.MemberByEmail(mail("avery")); ok {
+		for _, r := range demoRoutes {
+			if err := s.SaveRoute(avery.ID, r.id, false); err != nil {
+				return err
+			}
+		}
+	}
 
 	// Rides: two weekly ones, then a fortnight of one-offs in every state.
 	if _, err := s.AddSeries(RideSeries{Name: "Tuesday Night Ride", Weekday: 2, Time: "18:00", Place: "Leonardtown Square", RouteID: "9001", Groups: []string{"A group", "B group"}, Details: "Two pace groups, regroup at the church."}); err != nil {

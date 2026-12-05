@@ -246,15 +246,23 @@ type storeData struct {
 	NextSubmitted   int               `json:"next_submitted_id,omitempty"`
 	SubmittedPhotos []*SubmittedPhoto `json:"submitted_photos,omitempty"`
 	// The public photo gallery (gallery.go), album by album.
-	ClubPIN     string          `json:"club_pin,omitempty"`     // lets members post without review (clubpin.go)
-	PushKey     string          `json:"push_key,omitempty"`     // the site's key for phone notifications (push.go)
-	PushSubs    []PushSub       `json:"push_subs,omitempty"`    // phones with ride alerts on
-	AdminPush   []AdminPushSub  `json:"admin_push,omitempty"`   // admins' phones with admin alerts on (adminpush.go)
-	AlertEmails []AlertEmail    `json:"alert_emails,omitempty"` // addresses with ride alerts on (alertmail.go)
-	NextAlbum   int             `json:"next_album_id,omitempty"`
-	Albums      []*Album        `json:"albums,omitempty"`
-	NextGallery int             `json:"next_gallery_id,omitempty"`
-	Gallery     []*GalleryPhoto `json:"gallery,omitempty"`
+	ClubPIN string `json:"club_pin,omitempty"` // lets members post without review (clubpin.go)
+	// Member sign-in (signin.go): emailed links not pressed yet, and signed-in devices; hashes only.
+	SignInLinks []SignInLink    `json:"signin_links,omitempty"`
+	Sessions    []MemberSession `json:"member_sessions,omitempty"`
+	// Members' saved routes (myroutes.go).
+	SavedRoutes []SavedRoute `json:"saved_routes,omitempty"`
+	// Members' connected Ride with GPS accounts, and the OAuth client (rwgpsconnect.go).
+	RWGPSMembers []RWGPSMember   `json:"rwgps_members,omitempty"`
+	RWGPSApp     RWGPSApp        `json:"rwgps_app,omitzero"`
+	PushKey      string          `json:"push_key,omitempty"`     // the site's key for phone notifications (push.go)
+	PushSubs     []PushSub       `json:"push_subs,omitempty"`    // phones with ride alerts on
+	AdminPush    []AdminPushSub  `json:"admin_push,omitempty"`   // admins' phones with admin alerts on (adminpush.go)
+	AlertEmails  []AlertEmail    `json:"alert_emails,omitempty"` // addresses with ride alerts on (alertmail.go)
+	NextAlbum    int             `json:"next_album_id,omitempty"`
+	Albums       []*Album        `json:"albums,omitempty"`
+	NextGallery  int             `json:"next_gallery_id,omitempty"`
+	Gallery      []*GalleryPhoto `json:"gallery,omitempty"`
 	// Photos an admin removed, kept rejectKeep for Undo (galleryremove.go).
 	RemovedGallery []*RemovedPhoto `json:"removed_gallery,omitempty"`
 	// Alerts the board sent to phones with Club news on (pushalerts.go).
