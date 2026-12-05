@@ -29,7 +29,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script>var r=document.documentElement;r.className='js';if(document.prerendering){r.classList.add('pre');document.addEventListener('prerenderingchange',function(){r.classList.remove('pre')})}</script>
+<script>var r=document.documentElement;r.className='js';if(/(?:^|; )pv_in=[^;]/.test(document.cookie))r.classList.add('signed-in');if(document.prerendering){r.classList.add('pre');document.addEventListener('prerenderingchange',function(){r.classList.remove('pre')})}</script>
 <title>{{.Title}}</title>
 <meta name="description" content="{{.Desc}}">
 {{with .Path}}<link rel="canonical" href="{{$.SiteURL}}{{.}}">{{end}}
@@ -77,7 +77,7 @@
     <a href="/newsletter"{{if hasPrefix .Path "/newsletter"}} aria-current="page"{{end}}>Newsletter</a>
     <a href="/gallery"{{if hasPrefix .Path "/gallery"}} aria-current="page"{{end}}>Photos</a>
     <a href="/membership"{{if eq .Path "/membership"}} aria-current="page"{{end}}>My Membership</a>
-    <a class="nav-join" href="/join"{{if eq .Path "/join"}} aria-current="page"{{end}}>Join</a>
+    <a class="nav-join join-link" href="/join"{{if eq .Path "/join"}} aria-current="page"{{end}}>Join</a>
     <a class="nav-admin" href="/admin" rel="nofollow">Admin</a>
   </nav>
   <a class="me" href="/membership" title="Signed in" aria-label="Signed in: My Membership"></a>
@@ -109,7 +109,7 @@
       {{range infoLinks}}<li><a href="{{.Path}}">{{.Label}}</a></li>
       {{end}}</ul></div>
     <div><p class="ftr-head">Members</p><ul>
-      <li><a href="/join">Join</a></li>
+      <li class="join-link"><a href="/join">Join</a></li>
       <li><a href="/membership">My Membership</a></li>
       <li><a href="/newsletter">Newsletter</a></li>
       <li><a href="/share-photos">Share photos</a></li>

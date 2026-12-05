@@ -10,7 +10,7 @@
 
   {{if and .Saved .Reply}}<div class="joined rsvp-saved" tabindex="-1">
     <p class="joined-title">{{if eq .Reply.Answer "yes"}}Thanks, {{.FirstName}}! See you there.{{else if eq .Reply.Answer "maybe"}}Thanks, {{.FirstName}}! Let us know when you’re sure.{{else}}Thanks for letting us know, {{.FirstName}}.{{end}}</p>
-    {{if .Anyone}}<a class="btn btn-quiet" href="/join">Join PaxVelo</a>{{end}}
+    {{if .Anyone}}<a class="btn btn-quiet join-link" href="/join">Join PaxVelo</a>{{end}}
   </div>{{end}}
 
   {{if and .Reply (not .Saved)}}<p class="rsvp-current">Your answer: <strong>{{.Reply.AnswerLabel}}</strong>{{if .Reply.Guests}}, plus {{.Reply.Guests}}{{end}}{{with .Reply.Bringing}} · bringing {{.}}{{end}}</p>{{end}}

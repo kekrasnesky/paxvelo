@@ -96,7 +96,7 @@
     {{with .Me}}<div class="going-me">
       {{if $d.CanJoin}}{{template "in-toggle" $r}}{{else}}<p><strong>You’re in</strong></p>{{end}}{{with .Group}}<p>{{.}}</p>{{end}}
       {{if and .First $r.AsksWaiver}}<a class="btn" href="/ride-waiver">Sign the ride waiver</a>{{end}}
-      {{if .First}}<a class="btn btn-quiet" href="/join">Join PaxVelo</a>{{end}}
+      {{if .First}}<a class="btn btn-quiet join-link" href="/join">Join PaxVelo</a>{{end}}
     </div>
     {{else}}{{if .CanJoin}}<form class="in-form" id="in-form" method="post" action="/calendar/ride/{{$r.Key}}/in" aria-label="I’m in: {{$r.Name}}">
       <div class="in-head"><span><strong>{{$r.Name}}</strong>{{$r.ShortDate}}{{with $r.Time}} · {{timeLabel .}}{{end}}</span><button type="button" class="in-close" aria-label="Close">{{icon "x"}}</button></div>

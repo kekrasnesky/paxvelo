@@ -84,6 +84,9 @@ strong{font-weight:500}
 .burger{display:none}
 /* Signed in: the member's initials in a circle (site.js fills it from the pv_in cookie) */
 .me{display:none}
+/* Signed in (pv_in; layout.html's first script marks <html>): no Join buttons, they're a member */
+.signed-in .join-link{display:none}
+.signed-in .join-link+li{margin-top:0}
 .me.on{display:grid;place-items:center;flex:none;width:34px;height:34px;margin-left:-.75rem;border-radius:50%;background:var(--paper);color:var(--ink);font-size:13px;font-weight:600;letter-spacing:.03em;line-height:1;text-decoration:none;transition:background .15s}
 @media (hover:hover){.me.on:hover{background:var(--card)}}
 .nav{margin-left:auto}
