@@ -158,8 +158,12 @@ func (s *Store) withRoute(o *RideOcc) {
 
 // needsLine is a route read before the site kept route lines (or a Ride
 // with GPS one before it kept their map picture): read it again (once a day
-// at most) so its card gets a shape and its page the map.
+// at most) so its card gets a shape and its page the map. A private or
+// missing Ride with GPS one is read again hourly, in case it's been made public.
 func (r *Route) needsLine() bool {
+	if isRWGPS(r.ID) && (r.Private || r.Missing) { // made public since? (an hour, not a week)
+		return time.Since(r.Checked) > time.Hour
+	}
 	return (r.Line == "" || (isRWGPS(r.ID) && r.Map == "")) && !r.Missing && !r.Private && time.Since(r.Checked) > 24*time.Hour
 }
 

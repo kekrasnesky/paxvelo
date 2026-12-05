@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -121,5 +122,114 @@ func TestRideWithGPSRoute(t *testing.T) {
 	a.readRoute(strava, "rwgps-45")
 	if len(asked) != before+1 {
 		t.Error("readRoute should read a Ride with GPS route from Ride with GPS")
+	}
+}
+
+// An event (a race, a gran fondo) takes a route on the public form too, and
+// its admin form says when the route can't show.
+func TestEventRouteAndProblem(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, `{"error":"This resource is private. Login or contact the owner about making it public."}`, http.StatusForbidden)
+	}))
+	defer srv.Close()
+	old := rwgpsBase
+	rwgpsBase = srv.URL
+	defer func() { rwgpsBase = old }()
+
+	a, h, _ := testApp(t)
+	a.store.SetClubPIN("8356")
+	if page := do(t, h, nil, "GET", "/calendar/new", "", nil).Body.String(); strings.Contains(page, `class="ride-only"><span>Route`) {
+		t.Error("the Route box should show for events too")
+	}
+	date := a.today().AddDate(0, 0, 6).Format(time.DateOnly)
+	ct, body := form(url.Values{"date": {date}, "time": {"09:00"}, "name": {"Monster Cross"}, "kind": {"other"}, "leader_name": {"Pat Rider"}, "official": {"no"},
+		"route": {"https://ridewithgps.com/routes/555"}, "pin": {"8356"}, "ft": {oldToken(a)}})
+	do(t, h, nil, "POST", "/calendar/new", ct, body)
+	var o RideOcc
+	for _, r := range a.store.Rides(a.today(), a.today().AddDate(0, 0, 7)) {
+		if r.Name == "Monster Cross" {
+			o = r
+		}
+	}
+	if o.RouteID != "rwgps-555" || o.IsRide() {
+		t.Fatalf("the event's route: %q (kind %q)", o.RouteID, o.Kind)
+	}
+	a.readRWGPS(context.Background(), "rwgps-555")
+	rec := httptest.NewRecorder()
+	a.setSession(rec, "Board Member", 3600)
+	admin := rec.Result().Cookies()[0]
+	if p := do(t, h, admin, "GET", "/admin/rides/"+o.Key, "", nil).Body.String(); !strings.Contains(p, "Ride with GPS keeps this route private") {
+		t.Error("the admin form should say the route is private")
+	}
+}
+
+// A trip that was private when it was linked shows once its owner makes it
+// public: saving the ride asks again, and so does the hourly read.
+func TestPrivateTripMadePublic(t *testing.T) {
+	public := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !public {
+			http.Error(w, `{"error":"This resource is private. Login or contact the owner about making it public."}`, http.StatusForbidden)
+			return
+		}
+		fmt.Fprint(w, `{"name":"Monster Cross","distance":80467.2,"elevation_gain":400,"track_points":[{"x":-76.6,"y":38.2},{"x":-76.5,"y":38.3}]}`)
+	}))
+	defer srv.Close()
+	old := rwgpsBase
+	rwgpsBase = srv.URL
+	defer func() { rwgpsBase = old }()
+
+	a, _, _ := testApp(t)
+	id := "rwgpstrip-777"
+	if r := a.readRWGPS(context.Background(), id); !r.Private {
+		t.Fatalf("first read: %+v", r)
+	}
+	if a.store.routeKnown(id) {
+		t.Error("a private trip should be asked again when a form saves it")
+	}
+	public = true
+	if r := a.readRWGPS(context.Background(), id); !r.Shown() || r.Map != "https://ridewithgps.com/trips/777/hover_preview@2x.png" {
+		t.Errorf("once public: %+v", r)
+	}
+	if !a.store.routeKnown(id) {
+		t.Error("a shown trip is known")
+	}
+	stale := Route{ID: id, Private: true, Checked: time.Now().Add(-2 * time.Hour)}
+	if !stale.needsLine() {
+		t.Error("the hourly read should ask about a private trip again")
+	}
+	if (&Route{ID: "123", Private: true, Checked: time.Now().Add(-2 * time.Hour)}).needsLine() {
+		t.Error("a private Strava route waits the week")
+	}
+}
+
+// Ride with GPS turning the site away (a block page, a rate limit) isn't
+// "private": the ride page still shows the trip's map picture, loaded by the
+// visitor's browser, and a link to it, and the email has the map.
+func TestRideWithGPSRefusesTheSite(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		w.WriteHeader(418) // what it sends the club's server
+		fmt.Fprint(w, "<html>Attention required</html>")
+	}))
+	defer srv.Close()
+	old := rwgpsBase
+	rwgpsBase = srv.URL
+	defer func() { rwgpsBase = old }()
+
+	a, h, _ := testApp(t)
+	id := "rwgpstrip-7929529"
+	if r := a.readRWGPS(context.Background(), id); r.Private || r.Missing || r.Map == "" {
+		t.Fatalf("a refusal isn't an answer about the trip: %+v", r)
+	}
+	o, _ := a.store.AddRide(CalRide{Date: a.today().AddDate(0, 0, 4).Format(time.DateOnly), Time: "08:00", Name: "Monster Cross", Kind: "other", RouteID: id})
+	page := do(t, h, nil, "GET", "/calendar/ride/"+o.Key, "", nil).Body.String()
+	for _, want := range []string{`<img src="https://ridewithgps.com/trips/7929529/hover_preview@2x.png" alt="Map of the Monster Cross route"`, `>The route on Ride with GPS</a>`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the ride page should have %q", want)
+		}
+	}
+	if !a.store.routeKnown(id) {
+		t.Error("it waits a day before asking again, not every save")
 	}
 }

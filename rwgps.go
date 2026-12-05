@@ -101,13 +101,25 @@ func (a *App) readRWGPS(ctx context.Context, id string) Route {
 	req.Header.Set("Accept", "application/json")
 	var rr rwgpsRoute
 	res, err := (&http.Client{Timeout: 20 * time.Second}).Do(req)
-	switch {
-	case err != nil: // try again next time; keep what we knew
+	if err != nil { // try again next time; keep what we knew
 		return r
-	case res.StatusCode == http.StatusForbidden || res.StatusCode == http.StatusUnauthorized:
+	}
+	defer res.Body.Close()
+	switch {
+	case res.StatusCode == http.StatusNotFound:
+		r.Missing = true
+	case res.StatusCode != http.StatusOK && rwgpsSaysPrivate(res):
 		r.Private = true
 	case res.StatusCode != http.StatusOK:
-		r.Missing = true
+		// Not an answer about the route (a block, a limit, a fault): its map
+		// picture still shows, loaded by the visitor's browser
+		// (RideOcc.RouteMap), and it's asked again later.
+		if old := a.store.route(id); old != nil && old.Name != "" && !old.Private && !old.Missing {
+			return *old
+		}
+		r.Map = rwgpsMapURL(id)
+		a.store.saveRoute(r)
+		return r
 	default:
 		if err := json.NewDecoder(http.MaxBytesReader(nil, res.Body, 20<<20)).Decode(&rr); err != nil {
 			r.Missing = true
@@ -121,11 +133,35 @@ func (a *App) readRWGPS(ctx context.Context, id string) Route {
 		r.Line = encodePolyline(thinPoints(pts, maxLinePoints))
 		r.Map = rwgpsMapURL(r.ID)
 	}
-	if res != nil {
-		res.Body.Close()
-	}
 	a.store.saveRoute(r)
 	return r
+}
+
+// rwgpsSaysPrivate is Ride with GPS's own answer for a private route or
+// trip: a 401 or 403 with its JSON "This resource is private" error, not
+// some other refusal.
+func rwgpsSaysPrivate(res *http.Response) bool {
+	if res.StatusCode != http.StatusForbidden && res.StatusCode != http.StatusUnauthorized {
+		return false
+	}
+	var e struct {
+		Error  string `json:"error"`
+		Errors []struct {
+			Code string `json:"error_code"`
+		} `json:"errors"`
+	}
+	if json.NewDecoder(http.MaxBytesReader(nil, res.Body, 64<<10)).Decode(&e) != nil {
+		return false
+	}
+	if strings.Contains(strings.ToLower(e.Error), "private") {
+		return true
+	}
+	for _, x := range e.Errors {
+		if strings.Contains(x.Code, "public") || strings.Contains(x.Code, "private") {
+			return true
+		}
+	}
+	return false
 }
 
 // thinPoints keeps at most n of a line's points, evenly, with both ends.

@@ -75,6 +75,37 @@ func (o RideOcc) RouteOnStrava() string {
 // RouteSite is where the ride's route lives: Strava or Ride with GPS.
 func (o RideOcc) RouteSite() string { return routeSite(o.routeIDOf()) }
 
+// RouteMap is the picture across the top of the ride page: the route's map,
+// or for a Ride with GPS one the site couldn't read itself (but wasn't told is
+// private or gone) their map picture, which the visitor's browser loads.
+func (o RideOcc) RouteMap() string {
+	r := o.Route
+	switch {
+	case r == nil:
+		return ""
+	case r.Shown():
+		return r.Map
+	case isRWGPS(r.ID) && !r.Private && !r.Missing:
+		return rwgpsMapURL(r.ID)
+	}
+	return ""
+}
+
+// RouteProblem says why a ride's route can't show, for its admin form: the
+// site keeps quiet about it everywhere else.
+func (o RideOcc) RouteProblem() string {
+	id := o.routeIDOf()
+	switch {
+	case id == "" || o.Route == nil:
+		return ""
+	case o.Route.Private:
+		return routeSite(id) + " keeps this route private, so it can’t show. Make it public there, or paste its share link."
+	case o.Route.Missing:
+		return routeSite(id) + " couldn’t find this route."
+	}
+	return ""
+}
+
 // RouteStats is the route's distance and climbing for the top of the ride
 // page: "21 mi · 400 ft".
 func (o RideOcc) RouteStats() string {
@@ -113,7 +144,9 @@ func (s *Store) routeKnown(id string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r := s.d.Routes[id]
-	return r != nil && time.Since(r.Checked) < 7*24*time.Hour && !(isRWGPS(id) && r.Map == "" && !r.Private && !r.Missing)
+	// A Ride with GPS route is asked again whenever a form saves it until it
+	// shows: its owner may have just made it public.
+	return r != nil && time.Since(r.Checked) < 7*24*time.Hour && !(isRWGPS(id) && (r.Map == "" || r.Private || r.Missing))
 }
 
 // readRouteSoon reads a newly set route from Strava in the background, so

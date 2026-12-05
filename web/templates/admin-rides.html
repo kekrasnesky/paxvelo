@@ -333,6 +333,7 @@
   {{template "strava-link" $f.StravaURL}}
   {{template "host-fields" $f}}
   {{template "route-field" $f.RouteURL}}
+  {{with $f.RouteProblem}}<p class="flash warn">{{.}}</p>{{end}}
   </div></div>
   <button>{{if $f.New}}{{icon "plus"}}Add to the calendar{{else}}{{icon "save"}}Save changes{{end}}</button>
 </form>
