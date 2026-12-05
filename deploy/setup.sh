@@ -48,8 +48,8 @@ chown paxvelo:paxvelo /opt/paxvelo/data/media /opt/paxvelo/data/files /opt/paxve
 chmod 700 /opt/paxvelo/data/receipts /opt/paxvelo/data/signatures
 cat > /etc/cron.d/paxvelo-backup <<'CRON'
 0 3 * * * paxvelo cp /opt/paxvelo/data/paxvelo.json /opt/paxvelo/backups/paxvelo-$(date +\%F).json && find /opt/paxvelo/backups -name '*.json' -mtime +30 -delete
-5 3 * * * paxvelo tar -czf /opt/paxvelo/backups/signatures-$(date +\%F).tgz -C /opt/paxvelo/data signatures && find /opt/paxvelo/backups -name 'signatures-*.tgz' -mtime +30 -delete
-30 3 * * 0 paxvelo tar -czf /opt/paxvelo/backups/media-$(date +\%F).tgz -C /opt/paxvelo/data media files receipts && find /opt/paxvelo/backups -name 'media-*.tgz' -mtime +56 -delete
+5 3 * * * paxvelo umask 077; tar -czf /opt/paxvelo/backups/signatures-$(date +\%F).tgz -C /opt/paxvelo/data signatures && find /opt/paxvelo/backups -name 'signatures-*.tgz' -mtime +30 -delete
+30 3 * * 0 paxvelo umask 077; tar -czf /opt/paxvelo/backups/media-$(date +\%F).tgz -C /opt/paxvelo/data media files receipts && find /opt/paxvelo/backups -name 'media-*.tgz' -mtime +56 -delete
 CRON
 # At 3:30am, copy those backups to Google Drive (does nothing until Drive is connected).
 echo '30 3 * * * paxvelo /usr/local/bin/paxvelo-offsite' > /etc/cron.d/paxvelo-offsite
