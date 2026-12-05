@@ -390,6 +390,8 @@ func TestSignedInMark(t *testing.T) {
 		t.Error("every page has the circle, filled in by site.js")
 	} else if !strings.Contains(p, `pv_in=[^;]/.test(document.cookie))r.classList.add('signed-in')`) || !strings.Contains(p, `class="nav-join join-link"`) || !strings.Contains(p, `<li class="join-link"><a href="/join">`) {
 		t.Error("signed in, the Join button and footer link hide (the head script marks <html>)")
+	} else if strings.Contains(p, `nav-admin`) || !strings.Contains(p, `<a class="ftr-admin" href="/admin" rel="nofollow">Admin</a>`) {
+		t.Error("Admin is at the bottom of the footer, not in the top bar")
 	}
 	if cookieNamed(do(t, h, c, "GET", "/calendar", "", nil), signedInMark).Value != "KK" {
 		t.Error("a device signed in before the circle gets its initials on the next page")

@@ -65,7 +65,6 @@ strong{font-weight:500}
 @media (hover:hover){.nav>a:hover,.dd-btn:hover{background:rgba(245,242,236,.14)}}
 .nav .nav-join,.nav .nav-join[aria-current]{margin-left:6px;background:var(--red);font-weight:500}
 @media (hover:hover){.nav .nav-join:hover{background:#b3322f}}
-.nav .nav-admin{margin-left:4px;font-size:13px;opacity:.7}
 .dd{position:relative;align-self:stretch;display:flex;align-items:center}
 .dd-btn{display:flex;align-items:center;gap:7px;border:0;background:none;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;transition:background .15s,color .15s}
 .dd-btn svg{width:10px;height:6px;fill:none;stroke:currentColor;stroke-width:1.4;transition:transform .15s}
@@ -100,7 +99,9 @@ strong{font-weight:500}
 .sponsors img{display:block;height:clamp(48px,6vw,64px);width:auto;max-width:180px}
 .ftr-mail{justify-self:end;font-size:.9rem;font-weight:500;text-decoration:none}
 @media (hover:hover){.ftr-mail:hover{text-decoration:underline}}
-.ftr-admin{display:none}
+/* Admin: a quiet link on its own line at the very bottom, not in the top bar */
+.ftr-admin{grid-column:1/-1;justify-self:center;padding:.3rem 1rem;font-size:.8rem;opacity:.7;text-decoration:none}
+@media (hover:hover){.ftr-admin:hover{opacity:1;text-decoration:underline}}
 .join-back{margin:.9rem 0 0!important;font-size:.95rem}
 .ftr .social a{width:34px;height:34px;border-width:1.5px}
 .ftr .social svg{width:16px;height:16px}
@@ -1169,7 +1170,6 @@ html:has(.gal-view[open]){overflow:hidden} /* the page behind stays put */
   .no-js .nav{flex-wrap:wrap;justify-content:flex-end;gap:.3rem .6rem;font-size:.9rem}
   .js .nav>a,.js .dd-btn{padding:.2rem .8rem}
   .js .nav .nav-join{margin:.4rem 0 0;padding:.5rem 1.6rem}
-  .js .nav .nav-admin{display:none}
   .ftr-admin{display:inline-block;padding:.6rem 1rem;font-size:.85rem;opacity:.85;text-decoration:none}
   .ftr-mail{display:inline-block;padding:.6rem 0}
   .ftr .social a{width:44px;height:44px}
