@@ -19,8 +19,9 @@ import (
 // distance, climbing and track without an account or key
 // (/routes/<n>.json), so they're read when a ride sets one (readRouteSoon)
 // and weekly after that (rwgpsLoop), whether or not Strava is connected.
-// The track becomes the same encoded line Strava sends, so the ride page's
-// banner and the cards' shapes work as for a Strava route. Private routes
+// The track becomes the same encoded line Strava sends, for the cards'
+// shapes, and Map is Ride with GPS's own map picture (rwgpsMapURL), for the
+// ride page's banner and the leader's club email, like Strava's. Private routes
 // (403) show nothing, like Strava's.
 
 const (
@@ -118,6 +119,7 @@ func (a *App) readRWGPS(ctx context.Context, id string) Route {
 			pts = append(pts, [2]float64{p.Y, p.X})
 		}
 		r.Line = encodePolyline(thinPoints(pts, maxLinePoints))
+		r.Map = rwgpsMapURL(r.ID)
 	}
 	if res != nil {
 		res.Body.Close()
@@ -169,6 +171,17 @@ func routeSite(id string) string {
 		return "Ride with GPS"
 	}
 	return "Strava"
+}
+
+// rwgpsMapURL is Ride with GPS's map picture of a route or trip: 700×400
+// with the line in the middle, the shape of the ride page's banner.
+func rwgpsMapURL(id string) string {
+	kind, n, code := rwgpsParts(id)
+	u := fmt.Sprintf("https://ridewithgps.com/%s/%s/hover_preview@2x.png", kind, n)
+	if code != "" {
+		u += "?privacy_code=" + code
+	}
+	return u
 }
 
 func rwgpsURL(id string) string {

@@ -156,10 +156,11 @@ func (s *Store) withRoute(o *RideOcc) {
 	}
 }
 
-// needsLine is a route read before the site kept route lines: read it again
-// (once a day at most) so its card gets a shape.
+// needsLine is a route read before the site kept route lines (or a Ride
+// with GPS one before it kept their map picture): read it again (once a day
+// at most) so its card gets a shape and its page the map.
 func (r *Route) needsLine() bool {
-	return r.Line == "" && !r.Missing && !r.Private && time.Since(r.Checked) > 24*time.Hour
+	return (r.Line == "" || (isRWGPS(r.ID) && r.Map == "")) && !r.Missing && !r.Private && time.Since(r.Checked) > 24*time.Hour
 }
 
 // staleRoutes lists routes that haven't been read from Strava in a week, or

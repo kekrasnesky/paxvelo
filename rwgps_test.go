@@ -79,6 +79,9 @@ func TestRideWithGPSRoute(t *testing.T) {
 	if !r.Shown() || r.Name != "Leonardtown Loop" || r.Miles() != "30 mi" || r.Feet() != "1,150 ft" || r.Site() != "Ride with GPS" || r.URL() != "https://ridewithgps.com/routes/45" {
 		t.Fatalf("the route: %+v (%s, %s)", r, r.Miles(), r.Feet())
 	}
+	if r.Map != "https://ridewithgps.com/routes/45/hover_preview@2x.png" {
+		t.Errorf("the map picture: %q", r.Map)
+	}
 	if n := len(decodePolyline(r.Line)); n != maxLinePoints {
 		t.Errorf("the line should be thinned to %d points, has %d", maxLinePoints, n)
 	}
@@ -88,10 +91,10 @@ func TestRideWithGPSRoute(t *testing.T) {
 	if m := a.readRWGPS(ctx, "rwgps-47"); !m.Missing {
 		t.Errorf("a missing route: %+v", m)
 	}
-	if tr := a.readRWGPS(ctx, "rwgpstrip-300"); !tr.Shown() || tr.Name != "Saturday Ride" || tr.Miles() != "50 mi" || tr.URL() != "https://ridewithgps.com/trips/300" || tr.Site() != "Ride with GPS" {
+	if tr := a.readRWGPS(ctx, "rwgpstrip-300"); tr.Map != "https://ridewithgps.com/trips/300/hover_preview@2x.png" || !tr.Shown() || tr.Name != "Saturday Ride" || tr.Miles() != "50 mi" || tr.URL() != "https://ridewithgps.com/trips/300" || tr.Site() != "Ride with GPS" {
 		t.Errorf("a trip: %+v", tr)
 	}
-	if u := a.readRWGPS(ctx, "rwgps-48-Zz9"); !u.Shown() || u.Name != "Unlisted Loop" {
+	if u := a.readRWGPS(ctx, "rwgps-48-Zz9"); !u.Shown() || u.Name != "Unlisted Loop" || u.Map != "https://ridewithgps.com/routes/48/hover_preview@2x.png?privacy_code=Zz9" {
 		t.Errorf("an unlisted route with its privacy code: %+v", u)
 	}
 
@@ -100,7 +103,7 @@ func TestRideWithGPSRoute(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := do(t, h, nil, "GET", "/calendar/ride/"+o.Key, "", nil).Body.String()
-	for _, want := range []string{`href="https://ridewithgps.com/routes/45"`, "Leonardtown Loop", "30 mi", "route on Ride with GPS"} {
+	for _, want := range []string{`<img src="https://ridewithgps.com/routes/45/hover_preview@2x.png"`, `href="https://ridewithgps.com/routes/45"`, "Leonardtown Loop", "30 mi", "Map of the Leonardtown Loop route"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the ride page should have %q", want)
 		}

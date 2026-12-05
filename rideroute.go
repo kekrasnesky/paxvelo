@@ -113,7 +113,7 @@ func (s *Store) routeKnown(id string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r := s.d.Routes[id]
-	return r != nil && time.Since(r.Checked) < 7*24*time.Hour
+	return r != nil && time.Since(r.Checked) < 7*24*time.Hour && !(isRWGPS(id) && r.Map == "" && !r.Private && !r.Missing)
 }
 
 // readRouteSoon reads a newly set route from Strava in the background, so
