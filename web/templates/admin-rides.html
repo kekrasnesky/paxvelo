@@ -186,6 +186,7 @@
     <label>Day <select name="weekday">{{$wd := .Weekday}}{{range weekdays}}<option value="{{.N}}"{{if eq .N $wd}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
     <label>Start location (optional) <input name="place" value="{{.Place}}" maxlength="100" placeholder="Leonardtown Square"></label>
   </div>
+  <label>Map pin (optional) <input name="map_pin" value="{{pinLink .Place}}" maxlength="400" inputmode="url" autocomplete="off" placeholder="Google Maps link" title="Where this start is: every ride from it gets the pin"></label>
   <label>Description (optional) <textarea name="details" rows="3" maxlength="1000" placeholder="Route, pace, coffee stop, what to bring…">{{.Details}}</textarea></label>
   {{template "virtual-check" .}}
   <div class="ride-only" data-ride-only>
@@ -299,6 +300,7 @@
     <label>Last date (optional) <input type="date" name="repeat_until" value="{{$f.Until}}"></label>
   </div>{{end}}
   <label>Start location (optional) <input name="place" value="{{$f.Place}}" maxlength="100" placeholder="Leonardtown Square"></label>
+  <label>Map pin (optional) <input name="map_pin" value="{{pinLink $f.Place}}" maxlength="400" inputmode="url" autocomplete="off" placeholder="Google Maps link" title="Where this start is: every ride from it gets the pin"></label>
   <label>Description (optional) <textarea name="details" rows="3" maxlength="1000" placeholder="Route, pace, coffee stop, what to bring…">{{$f.Details}}</textarea></label>
   {{template "virtual-check" $f}}
   </div><div class="ride-col">

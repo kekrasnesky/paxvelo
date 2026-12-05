@@ -57,6 +57,7 @@ type calView struct {
 	Starts     string       // Add to the Calendar's starting values by weekday (ridestarts.go)
 	Fresh      bool         // that form not typed in yet
 	Forecast   *Forecast    // the weather at the start (weather.go)
+	StartMap   string       // a map of the start, for a ride with no route picture (startpin.go)
 	Mail       *mailView    // the leader's club email (ridemail.go)
 
 	Sub *subView // the Subscribe page (calfeed.go)
@@ -361,6 +362,7 @@ func (a *App) ridePage(w http.ResponseWriter, r *http.Request) {
 	if f, ok := a.forecastFor(o); ok {
 		v.Forecast = &f
 	}
+	v.StartMap = a.startMapFor(o)
 	if v.CanJoin = a.canJoin(o.CalRide); v.CanJoin || len(o.Riders) > 0 { // imin.go
 		device := a.riderDevice(r)
 		m, _ := a.signedIn(r)

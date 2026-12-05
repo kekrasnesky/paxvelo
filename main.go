@@ -137,6 +137,7 @@ func main() {
 }
 
 func (a *App) routes() http.Handler {
+	a.site.pinLink = func(place string) string { p, _ := a.store.StartPin(place); return p.Link }
 	a.site.loaners = a.store.AnyLoanerReady // the public pages offer loaner bikes only while one is available
 	mux := http.NewServeMux()
 
@@ -229,6 +230,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /calendar/ride/{key}", a.ridePage)
 	mux.HandleFunc("GET /calendar/route/{id}/gpx", a.routeGPX) // routegpx.go
 	mux.HandleFunc("GET /calendar/ride/{key}/calendar.ics", a.rideICS)
+	mux.HandleFunc("GET /calendar/ride/{key}/map", a.startMapPage) // startpin.go
 	mux.HandleFunc("POST /calendar/ride/{key}/lead", a.leadRide)
 	mux.HandleFunc("POST /calendar/ride/{key}/stepdown", a.stepDown)
 	mux.HandleFunc("POST /calendar/ride/{key}/strava", a.setRideStrava)

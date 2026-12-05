@@ -108,11 +108,11 @@ func (o RideOcc) Notes() string {
 }
 
 // Directions links to directions to the start: to the exact spot when the
-// Strava event has one, or else a map search for the start's name, in
-// Maryland unless it says where.
+// start place has a map pin or the Strava event one (startpin.go), or else a
+// map search for the start's name, in Maryland unless it says where.
 func (o RideOcc) Directions() string {
-	if o.Strava != nil && o.Strava.Lat != 0 {
-		return fmt.Sprintf("https://www.google.com/maps/dir/?api=1&destination=%.6f,%.6f", o.Strava.Lat, o.Strava.Lng)
+	if lat, lng, ok := o.Spot(); ok {
+		return fmt.Sprintf("https://www.google.com/maps/dir/?api=1&destination=%.6f,%.6f", lat, lng)
 	}
 	place := strings.TrimSpace(o.Place)
 	if place == "" {

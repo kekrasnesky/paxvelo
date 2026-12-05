@@ -92,8 +92,8 @@ func rideSpot(o RideOcc) (lat, lng float64, ok bool) {
 	if o.IsVirtual() {
 		return 0, 0, false
 	}
-	if o.Strava != nil && o.Strava.Lat != 0 {
-		return o.Strava.Lat, o.Strava.Lng, true
+	if lat, lng, ok := o.Spot(); ok { // the start's map pin, else the Strava event's (startpin.go)
+		return lat, lng, true
 	}
 	return homeLat, homeLng, true
 }

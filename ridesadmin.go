@@ -275,11 +275,12 @@ func (a *App) saveRideAdmin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.readRouteSoon(o.RouteID)
+	pinErr := a.savePin(r, o.Place) // startpin.go
 	if moved := rideMoved(before, o); moved != "" {
 		a.notifyRide(fmt.Sprintf("%s on %s has changed", o.Name, shortDate(o.Date)),
 			fmt.Sprintf("%s changed %s: %s. It’s now on %s.", me, before.Name, moved, rideWhen(o)), o, "", true)
 	}
-	back(w, r, "/admin/rides/"+url.PathEscape(o.Key)+"?ok=ride-saved")
+	back(w, r, pinTo("/admin/rides/"+url.PathEscape(o.Key)+"?ok=ride-saved", pinErr))
 }
 
 // rideMoved describes a change to when or where a ride is, or "".
@@ -324,8 +325,9 @@ func (a *App) addRideAdmin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.readRouteSoon(c.RouteID)
+	pinErr := a.savePin(r, c.Place) // startpin.go
 	if weekly {
-		a.addWeeklyFromRide(w, r, c, until, me)
+		a.addWeeklyFromRide(w, r, c, until, me, pinErr)
 		return
 	}
 	o, err := a.store.AddRide(c)
@@ -342,13 +344,13 @@ func (a *App) addRideAdmin(w http.ResponseWriter, r *http.Request) {
 		body += " It still needs leaders: sign up on the ride page."
 	}
 	a.notifyRide(fmt.Sprintf("New on the calendar: %s on %s", o.Name, shortDate(o.Date)), body, o, "", false)
-	back(w, r, "/admin/rides/"+url.PathEscape(o.Key)+"?ok=ride-added")
+	back(w, r, pinTo("/admin/rides/"+url.PathEscape(o.Key)+"?ok=ride-added", pinErr))
 }
 
 // addWeeklyFromRide makes the Add a ride form into a weekly ride, from its
 // date on (and until its last date, if it has one). Leaders typed on the form
 // lead the first date.
-func (a *App) addWeeklyFromRide(w http.ResponseWriter, r *http.Request, c CalRide, until, me string) {
+func (a *App) addWeeklyFromRide(w http.ResponseWriter, r *http.Request, c CalRide, until, me, pinErr string) {
 	d, _ := time.Parse("2006-01-02", c.Date)
 	se := RideSeries{Name: c.Name, Weekday: int(d.Weekday()), Time: c.Time, Place: c.Place, Details: c.Details,
 		StravaURL: c.StravaURL, RouteID: c.RouteID, Groups: c.Groups, Level: c.Level, Kind: c.Kind, Virtual: c.Virtual, ZwiftLogo: c.ZwiftLogo, Unofficial: c.Unofficial, HostedBy: c.HostedBy, EventURL: c.EventURL, Starts: c.Date, Ends: until}
@@ -368,7 +370,7 @@ func (a *App) addWeeklyFromRide(w http.ResponseWriter, r *http.Request, c CalRid
 	}
 	a.notifyRide(fmt.Sprintf("New on the calendar: %s, every %s", c.Name, d.Weekday()),
 		fmt.Sprintf("%s added %s to the calendar, %s at %s.", me, c.Name, when, timeLabel(c.Time)), o, "", false)
-	back(w, r, "/admin/rides/"+url.PathEscape(key)+"?ok=weekly-added")
+	back(w, r, pinTo("/admin/rides/"+url.PathEscape(key)+"?ok=weekly-added", pinErr))
 }
 
 func (a *App) cancelRideAdmin(w http.ResponseWriter, r *http.Request) {
@@ -470,7 +472,7 @@ func (a *App) addSeries(w http.ResponseWriter, r *http.Request) {
 		back(w, r, "/admin/rides?err=save")
 		return
 	}
-	back(w, r, "/admin/rides?ok=series-added")
+	back(w, r, pinTo("/admin/rides?ok=series-added", a.savePin(r, se.Place)))
 }
 
 // seriesForm is a weekly ride on its edit page. The season shows as dates in
@@ -513,7 +515,7 @@ func (a *App) saveSeries(w http.ResponseWriter, r *http.Request) {
 		back(w, r, "/admin/rides?err=save")
 		return
 	}
-	back(w, r, "/admin/rides?ok=series-saved")
+	back(w, r, pinTo("/admin/rides?ok=series-saved", a.savePin(r, se.Place)))
 }
 
 func (a *App) deleteSeries(w http.ResponseWriter, r *http.Request) {

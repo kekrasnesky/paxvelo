@@ -247,6 +247,8 @@ type storeData struct {
 	SubmittedPhotos []*SubmittedPhoto `json:"submitted_photos,omitempty"`
 	// The public photo gallery (gallery.go), album by album.
 	ClubPIN string `json:"club_pin,omitempty"` // lets members post without review (clubpin.go)
+	// Start places' map pins, by placeKey (startpin.go).
+	StartPins map[string]StartPin `json:"start_pins,omitempty"`
 	// Member sign-in (signin.go): emailed links not pressed yet, and signed-in devices; hashes only.
 	SignInLinks []SignInLink    `json:"signin_links,omitempty"`
 	Sessions    []MemberSession `json:"member_sessions,omitempty"`

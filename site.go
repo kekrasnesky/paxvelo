@@ -41,6 +41,7 @@ type Page struct {
 type Site struct {
 	cfg         Config
 	loaners     func() bool                      // whether any loaner bike is available (loaners.go); nil = yes
+	pinLink     func(place string) string        // a start place's map pin link (startpin.go)
 	content     fs.FS                            // the content folder
 	pageTpl     map[string]*template.Template    // "home" and "page"
 	pagePaths   []string                         // every content page's address at startup (pages added in the admin are found by serveAny)
@@ -236,6 +237,12 @@ func newSite(cfg Config) (*Site, error) {
 		"guardianText": func() template.HTML { return s.waiver.Guardian },
 		"loanerText":   func() template.HTML { return s.waiver.Loaner },
 		"loanersReady": func() bool { return s.loaners == nil || s.loaners() },
+		"pinLink": func(place string) string { // a start place's map pin, as pasted (startpin.go)
+			if s.pinLink == nil {
+				return ""
+			}
+			return s.pinLink(place)
+		},
 	}
 	base, err := template.New("").Funcs(funcs).ParseFS(webFS, "web/templates/layout.html", "web/templates/signature.html", "web/templates/rsvp-parts.html")
 	if err != nil {

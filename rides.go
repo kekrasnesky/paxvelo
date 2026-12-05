@@ -178,6 +178,7 @@ type RideOcc struct {
 	Route   *Route     // the Strava route, when the event has one
 	RSVP    *rsvpOnCal `json:"-"` // its invitation's answers, on the calendar pages (rsvpcal.go)
 	Weather *Forecast  `json:"-"` // the forecast at its start, on ride cards (ridecard.go)
+	Pin     *StartPin  `json:"-"` // its start place's map pin (startpin.go)
 }
 
 func (o RideOcc) TimeLabel() string { return timeLabel(o.Time) }
@@ -688,6 +689,7 @@ func (s *Store) Rides(from, to time.Time) []RideOcc {
 	})
 	for i := range out {
 		s.withRoute(&out[i])
+		s.withPin(&out[i])
 	}
 	return out
 }
@@ -752,6 +754,7 @@ func (s *Store) Ride(key string) (RideOcc, bool) {
 	}
 	o := occOf(r)
 	s.withRoute(&o)
+	s.withPin(&o)
 	return o, true
 }
 
