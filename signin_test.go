@@ -245,9 +245,23 @@ func TestSignInCode(t *testing.T) {
 	if c := cookieNamed(w, signinCookie); c == nil || w.Header().Get("Location") != "/calendar" {
 		t.Fatalf("the right code: %q %v", w.Header().Get("Location"), w.Result().Cookies())
 	}
-	if w := try("pat@example.com", "042917"); cookieNamed(w, signinCookie) != nil {
-		t.Error("a code works once")
+	// The same form sent twice (the sixth digit sends it, then a tap on Sign
+	// in): the second answer signs in too, not "That code didn't work".
+	if w := try("pat@example.com", "042917"); cookieNamed(w, signinCookie) == nil || w.Header().Get("Location") != "/calendar" {
+		t.Fatal("the right code sent again just after should still sign in")
 	}
+	if _, ok := a.store.SignInLink("h1"); ok {
+		t.Error("once its code is used, the emailed link doesn't work")
+	}
+	a.store.d.SignInLinks[0].Used = time.Now().Add(-signinCodeGrace - time.Second)
+	if w := try("pat@example.com", "042917"); cookieNamed(w, signinCookie) != nil {
+		t.Error("after the grace minutes, a used code is spent")
+	}
+	a.store.AddSignInLink(SignInLink{Hash: "h3", Member: m.ID, Expires: time.Now().Add(time.Minute)})
+	if len(a.store.d.SignInLinks) != 1 || a.store.d.SignInLinks[0].Hash != "h3" {
+		t.Errorf("a spent code is dropped with the expired ones: %+v", a.store.d.SignInLinks)
+	}
+	a.store.d.SignInLinks = nil
 
 	// Five wrong codes and the right one no longer works.
 	a.store.AddSignInLink(SignInLink{Hash: "h2", Member: m.ID, Expires: time.Now().Add(time.Minute), Digits: digitsHash("h2", "555555")})

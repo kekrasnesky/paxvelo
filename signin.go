@@ -31,6 +31,10 @@ const (
 	signinMaxAge    = 400 * 24 * time.Hour // browsers cap cookies at 400 days
 	signinPerMember = 10                   // devices; the oldest goes first
 	signinCodeTries = 5                    // wrong codes before a member's links stop working
+	// signinCodeGrace: a used code still signs in for this long, so the
+	// same form sent twice (the sixth digit sends it, then a tap on Sign
+	// in) doesn't answer the second time with "That code didn't work".
+	signinCodeGrace = 2 * time.Minute
 )
 
 // SignInLink is an emailed sign-in link not pressed yet.
@@ -44,6 +48,15 @@ type SignInLink struct {
 	// cookies; links open in Safari).
 	Digits string `json:"digits,omitempty"`
 	Tries  int    `json:"tries,omitempty"` // wrong codes typed for this member
+	// Used is when its code signed someone in (signinCodeGrace); the link
+	// itself no longer works.
+	Used time.Time `json:"used,omitempty"`
+}
+
+// codeWaiting is whether a link's code still signs in: not expired, and
+// unused or used only just now.
+func (l SignInLink) codeWaiting(now time.Time) bool {
+	return l.Digits != "" && l.Expires.After(now) && (l.Used.IsZero() || now.Sub(l.Used) < signinCodeGrace)
 }
 
 // digitsHash hashes a typed code with its link's hash, so the same six
@@ -84,7 +97,7 @@ func (s *Store) AddSignInLink(l SignInLink) error {
 	now := time.Now()
 	kept := s.d.SignInLinks[:0]
 	for _, old := range s.d.SignInLinks {
-		if old.Expires.After(now) {
+		if old.Expires.After(now) && (old.Used.IsZero() || old.codeWaiting(now)) {
 			kept = append(kept, old)
 		}
 	}
@@ -98,7 +111,7 @@ func (s *Store) SignInLink(code string) (SignInLink, bool) {
 	defer s.mu.Unlock()
 	h := codeHash(code)
 	for _, l := range s.d.SignInLinks {
-		if l.Hash == h && l.Expires.After(time.Now()) {
+		if l.Hash == h && l.Used.IsZero() && l.Expires.After(time.Now()) {
 			return l, true
 		}
 	}
@@ -116,7 +129,7 @@ func (s *Store) UseSignInLink(code, session string) (SignInLink, bool, error) {
 			continue
 		}
 		s.d.SignInLinks = append(s.d.SignInLinks[:i], s.d.SignInLinks[i+1:]...)
-		if !l.Expires.After(now) || s.byID(l.Member) == nil {
+		if !l.Expires.After(now) || !l.Used.IsZero() || s.byID(l.Member) == nil {
 			return l, false, s.save()
 		}
 		s.startSession(l.Member, session, now)
@@ -127,35 +140,44 @@ func (s *Store) UseSignInLink(code, session string) (SignInLink, bool, error) {
 
 // UseSignInCode signs a member in with the 6-digit code from their email:
 // any of their links still waiting. Too many wrong codes and their links
-// stop working; they ask for a new email.
+// stop working; they ask for a new email. A right code keeps working for
+// signinCodeGrace after it's used (a form sent twice).
 func (s *Store) UseSignInCode(member int, digits, session string) (SignInLink, bool, string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := time.Now()
 	var mine []int
+	unused := 0
 	for i, l := range s.d.SignInLinks {
-		if l.Member == member && l.Digits != "" && l.Expires.After(now) {
+		if l.Member == member && l.codeWaiting(now) {
 			mine = append(mine, i)
+			if l.Used.IsZero() {
+				unused++
+			}
 		}
 	}
 	if len(mine) == 0 || s.byID(member) == nil {
 		return SignInLink{}, false, fmt.Sprintf("no code waiting (%d links in all)", len(s.d.SignInLinks)), nil
 	}
 	for _, i := range mine {
-		l := s.d.SignInLinks[i]
+		l := &s.d.SignInLinks[i]
 		if l.Digits == digitsHash(l.Hash, digits) {
-			if l.Tries >= signinCodeTries {
-				return SignInLink{}, false, "right code, but too many wrong tries before it", nil
+			if l.Used.IsZero() {
+				if l.Tries >= signinCodeTries {
+					return SignInLink{}, false, "right code, but too many wrong tries before it", nil
+				}
+				l.Used = now.UTC()
 			}
-			s.d.SignInLinks = append(s.d.SignInLinks[:i], s.d.SignInLinks[i+1:]...)
 			s.startSession(member, session, now)
-			return l, true, "", s.save()
+			return *l, true, "", s.save()
 		}
 	}
 	for _, i := range mine {
-		s.d.SignInLinks[i].Tries++
+		if s.d.SignInLinks[i].Used.IsZero() {
+			s.d.SignInLinks[i].Tries++
+		}
 	}
-	return SignInLink{}, false, fmt.Sprintf("wrong code (%d waiting)", len(mine)), s.save()
+	return SignInLink{}, false, fmt.Sprintf("wrong code (%d waiting, %d just used)", unused, len(mine)-unused), s.save()
 }
 
 // startSession adds a signed-in device for a member, dropping sessions not

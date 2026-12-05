@@ -206,12 +206,17 @@
   // The sign-in code box: one input (so the phone can fill it from Mail),
   // with its digits shown in six boxes.
   d.querySelectorAll('.code-box').forEach(function(box){
-    var inp=box.querySelector('input'),cells=box.querySelectorAll('.code-cells i');
+    var inp=box.querySelector('input'),cells=box.querySelectorAll('.code-cells i'),f=inp.form;
     function show(){
       var v=inp.value.replace(/\D/g,'').slice(0,6);
       if(inp.value!==v)inp.value=v;
       cells.forEach(function(c,i){c.textContent=v[i]||'';c.classList.toggle('cur',i===Math.min(v.length,5))});
-      if(v.length===6&&inp.form&&!inp.form.dataset.sent&&box.dataset.typed){inp.form.dataset.sent='1';inp.form.requestSubmit()}
+      if(v.length===6&&f&&!f.dataset.sent&&box.dataset.typed)f.requestSubmit();
+    }
+    // Sent once: the sixth digit sends it, so a tap on Sign in after it doesn't send it again
+    if(f){
+      f.addEventListener('submit',function(e){if(f.dataset.sent){e.preventDefault();return}f.dataset.sent='1'});
+      window.addEventListener('pageshow',function(e){if(e.persisted)delete f.dataset.sent});
     }
     box.classList.add('on');
     inp.addEventListener('input',function(){box.dataset.typed='1';show()});
