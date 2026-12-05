@@ -306,3 +306,49 @@ func TestMembershipLinkCode(t *testing.T) {
 		t.Fatalf("the membership email should carry a code: %+v", l)
 	}
 }
+
+// An adult on a Family plan asking My Membership for their link gets a
+// sign-in code too, in a sign-in email, and the code signs them in.
+func TestFamilyRiderSignInCode(t *testing.T) {
+	a, h, _ := testApp(t)
+	pat, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "family"}, a.cfg.ThisYear())
+	if _, err := a.store.AddHousehold(pat.ID, []HouseholdAdult{{Name: "Jo Rider", Email: "jo@example.com"}}, false); err != nil {
+		t.Fatal(err)
+	}
+	jo, _ := a.store.MemberByEmail("jo@example.com")
+	ct, body := form(url.Values{"email": {"jo@example.com"}})
+	do(t, h, nil, "POST", "/membership/link", ct, body)
+	a.mailer.bg.Wait()
+	if len(a.store.d.SignInLinks) != 0 {
+		t.Fatal("before the plan's dues are paid, a rider gets no email at all")
+	}
+	a.store.MarkLinksSent(pat.ID, []string{"jo@example.com"}) // dues paid: their link went out
+	ct, body = form(url.Values{"email": {"jo@example.com"}})
+	do(t, h, nil, "POST", "/membership/link", ct, body)
+	a.mailer.bg.Wait()
+	links := a.store.d.SignInLinks
+	if len(links) != 1 || links[0].Member != jo.ID || links[0].Digits == "" || links[0].Next != "/membership" {
+		t.Fatalf("a family rider should get a sign-in code: %+v", links)
+	}
+	links[0].Digits = digitsHash(links[0].Hash, "246810")
+	ct, body = form(url.Values{"email": {"jo@example.com"}, "code": {"246810"}, "next": {"/membership"}})
+	w := do(t, h, nil, "POST", "/signin/code", ct, body)
+	c := cookieNamed(w, signinCookie)
+	if c == nil || w.Header().Get("Location") != "/membership" {
+		t.Fatalf("the code should sign them in: %q", w.Header().Get("Location"))
+	}
+	if p := do(t, h, cookieNamed(w, memberCookie), "GET", "/membership", "", nil); p.Code != 200 || strings.Contains(p.Body.String(), "Send me my link") {
+		t.Error("signed in, My Membership should open their page")
+	}
+	// A member whose own link email went out isn't sent a second email.
+	a.store.d.SignInLinks = nil
+	pat2, _, _ := a.store.Join(memberDetails{Name: "Sam Solo", Email: "sam@example.com", Plan: "individual"}, a.cfg.ThisYear())
+	_ = pat2
+	before := len(a.mailer.log.All())
+	ct, body = form(url.Values{"email": {"sam@example.com"}})
+	do(t, h, nil, "POST", "/membership/link", ct, body)
+	a.mailer.bg.Wait()
+	if n := len(a.mailer.log.All()) - before; n != 1 {
+		t.Errorf("one email, not %d", n)
+	}
+}

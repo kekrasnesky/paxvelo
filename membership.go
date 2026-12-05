@@ -310,9 +310,10 @@ func (a *App) sendMembershipLink(w http.ResponseWriter, r *http.Request) {
 	case !a.limit.Allow("mylink:"+clientIP(r), 5, time.Hour) || !a.limit.Allow("mylink:"+email, 3, time.Hour):
 		d.Message = "Too many links sent. Try again in an hour."
 	default:
-		if m, found := a.store.MemberByEmail(email); found && (m.Unconfirmed || m.RenewalWaiting()) {
+		m, found := a.store.MemberByEmail(email)
+		codeSent, needCode := false, false // a sign-in code went with it, for the club's app
+		if found && (m.Unconfirmed || m.RenewalWaiting()) {
 			// Their link is in the confirm email, which says what to press
-			log.Printf("membership link for member %d: sent the confirm email instead (no sign-in code)", m.ID)
 			if err := a.sendConfirm(m); err != nil {
 				d.Message = "The email didn’t send. Try again later."
 				break
@@ -330,16 +331,25 @@ func (a *App) sendMembershipLink(w http.ResponseWriter, r *http.Request) {
 				if _, digits, err := a.addSigninLink(m, "/membership"); err == nil {
 					body += fmt.Sprintf("\n\nOn the club's app, type this code to sign in: **%s** (works for %d minutes)", digits, int(signinLinkTTL.Minutes()))
 					subject += " · code " + digits
+					codeSent = true
 				}
 			}
 			if err := a.mailer.SendMine(mailMyLink, m, subject, body); err != nil {
 				d.Message = "The email didn’t send. Try again later."
 				break
 			}
-		} else if m, h, found := a.store.HouseholdByEmail(email); found && h.LinkSent {
-			if err := a.sendHouseholdLink(m, h); err != nil {
+		} else if pm, h, hfound := a.store.HouseholdByEmail(email); hfound && h.LinkSent {
+			if err := a.sendHouseholdLink(pm, h); err != nil {
 				d.Message = "The email didn’t send. Try again later."
 				break
+			}
+			// An adult on a Family plan gets their sign-in code, for the
+			// club's app, in a sign-in email of its own.
+			needCode = true
+		}
+		if needCode && found && !codeSent && canSignIn(m) {
+			if err := a.mailSigninLink(m, "/membership"); err != nil {
+				log.Printf("membership link for member %d: sign-in code email: %v", m.ID, err)
 			}
 		}
 		d.State = "sent"
