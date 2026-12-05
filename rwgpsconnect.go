@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -353,7 +354,8 @@ func (a *App) connectRWGPS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	state := randHex(16)
-	http.SetCookie(w, &http.Cookie{Name: rwgpsStateCookie, Value: fmt.Sprintf("%d.%s", m.ID, state), Path: "/my-routes/rwgps", MaxAge: 600,
+	ret := base64.RawURLEncoding.EncodeToString([]byte(safeNext(r.URL.Query().Get("return")))) // the form it started from
+	http.SetCookie(w, &http.Cookie{Name: rwgpsStateCookie, Value: fmt.Sprintf("%d.%s.%s", m.ID, state, ret), Path: "/my-routes/rwgps", MaxAge: 600,
 		HttpOnly: true, Secure: strings.HasPrefix(a.cfg.SiteURL, "https://"), SameSite: http.SameSiteLaxMode})
 	q := url.Values{"client_id": {id}, "redirect_uri": {a.rwgpsRedirect()}, "response_type": {"code"}, "state": {state}}
 	http.Redirect(w, r, rwgpsBase+"/oauth/authorize?"+q.Encode(), http.StatusSeeOther)
@@ -376,6 +378,8 @@ func (a *App) rwgpsBack(w http.ResponseWriter, r *http.Request) {
 		}
 		return c.Value
 	}(), ".")
+	state, ret64, _ := strings.Cut(state, ".")
+	ret, _ := base64.RawURLEncoding.DecodeString(ret64)
 	code := q.Get("code")
 	switch {
 	case q.Get("error") != "":
@@ -408,6 +412,10 @@ func (a *App) rwgpsBack(w http.ResponseWriter, r *http.Request) {
 	}
 	log.Printf("rwgps: member %d connected Ride with GPS", m.ID)
 	a.syncRWGPSSoon(l)
+	if to := safeNext(string(ret)); to != "" && !strings.Contains(to, "?") { // back to the ride form
+		http.Redirect(w, r, to+"?ok=rwgps", http.StatusSeeOther)
+		return
+	}
 	http.Redirect(w, r, "/my-routes?ok=rwgps", http.StatusSeeOther)
 }
 

@@ -170,6 +170,8 @@ adult on their Family plan. */}}
   <form method="post" action="/membership/emails#emails"><input type="hidden" name="t" value="{{.Token}}"><button class="btn btn-quiet" type="submit">Turn club emails back on</button></form>{{end}}
   <h2 class="my-h" id="calendar">Club calendar</h2>
   <p><a class="btn btn-quiet" href="/calendar/subscribe">{{icon "calendar"}}Subscribe on this device</a></p>
+  <h2 class="my-h" id="routes">My routes</h2>
+  <p><a class="btn btn-quiet" href="/my-routes">{{icon "pin"}}Strava and Ride with GPS routes</a></p>
   <form class="my-signout" method="post" action="/membership/forget"><p class="muted-note"><button class="link-button" type="submit">Sign out of this device</button></p></form>
 {{else if eq .State "adult"}}
   <h1>My Waiver</h1>

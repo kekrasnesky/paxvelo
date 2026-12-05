@@ -1,16 +1,16 @@
 {{define "head"}}<meta name="robots" content="noindex">{{end}}
 {{/* One route: its shape, name and numbers (a picker row in site.js looks the same). */}}
-{{define "route-row"}}<span class="route-mark">{{.Shape}}</span><span class="route-text"><strong>{{.Name}}</strong><small>{{with .Problem}}{{.}}{{else}}{{with .Stats}}{{.}} · {{end}}{{.Site}}{{end}}</small></span>{{end}}
+{{define "route-row"}}<span class="route-mark">{{.Shape}}</span><span class="route-text"><strong>{{.Name}}</strong><small>{{with .Problem}}{{.}}{{else}}{{with .Stats}}{{.}} · {{end}}{{if eq .Site "Ride with GPS"}}{{template "rwgps-logo"}}{{end}}{{.Site}}{{end}}</small></span>{{end}}
 {{define "content"}}{{with .Data}}
 <article class="page page-narrow my-page">
   <h1>My routes</h1>
   {{if .Added}}<p class="cal-msg" role="status">Route added.</p>{{else if .Removed}}<p class="cal-msg" role="status">Route removed.</p>{{end}}
   {{with .Flash}}<p class="cal-msg" role="status">{{.}}</p>{{end}}{{with .Error}}<p class="cal-msg cal-err" role="alert">{{.}}</p>{{end}}
   {{with .RWGPS}}{{if .Broken}}<p class="cal-msg cal-err" role="alert">Ride with GPS stopped accepting the connection.</p>
-  <form class="route-conn" method="post" action="/my-routes/rwgps"><button class="btn btn-quiet" type="submit">{{icon "external"}}Reconnect Ride with GPS</button></form>
-  {{else}}<div class="route-conn"><span>{{icon "check"}}Ride with GPS{{if not .Read.IsZero}} · {{.Routes}} public routes{{end}}</span>
+  <form class="route-conn" method="post" action="/my-routes/rwgps"><button class="btn btn-quiet" type="submit">{{template "rwgps-logo"}}Reconnect Ride with GPS</button></form>
+  {{else}}<div class="route-conn"><span>{{template "rwgps-logo"}}Ride with GPS{{if not .Read.IsZero}} · {{.Routes}} public routes{{end}}</span>
     <form method="post" action="/my-routes/rwgps/disconnect"><button class="link-button" type="submit" data-confirm="Disconnect Ride with GPS? Its routes leave My routes, except ones on rides.">Disconnect</button></form></div>{{end}}
-  {{else}}{{if .RWGPSOn}}<form class="route-conn" method="post" action="/my-routes/rwgps"><button class="btn btn-quiet" type="submit">{{icon "external"}}Connect Ride with GPS</button></form>{{end}}{{end}}
+  {{else}}{{if .RWGPSOn}}<form class="route-conn" method="post" action="/my-routes/rwgps"><button class="btn btn-quiet" type="submit">{{template "rwgps-logo"}}Connect Ride with GPS</button></form>{{end}}{{end}}
   <form class="join route-add" method="post" action="/my-routes">
     <label><span>Route link</span> <input name="route" value="{{.Link}}" required inputmode="url" autocomplete="off" placeholder="Strava or Ride with GPS link"></label>
     <button class="btn" type="submit">{{icon "plus"}}Add route</button>

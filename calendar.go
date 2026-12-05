@@ -37,6 +37,8 @@ type calView struct {
 	SignedName             string // the member signed in on this device (signin.go)
 	Trusted                bool   // signed in with dues paid: rides they add skip review
 	LeadAs                 string // the name they lead this ride under, signed in
+	RWGPSConnect           bool   // signed in, and could connect Ride with GPS (rwgpsconnect.go)
+	Here                   string // this page, to come back to after signing in or connecting
 	Token                  string // form token, for spam checks
 
 	// One ride
@@ -78,6 +80,7 @@ var calFlash = map[string]string{
 	"out":         "Got it. You’re off the list.",
 	"strava":      "Strava event link saved.",
 	"route":       "Route saved.",
+	"rwgps":       "Ride with GPS connected. Your routes are coming in.",
 	"mailwait":    "Club email ready.",
 	"mailsaved":   "Saved.",
 	"mailsent":    "Club email sent.",
@@ -122,8 +125,13 @@ var calError = map[string]string{
 func (a *App) calBase(r *http.Request) calView {
 	v := calView{ClubURL: a.cfg.StravaURL, Token: a.formToken(), PINOn: a.store.ClubPIN() != "",
 		Flash: calFlash[r.URL.Query().Get("ok")], Error: calError[r.URL.Query().Get("err")]}
+	v.Here = r.URL.Path
 	if m, ok := a.signedIn(r); ok {
 		v.SignedName, v.Trusted = m.Name, m.Paid()
+		if id, _ := a.rwgpsOAuth(); id != "" {
+			l, connected := a.store.RWGPSMember(m.ID)
+			v.RWGPSConnect = !connected || l.Broken
+		}
 	}
 	return v
 }
@@ -355,7 +363,8 @@ func (a *App) ridePage(w http.ResponseWriter, r *http.Request) {
 	}
 	if v.CanJoin = a.canJoin(o.CalRide); v.CanJoin || len(o.Riders) > 0 { // imin.go
 		device := a.riderDevice(r)
-		v.Me = riderOf(o.CalRide, device)
+		m, _ := a.signedIn(r)
+		v.Me = riderOf(o.CalRide, device, m.ID)
 		if prev, ok := a.store.RiderByDevice(device); ok {
 			v.RiderName = prev.Name
 		}

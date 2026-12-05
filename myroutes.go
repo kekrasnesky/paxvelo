@@ -16,8 +16,7 @@ import (
 // routes (signin.go). They paste a route link on /my-routes, or just use one on
 // a ride (Add to the Calendar, or the Route box when leading), and it stays
 // on their shelf. The ride forms' Route box has a picker (site.js, fed by
-// /my-routes/pick) showing their routes first, most recently used, then the
-// club's, each with its shape (routeshape.go), name, distance and climbing.
+// /my-routes/pick) showing their routes, most recently used first, each with its shape (routeshape.go), name, distance and climbing.
 // The routes' details live with every other route in Store.Routes and are
 // read again with the calendar's (rideRouteIDs).
 
@@ -305,25 +304,18 @@ func (a *App) removeMyRoute(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/my-routes?ok=removed", http.StatusSeeOther)
 }
 
-// routePick is the picker's list: the signed-in member's routes, then the
-// club's, as JSON.
+// routePick is the picker's list: the signed-in member's own routes, as
+// JSON. The club's routes aren't in it (too many, most never ridden); they
+// stay in the Route box's type-ahead list.
 func (a *App) routePick(w http.ResponseWriter, r *http.Request) {
 	out := struct {
 		Mine []routeChoice `json:"mine"`
-		Club []routeChoice `json:"club"`
-	}{Mine: []routeChoice{}, Club: []routeChoice{}}
-	mine := map[string]bool{}
+	}{Mine: []routeChoice{}}
 	if m, ok := a.signedIn(r); ok {
 		for _, c := range a.store.SavedRoutes(m.ID) {
 			if c.Problem == "" {
 				out.Mine = append(out.Mine, c)
-				mine[c.ID] = true
 			}
-		}
-	}
-	for _, rt := range a.store.ClubRoutes() {
-		if !mine[rt.ID] {
-			out.Club = append(out.Club, choiceOf(rt))
 		}
 	}
 	w.Header().Set("Content-Type", "application/json")

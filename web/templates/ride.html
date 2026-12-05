@@ -102,9 +102,9 @@
       <div class="in-head"><span><strong>{{$r.Name}}</strong>{{$r.ShortDate}}{{with $r.Time}} · {{timeLabel .}}{{end}}</span><button type="button" class="in-close" aria-label="Close">{{icon "x"}}</button></div>
       <input type="hidden" name="ft" value="{{$d.Token}}">
       <span class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></span>
-      <label>Your name <input name="rider_name" required maxlength="60" autocomplete="name" value="{{.RiderName}}"></label>
+      {{if .SignedName}}<p class="ride-manage-who">{{icon "check"}}{{.SignedName}}</p>{{else}}<label>Your name <input name="rider_name" required maxlength="60" autocomplete="name" value="{{.RiderName}}"></label>{{end}}
       {{if gt (len $r.Groups) 1}}<fieldset class="in-groups"><legend>Group</legend>{{range $r.Groups}}<label><input type="radio" name="group" value="{{.}}"><span>{{.}}</span></label>{{end}}<label><input type="radio" name="group" value="" checked><span>Not sure</span></label></fieldset>{{end}}
-      <label><span>Email <span class="opt">for changes</span></span> <input type="email" name="email" maxlength="254" autocomplete="email"></label>
+      {{if not .SignedName}}<label><span>Email <span class="opt">for changes</span></span> <input type="email" name="email" maxlength="254" autocomplete="email"></label>{{end}}
       {{if $r.AsksWaiver}}<label class="in-first"><input type="checkbox" name="first" value="1"> First club ride</label>{{end}}
       <button type="submit" class="btn">{{icon "check"}}I’m in</button>
     </form>{{end}}{{end}}

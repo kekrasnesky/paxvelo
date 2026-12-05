@@ -256,6 +256,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /signin", a.sendSigninLink)
 	mux.HandleFunc("GET /signin/link", a.signinLinkPage)
 	mux.HandleFunc("POST /signin/link", a.useSigninLink)
+	mux.HandleFunc("POST /signin/code", a.useSigninCode)
 	mux.HandleFunc("POST /signout", a.signOut)
 	mux.HandleFunc("GET /my-routes", a.myRoutesPage) // myroutes.go
 	mux.HandleFunc("POST /my-routes", a.addMyRoute)

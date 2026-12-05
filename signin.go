@@ -1,9 +1,11 @@
 package main
 
 import (
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"math/big"
 	"net/http"
 	"net/url"
 	"strings"
@@ -26,6 +28,7 @@ const (
 	signinLinkTTL   = 30 * time.Minute
 	signinMaxAge    = 400 * 24 * time.Hour // browsers cap cookies at 400 days
 	signinPerMember = 10                   // devices; the oldest goes first
+	signinCodeTries = 5                    // wrong codes before a member's links stop working
 )
 
 // SignInLink is an emailed sign-in link not pressed yet.
@@ -34,7 +37,16 @@ type SignInLink struct {
 	Member  int       `json:"member"`
 	Next    string    `json:"next,omitempty"` // the page to go back to
 	Expires time.Time `json:"expires"`
+	// Digits is a hash of the 6-digit code in the same email, for a device
+	// the link doesn't open in (an iPhone home-screen app keeps its own
+	// cookies; links open in Safari).
+	Digits string `json:"digits,omitempty"`
+	Tries  int    `json:"tries,omitempty"` // wrong codes typed for this member
 }
+
+// digitsHash hashes a typed code with its link's hash, so the same six
+// digits never hash the same twice.
+func digitsHash(link, digits string) string { return codeHash(link + ":" + digits) }
 
 // MemberSession is one signed-in device.
 type MemberSession struct {
@@ -105,28 +117,65 @@ func (s *Store) UseSignInLink(code, session string) (SignInLink, bool, error) {
 		if !l.Expires.After(now) || s.byID(l.Member) == nil {
 			return l, false, s.save()
 		}
-		var mine []int // this member's sessions, oldest first
-		kept := s.d.Sessions[:0]
-		for _, se := range s.d.Sessions {
-			if now.Sub(se.Seen) > signinMaxAge {
-				continue
-			}
-			kept = append(kept, se)
-		}
-		s.d.Sessions = kept
-		for j, se := range s.d.Sessions {
-			if se.Member == l.Member {
-				mine = append(mine, j)
-			}
-		}
-		if len(mine) >= signinPerMember {
-			j := mine[0]
-			s.d.Sessions = append(s.d.Sessions[:j], s.d.Sessions[j+1:]...)
-		}
-		s.d.Sessions = append(s.d.Sessions, MemberSession{Hash: codeHash(session), Member: l.Member, Created: now.UTC(), Seen: now.UTC()})
+		s.startSession(l.Member, session, now)
 		return l, true, s.save()
 	}
 	return SignInLink{}, false, nil
+}
+
+// UseSignInCode signs a member in with the 6-digit code from their email:
+// any of their links still waiting. Too many wrong codes and their links
+// stop working; they ask for a new email.
+func (s *Store) UseSignInCode(member int, digits, session string) (SignInLink, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := time.Now()
+	var mine []int
+	for i, l := range s.d.SignInLinks {
+		if l.Member == member && l.Digits != "" && l.Expires.After(now) {
+			mine = append(mine, i)
+		}
+	}
+	if len(mine) == 0 || s.byID(member) == nil {
+		return SignInLink{}, false, nil
+	}
+	for _, i := range mine {
+		l := s.d.SignInLinks[i]
+		if l.Tries < signinCodeTries && l.Digits == digitsHash(l.Hash, digits) {
+			s.d.SignInLinks = append(s.d.SignInLinks[:i], s.d.SignInLinks[i+1:]...)
+			s.startSession(member, session, now)
+			return l, true, s.save()
+		}
+	}
+	for _, i := range mine {
+		s.d.SignInLinks[i].Tries++
+	}
+	return SignInLink{}, false, s.save()
+}
+
+// startSession adds a signed-in device for a member, dropping sessions not
+// seen in 400 days and the member's oldest past signinPerMember. Called with
+// s.mu held.
+func (s *Store) startSession(member int, session string, now time.Time) {
+	kept := s.d.Sessions[:0]
+	for _, se := range s.d.Sessions {
+		if now.Sub(se.Seen) > signinMaxAge {
+			continue
+		}
+		kept = append(kept, se)
+	}
+	s.d.Sessions = kept
+	var mine []int // this member's sessions, oldest first
+	for j, se := range s.d.Sessions {
+		if se.Member == member {
+			mine = append(mine, j)
+		}
+	}
+	if len(mine) >= signinPerMember {
+		j := mine[0]
+		s.d.Sessions = append(s.d.Sessions[:j], s.d.Sessions[j+1:]...)
+	}
+	s.d.Sessions = append(s.d.Sessions, MemberSession{Hash: codeHash(session), Member: member, Created: now.UTC(), Seen: now.UTC()})
 }
 
 // SessionMember finds the member a cookie's code signs in.
@@ -248,14 +297,66 @@ func (a *App) sendSigninLink(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) mailSigninLink(m Member, next string) error {
-	code := randHex(32)
-	if err := a.store.AddSignInLink(SignInLink{Hash: codeHash(code), Member: m.ID, Next: next, Expires: time.Now().Add(signinLinkTTL).UTC()}); err != nil {
+	code, digits := randHex(32), sixDigits()
+	h := codeHash(code)
+	if err := a.store.AddSignInLink(SignInLink{Hash: h, Member: m.ID, Next: next, Expires: time.Now().Add(signinLinkTTL).UTC(), Digits: digitsHash(h, digits)}); err != nil {
 		return err
 	}
 	link := strings.TrimRight(a.cfg.SiteURL, "/") + "/signin/link?c=" + url.QueryEscape(code)
-	body := fmt.Sprintf("Hi %s,\n\nPress the button to sign in to the PaxVelo website on the device you asked from. It works once, within %d minutes.\n\n[[Sign in](%s)]\n\nDidn't ask for it? No action is needed.",
-		or(m.FirstName(), "there"), int(signinLinkTTL.Minutes()), link)
+	body := fmt.Sprintf("Hi %s,\n\nPress the button to sign in to the PaxVelo website. It works once, within %d minutes.\n\n[[Sign in](%s)]\n\nOr type this code on the sign-in page: **%s**\n\nDidn't ask for it? No action is needed.",
+		or(m.FirstName(), "there"), int(signinLinkTTL.Minutes()), link, digits)
 	return a.mailer.SendMine(mailSignIn, m, "Sign in to PaxVelo", body)
+}
+
+// sixDigits is a random code from 000000 to 999999.
+func sixDigits() string {
+	n, err := rand.Int(rand.Reader, big.NewInt(1000000))
+	if err != nil {
+		panic(err)
+	}
+	return fmt.Sprintf("%06d", n.Int64())
+}
+
+// useSigninCode is the code box on the Check your email page.
+func (a *App) useSigninCode(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	if !sameOrigin(r) {
+		http.Error(w, "Blocked a request from another website.", http.StatusForbidden)
+		return
+	}
+	typed := strings.TrimSpace(r.PostFormValue("email"))
+	d := signinData{State: "sent", Email: typed, Next: safeNext(r.PostFormValue("next"))}
+	digits := strings.Map(func(c rune) rune {
+		if c >= '0' && c <= '9' {
+			return c
+		}
+		return -1
+	}, r.PostFormValue("code"))
+	if !a.limit.Allow("signin-code:"+clientIP(r), 10, time.Hour) {
+		d.Message = "Too many tries. Try again in an hour."
+		a.renderSignin(w, http.StatusTooManyRequests, d)
+		return
+	}
+	var l SignInLink
+	ok := false
+	if email, valid := cleanEmail(typed); valid && len(digits) == 6 {
+		if m, found := a.store.MemberByEmail(email); found && canSignIn(m) {
+			session := randHex(32)
+			var err error
+			if l, ok, err = a.store.UseSignInCode(m.ID, digits, session); err == nil && ok {
+				a.setSigninCookie(w, session, int(signinMaxAge.Seconds()))
+				a.rememberMember(w, m.Token, int(signinMaxAge.Seconds()))
+			} else {
+				ok = false
+			}
+		}
+	}
+	if !ok {
+		d.Message = "That code didn’t work. Check it, or send a new email."
+		a.renderSignin(w, http.StatusBadRequest, d)
+		return
+	}
+	http.Redirect(w, r, or(l.Next, or(d.Next, "/signin")), http.StatusSeeOther)
 }
 
 // signinLinkPage is the emailed link: a Sign in button, so an email scanner

@@ -190,3 +190,37 @@ func TestConnectRWGPS(t *testing.T) {
 		t.Error("a route kept after disconnecting is theirs to remove for good")
 	}
 }
+
+// Leaders set it up where they pick a route: the picker offers Sign in, then
+// Connect Ride with GPS, and the way back is the form they were on.
+func TestConnectRWGPSFromRideForm(t *testing.T) {
+	newFakeRWGPSOAuth(t)
+	a, h, _ := rideApp(t)
+	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, 2026)
+	a.store.SetRWGPSApp(RWGPSApp{ClientID: "cid", Secret: "s3cret"})
+
+	if p := do(t, h, nil, "GET", "/calendar/new", "", nil).Body.String(); !strings.Contains(p, `href="/signin?next=%2fcalendar%2fnew"`) || strings.Contains(p, "Connect Ride with GPS") {
+		t.Error("not signed in, the picker offers Sign in, back to this form")
+	}
+	c := signIn(t, a, h, m, "")
+	if p := do(t, h, c, "GET", "/calendar/new", "", nil).Body.String(); !strings.Contains(p, `formaction="/my-routes/rwgps?return=%2fcalendar%2fnew"`) || !strings.Contains(p, "formnovalidate") {
+		t.Fatal("signed in, the picker offers Connect Ride with GPS")
+	}
+	w := do(t, h, c, "POST", "/my-routes/rwgps?return=/calendar/new", "", nil)
+	to, _ := url.Parse(w.Header().Get("Location"))
+	r := httptest.NewRequest("GET", "/my-routes/rwgps/back?code=good-code&state="+to.Query().Get("state"), nil)
+	r.AddCookie(c)
+	r.AddCookie(cookieNamed(w, rwgpsStateCookie))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, r)
+	if loc := rec.Header().Get("Location"); loc != "/calendar/new?ok=rwgps" {
+		t.Fatalf("back to the form: %q", loc)
+	}
+	waitFor(t, func() bool { l, _ := a.store.RWGPSMember(m.ID); return !l.Read.IsZero() })
+	if p := do(t, h, c, "GET", "/calendar/new?ok=rwgps", "", nil).Body.String(); strings.Contains(p, "Connect Ride with GPS") || !strings.Contains(p, "Ride with GPS connected") {
+		t.Error("once connected, the form says so and stops offering Connect")
+	}
+	if p := do(t, h, c, "POST", "/my-routes/rwgps?return=https://evil.example", "", nil); cookieNamed(p, rwgpsStateCookie) == nil {
+		t.Error("connect should still work with a bad return")
+	}
+}

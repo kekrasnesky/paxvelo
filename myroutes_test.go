@@ -48,7 +48,7 @@ func TestMyRoutes(t *testing.T) {
 		t.Fatalf("add: %d %s", w.Code, w.Body.String())
 	}
 	page := do(t, h, c, "GET", "/my-routes", "", nil).Body.String()
-	for _, want := range []string{"Leonardtown Loop", "30 mi", `class="rc-shape"`, "Ride with GPS", "Route added."} {
+	for _, want := range []string{"Leonardtown Loop", "30 mi", `class="rc-shape"`, "Ride with GPS", `class="rwgps-logo"`, "Route added."} {
 		if !strings.Contains(page+do(t, h, c, "GET", "/my-routes?ok=added", "", nil).Body.String(), want) {
 			t.Errorf("My routes is missing %q", want)
 		}
@@ -83,8 +83,8 @@ func TestMyRoutes(t *testing.T) {
 		t.Error("the leader's Route box should have the picker")
 	}
 
-	// The picker's list: theirs first, then the club's; only theirs when
-	// signed in.
+	// The picker's list: only their own routes, none for someone not
+	// signed in, and never the club's.
 	var pick struct{ Mine, Club []routeChoice }
 	json.Unmarshal(do(t, h, c, "GET", "/my-routes/pick", "", nil).Body.Bytes(), &pick)
 	if len(pick.Mine) != 2 || pick.Mine[0].Name != "Point Lookout" || pick.Mine[1].Path == "" {
@@ -92,8 +92,8 @@ func TestMyRoutes(t *testing.T) {
 	}
 	pick.Mine = nil
 	json.Unmarshal(do(t, h, nil, "GET", "/my-routes/pick", "", nil).Body.Bytes(), &pick)
-	if len(pick.Mine) != 0 {
-		t.Error("not signed in, the picker has only club routes")
+	if len(pick.Mine) != 0 || len(pick.Club) != 0 {
+		t.Error("not signed in, the picker has no routes")
 	}
 
 	// Removing one.

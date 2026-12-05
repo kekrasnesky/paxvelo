@@ -733,11 +733,13 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .route-pick-open{justify-self:start}
 .route-pick-panel{display:grid;gap:.5rem;padding:.6rem;border:1px solid var(--edge);border-radius:var(--r-md);background:var(--card)}
 .route-pick-list{display:grid;gap:.15rem;max-height:22rem;overflow-y:auto;overscroll-behavior:contain}
-.route-pick-list h3{margin:.5rem .3rem .2rem;font-size:.78rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .route-pick-list button.route-row{width:100%;padding:.35rem;border:0;border-radius:var(--r-sm);background:none;font:inherit;cursor:pointer}
 .route-pick-list button.route-row[aria-pressed=true]{background:var(--tint-2)}
 .route-chosen{font-weight:400}
-.route-pick-panel>.opt{justify-self:start;margin:0 .3rem}
+.route-pick-foot{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;margin:0 .3rem}
+/* Ride with GPS's logo mark, as they provide it */
+.rwgps-logo{display:inline-block;flex:none;width:1.41em;height:1em;margin-right:.3em;vertical-align:-.15em}
+.signin-code{margin-top:1.2rem}
 .ride-manage-acts{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem}
 .ride-manage-strava,.ride-manage-mail{margin-top:.6rem;padding-top:.9rem;border-top:1px solid var(--line)}
 /* The day's word on a ride: on (green) or cancelled (red), with the note and who said it */
@@ -841,7 +843,7 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
    .btn-quiet (outlined, the other choices) and .link-button (words only).
    .btn-sm is the compact size inside cards and panels. */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;padding:.75rem 1.3rem;border:1px solid transparent;border-radius:var(--r-md);background:var(--red);color:var(--paper);font:500 .95rem/1.2 var(--font);text-align:center;text-decoration:none;cursor:pointer;transition:background .15s,border-color .15s,color .15s,transform .1s}
-.btn .ic{margin-right:0}
+.btn .ic,.btn .rwgps-logo,.route-conn .rwgps-logo{margin-right:0}
 @media (hover:hover){.btn:hover{background:#82211f}}
 .btn:focus-visible{outline-color:var(--ink)} /* the text color, cream, would vanish against the page */
 .btn.btn-quiet{border-color:var(--field);background:#fff;color:var(--ink)}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -203,5 +204,80 @@ func TestSignedInLeader(t *testing.T) {
 	a.store.SetPaid(m.ID, time.Now().In(a.cfg.Location).Year(), true)
 	if r := add(); r.Held {
 		t.Error("a paid-up member's ride should go straight on the calendar")
+	}
+}
+
+// The 6-digit code in the email signs in where the link doesn't open (an
+// iPhone home-screen app), and wrong codes soon stop working.
+func TestSignInCode(t *testing.T) {
+	a, h, _ := testApp(t)
+	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, 2026)
+	ct, body := form(url.Values{"email": {"pat@example.com"}, "ft": {oldToken(a)}, "next": {"/calendar"}})
+	if p := do(t, h, nil, "POST", "/signin", ct, body).Body.String(); !strings.Contains(p, `action="/signin/code"`) || !strings.Contains(p, `autocomplete="one-time-code"`) {
+		t.Fatal("Check your email should have a code box")
+	}
+	a.mailer.bg.Wait()
+	if l := a.store.d.SignInLinks; len(l) != 1 || l[0].Digits == "" {
+		t.Fatalf("the email's code should be kept as a hash: %+v", l)
+	}
+	// A link with a known code.
+	a.store.d.SignInLinks = nil
+	a.store.AddSignInLink(SignInLink{Hash: "h1", Member: m.ID, Next: "/calendar", Expires: time.Now().Add(time.Minute), Digits: digitsHash("h1", "042917")})
+	try := func(email, code string) *httptest.ResponseRecorder {
+		ct, body := form(url.Values{"email": {email}, "code": {code}})
+		return do(t, h, nil, "POST", "/signin/code", ct, body)
+	}
+	if w := try("pat@example.com", "111111"); !strings.Contains(w.Body.String(), "code didn’t work") || cookieNamed(w, signinCookie) != nil {
+		t.Fatal("a wrong code")
+	}
+	if w := try("someone@example.com", "042917"); cookieNamed(w, signinCookie) != nil {
+		t.Fatal("the code is only good with its member's email")
+	}
+	w := try("pat@example.com", "042 917")
+	if c := cookieNamed(w, signinCookie); c == nil || w.Header().Get("Location") != "/calendar" {
+		t.Fatalf("the right code: %q %v", w.Header().Get("Location"), w.Result().Cookies())
+	}
+	if w := try("pat@example.com", "042917"); cookieNamed(w, signinCookie) != nil {
+		t.Error("a code works once")
+	}
+
+	// Five wrong codes and the right one no longer works.
+	a.store.AddSignInLink(SignInLink{Hash: "h2", Member: m.ID, Expires: time.Now().Add(time.Minute), Digits: digitsHash("h2", "555555")})
+	for i := 0; i < signinCodeTries; i++ {
+		a.store.UseSignInCode(m.ID, "000000", randHex(8))
+	}
+	if w := try("pat@example.com", "555555"); cookieNamed(w, signinCookie) != nil {
+		t.Error("too many wrong codes should stop the code working")
+	}
+}
+
+// Signed in, I'm in is one tap: the member's name, and their email for
+// changes, from any of their devices.
+func TestSignedInImIn(t *testing.T) {
+	a, h, _ := rideApp(t)
+	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, 2026)
+	day := a.today().AddDate(0, 0, 2).Format("2006-01-02")
+	o, _ := a.store.AddRide(CalRide{Date: day, Time: "08:00", Name: "Coffee Spin", Leaders: []Leader{{Name: "Jane Doe"}}})
+	c := signIn(t, a, h, m, "")
+	page := do(t, h, c, "GET", "/calendar/ride/"+o.Key, "", nil).Body.String()
+	if strings.Contains(page, `name="rider_name"`) || strings.Contains(page, `name="email"`) || !strings.Contains(page, `action="/calendar/ride/`+o.Key+`/in"`) {
+		t.Fatal("signed in, I'm in shouldn't ask a name or email")
+	}
+	ct, body := form(url.Values{"ft": {oldToken(a)}})
+	if loc := do(t, h, c, "POST", "/calendar/ride/"+o.Key+"/in", ct, body).Header().Get("Location"); !strings.Contains(loc, "ok=in") {
+		t.Fatalf("I'm in: %q", loc)
+	}
+	got, _ := a.store.Ride(o.Key)
+	if len(got.Riders) != 1 || got.Riders[0].Name != "Pat Rider" || got.Riders[0].Email != "pat@example.com" || got.Riders[0].Member != m.ID {
+		t.Fatalf("riders: %+v", got.Riders)
+	}
+	// Another device, signed in too: it's still them, and they can say they're out.
+	c2 := signIn(t, a, h, m, "")
+	if p := do(t, h, c2, "GET", "/calendar/ride/"+o.Key, "", nil).Body.String(); strings.Contains(p, `id="in-form"`) {
+		t.Error("their other device should show them as in")
+	}
+	do(t, h, c2, "POST", "/calendar/ride/"+o.Key+"/out", "", nil)
+	if got, _ := a.store.Ride(o.Key); len(got.Riders) != 0 {
+		t.Errorf("out from another device: %+v", got.Riders)
 	}
 }

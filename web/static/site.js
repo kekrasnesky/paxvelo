@@ -207,8 +207,8 @@
     if(el.form)el.form.addEventListener('submit',function(){var v=el.value.trim();if(v)try{localStorage.setItem(NAME,v)}catch(e){}});
   });
 
-  // The Route box's picker (myroutes.go): the member's routes, most recent
-  // first, then the club's, each with its shape. Picking one fills the box,
+  // The Route box's picker (myroutes.go): the member's own routes, most
+  // recent first, each with its shape. Picking one fills the box,
   // and the route shows above the button.
   d.querySelectorAll('[data-route-pick]').forEach(function(wrap){
     var form=wrap.closest('form'),box=form&&form.querySelector('input[name=route]');
@@ -216,7 +216,7 @@
     wrap.hidden=false;
     var open=wrap.querySelector('.route-pick-open'),panel=wrap.querySelector('.route-pick-panel'),
         find=panel.querySelector('input'),list=panel.querySelector('.route-pick-list'),
-        chosen=wrap.querySelector('.route-chosen'),data=null,loading=null,NS='http://www.w3.org/2000/svg';
+        chosen=wrap.querySelector('.route-chosen'),logo=wrap.querySelector('.rwgps-logo-t'),data=null,loading=null,NS='http://www.w3.org/2000/svg';
     function row(c,tag){
       var el=d.createElement(tag),mark=d.createElement('span'),text=d.createElement('span'),n=d.createElement('strong'),s=d.createElement('small');
       el.className='route-row';mark.className='route-mark';text.className='route-text';
@@ -226,33 +226,30 @@
         p.setAttribute('d',c.d);dot.setAttribute('cx',c.x||0);dot.setAttribute('cy',c.y||0);dot.setAttribute('r','3.4');
         svg.appendChild(p);svg.appendChild(dot);mark.appendChild(svg);
       }
-      n.textContent=c.name;s.textContent=(c.stats?c.stats+' · ':'')+c.site;
+      n.textContent=c.name;s.textContent=c.stats?c.stats+' · ':'';
+      if(c.site==='Ride with GPS'&&logo)s.appendChild(logo.content.cloneNode(true));
+      s.appendChild(d.createTextNode(c.site));
       text.appendChild(n);text.appendChild(s);el.appendChild(mark);el.appendChild(text);
       return el;
     }
     function load(){
       if(!loading)loading=fetch('/my-routes/pick',{credentials:'same-origin'}).then(function(r){return r.json()})
-        .catch(function(){return {mine:[],club:[]}}).then(function(j){data=j;return j});
+        .catch(function(){return {mine:[]}}).then(function(j){data=j;return j});
       return loading;
     }
     function showChosen(){
       var v=box.value.trim(),c=null;
-      data.mine.concat(data.club).forEach(function(x){if(x.url===v)c=x});
+      data.mine.forEach(function(x){if(x.url===v)c=x});
       chosen.textContent='';chosen.hidden=!c;
       if(c)chosen.appendChild(row(c,'div'));
     }
     function draw(){
       var q=find.value.trim().toLowerCase();
       list.textContent='';
-      [['My routes',data.mine],['Club routes',data.club]].forEach(function(g){
-        var items=g[1].filter(function(c){return !q||c.name.toLowerCase().indexOf(q)>=0});
-        if(!items.length)return;
-        var h=d.createElement('h3');h.textContent=g[0];list.appendChild(h);
-        items.forEach(function(c){
-          var b=row(c,'button');b.type='button';b.setAttribute('aria-pressed',box.value.trim()===c.url?'true':'false');
-          b.addEventListener('click',function(){box.value=c.url;toggle(false);showChosen();open.focus()});
-          list.appendChild(b);
-        });
+      data.mine.filter(function(c){return !q||c.name.toLowerCase().indexOf(q)>=0}).forEach(function(c){
+        var b=row(c,'button');b.type='button';b.setAttribute('aria-pressed',box.value.trim()===c.url?'true':'false');
+        b.addEventListener('click',function(){box.value=c.url;toggle(false);showChosen();open.focus()});
+        list.appendChild(b);
       });
       if(!list.firstChild){var p=d.createElement('p');p.className='cal-none';p.textContent=q?'No routes match.':'No routes yet.';list.appendChild(p)}
     }

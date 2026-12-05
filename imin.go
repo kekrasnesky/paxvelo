@@ -29,7 +29,13 @@ type RideRider struct {
 	Group  string    `json:"group,omitempty"`
 	First  bool      `json:"first,omitempty"` // their first club ride
 	Device string    `json:"device,omitempty"`
+	Member int       `json:"member,omitempty"` // said I'm in signed in (signin.go)
 	Added  time.Time `json:"added"`
+}
+
+// isMe is whether a rider entry is this device's, or the signed-in member's.
+func (r RideRider) isMe(device string, member int) bool {
+	return (device != "" && r.Device == device) || (member != 0 && r.Member == member)
 }
 
 // ShortName is how the public page names them: "Sam R.".
@@ -87,12 +93,9 @@ func (a *App) ensureRiderCookie(w http.ResponseWriter, r *http.Request) string {
 }
 
 // riderOf is this device's entry on a ride, if any.
-func riderOf(c CalRide, device string) *RideRider {
-	if device == "" {
-		return nil
-	}
+func riderOf(c CalRide, device string, member int) *RideRider {
 	for i := range c.Riders {
-		if c.Riders[i].Device == device {
+		if c.Riders[i].isMe(device, member) {
 			r := c.Riders[i]
 			return &r
 		}
@@ -133,13 +136,17 @@ func (a *App) imIn(w http.ResponseWriter, r *http.Request) {
 		rideBack(w, r, key, "err=expired#going")
 		return
 	}
-	name := cleanName(r.FormValue("rider_name"))
+	// Signed in: their name, and their member email for changes.
+	m, member := a.signedIn(r)
+	name, email := m.Name, m.Email
+	if !member {
+		name = cleanName(r.FormValue("rider_name"))
+	}
 	if name == "" {
 		rideBack(w, r, key, "err=ridername#going")
 		return
 	}
-	email := ""
-	if e := strings.TrimSpace(r.FormValue("email")); e != "" {
+	if e := strings.TrimSpace(r.FormValue("email")); e != "" && !member {
 		var ok bool
 		if email, ok = cleanEmail(e); !ok {
 			rideBack(w, r, key, "err=email#going")
@@ -164,8 +171,9 @@ func (a *App) imIn(w http.ResponseWriter, r *http.Request) {
 			group = ""
 		}
 		for i := range c.Riders {
-			if c.Riders[i].Device == device {
+			if c.Riders[i].isMe(device, m.ID) {
 				c.Riders[i].Name, c.Riders[i].Email, c.Riders[i].Group, c.Riders[i].First = name, email, group, first
+				c.Riders[i].Device, c.Riders[i].Member = device, m.ID
 				return nil
 			}
 		}
@@ -173,7 +181,7 @@ func (a *App) imIn(w http.ResponseWriter, r *http.Request) {
 			return errRideFull
 		}
 		isNew = true
-		c.Riders = append(c.Riders, RideRider{ID: randHex(6), Name: name, Email: email, Group: group, First: first, Device: device, Added: time.Now().UTC()})
+		c.Riders = append(c.Riders, RideRider{ID: randHex(6), Name: name, Email: email, Group: group, First: first, Device: device, Member: m.ID, Added: time.Now().UTC()})
 		return nil
 	})
 	switch {
@@ -215,12 +223,13 @@ func (a *App) imOut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	device := a.riderDevice(r)
-	if device == "" {
+	m, _ := a.signedIn(r)
+	if device == "" && m.ID == 0 {
 		rideBack(w, r, key, "#going")
 		return
 	}
 	a.store.UpdateRide(key, func(c *CalRide) error {
-		c.Riders = dropRiders(c.Riders, func(x RideRider) bool { return x.Device == device })
+		c.Riders = dropRiders(c.Riders, func(x RideRider) bool { return x.isMe(device, m.ID) })
 		return nil
 	})
 	rideBack(w, r, key, "ok=out#going")
