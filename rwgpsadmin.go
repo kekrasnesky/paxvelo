@@ -1,22 +1,21 @@
 package main
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"log"
 	"net/http"
 	"strings"
 	"time"
 )
 
-// The Ride with GPS API key and token, set on Security → Connections by the
+// The Ride with GPS API key and token, typed on Security → Connections by the
 // president instead of paxvelo.conf (RWGPS_API_KEY, RWGPS_AUTH_TOKEN): once
-// saved they replace the conf's (rwgpsCreds). The president types the API
-// key (not the API client's secret, which only OAuth uses) and their Ride
-// with GPS email and password; the site trades those for an auth token
-// (rwgpsMakeToken) and keeps the key and token, never the password. Neither
-// goes back to a browser.
+// saved they replace the conf's (rwgpsCreds). Both come from the API
+// client's page on ridewithgps.com/api/api_clients: the "API key" (not the
+// "API secret", which only OAuth uses) and a token from its "Create new Auth
+// Token" button, which works for accounts that sign in with Google and have
+// no password. They're tried on Ride with GPS before they're kept, and never
+// go back to a browser.
 
 type RWGPSKeys struct {
 	Key   string    `json:"key,omitempty"`
@@ -62,62 +61,49 @@ func (a *App) rwgpsAdminView() *rwgpsAdminView {
 	return &rwgpsAdminView{Set: key != "" && token != "", Key: maskKey(key), Saved: s.Key != "", By: s.By, At: s.At}
 }
 
-// rwgpsMakeToken asks Ride with GPS for an auth token for a key and an
-// account's email and password: the token, else the problem's code.
-func rwgpsMakeToken(ctx context.Context, key, email, password string) (token, problem string) {
-	var body bytes.Buffer
-	json.NewEncoder(&body).Encode(map[string]any{"user": map[string]string{"email": email, "password": password}})
-	req, err := http.NewRequestWithContext(ctx, "POST", rwgpsBase+"/api/v1/auth_tokens.json", &body)
+// rwgpsTry asks Ride with GPS who a key and token belong to: "" when it
+// answers, else the problem's code.
+func rwgpsTry(ctx context.Context, key, token string) string {
+	req, err := http.NewRequestWithContext(ctx, "GET", rwgpsBase+"/api/v1/users/current.json", nil)
 	if err != nil {
-		return "", "rwgps-no"
+		return "rwgps-no"
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("x-rwgps-api-key", key)
+	req.Header.Set("x-rwgps-auth-token", token)
 	res, err := (&http.Client{Timeout: 20 * time.Second}).Do(req)
 	if err != nil {
-		log.Printf("rwgps: making a token: %v", err)
-		return "", "rwgps-down"
+		log.Printf("rwgps: trying the keys: %v", err)
+		return "rwgps-down"
 	}
-	defer res.Body.Close()
+	res.Body.Close()
 	switch res.StatusCode {
-	case http.StatusOK, http.StatusCreated:
-		var t struct {
-			AuthToken struct {
-				Token string `json:"auth_token"`
-			} `json:"auth_token"`
-		}
-		if json.NewDecoder(http.MaxBytesReader(nil, res.Body, 64<<10)).Decode(&t) != nil || t.AuthToken.Token == "" {
-			log.Printf("rwgps: making a token: no token in the answer")
-			return "", "rwgps-down"
-		}
-		return t.AuthToken.Token, ""
-	case http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusUnprocessableEntity:
-		return "", "rwgps-no"
+	case http.StatusOK:
+		return ""
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return "rwgps-no"
 	case 418, http.StatusTooManyRequests:
-		return "", "rwgps-blocked"
+		return "rwgps-blocked"
 	}
-	log.Printf("rwgps: making a token: %s", res.Status)
-	return "", "rwgps-down"
+	log.Printf("rwgps: trying the keys: %s", res.Status)
+	return "rwgps-down"
 }
 
-// saveRWGPS saves the box: the key, email and password make a new token
-// and replace the keys, Remove clears them. Then the calendar's Ride with
+// saveRWGPS saves the box: both boxes filled replaces the keys (once Ride
+// with GPS takes them), Remove clears them. Then the calendar's Ride with
 // GPS routes are read again with them.
 func (a *App) saveRWGPS(w http.ResponseWriter, r *http.Request) {
 	const to = connectionsPage
 	r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
 	k := RWGPSKeys{}
 	if r.FormValue("remove") == "" {
-		k.Key = strings.TrimSpace(r.FormValue("key"))
-		email, password := strings.TrimSpace(r.FormValue("email")), r.FormValue("password")
-		if k.Key == "" || email == "" || password == "" {
+		k.Key, k.Token = strings.TrimSpace(r.FormValue("key")), strings.TrimSpace(r.FormValue("token"))
+		if k.Key == "" || k.Token == "" {
 			back(w, r, to+"?err=rwgps-both#rwgps")
 			return
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
-		var problem string
-		k.Token, problem = rwgpsMakeToken(ctx, k.Key, email, password)
+		problem := rwgpsTry(ctx, k.Key, k.Token)
 		cancel()
 		if problem != "" {
 			back(w, r, to+"?err="+problem+"#rwgps")

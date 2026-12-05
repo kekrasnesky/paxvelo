@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -278,23 +277,18 @@ func TestRideWithGPSAPI(t *testing.T) {
 	}
 }
 
-// The API key, email and password typed on Security → Connections: traded
-// on Ride with GPS for a token, the password never kept, the keys kept out
-// of the page, used for reading routes, and removable.
+// The key and token typed on Admin → Rides: tried on Ride with GPS first,
+// kept out of the page, used for reading routes, and removable.
 func TestRideWithGPSKeysInAdmin(t *testing.T) {
 	answer := http.StatusOK
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/v1/auth_tokens.json" && r.Method == "POST" {
-			var b struct {
-				User struct{ Email, Password string }
-			}
-			json.NewDecoder(r.Body).Decode(&b)
-			if r.Header.Get("x-rwgps-api-key") != "key12345" || b.User.Email != "karl@example.com" || b.User.Password != "pw-secret-1" {
+		if r.URL.Path == "/api/v1/users/current.json" {
+			if r.Header.Get("x-rwgps-api-key") != "key12345" || r.Header.Get("x-rwgps-auth-token") != "token6789" {
 				w.WriteHeader(http.StatusUnauthorized)
 				return
 			}
 			w.WriteHeader(answer)
-			fmt.Fprint(w, `{"auth_token":{"auth_token":"token6789","api_key":"key12345"}}`)
+			fmt.Fprint(w, `{"user":{"id":1}}`)
 			return
 		}
 		if r.URL.Path == "/api/v1/trips/7929529.json" && r.Header.Get("x-rwgps-api-key") == "key12345" {
@@ -313,29 +307,23 @@ func TestRideWithGPSKeysInAdmin(t *testing.T) {
 		ct, body := form(v)
 		return do(t, h, admin, "POST", "/admin/rwgps", ct, body).Header().Get("Location")
 	}
-	if loc := post(url.Values{"key": {"key12345"}, "email": {"karl@example.com"}, "password": {"nope"}}); !strings.Contains(loc, "err=rwgps-no") {
-		t.Errorf("a wrong password: %s", loc)
+	if loc := post(url.Values{"key": {"key12345"}, "token": {"nope"}}); !strings.Contains(loc, "err=rwgps-no") {
+		t.Errorf("a wrong token: %s", loc)
 	}
-	if loc := post(url.Values{"key": {"key12345"}, "email": {"karl@example.com"}}); !strings.Contains(loc, "err=rwgps-both") {
-		t.Errorf("no password: %s", loc)
+	if loc := post(url.Values{"key": {"key12345"}}); !strings.Contains(loc, "err=rwgps-both") {
+		t.Errorf("one box: %s", loc)
 	}
 	answer = 418
-	if loc := post(url.Values{"key": {"key12345"}, "email": {"karl@example.com"}, "password": {"pw-secret-1"}}); !strings.Contains(loc, "err=rwgps-blocked") {
+	if loc := post(url.Values{"key": {"key12345"}, "token": {"token6789"}}); !strings.Contains(loc, "err=rwgps-blocked") {
 		t.Errorf("turned away: %s", loc)
 	}
 	answer = http.StatusOK
-	if loc := post(url.Values{"key": {"key12345"}, "email": {"karl@example.com"}, "password": {"pw-secret-1"}}); !strings.Contains(loc, "ok=rwgps") {
+	if loc := post(url.Values{"key": {"key12345"}, "token": {"token6789"}}); !strings.Contains(loc, "ok=rwgps") {
 		t.Fatalf("good keys: %s", loc)
 	}
-	if k, tok := a.rwgpsCreds(); k != "key12345" || tok != "token6789" {
-		t.Errorf("kept %q %q", k, tok)
-	}
-	page := do(t, h, admin, "GET", "/admin/connections", "", nil).Body.String()
-	if strings.Contains(page, "key12345") || strings.Contains(page, "token6789") || !strings.Contains(page, `id="rwgps"`) {
-		t.Error("the page should have the box and never show the keys")
-	}
-	if raw, _ := json.Marshal(a.store.RWGPSKeys()); strings.Contains(string(raw), "pw-secret-1") || strings.Contains(string(raw), "karl@example.com") {
-		t.Error("the password and email are never kept")
+	page := do(t, h, admin, "GET", "/admin/rides", "", nil).Body.String()
+	if strings.Contains(page, "key12345") || strings.Contains(page, "token6789") || !strings.Contains(page, "Connected") {
+		t.Error("the page should say Connected and never show the keys")
 	}
 	if r := a.readRWGPS(context.Background(), "rwgpstrip-7929529"); !r.Shown() || r.Feet() != "3,240 ft" {
 		t.Errorf("read with the saved keys: %+v", r)

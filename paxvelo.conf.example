@@ -50,7 +50,8 @@ DONATE_URL=
 STRAVA_CLIENT_ID=
 STRAVA_CLIENT_SECRET=
 # Optional: a Ride with GPS API key and authentication token
-# (ridewithgps.com/api/api_clients), or type them on Security → Connections instead. Ride with GPS turns the server away from
+# (ridewithgps.com/api/api_clients: the API key, not the secret, and Create new
+# Auth Token), or type them on Security → Connections instead. Ride with GPS turns the server away from
 # its public pages; with these the site reads route and trip links through
 # its API instead, for their distance, climbing and shape.
 RWGPS_API_KEY=
