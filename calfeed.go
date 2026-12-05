@@ -50,6 +50,12 @@ func (a *App) rideEvent(o RideOcc, feed bool) []string {
 	if d := strings.TrimSpace(o.Details); d != "" {
 		desc = d + "\n\n" + link
 	}
+	if o.EventURL != "" {
+		desc += "\nEvent website: " + o.EventURL
+	}
+	if o.HostedBy != "" {
+		desc = "Hosted by " + o.HostedBy + ".\n\n" + desc
+	}
 	if o.Unofficial {
 		desc = "Community " + o.Noun() + ": not a PaxVelo event.\n\n" + desc
 	}

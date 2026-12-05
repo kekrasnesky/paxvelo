@@ -211,6 +211,7 @@
     {{template "level-select" .Level}}
   </div>
   {{template "strava-link" .StravaURL}}
+  {{template "host-fields" .}}
   {{template "route-field" .RouteURL}}
   <div class="pair">
     <label>Season starts (optional) <input type="date" name="season_start" value="{{.From}}"></label>
@@ -243,6 +244,10 @@
 {{define "club-routes"}}<datalist id="club-routes">{{range .}}<option value="{{.URL}}">{{.Name}} · {{.Miles}}</option>{{end}}</datalist>{{end}}
 {{define "strava-link"}}<label>Strava event link (optional) <input type="url" name="strava_url" value="{{.}}" placeholder="https://www.strava.com/clubs/10197/group_events/…" data-strava-preview></label>
   <div class="wrap-row strava-preview" data-strava-out hidden aria-live="polite"></div>{{end}}
+
+{{/* Someone else's ride or event (hostedby.go): who puts it on, and its own page */}}
+{{define "host-fields"}}<label>Hosted by (optional) <input name="hosted_by" value="{{.HostedBy}}" maxlength="80" placeholder="Southern Maryland Gran Fondo" title="When it isn’t PaxVelo"></label>
+  <label>Event website (optional) <input name="event_url" value="{{.EventURL}}" maxlength="400" inputmode="url" autocomplete="off" placeholder="https://…" title="Its website, sign-up or registration page"></label>{{end}}
 
 {{define "pace-select"}}{{$pace := paceOf .}}<label>Pace groups <select name="pace">{{range paceChoices}}<option value="{{.Value}}"{{if eq .Value $pace}} selected{{end}}>{{.Label}}</option>{{end}}{{if eq $pace "keep"}}<option value="keep" selected>Keep: {{join . ", "}}</option>{{end}}</select></label>
   {{end}}
@@ -326,6 +331,7 @@
       {{with .Note}}<span class="muted small">{{.}}</span>{{end}}</label>{{end}}
   </fieldset>
   {{template "strava-link" $f.StravaURL}}
+  {{template "host-fields" $f}}
   {{template "route-field" $f.RouteURL}}
   </div></div>
   <button>{{if $f.New}}{{icon "plus"}}Add to the calendar{{else}}{{icon "save"}}Save changes{{end}}</button>

@@ -36,6 +36,8 @@ type apiRide struct {
 	Leaders   []apiLeader `json:"leaders"`
 	Cancelled bool        `json:"cancelled,omitempty"`
 	Community bool        `json:"community,omitempty"` // not a PaxVelo event
+	HostedBy  string      `json:"hosted_by,omitempty"` // who puts it on, when it isn't PaxVelo
+	EventURL  string      `json:"event_url,omitempty"` // its own website or sign-up page
 	Virtual   bool        `json:"virtual,omitempty"`   // on Zwift or an indoor trainer
 	URL       string      `json:"url"`
 }
@@ -47,7 +49,7 @@ type apiLeader struct {
 
 func (a *App) apiRideOf(o RideOcc) apiRide {
 	out := apiRide{Key: o.Key, ID: strings.TrimPrefix(o.External, "api:"), Date: o.Date, Time: o.Time, Name: o.Name, Place: o.Place,
-		Details: o.Details, StravaURL: o.StravaURL, Groups: o.Groups, Cancelled: o.Cancelled, Community: o.Unofficial, Virtual: o.IsVirtual(), URL: a.cfg.SiteURL + "/calendar/ride/" + o.Key,
+		Details: o.Details, StravaURL: o.StravaURL, Groups: o.Groups, Cancelled: o.Cancelled, Community: o.Unofficial, HostedBy: o.HostedBy, EventURL: o.EventURL, Virtual: o.IsVirtual(), URL: a.cfg.SiteURL + "/calendar/ride/" + o.Key,
 		Leaders: []apiLeader{}}
 	if strings.HasPrefix(o.External, "strava:") {
 		out.ID = ""

@@ -592,7 +592,7 @@ func (a *App) addRide(w http.ResponseWriter, r *http.Request) {
 		Details: cleanName(r.FormValue("details")), StravaURL: strings.TrimSpace(r.FormValue("strava_url")), AddedBy: name,
 		Groups: groupsFor(r.FormValue("pace"), nil), Kind: kindFor(r.FormValue("kind")),
 		Virtual: r.FormValue("virtual_set"), ZwiftLogo: r.FormValue("zwift_set"),
-		Unofficial: r.FormValue("official") == "no",
+		Unofficial: r.FormValue("official") == "no", HostedBy: cleanHost(r.FormValue("hosted_by")),
 		// Anyone can type a name here, so unless they typed the club PIN
 		// (which says they're in the club) an admin approves the ride first.
 		Held: true,
@@ -609,6 +609,11 @@ func (a *App) addRide(w http.ResponseWriter, r *http.Request) {
 	c.ZwiftLogo = readZwiftLogo(r, c.ZwiftLogo, c.Name, c.Place, c.Details)
 	route, routeOK := parseRoute(r.FormValue("route")) // rideroute.go
 	c.RouteID = route
+	eventURL, eventOK := eventLink(r.FormValue("event_url")) // hostedby.go
+	c.EventURL = eventURL
+	if !eventOK {
+		c.EventURL = strings.TrimSpace(r.FormValue("event_url")) // shown again to fix
+	}
 	v := a.calBase(r)
 	v.Form, v.FormName, v.FormOfficial = c, r.FormValue("leader_name"), r.FormValue("official")
 	v.ClubRoutes, v.Starts = a.store.ClubRoutes(), a.rideStarts()
@@ -635,6 +640,8 @@ func (a *App) addRide(w http.ResponseWriter, r *http.Request) {
 		v.Error = calError["link"]
 	case !routeOK:
 		v.Error = routeProblem
+	case !eventOK:
+		v.Error = eventLinkProblem
 	case pinProblem != "":
 		v.Error = pinProblem
 	}

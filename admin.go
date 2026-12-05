@@ -467,6 +467,7 @@ var errorText = map[string]string{
 	"series":            "A weekly ride needs a name, a day, and a start time.",
 	"ends":              "The last date has to be a date after the weekly ride starts, or empty.",
 	"route":             routeProblem,
+	"event-link":        eventLinkProblem,
 	"connect":           "Connecting to Strava didn’t work. Try again.",
 	"sync":              "Reading the club’s events from Strava didn’t work. See the error below.",
 	"nostrava":          "Add the Strava API settings to paxvelo.conf first (docs/rides.md, “Strava import”).",

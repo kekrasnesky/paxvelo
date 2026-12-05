@@ -63,6 +63,8 @@
       {{with $r.Place}}<li>{{icon "pin"}}<span>{{if $r.IsRide}}<span class="sr">Start: </span>{{end}}{{.}}{{with $dir}} · <a href="{{.}}" target="_blank" rel="noopener">Directions</a>{{end}}</span></li>{{else}}{{with $d.RSVP}}{{with .Event.Place}}<li>{{icon "pin"}}<span>{{.}}{{with $dir}} · <a href="{{.}}" target="_blank" rel="noopener">Directions</a>{{end}}</span></li>{{end}}{{end}}{{end}}
       {{with .Forecast}}<li class="ride-weather-row" title="National Weather Service forecast for the start">{{icon "cloud"}}<span><strong>{{.Hour}}</strong> {{.Line}}</span></li>{{end}}
       {{if not $r.IsRide}}{{with $r.Leaders}}<li>{{icon "users"}}<span>{{$r.HostLabel}}: {{(index . 0).Name}}</span></li>{{end}}{{end}}
+      {{with $r.HostedBy}}<li>{{icon "users"}}<span>Hosted by {{.}}</span></li>{{end}}
+      {{with $r.EventURL}}<li>{{icon "external"}}<span><a href="{{.}}" target="_blank" rel="noopener">Event website</a>{{with $r.EventSite}} <span class="muted">· {{.}}</span>{{end}}</span></li>{{end}}
       {{with $r.StravaURL}}<li>{{icon "external"}}<span><a href="{{.}}" target="_blank" rel="noopener">Strava event</a>{{with $r.Strava}}{{if .Going}} · {{.Going}} going on Strava{{end}}{{end}}</span></li>{{end}}
     </ul>
     {{if and $r.IsRide (not .Past) (not .RSVP)}}<p class="ride-tools">{{template "push-btn"}}{{if $r.AsksWaiver}}<a class="btn btn-quiet ride-qr" href="/qr/ride-waiver" title="For a new rider to scan">{{icon "qr"}}Waiver code</a>{{end}}</p>{{end}}

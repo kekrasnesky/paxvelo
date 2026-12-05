@@ -30,6 +30,8 @@
     <label class="ride-only"><span>Strava route <span class="opt">optional</span></span> <input name="route" value="{{.Form.RouteURL}}" list="club-routes" inputmode="url" autocomplete="off" placeholder="https://www.strava.com/routes/…"></label>
     {{template "club-routes" .ClubRoutes}}
     <label><span>Strava event link <span class="opt">optional, add it later if you like</span></span> <input type="url" name="strava_url" value="{{.Form.StravaURL}}" placeholder="https://www.strava.com/clubs/10197/group_events/…"></label>
+    <label><span>Hosted by <span class="opt">optional</span></span> <input name="hosted_by" value="{{.Form.HostedBy}}" maxlength="80" placeholder="Southern Maryland Gran Fondo"></label>
+    <label><span>Event website <span class="opt">optional</span></span> <input name="event_url" value="{{.Form.EventURL}}" maxlength="400" inputmode="url" autocomplete="off" placeholder="https://…"></label>
     {{if .PINOn}}<label><span>Club PIN <span class="opt">optional</span></span> <input name="pin" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false">
       <span class="hint">With the PIN, it goes on the calendar right away. Without it, an admin approves it first.</span></label>
     {{end}}<label class="check-row"><input type="checkbox" name="lead" checked> <span class="ride-word">I’ll lead this ride</span><span class="event-word">I’m hosting</span></label>
