@@ -82,6 +82,11 @@ strong{font-weight:500}
 .dd-menu a{display:block;padding:.45rem .75rem;border-radius:var(--r-sm);white-space:nowrap}
 @media (hover:hover){.dd-menu a:hover{background:rgba(245,242,236,.14)}}
 .burger{display:none}
+/* Signed in: the member's initials in a circle (site.js fills it from the pv_in cookie) */
+.me{display:none}
+.me.on{display:grid;place-items:center;flex:none;width:34px;height:34px;margin-left:-.75rem;border-radius:50%;background:var(--paper);color:var(--ink);font-size:13px;font-weight:600;letter-spacing:.03em;line-height:1;text-decoration:none;transition:background .15s}
+@media (hover:hover){.me.on:hover{background:var(--card)}}
+.nav{margin-left:auto}
 
 /* ---------- Footer ---------- */
 .ftr{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:1rem;padding:18px var(--side);color:var(--paper)}
@@ -1139,6 +1144,8 @@ html:has(.gal-view[open]){overflow:hidden} /* the page behind stays put */
   .burger span:last-child{top:25px}
   .menu-open .burger span:first-child{transform:translateY(4px) rotate(45deg)}
   .menu-open .burger span:last-child{transform:translateY(-4px) rotate(-45deg)}
+  .me.on{margin:0 -1rem 0 auto}
+  .js .me.on{margin-right:-1rem}
   /* The menu is a road paving down from the header: tarmac (like the header)
      revealed top to bottom, then the links settle in one by one. Closing
      rolls it up. */

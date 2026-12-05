@@ -366,3 +366,45 @@ func TestFamilyRiderSignInCode(t *testing.T) {
 		t.Errorf("one email, not %d", n)
 	}
 }
+
+// Signed in, the top bar shows the member's initials (pv_in, read by
+// site.js); a device signed in before it gets it on its next page, and it
+// goes when the sign-in ends.
+func TestSignedInMark(t *testing.T) {
+	a, h, _ := testApp(t)
+	m, _, _ := a.store.Join(memberDetails{Name: "Karl van Krasnesky", Email: "pat@example.com", Plan: "individual"}, 2026)
+	if got := initials(m.Name); got != "KK" {
+		t.Fatalf("initials: %q", got)
+	}
+	if initials("Émile") != "É" || initials("  ") != "" {
+		t.Error("one name, one letter; none, none")
+	}
+	a.store.AddSignInLink(SignInLink{Hash: "h1", Member: m.ID, Expires: time.Now().Add(time.Minute), Digits: digitsHash("h1", "123456")})
+	ct, body := form(url.Values{"email": {"pat@example.com"}, "code": {"123456"}})
+	w := do(t, h, nil, "POST", "/signin/code", ct, body)
+	c, mark := cookieNamed(w, signinCookie), cookieNamed(w, signedInMark)
+	if c == nil || mark == nil || mark.Value != "KK" || mark.HttpOnly || mark.Path != "/" {
+		t.Fatalf("signing in should set the initials: %+v", mark)
+	}
+	if p := do(t, h, nil, "GET", "/", "", nil).Body.String(); !strings.Contains(p, `class="me"`) {
+		t.Error("every page has the circle, filled in by site.js")
+	}
+	if cookieNamed(do(t, h, c, "GET", "/calendar", "", nil), signedInMark).Value != "KK" {
+		t.Error("a device signed in before the circle gets its initials on the next page")
+	}
+	two := func(a, b *http.Cookie) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.AddCookie(a)
+		r.AddCookie(b)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, r)
+		return rec
+	}
+	if cookieNamed(two(c, mark), signedInMark) != nil {
+		t.Error("nothing to change: no cookie sent")
+	}
+	a.store.EndSession(c.Value) // signed out on another page, or dropped as the oldest
+	if got := cookieNamed(two(c, mark), signedInMark); got == nil || got.MaxAge >= 0 {
+		t.Error("an ended sign-in should clear the initials")
+	}
+}

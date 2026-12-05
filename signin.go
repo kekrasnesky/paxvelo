@@ -27,6 +27,7 @@ import (
 
 const (
 	signinCookie    = "pv_signin"
+	signedInMark    = "pv_in" // the member's initials, for the top bar's circle (site.js); not HttpOnly, signs nobody in
 	signinLinkTTL   = 30 * time.Minute
 	signinMaxAge    = 400 * 24 * time.Hour // browsers cap cookies at 400 days
 	signinPerMember = 10                   // devices; the oldest goes first
@@ -253,6 +254,55 @@ func (a *App) signedIn(r *http.Request) (Member, bool) {
 	return a.store.SessionMember(c.Value)
 }
 
+// initials are the first letters of a member's first and last names.
+func initials(name string) string {
+	f := strings.Fields(name)
+	if len(f) == 0 {
+		return ""
+	}
+	first := func(s string) string { r := []rune(s); return strings.ToUpper(string(r[0])) }
+	if len(f) == 1 {
+		return first(f[0])
+	}
+	return first(f[0]) + first(f[len(f)-1])
+}
+
+// setSignedInMark sets (maxAge < 0: clears) the cookie site.js reads to show
+// a signed-in member's initials in the top bar. The pages are the same for
+// everyone, so the circle is filled in on the phone.
+func (a *App) setSignedInMark(w http.ResponseWriter, m Member, maxAge int) {
+	v := url.QueryEscape(initials(m.Name))
+	if maxAge < 0 {
+		v = ""
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: signedInMark, Value: v, Path: "/", MaxAge: maxAge,
+		Secure: strings.HasPrefix(a.cfg.SiteURL, "https://"), SameSite: http.SameSiteLaxMode,
+	})
+}
+
+// markSignedIn keeps the initials cookie in step with the sign-in on each
+// page opened: set for a device signed in before it existed, cleared once
+// the sign-in has ended (signed out elsewhere, or the oldest of too many).
+func (a *App) markSignedIn(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if c, err := r.Cookie(signinCookie); err == nil && c.Value != "" && r.Method == http.MethodGet && !strings.HasPrefix(r.URL.Path, "/static/") {
+			mark, _ := r.Cookie(signedInMark)
+			if m, ok := a.store.SessionMember(c.Value); ok {
+				if mark == nil || mark.Value != url.QueryEscape(initials(m.Name)) {
+					a.setSignedInMark(w, m, int(signinMaxAge.Seconds()))
+				}
+			} else {
+				a.setSigninCookie(w, "", -1)
+				if mark != nil {
+					a.setSignedInMark(w, Member{}, -1)
+				}
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func (a *App) setSigninCookie(w http.ResponseWriter, code string, maxAge int) {
 	http.SetCookie(w, &http.Cookie{
 		Name: signinCookie, Value: code, Path: "/", MaxAge: maxAge,
@@ -392,6 +442,7 @@ func (a *App) useSigninCode(w http.ResponseWriter, r *http.Request) {
 		var why string
 		if l, ok, why, err = a.store.UseSignInCode(m.ID, digits, session); err == nil && ok {
 			a.setSigninCookie(w, session, int(signinMaxAge.Seconds()))
+			a.setSignedInMark(w, m, int(signinMaxAge.Seconds()))
 			a.rememberMember(w, m.Token, int(signinMaxAge.Seconds()))
 		} else {
 			ok = false
@@ -441,6 +492,7 @@ func (a *App) useSigninLink(w http.ResponseWriter, r *http.Request) {
 	}
 	a.setSigninCookie(w, session, int(signinMaxAge.Seconds()))
 	if m, found := a.store.MemberByID(l.Member); found {
+		a.setSignedInMark(w, m, int(signinMaxAge.Seconds()))
 		a.rememberMember(w, m.Token, int(signinMaxAge.Seconds())) // My Membership opens their page too
 	}
 	next := l.Next
@@ -467,6 +519,9 @@ func (a *App) forgetSignin(w http.ResponseWriter, r *http.Request) {
 			a.store.EndSession(c.Value)
 		}
 		a.setSigninCookie(w, "", -1)
+	}
+	if _, err := r.Cookie(signedInMark); err == nil {
+		a.setSignedInMark(w, Member{}, -1)
 	}
 }
 

@@ -5,6 +5,10 @@
   // listens for touches.
   d.addEventListener('touchstart',function(){},{passive:true});
 
+  // Signed in: their initials in the top bar (signin.go sets the cookie)
+  var me=d.querySelector('.hdr .me'),mark=d.cookie.match(/(?:^|; )pv_in=([^;]+)/);
+  if(me&&mark){try{me.textContent=decodeURIComponent(mark[1]).slice(0,3);if(me.textContent)me.classList.add('on')}catch(e){}}
+
   // Phone menu. It covers the page, so while it's open everything behind it is
   // inert (keyboard and screen readers stay in the menu) and focus starts on
   // its first link.
