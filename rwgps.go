@@ -205,11 +205,15 @@ func thinPoints(pts [][2]float64, n int) [][2]float64 {
 }
 
 // rwgpsLoop reads the calendar's Ride with GPS routes not read in a week,
-// once an hour (a few at a time), so a changed route catches up.
+// once an hour (a few at a time), so a changed route catches up, and the
+// account's route library daily.
 func (a *App) rwgpsLoop(ctx context.Context) {
 	t := time.NewTicker(time.Hour)
 	defer t.Stop()
 	for {
+		if a.store.rwgpsLibraryDue() {
+			a.readRWGPSLibraryNow() // rwgpslibrary.go
+		}
 		var ids []string
 		for _, id := range a.store.staleRoutes(a.store.rideRouteIDs(), 50) {
 			if isRWGPS(id) && len(ids) < 10 {

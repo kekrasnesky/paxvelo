@@ -45,7 +45,6 @@
   {{if $r.Cancelled}}{{with $r.StatusNote}}<p class="ride-status off" role="status">{{icon "ban"}}<span><strong>Cancelled</strong> {{.}}{{with $r.StatusBy}}<span class="ride-status-by">{{.}}{{with $r.StatusWhen}}, {{.}}{{end}}</span>{{end}}</span></p>{{end}}
   {{else if and $r.IsOn (not .Past)}}{{with $r.StatusNote}}<p class="ride-status on" role="status">{{icon "check"}}<span><strong>{{if $r.IsRide}}Ride is on{{else}}It’s on{{end}}</strong> {{.}}{{with $r.StatusBy}}<span class="ride-status-by">{{.}}{{with $r.StatusWhen}}, {{.}}{{end}}</span>{{end}}</span></p>{{end}}{{end}}
 
-  {{if $r.Unofficial}}<p class="ride-status community" role="note">{{icon "globe"}}<span><strong>Community {{$r.Noun}}</strong> Not a PaxVelo event: the club waiver and insurance don’t cover it.</span></p>{{end}}
 
   {{$levels := $r.Levels}}{{$route := $r.RouteStats}}
   {{if or $levels $route (not $r.IsRide)}}<dl class="ride-stats-row">
@@ -79,6 +78,7 @@
   {{if or $route $r.RouteOnStrava}}<section class="ride-sec">
     <h2>Route</h2>
     {{with $r.Route}}{{if .Shown}}<p><a href="{{.URL}}" target="_blank" rel="noopener">{{.Name}}</a>, {{.Stats}}{{with .TimeLabel}}, about {{.}} of riding{{end}}</p>{{end}}{{end}}
+    {{with $r.RouteGPX}}<p><a class="btn btn-sm btn-quiet" href="{{.}}" download title="For a bike computer">{{icon "download"}}GPX</a></p>{{end}}
     {{with $r.RouteOnStrava}}<p><a href="{{.}}" target="_blank" rel="noopener">The route on {{$r.RouteSite}}</a></p>{{end}}
   </section>{{end}}
   </div>

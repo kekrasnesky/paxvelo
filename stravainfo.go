@@ -249,17 +249,30 @@ func (s *Store) routeHistoryDue() bool {
 	return s.d.RoutesChecked == nil || time.Since(*s.d.RoutesChecked) > 24*time.Hour || s.d.History == nil
 }
 
-// ClubRoutes returns the routes the club rides that anyone can see: the
-// Route box's list on ride forms.
+// ClubRoutes returns the routes the club rides that anyone can see, and the
+// public routes on the club's Ride with GPS account (rwgpslibrary.go): the
+// Route box's list on ride forms, by name.
 func (s *Store) ClubRoutes() []Route {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out []Route
+	seen := map[string]bool{}
 	for _, r := range s.d.Routes {
 		if r.Shown() && r.Rides > 0 {
 			out = append(out, *r)
+			seen[r.ID] = true
 		}
 	}
+	for _, r := range s.d.RWGPSLibrary.Routes {
+		if !seen[r.ID] {
+			if k := s.d.Routes[r.ID]; k != nil && (k.Private || k.Missing) {
+				continue
+			}
+			out = append(out, r)
+			seen[r.ID] = true
+		}
+	}
+	sortRoutes(out)
 	return out
 }
 

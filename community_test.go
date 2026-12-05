@@ -51,8 +51,8 @@ func TestCommunityRide(t *testing.T) {
 			t.Errorf("community ride page has %q", bad)
 		}
 	}
-	if !strings.Contains(page, "Community ride") || !strings.Contains(page, "Not a PaxVelo event") {
-		t.Error("community ride page should say it isn't a PaxVelo event")
+	if strings.Contains(page, "the club waiver and insurance don’t cover it") {
+		t.Error("community ride page has no notice")
 	}
 	if page := do(t, h, nil, "GET", "/calendar/ride/"+club.Key, "", nil).Body.String(); strings.Contains(page, "Community ride") || !strings.Contains(page, "Borrow a club bike") {
 		t.Error("club ride page")

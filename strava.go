@@ -57,5 +57,9 @@ func stravaDo(req *http.Request, out any) error {
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("strava answered %s", resp.Status)
 	}
+	if raw, ok := out.(*[]byte); ok { // a file, not JSON (routegpx.go)
+		*raw, err = io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+		return err
+	}
 	return json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(out)
 }

@@ -305,6 +305,9 @@ type storeData struct {
 	// The Ride with GPS API key and token typed on Security → Connections
 	// (rwgpsadmin.go); once saved they replace paxvelo.conf's.
 	RWGPS RWGPSKeys `json:"rwgps,omitzero"`
+	// The public routes on that Ride with GPS account, for the Route box's
+	// list (rwgpslibrary.go).
+	RWGPSLibrary RWGPSLibrary `json:"rwgps_library,omitzero"`
 	// The Strava application typed on Security → Connections
 	// (connections.go); once saved it replaces paxvelo.conf's.
 	StravaApp StravaApp `json:"strava_app,omitzero"`

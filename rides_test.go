@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -41,6 +42,13 @@ func fakeStrava(t *testing.T) *httptest.Server {
 		}
 		json.NewEncoder(w).Encode(map[string]any{"access_token": "tok-" + r.FormValue("code"), "refresh_token": "refresh-1", "expires_at": 1,
 			"athlete": map[string]any{"id": p.id, "firstname": p.first, "lastname": p.last}})
+	})
+	mux.HandleFunc("GET /api/v3/routes/{id}/export_gpx", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") == "" || r.PathValue("id") != "3344" {
+			http.NotFound(w, r)
+			return
+		}
+		fmt.Fprint(w, `<?xml version="1.0"?><gpx version="1.1"><trk><name>Cafe Loop</name></trk></gpx>`)
 	})
 	mux.HandleFunc("GET /api/v3/athlete/clubs", func(w http.ResponseWriter, r *http.Request) {
 		p := people[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer tok-")]

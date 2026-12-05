@@ -120,6 +120,7 @@ func (a *App) saveRWGPS(w http.ResponseWriter, r *http.Request) {
 	if k.Key != "" {
 		go a.rereadRWGPS()
 	}
+	go a.readRWGPSLibraryNow() // the Route box's list (rwgpslibrary.go); emptied when the keys go
 	back(w, r, to+"?ok=rwgps#rwgps")
 }
 
