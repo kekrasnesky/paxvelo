@@ -202,6 +202,17 @@ func (s *Store) SetStartPin(place string, p *StartPin) error {
 	return s.save()
 }
 
+// StartPins is every start place's pin, by placeKey.
+func (s *Store) StartPins() map[string]StartPin {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make(map[string]StartPin, len(s.d.StartPins))
+	for k, p := range s.d.StartPins {
+		out[k] = p
+	}
+	return out
+}
+
 // withPin adds its start place's pin to a ride. Callers must hold s.mu.
 func (s *Store) withPin(o *RideOcc) {
 	if p, ok := s.d.StartPins[placeKey(o.Place)]; ok && placeKey(o.Place) != "" {

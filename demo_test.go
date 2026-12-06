@@ -127,7 +127,7 @@ func TestDemoClubAdminPages(t *testing.T) {
 		}
 	}
 	pages := []string{"/admin", "/admin/app", "/admin/members", "/admin/members/1", "/admin/members/2", "/admin/waivers", "/admin/waivers/1",
-		"/admin/rides", "/admin/calendar", "/admin/rides/new", "/admin/rides/" + rideKey, "/admin/weekly/1", "/admin/loaners",
+		"/admin/rides", "/admin/calendar", "/admin/starts", "/admin/rides/new", "/admin/rides/" + rideKey, "/admin/weekly/1", "/admin/loaners",
 		"/admin/rsvp", "/admin/rsvp/1", "/admin/email", "/admin/email/overview", "/admin/email/auto", "/admin/email/log", "/admin/email/alerts",
 		"/admin/newsletter", "/admin/gallery", "/admin/submitted", "/admin/pages", "/admin/home-photos", "/admin/board",
 		"/admin/kit", "/admin/minutes", "/admin/stats", "/admin/treasurer", "/admin/treasurer/income", "/admin/treasurer/payments",

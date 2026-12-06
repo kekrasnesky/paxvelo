@@ -1,4 +1,4 @@
-{{/* Rides → Calendar, Weekly rides, History, Loaner bikes, Signs to print (ridesadmin.go, loaners.go, signs.go). */}}
+{{/* Rides → Calendar, Weekly rides, History, Start maps, Loaner bikes, Signs to print (ridesadmin.go, startpinadmin.go, loaners.go, signs.go). */}}
 
 {{define "loaner-row"}}<tr id="q{{.ID}}">
     <td data-label="Ride"><a href="/calendar/ride/{{.RideKey}}" target="_blank" rel="noopener">{{.RideName}}</a><br><span class="muted small">{{.RideLabel}}</span></td>
@@ -133,6 +133,38 @@
 
 
 {{template "club-routes" .ClubRoutes}}
+{{template "foot" .}}{{end}}
+
+{{/* Start maps (startpinadmin.go): each start the rides use, with its Map pin box */}}
+{{define "start-row"}}<tr>
+    <td class="lead">{{if .Rides}}<a href="/admin/rides/{{.Next.Key}}">{{.Place}}</a>{{else}}{{.Place}}{{end}}</td>
+    <td class="nowrap" data-label="Rides">{{if .Rides}}{{.Rides}} ride{{if ne .Rides 1}}s{{end}} · next {{.Next.ShortDate}}{{else}}<span class="muted">None coming up</span>{{end}}</td>
+    <td data-label="Map pin"><form method="post" action="/admin/starts" class="wrap-row">
+      <input type="hidden" name="place" value="{{.Place}}">
+      <input name="map_pin" value="{{.Link}}" maxlength="400" inputmode="url" autocomplete="off" placeholder="Google Maps link" aria-label="Map pin for {{.Place}}"{{if not .Pin}} required{{end}}>
+      {{if .Rides}}<a class="btn mini ghost" href="{{.Next.Directions}}" target="_blank" rel="noopener" title="Look it up on Google Maps">{{icon "external"}}Find</a>{{end}}
+      <button class="mini">{{icon "pin"}}Save</button>
+    </form></td>
+  </tr>{{end}}
+
+{{define "starts"}}{{template "head" .}}
+<div class="title-row">
+  <h1>Start maps</h1>
+</div>
+<h2 class="section">No map pin</h2>
+<div class="table-wrap"><table class="stack">
+  <thead><tr><th>Start</th><th>Rides</th><th>Map pin</th></tr></thead>
+  <tbody>
+  {{range .StartsNone}}{{template "start-row" .}}{{else}}<tr><td colspan="3" class="empty">Every start has a pin.</td></tr>{{end}}
+  </tbody>
+</table></div>
+<h2 class="section">Pinned</h2>
+<div class="table-wrap"><table class="stack">
+  <thead><tr><th>Start</th><th>Rides</th><th>Map pin</th></tr></thead>
+  <tbody>
+  {{range .StartsPinned}}{{template "start-row" .}}{{else}}<tr><td colspan="3" class="empty">No pins yet.</td></tr>{{end}}
+  </tbody>
+</table></div>
 {{template "foot" .}}{{end}}
 
 {{define "history"}}{{template "head" .}}{{$h := .History}}

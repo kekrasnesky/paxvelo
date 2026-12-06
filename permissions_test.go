@@ -46,7 +46,7 @@ var websiteAdminRoutes = map[string]bool{
 	"GET /admin/gallery": true, "POST /admin/gallery": true, "POST /admin/gallery/upload": true,
 	"GET /admin/gallery/{id}": true, "POST /admin/gallery/{id}": true,
 	"GET /admin/rides": true, "POST /admin/strava/sync": true, "GET /admin/strava/preview": true,
-	"GET /admin/calendar": true, "GET /admin/history": true, "GET /admin/rides/new": true, "POST /admin/rides/new": true,
+	"GET /admin/calendar": true, "GET /admin/history": true, "GET /admin/starts": true, "POST /admin/starts": true, "GET /admin/rides/new": true, "POST /admin/rides/new": true,
 	"GET /admin/rides/{key}": true, "POST /admin/rides/{key}": true, "POST /admin/rides/{key}/cancel": true, "POST /admin/rides/{key}/riders/{id}/remove": true,
 	"POST /admin/rides/{key}/approve": true, "POST /admin/rides/{key}/delete": true,
 	"POST /admin/rides/{key}/mail/stop": true, "POST /admin/rides/{key}/mail/now": true,

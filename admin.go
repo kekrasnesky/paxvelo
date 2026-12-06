@@ -125,20 +125,22 @@ type adminView struct {
 	Hero          HeroPhoto
 	Video         *heroVideoAdmin // Home photos → Top video (herovideo.go)
 	// Rides tab
-	Series      []RideSeries
-	Upcoming    []RideOcc
-	Weekdays    []monthOption
-	Held        []RideOcc // rides added on the website, waiting for approval
-	StravaReady bool
-	StravaLink  *StravaLink
-	RWGPS       *rwgpsAdminView  // the Ride with GPS keys (rwgpsadmin.go)
-	Connections *connectionsView // Security → Connections (connections.go)
-	PaySetup    *paySetupView    // Stripe and PayPal, on Connections
-	APIEnabled  bool
-	SeriesForm  seriesForm
-	ClubRoutes  []Route      // the Route box's list on ride forms (rideroute.go)
-	Signs       []qrSign     // Signs to print (signs.go)
-	History     *historyView // the ride history page
+	Series   []RideSeries
+	Upcoming []RideOcc
+	Weekdays []monthOption
+	Held     []RideOcc // rides added on the website, waiting for approval
+	// Rides → Start maps (startpinadmin.go)
+	StartsNone, StartsPinned []startRow
+	StravaReady              bool
+	StravaLink               *StravaLink
+	RWGPS                    *rwgpsAdminView  // the Ride with GPS keys (rwgpsadmin.go)
+	Connections              *connectionsView // Security → Connections (connections.go)
+	PaySetup                 *paySetupView    // Stripe and PayPal, on Connections
+	APIEnabled               bool
+	SeriesForm               seriesForm
+	ClubRoutes               []Route      // the Route box's list on ride forms (rideroute.go)
+	Signs                    []qrSign     // Signs to print (signs.go)
+	History                  *historyView // the ride history page
 	// Calendar tab and ride pages
 	Month    calMonth
 	RideForm rideForm
@@ -365,6 +367,7 @@ var flashText = map[string]string{
 	"ride-added":           "Added to the calendar. The club has been emailed.",
 	"weekly-added":         "Added. It repeats every week, and the club has been emailed. To change every date at once, use “change every week” below.",
 	"ride-deleted":         "Ride deleted.",
+	"mappin-saved":         "Map pin saved.",
 	"ride-approved":        "Approved. The ride is on the calendar now.",
 	"cancelled":            "Ride cancelled. The club has been emailed.",
 	"restored":             "Ride is back on the calendar.",
