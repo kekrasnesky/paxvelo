@@ -162,7 +162,7 @@ func (a *App) savePin(r *http.Request, place string) string {
 	if err := a.store.SetStartPin(place, &p); err != nil {
 		return "Couldn’t save the map pin. Try again."
 	}
-	go a.startMap(p.Lat, p.Lng)
+	a.startMapLater(p.Lat, p.Lng)
 	return ""
 }
 
@@ -233,6 +233,19 @@ const (
 
 var mapMu sync.Mutex // one map drawn at a time: OpenStreetMap asks for light use
 
+// mapsDrawing counts maps being drawn in the background, so a test can wait
+// for them before it puts tileBase back.
+var mapsDrawing sync.WaitGroup
+
+// startMapLater draws a spot's map in the background.
+func (a *App) startMapLater(lat, lng float64) {
+	mapsDrawing.Add(1)
+	go func() {
+		defer mapsDrawing.Done()
+		a.startMap(lat, lng)
+	}()
+}
+
 // mapFile is where a spot's map is kept.
 func (a *App) mapFile(lat, lng float64) string {
 	return filepath.Join(a.cfg.DataDir, "maps", fmt.Sprintf("start-%.5f_%.5f-z%d.jpg", lat, lng, mapZoom))
@@ -243,7 +256,7 @@ func (a *App) startMapReady(lat, lng float64) bool {
 	if _, err := os.Stat(a.mapFile(lat, lng)); err == nil {
 		return true
 	}
-	go a.startMap(lat, lng)
+	a.startMapLater(lat, lng)
 	return false
 }
 
@@ -382,7 +395,7 @@ func (a *App) startMapPage(w http.ResponseWriter, r *http.Request) {
 	}
 	f, err := os.Open(a.mapFile(lat, lng))
 	if err != nil {
-		go a.startMap(lat, lng)
+		a.startMapLater(lat, lng)
 		http.NotFound(w, r)
 		return
 	}

@@ -56,7 +56,7 @@ func TestStartPinMap(t *testing.T) {
 	defer srv.Close()
 	old := tileBase
 	tileBase = srv.URL
-	defer func() { tileBase = old }()
+	defer func() { mapsDrawing.Wait(); tileBase = old }() // maps drawn in the background still read it
 
 	a, h, _ := testApp(t)
 	admin := adminCookie(a)
