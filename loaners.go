@@ -231,14 +231,14 @@ func (s *Store) LoanerRequests() []LoanerRequest {
 	return out
 }
 
-// WaitingLoaners counts the requests waiting for an answer for rides from
-// today on.
-func (s *Store) WaitingLoaners(today string) int {
+// WaitingLoaners counts the requests waiting for an answer for rides that
+// haven't left yet (today and now from App.clock).
+func (s *Store) WaitingLoaners(today, now string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	n := 0
 	for _, q := range s.d.Loaners.Requests {
-		if q.Status == loanWaiting && q.RideDate >= today {
+		if q.Status == loanWaiting && !rolledOut(q.RideDate, q.RideTime, today, now) {
 			n++
 		}
 	}

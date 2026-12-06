@@ -134,9 +134,10 @@ func (a *App) appJobPage(w http.ResponseWriter, r *http.Request, title, tpl stri
 
 // appJobTiles is the Jobs row on the app's Home, with what's waiting on each.
 func (a *App) appJobTiles(r *http.Request, approvals int) appTileGroup {
-	today := 0
+	today := 0 // still to leave today
+	todayS, now := a.clock()
 	for _, o := range a.store.Rides(a.today(), a.today()) {
-		if !o.Cancelled {
+		if !o.Cancelled && !rolledOut(o.Date, o.Time, todayS, now) {
 			today++
 		}
 	}

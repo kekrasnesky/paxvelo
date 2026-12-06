@@ -189,8 +189,9 @@ func (a *App) attention() []attentionItem {
 	}
 
 	today := a.today()
+	todayS, clock := a.clock()
 	for _, q := range a.store.LoanerRequests() {
-		if q.Status != loanWaiting || q.RideDate < today.Format(time.DateOnly) {
+		if q.Status != loanWaiting || rolledOut(q.RideDate, q.RideTime, todayS, clock) {
 			continue
 		}
 		act := fmt.Sprintf("/admin/loaners/%d/", q.ID)
@@ -225,7 +226,7 @@ func (a *App) attention() []attentionItem {
 	}
 
 	for _, o := range a.store.Rides(today, today.AddDate(0, 0, 6)) {
-		if o.Cancelled || !o.IsRide() || o.Unofficial { // a community ride isn't the club's to lead
+		if o.Cancelled || !o.IsRide() || o.Unofficial || rolledOut(o.Date, o.Time, todayS, clock) { // a community ride isn't the club's to lead; one that's left needs nobody now
 			continue
 		}
 		var open []string

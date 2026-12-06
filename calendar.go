@@ -159,6 +159,19 @@ func (a *App) today() time.Time {
 	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 }
 
+// clock is today's date and the time ("15:04") in the club's time zone.
+func (a *App) clock() (today, now string) {
+	t := time.Now().In(a.cfg.Location)
+	return t.Format(time.DateOnly), t.Format("15:04")
+}
+
+// rolledOut is whether a ride on date at time at ("15:04", or "" for no set
+// time) is behind us: an earlier day, or earlier today. A ride with no time
+// lasts all day.
+func rolledOut(date, at, today, now string) bool {
+	return date < today || date == today && at != "" && at <= now
+}
+
 // calMonth is one month of the calendar, Sunday to Saturday, with every ride.
 // The public calendar and the admin's Calendar tab both show it.
 type calMonth struct {

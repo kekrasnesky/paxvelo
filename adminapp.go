@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"time"
 )
 
 // The admin portal as its own phone app. Added to the home screen from any
@@ -48,7 +47,6 @@ type adminAppView struct {
 // screens are left out for website admins.
 func (a *App) appTiles(r *http.Request, requests int) []appTileGroup {
 	board := a.isBoard(r)
-	today := a.today().Format(time.DateOnly)
 	unsigned := 0
 	if board {
 		for _, u := range a.unsignedRiders(a.cfg.ThisYear()) {
@@ -60,7 +58,7 @@ func (a *App) appTiles(r *http.Request, requests int) []appTileGroup {
 	groups := []appTileGroup{
 		{Label: "Rides", Tiles: []appTile{
 			{"Calendar", "/admin/calendar", "calendar", len(a.store.HeldRides())},
-			{"Loaner bikes", "/admin/loaners", "bike", a.store.WaitingLoaners(today)},
+			{"Loaner bikes", "/admin/loaners", "bike", a.store.WaitingLoaners(a.clock())},
 			{"RSVPs", "/admin/rsvp", "clipboard", 0},
 		}},
 		{Label: "People", Tiles: []appTile{

@@ -85,11 +85,14 @@ func (a *App) memberSnapshot() memberSnapshot {
 	return s
 }
 
-// weekRides is the next few rides in the coming week, and any cancelled.
+// weekRides is the next few rides in the coming week that haven't left yet,
+// and any cancelled.
 func (a *App) weekRides() (next, off []RideOcc) {
 	today := a.today()
+	todayS, now := a.clock()
 	for _, o := range a.store.Rides(today, today.AddDate(0, 0, 6)) {
 		switch {
+		case rolledOut(o.Date, o.Time, todayS, now):
 		case o.Cancelled:
 			off = append(off, o)
 		case len(next) < homeRides:

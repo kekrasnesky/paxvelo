@@ -153,3 +153,34 @@ func TestNeedsYouActsReturn(t *testing.T) {
 		t.Errorf("a return outside the Needs you lists should be ignored: %q", loc)
 	}
 }
+
+// A ride that has already left today doesn't ask for a leader, count on
+// Rides today or show as one of Home's next rides; one later today does.
+func TestRolledOutRideNoAlert(t *testing.T) {
+	a, _, _ := testApp(t)
+	today := a.today().Format(time.DateOnly)
+	a.store.AddRide(CalRide{Name: "Dawn Patrol", Date: today, Time: "00:00"})
+	a.store.AddRide(CalRide{Name: "All Day Tour", Date: today})
+	for _, it := range a.attention() {
+		if strings.HasPrefix(it.Text, "Dawn Patrol") {
+			t.Error("a ride that has left shouldn't ask for a leader")
+		}
+	}
+	found := false
+	for _, it := range a.attention() {
+		found = found || strings.HasPrefix(it.Text, "All Day Tour")
+	}
+	if !found {
+		t.Error("a ride with no time lasts all day, so it still asks for a leader")
+	}
+	next, _ := a.weekRides()
+	for _, o := range next {
+		if o.Name == "Dawn Patrol" {
+			t.Error("Home's next rides shouldn't list a ride that has left")
+		}
+	}
+	if !rolledOut("2026-01-01", "", "2026-01-02", "08:00") || rolledOut("2026-01-02", "", "2026-01-02", "23:00") ||
+		!rolledOut("2026-01-02", "08:00", "2026-01-02", "08:00") || rolledOut("2026-01-02", "09:00", "2026-01-02", "08:00") {
+		t.Error("rolledOut: earlier days and earlier today are behind us; no time lasts the day")
+	}
+}
