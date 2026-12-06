@@ -1581,24 +1581,42 @@ h1,h2{font-family:var(--display);font-weight:700;letter-spacing:-.01em;line-heig
 }
 @media (min-width:1200px) and (hover:hover){.toc-list a:hover{color:var(--red)}}
 
-/* The calendar: wider, with taller days and Coming up down the right */
+/* The calendar: one row of title, month and Add a ride; below it the month
+   and Coming up down the right (cal-top and cal-main step aside so their
+   parts sit in the page's grid) */
 @media (min-width:1280px){
-  .page-cal{max-width:calc(1440px + 2 * var(--pad));display:grid;grid-template-columns:minmax(0,1fr) 17rem;grid-auto-flow:row dense;column-gap:2rem;align-items:start}
-  .page-cal>*{grid-column:1/-1}
-  .page-cal>.cal-main{grid-column:1}
-  .page-cal>.cal-up{grid-column:2;margin:0}
-  .page-cal>.cal-up h2{display:flex;align-items:center;min-height:40px;margin:0 0 .6rem;font-size:clamp(1.2rem,2vw,1.5rem)}
+  .page-cal{max-width:calc(1440px + 2 * var(--pad));display:grid;grid-template-columns:auto minmax(0,1fr) 20rem;grid-template-rows:auto auto minmax(0,1fr) auto;column-gap:2rem;align-items:start}
+  .page-cal>*,.page-cal .cal-msg{grid-column:1/-1;grid-row:2}
+  .page-cal .cal-top,.page-cal .cal-main{display:contents}
+  .page-cal .cal-top h1{grid-column:1;grid-row:1;align-self:center}
+  .page-cal .cal-bar{grid-column:2;grid-row:1;align-self:center;margin:0}
+  .page-cal .cal-actions{grid-column:3;grid-row:1;align-self:center}
+  .page-cal .cal-grid{grid-column:1/3;grid-row:3;margin-top:1rem}
+  .page-cal .cal-list{grid-column:1/3;grid-row:4}
+  .page-cal>.cal-up{grid-column:3;grid-row:3;margin:1rem 0 0}
+  .page-cal>.cal-up h2{margin:0 0 .5rem;font-size:1.35rem}
   .page-cal .ride-cards{grid-template-columns:1fr}
   .page-cal .rc-v{font-size:1.25rem}
   .page-cal .lvl-key{gap:.3rem .8rem}
   .cal-grid td{height:8rem}
+  /* Add a ride or event: the column's one big button */
+  .cal-new{flex:1 1 100%;padding:1rem 1.2rem;border-radius:var(--radius);box-shadow:var(--shadow-2);font-size:1.1rem;font-weight:600}
+  .cal-new .ic{width:1.35em;height:1.35em;stroke-width:2.6}
 }
-/* A computer screen fits the whole month: the weeks share the window's
-   height (15rem is the bar, title, month and day names above), and a ride
+@media (min-width:1280px) and (hover:hover){.cal-new:hover{box-shadow:var(--shadow-pop)}}
+/* A computer screen fits the page to the window: the weeks share what's
+   left under the title row, Coming up scrolls inside its column, and a ride
    keeps to two lines: its name, then its levels as dots (the key is above
-   Coming up) beside its leaders; the hover card has the rest */
+   Coming up) beside its leaders; the hover card has the rest. A short
+   window (under 40rem) scrolls instead. */
 @media (min-width:1280px) and (hover:hover){
-  .cal-grid td{height:clamp(5.2rem,calc((100svh - 15rem) / var(--weeks,5)),8rem)}
+  .page-cal{height:max(40rem,calc(100svh - 60px));padding-bottom:1.5rem}
+  .page-cal .cal-grid,.page-cal>.cal-up{align-self:stretch}
+  .cal-grid{height:calc(100% - 1rem)}
+  .cal-grid td{height:calc((max(40rem,100svh - 62px) - 28px - 9rem) / var(--weeks,5))} /* a bit under each week's share, so busy weeks don't take more; the table's 100% spreads the rest evenly */
+  .page-cal>.cal-up{display:flex;flex-direction:column;min-height:0}
+  .page-cal>.cal-up .ride-cards{flex:1 1 0;min-height:0;margin:0 -.5rem;padding:.2rem .5rem 1rem;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scroll-snap-type:y proximity;-webkit-mask-image:linear-gradient(#000 calc(100% - 1.5rem),transparent);mask-image:linear-gradient(#000 calc(100% - 1.5rem),transparent)}
+  .page-cal>.cal-up .ride-cards>li{scroll-snap-align:start}
   .cal-grid .cal-day{margin-bottom:.15rem}
   .cal-grid .cal-ride{display:flow-root;margin-bottom:.2rem;padding:.2rem .4rem}
   .cal-grid .cal-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
@@ -1606,7 +1624,11 @@ h1,h2{font-family:var(--display);font-weight:700;letter-spacing:-.01em;line-heig
   .cal-grid .lvl{width:.6rem;height:.6rem;margin:0 .15rem 0 0;padding:0;font-size:0;vertical-align:top}
   .cal-grid .cal-lead{margin-top:.1rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 }
-@media (min-width:1280px) and (hover:hover) and (max-height:820px){.cal-grid .cal-title{-webkit-line-clamp:1}} /* a laptop: one line of name */
+@media (min-width:1280px) and (hover:hover){.cal-grid td:has(.cal-item+.cal-item) .cal-title{-webkit-line-clamp:1}} /* a busy day: one line of name each, so the week keeps its share */
+@media (min-width:1280px) and (hover:hover) and (max-height:820px){
+  .cal-grid .cal-title{-webkit-line-clamp:1} /* a laptop: one line of name */
+  .cal-grid td:has(.cal-item+.cal-item) :is(.lvls,.cal-lead){display:none} /* and a busy day just the names */
+}
 
 /* Join: the title and perks on the left, the form beside them */
 @media (min-width:1100px){
