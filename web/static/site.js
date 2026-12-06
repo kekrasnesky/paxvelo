@@ -186,7 +186,7 @@
   // card's link, goes to the ride. Tapping anywhere else closes it.
   var popOpen=null;
   function closePop(){if(popOpen){popOpen.classList.remove('pop-open');popOpen=null}}
-  if(d.querySelector('.cal-grid .cal-item')){
+  if(d.querySelector('.cal-grid')){
     d.addEventListener('click',function(e){
       var item=e.target.closest('.cal-grid .cal-item');
       if(item!==popOpen)closePop();
@@ -197,15 +197,35 @@
     d.addEventListener('keydown',function(e){if(e.key==='Escape')closePop()});
   }
 
-  // Ride calendar: the left and right arrow keys go to the month before or
-  // after, unless someone's typing.
-  var calNav=d.querySelectorAll('.cal-nav a');
-  if(calNav.length===2){
+  // Ride calendar: the month arrows (and the left and right arrow keys,
+  // unless someone's typing) swap in the month before or after in place, so
+  // the page stays where it is instead of jumping back to the top.
+  var calMain=d.querySelector('.cal-main');
+  if(calMain&&window.fetch&&window.DOMParser){
+    var calGo=function(url,push){
+      closePop();
+      fetch(url,{credentials:'same-origin'})
+        .then(function(r){if(!r.ok)throw new Error(r.status);return r.text()})
+        .then(function(html){
+          var nm=new DOMParser().parseFromString(html,'text/html').querySelector('.cal-main');
+          if(!nm)throw new Error('no month');
+          calMain.innerHTML=nm.innerHTML;
+          if(push)history.pushState({cal:1},'',url);
+        })
+        .catch(function(){location.href=url});
+    };
+    calMain.addEventListener('click',function(e){
+      var a=e.target.closest('.cal-nav a, .cal-list .cal-none a');
+      if(!a||e.button||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+      e.preventDefault();calGo(a.href,true);
+    });
+    window.addEventListener('popstate',function(){if(location.pathname==='/calendar')calGo(location.href,false)});
     d.addEventListener('keydown',function(e){
       if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.defaultPrevented)return;
       if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
       var t=e.target;if(t&&(t.isContentEditable||/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)))return;
-      location.href=calNav[e.key==='ArrowLeft'?0:1].href;
+      var nav=calMain.querySelectorAll('.cal-nav a');
+      if(nav.length===2)calGo(nav[e.key==='ArrowLeft'?0:1].href,true);
     });
   }
 
