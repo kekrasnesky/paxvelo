@@ -120,3 +120,34 @@ func TestCommunityRideLeaderLine(t *testing.T) {
 		t.Errorf("a club ride still asks for leaders: %q", got)
 	}
 }
+
+// Nor anywhere else: the calendar's pop-up card, the admin ride list and the
+// newsletter's rides block leave the empty leader spots out.
+func TestCommunityRideNeverNeedsALeader(t *testing.T) {
+	a, h, _ := testApp(t)
+	date := a.today().AddDate(0, 0, 3).Format(time.DateOnly)
+	a.store.AddRide(CalRide{Date: date, Time: "18:00", Name: "ThONR", Place: "Salem lot 1", Unofficial: true, Groups: []string{"Fast", "Social"}})
+	cal := do(t, h, nil, "GET", "/calendar?m="+date[:7], "", nil).Body.String()
+	_, pop, _ := strings.Cut(cal, `<strong class="cal-pop-name">ThONR`)
+	pop, _, _ = strings.Cut(pop, "cal-pop-go")
+	if pop == "" || strings.Contains(pop, "Needs") {
+		t.Errorf("the pop-up card asks for a leader: %s", pop)
+	}
+	_, row, _ := strings.Cut(do(t, h, adminCookie(a), "GET", "/admin/rides", "", nil).Body.String(), ">ThONR</a>")
+	row, _, _ = strings.Cut(row, "</tr>")
+	if strings.Contains(row, "needs a leader") {
+		t.Errorf("the admin list asks for a leader: %s", row)
+	}
+	found := false
+	for _, r := range a.issueRides(Issue{}).Rides {
+		if r.Name == "ThONR" {
+			found = true
+			if r.Open != 0 || len(r.Slots) != 0 {
+				t.Errorf("the newsletter asks for a leader: %+v", r)
+			}
+		}
+	}
+	if !found {
+		t.Error("the newsletter should still list it")
+	}
+}

@@ -191,7 +191,7 @@ func (f Forecast) Note() string {
 
 var rideCardTpl = template.Must(template.New("card").Funcs(template.FuncMap{"cardIcon": cardIcon}).Parse(`<a class="ride-card {{.Status}}" href="/calendar/ride/{{.Key}}">
 <span class="rc-top"><span class="rc-head">
-<span class="rc-when">{{.ShortDate}}{{if .Cancelled}} <span class="rc-off">{{.LeaderSummary}}</span>{{else if .IsOn}} <span class="rc-on">On</span>{{else if and .IsRide (or (eq .Status "open") (eq .Status "partial"))}} <span class="cal-need">{{.LeaderSummary}}</span>{{end}}</span>
+<span class="rc-when">{{.ShortDate}}{{if .Cancelled}} <span class="rc-off">{{.LeaderSummary}}</span>{{else if .IsOn}} <span class="rc-on">On</span>{{end}}</span>
 <span class="rc-name">{{.Name}}{{if .Unofficial}} <span class="community-tag" title="Not a PaxVelo event: no club waiver or insurance">Community</span>{{end}}</span>
 {{with .Place}}<span class="rc-place">{{.}}</span>{{else}}{{if .IsVirtual}}<span class="rc-place">Virtual</span>{{end}}{{end}}
 {{if .IsOn}}{{with .StatusNote}}<span class="rc-status">{{.}}</span>{{end}}{{end}}

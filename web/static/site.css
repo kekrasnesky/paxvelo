@@ -310,15 +310,12 @@ strong{font-weight:500}
 .nl-cal>li.past{opacity:.75}
 .nl-date{font-family:var(--serif);font-size:1.6rem;font-weight:700;line-height:1;text-align:center;color:#1f1a18}
 .nl-date span{display:block;margin-bottom:.1rem;font-family:var(--font);font-size:.72rem;font-weight:500;letter-spacing:.12em}
-.nl-cal>li.open .nl-date{color:var(--red)}
 .nl-ride strong{display:block;font-family:var(--serif);font-size:1.02rem;font-weight:700;color:#1f1a18}
 .nl-ride span{display:block;font-size:.8rem;line-height:1.5}
 .nl-leaders{margin:.2rem 0 0;padding:0;list-style:none;font-size:.8rem}
-.nl-leaders .nl-needs{font-weight:700;color:var(--red)}
 .nl-leaders strong{display:inline;font-family:var(--font);font-size:inherit;font-weight:500}
-.nl .btn.nl-lead{font-size:.72rem;white-space:nowrap}
 .nl-go{font-size:1.5rem;line-height:1;color:var(--red);text-decoration:none}
-@media (max-width:600px){.nl-cal>li{grid-template-columns:2.6rem minmax(0,1fr)}.nl-cal>li>.nl-lead,.nl-cal>li>.nl-go{grid-column:2;justify-self:start}}
+@media (max-width:600px){.nl-cal>li{grid-template-columns:2.6rem minmax(0,1fr)}.nl-cal>li>.nl-go{grid-column:2;justify-self:start}}
 
 /* An event from the calendar: a dated notice with buttons to save it */
 .nl-event{display:grid;grid-template-columns:4rem minmax(0,1fr);gap:1.2rem;align-items:start;margin:clamp(22px,2.6vw,34px) 0;padding:1.1rem 1.3rem 1.2rem;border:1px solid #1f1a18;border-left-width:5px;background:#fbf7f0}
@@ -398,7 +395,7 @@ strong{font-weight:500}
 
 /* Printing gives just the newsletter, like a paper copy */
 @media print{
-  .hdr,.ftr,.nl-preview,.skip,.nl-lead{display:none!important}
+  .hdr,.ftr,.nl-preview,.skip{display:none!important}
   body{background:#fff}
   .nl{max-width:none;margin:0;padding:0;border:0;box-shadow:none}
   .nl-sched{background:none}
@@ -560,9 +557,6 @@ form:has(input[name=kind]:checked:not([value=""])) .event-word{display:inline}
 .cal-nav a{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--edge);border-radius:var(--r-md);background:var(--card);font:500 1.4rem/1 var(--font);text-decoration:none}
 @media (hover:hover){.cal-nav a:hover{background:var(--red);color:var(--paper)}}
 .cal-key{margin:0!important;font-size:.85rem;color:var(--muted)}
-/* Rides that need a leader get a dashed yellow badge, a different shape from
-   the filled pace pills, so the two never read as one color code */
-.cal-ride.open,.cal-ride.partial{--c:#d9a400}
 .cal-ride.event{--c:#4f7186} /* a clinic, meeting or social, not a ride */
 .cal-grid{width:100%;border-collapse:collapse;table-layout:fixed;background:#fff;box-shadow:var(--shadow-1)}
 .cal-grid th{padding:.45rem;border:1px solid var(--ink);background:var(--ink);color:var(--paper);font:500 .85rem/1 var(--font);letter-spacing:.06em;text-transform:uppercase}
@@ -580,8 +574,6 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .cal-time{font-weight:500}
 .cal-ride.cancelled .cal-lead{display:inline-block;width:100%;text-decoration:none} /* inline-block: the ride's line-through doesn't reach it */
 .cal-lead{display:block;margin-top:.15rem;color:var(--muted);font-size:.8rem;font-weight:500}
-.cal-need{display:inline-block;padding:.05rem .45rem;border:1px dashed var(--warn);border-radius:var(--r-sm);background:var(--warn-bg);color:var(--warn-ink);font-size:.76rem;font-weight:500;line-height:1.35}
-.cal-need::before{content:"+ ";font-weight:700}
 .cal-item{position:relative}
 .cal-grid .lvls{margin:.2rem 0 0}
 .cal-grid .lvl{margin:0 .2rem .15rem 0;padding:.05rem .4rem;font-size:.66rem}
@@ -752,9 +744,9 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .page .spots{margin:.8rem 0;padding:0;list-style:none}
 .spot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem 1.2rem;margin-bottom:.5rem;padding:.6rem .9rem;border-left:4px solid var(--c);border-radius:0 var(--r-md) var(--r-md) 0;background:var(--tint)}
 .spot.led{--c:var(--ok)}
-.spot.open{--c:var(--warn)}
+.spot.open{--c:var(--line)}
 .spot-group{display:block;font-size:.85rem;color:var(--red)}
-.spot.open strong{color:var(--warn-ink)}
+.spot.open strong{font-weight:500;color:var(--muted)}
 .spot-act{display:flex;flex-wrap:wrap;gap:.6rem}
 .spot-act .btn{padding:.6rem 1rem}
 .lead-form{display:flex;flex-wrap:wrap;gap:.5rem}

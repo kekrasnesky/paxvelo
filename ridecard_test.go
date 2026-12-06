@@ -81,11 +81,14 @@ func TestRideCard(t *testing.T) {
 		`href="/calendar/ride/r1"`, `<span class="rc-name">Saturday Long Ride</span>`, `<span class="rc-place">Riverside Park</span>`,
 		`<span class="rc-v">8:00<small>am</small></span>`, `<span class="rc-v">38<small>mi</small></span>`,
 		`class="rc-num rc-wx wx-clear" title="48°F · Sunny · wind NW 5 to 10 mph"`, `48°</span>`, `NW 5–10 mph</span>`,
-		`2 going</span>`, `<span class="cal-need">Needs a leader</span>`,
+		`2 going</span>`,
 	} {
 		if !strings.Contains(card, want) {
 			t.Errorf("card is missing %q:\n%s", want, card)
 		}
+	}
+	if strings.Contains(card, "leader") {
+		t.Errorf("a card never asks for a leader:\n%s", card)
 	}
 
 	// An event: its icon in the corner, no distance, never "needs a leader".

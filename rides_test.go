@@ -310,10 +310,13 @@ func TestAddRideAndCalendar(t *testing.T) {
 		t.Errorf("notice: %+v", n)
 	}
 	page := do(t, h, nil, "GET", "/calendar?m="+date[:7], "", nil).Body.String()
-	for _, want := range []string{"Coffee Ride", "8:30 AM", "Jane D.", "Tuesday Night Ride", "Needs a leader"} {
+	for _, want := range []string{"Coffee Ride", "8:30 AM", "Led by Jane D.", "Tuesday Night Ride"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("calendar is missing %q", want)
 		}
+	}
+	if strings.Contains(page, "Needs a leader") {
+		t.Error("the calendar never asks for a leader")
 	}
 	// Only a name and date are needed.
 	ct, body = form(url.Values{"date": {date}, "name": {""}, "leader_name": {"Jane D."}, "ft": {oldToken(a)}, "official": {"yes"}})

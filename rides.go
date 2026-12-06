@@ -542,7 +542,21 @@ func (o RideOcc) HostLine() string {
 	return ""
 }
 
-// LeaderSummary is the short line under a ride on the calendar.
+// LedBy is who's leading a ride, "Sam R., Pat K.", or "" when nobody has
+// signed up yet. The public calendar shows only this: an open spot is an
+// offer on the ride page, never flagged (the admin pages still flag it).
+func (o RideOcc) LedBy() string {
+	var names []string
+	for _, s := range o.Slots() {
+		if s.Leader != nil {
+			names = append(names, s.Leader.Name)
+		}
+	}
+	return strings.Join(names, ", ")
+}
+
+// LeaderSummary is the short line under a ride on the admin pages (and a
+// cancelled ride's line everywhere).
 func (o RideOcc) LeaderSummary() string {
 	if o.Cancelled {
 		return o.cancelledLine()

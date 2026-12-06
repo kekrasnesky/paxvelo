@@ -121,21 +121,12 @@ func (a *App) issueEmail(is Issue) string {
 				if rd.Place != "" {
 					line += ", " + rd.Place
 				}
-				switch {
-				case rd.Open == 1:
-					line += ". Needs a leader."
-				case rd.Open > 1:
-					line += fmt.Sprintf(". Needs %d leaders.", rd.Open)
-				}
 				lines = append(lines, line)
 			}
 			if len(lines) == 0 {
 				continue
 			}
 			add("---", "^^ On the calendar", "## "+or(b.Heading, "Upcoming rides"), strings.Join(lines, "\n"))
-			if rv.Need > 0 {
-				add("Rides that need a leader: open one and type your name to lead it.")
-			}
 			add("[[See the ride calendar](/calendar)]")
 		case "event":
 			o, ok := a.store.Ride(b.Event)

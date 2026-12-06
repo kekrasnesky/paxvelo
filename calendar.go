@@ -746,9 +746,6 @@ func (a *App) addRide(w http.ResponseWriter, r *http.Request) {
 			body += fmt.Sprintf(" %s is leading it.", name)
 		}
 	}
-	if st := o.Status(); st == "open" || st == "partial" {
-		body += " It still needs leaders: sign up on the ride page."
-	}
 	a.notifyRide(fmt.Sprintf("New %s: %s on %s", o.Noun(), o.Name, shortDate(o.Date)), body, o, c.groupNames()[0], false)
 	rideBack(w, r, o.Key, "ok=added")
 }
@@ -822,6 +819,9 @@ func (a *App) notifyRide(subject, body string, o RideOcc, group string, urgent b
 	}
 	var lines []string
 	for _, s := range o.Slots() {
+		if o.Unofficial && s.Leader == nil { // a community ride never asks for a leader
+			continue
+		}
 		name := "needs a leader"
 		if s.Leader != nil {
 			name = s.Leader.Name

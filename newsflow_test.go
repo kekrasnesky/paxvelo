@@ -103,7 +103,7 @@ func TestNewsletterFlow(t *testing.T) {
 		for _, want := range []string{
 			"October 2026", "MEET PAT", "<strong>every</strong>", "nl-play", photo,
 			`href="https://example.com/kit"`, "Visit the team store",
-			"Tuesday Night Ride", `href="/calendar/ride/` + tue + `"`, "Lead this ride", `<strong class="nl-needs">needs a leader</strong>`,
+			"Tuesday Night Ride", `href="/calendar/ride/` + tue + `"`,
 			// Laid out like a printed newsletter: the nameplate, captions, and
 			// "In this issue" linking down to each story.
 			"The</span> PaxVelo Newsletter", "<figcaption>Pat after the Thursday ride</figcaption>",
@@ -113,6 +113,9 @@ func TestNewsletterFlow(t *testing.T) {
 			if !strings.Contains(strings.ToUpper(page), strings.ToUpper(want)) {
 				t.Errorf("%s is missing %q", path, want)
 			}
+		}
+		if strings.Contains(strings.ToLower(page), "needs a leader") || strings.Contains(page, "Lead this ride") {
+			t.Errorf("%s asks for leaders: an open spot is only an offer on the ride page", path)
 		}
 		if w.Header().Get("ETag") == "" {
 			t.Errorf("%s isn't served from the cache", path)
@@ -155,10 +158,10 @@ func TestNewsletterFlow(t *testing.T) {
 	if d := a.store.Draft(); d.Subject != "Dues reminder" {
 		t.Errorf("draft was replaced: %+v", d)
 	}
-	// The announcement lists the rides still needing leaders (not the one now led).
+	// The announcement links the issue and doesn't ask for leaders.
 	a.store.SetDraft(EmailDraft{})
 	do(t, h, admin, "POST", "/admin/newsletter/1/email", "", nil)
-	if d := a.store.Draft(); !strings.Contains(d.Body, "/newsletter/2026-10") || !strings.Contains(d.Body, "still need a leader") || strings.Contains(d.Body, tue) {
+	if d := a.store.Draft(); !strings.Contains(d.Body, "/newsletter/2026-10") || strings.Contains(d.Body, "leader") {
 		t.Errorf("announcement draft: %+v", d)
 	}
 

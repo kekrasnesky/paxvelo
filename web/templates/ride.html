@@ -145,7 +145,7 @@
       {{range .Spots}}<li class="spot {{if .Leader}}led{{else}}open{{end}}">
         <div class="spot-who">
           {{with .Group}}<span class="spot-group">{{.}}</span>{{end}}
-          <strong>{{with .Leader}}{{.Name}}{{else}}Needs a leader{{end}}</strong>{{if .Leader}}<span class="spot-role">Ride leader</span>{{end}}
+          <strong>{{with .Leader}}{{.Name}}{{else}}No leader yet{{end}}</strong>{{if .Leader}}<span class="spot-role">Ride leader</span>{{end}}
         </div>
         <div class="spot-act">
           {{if .CanLead}}<form class="lead-form" method="post" action="/calendar/ride/{{$.Ride.Key}}/lead">

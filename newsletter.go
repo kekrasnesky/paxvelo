@@ -66,7 +66,7 @@ type blockKind struct{ Kind, Name, Help string }
 var blockKinds = []blockKind{
 	{"big", "Big story", "A story with a large photo or video beside it. Good for the lead story."},
 	{"story", "Story", "A column with a photo. Stories next to each other share a row, up to three across."},
-	{"rides", "Rides from the calendar", "The club’s rides for the 5 weeks after the issue is published, filled in from the calendar. Rides that need leaders get a sign-up link."},
+	{"rides", "Rides from the calendar", "The club’s rides for the 5 weeks after the issue is published, filled in from the calendar."},
 	{"event", "Event from the calendar", "A meeting, party or other club event from the calendar: its day, time, place and host, with buttons to add it to a calendar. It follows the calendar if the event moves or is cancelled."},
 	{"banner", "Banner", "A dark band across the page with a button. For one-off asks, like a kit order, a fundraiser, or volunteers."},
 	{"gallery", "Photo strip", "A row of up to 8 photos."},
@@ -401,9 +401,13 @@ func (a *App) issueRides(is Issue) ridesView {
 			continue
 		}
 		for _, sl := range o.Slots() {
+			if o.Unofficial && sl.Leader == nil { // a community ride never asks for a leader
+				continue
+			}
 			ss := shownSlot{Group: sl.Group}
 			if sl.Leader != nil {
 				ss.Leader = sl.Leader.Name
+				sr.Led++
 			} else {
 				sr.Open++
 			}
@@ -497,7 +501,8 @@ type shownRide struct {
 	Details                  string
 	Kind, Host               string // for a clinic, a meeting, and so on: "Club meeting", "Host: Sam"
 	Slots                    []shownSlot
-	Open                     int // spots without a leader
+	Open                     int // spots without a leader (admin only: the issue never asks)
+	Led                      int // spots with one
 	Past                     bool
 }
 
@@ -1267,7 +1272,6 @@ func (a *App) liveIssue(w http.ResponseWriter, r *http.Request) {
 }
 
 // emailIssue drafts an email announcing the issue and opens the Email tab.
-// If the issue has a rides block, it lists the rides that still need leaders.
 func (a *App) emailIssue(w http.ResponseWriter, r *http.Request) {
 	is, ok := a.issueFromPath(w, r)
 	if !ok {
@@ -1297,21 +1301,6 @@ func (a *App) emailIssue(w http.ResponseWriter, r *http.Request) {
 			body += ", and the rides coming up"
 		}
 		body += "."
-	}
-	if hasRides {
-		var need []string
-		for _, rd := range a.issueRides(is).Rides {
-			if rd.Open > 0 && !rd.Past {
-				line := fmt.Sprintf("- %s %s %s: %s", rd.Weekday, rd.Month, rd.Day, rd.Name)
-				if rd.Open > 1 {
-					line += fmt.Sprintf(" (%d leaders needed)", rd.Open)
-				}
-				need = append(need, line+"\n  "+a.cfg.SiteURL+"/calendar/ride/"+rd.Key)
-			}
-		}
-		if len(need) > 0 {
-			body += "\n\nThese rides still need a leader. Open one and type your name to lead it:\n" + strings.Join(need, "\n")
-		}
 	}
 	if len(events) > 0 {
 		body += "\n\nComing up:\n" + strings.Join(events, "\n")

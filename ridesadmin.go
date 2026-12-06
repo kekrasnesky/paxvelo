@@ -341,9 +341,6 @@ func (a *App) addRideAdmin(w http.ResponseWriter, r *http.Request) {
 		what = strings.ToLower(o.KindName())
 	}
 	body := fmt.Sprintf("%s added %s to the calendar: %s on %s.", me, what, o.Name, rideWhen(o))
-	if st := o.Status(); st == "open" || st == "partial" {
-		body += " It still needs leaders: sign up on the ride page."
-	}
 	a.notifyRide(fmt.Sprintf("New on the calendar: %s on %s", o.Name, shortDate(o.Date)), body, o, "", false)
 	back(w, r, pinTo("/admin/rides/"+url.PathEscape(o.Key)+"?ok=ride-added", pinErr))
 }

@@ -65,7 +65,7 @@
     <p class="nl-sub">Ride schedule, {{$r.From}} – {{$r.To}}</p>
   </div>
   {{if $r.Rides}}<ol class="nl-cal">
-    {{range $r.Rides}}<li class="{{if .Past}}past{{else if .Open}}open{{end}}">
+    {{range $r.Rides}}<li{{if .Past}} class="past"{{end}}>
       <span class="nl-date"><span>{{.Month}}</span>{{.Day}}</span>
       <div class="nl-ride">
         <strong>{{.Name}}</strong>
@@ -73,9 +73,9 @@
         {{with .Kind}}<span>{{.}}</span>{{end}}
         {{with .Details}}<span>{{.}}</span>{{end}}
         {{with .Host}}<ul class="nl-leaders"><li>{{.}}</li></ul>{{end}}
-        {{if .Slots}}<ul class="nl-leaders">{{range .Slots}}<li>{{with .Group}}{{.}}: {{end}}{{if .Leader}}led by <strong>{{.Leader}}</strong>{{else}}<strong class="nl-needs">needs a leader</strong>{{end}}</li>{{end}}</ul>{{end}}
+        {{if .Led}}<ul class="nl-leaders">{{range .Slots}}{{if .Leader}}<li>{{with .Group}}{{.}}: {{end}}led by <strong>{{.Leader}}</strong></li>{{end}}{{end}}</ul>{{end}}
       </div>
-      {{if and .Open (not .Past)}}<a class="btn nl-lead" href="/calendar/ride/{{.Key}}">Lead this ride</a>{{else}}<a class="nl-go" href="/calendar/ride/{{.Key}}" aria-label="Ride details">›</a>{{end}}
+      <a class="nl-go" href="/calendar/ride/{{.Key}}" aria-label="Ride details">›</a>
     </li>{{end}}
   </ol>{{else}}<p>No rides on the calendar for these weeks yet.</p>{{end}}
   <p class="nl-more"><a href="{{$r.CalendarURL}}">See the full ride calendar</a></p>
