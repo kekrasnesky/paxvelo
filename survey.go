@@ -170,6 +170,13 @@ func (s Survey) Ready() bool {
 	return len(s.Questions) > 0
 }
 
+// HasPictures says a question shows pictures, so the page needs its viewer.
+func (s Survey) HasPictures() bool {
+	return slices.ContainsFunc(s.Questions, func(q SurveyQuestion) bool {
+		return q.Kind == qPics && slices.ContainsFunc(q.Photos, func(p string) bool { return p != "" })
+	})
+}
+
 // ClosesLabel is the last day to answer, like "Friday, January 15".
 func (s Survey) ClosesLabel() string {
 	t, err := time.Parse("2006-01-02", s.Closes)

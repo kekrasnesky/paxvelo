@@ -253,7 +253,8 @@ func TestSurveyPictures(t *testing.T) {
 		t.Errorf("the picture should be saved: %v", err)
 	}
 	page := do(t, h, nil, "GET", "/survey/1", "", nil).Body.String()
-	if !strings.Contains(page, `<img src="`+q.Photos[1]+`"`) || !strings.Contains(page, `value="navy and red"`) {
+	if !strings.Contains(page, `<img src="`+q.Photos[1]+`"`) || !strings.Contains(page, `value="navy and red"`) ||
+		!strings.Contains(page, `class="gal-view survey-view"`) || !strings.Contains(page, `data-label="navy and red"`) {
 		t.Errorf("the survey page should show the pictures: %s", page)
 	}
 

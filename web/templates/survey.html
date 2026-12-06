@@ -30,7 +30,7 @@
       <legend>{{.Text}}{{if not .Required}} <span class="opt">optional</span>{{end}}</legend>
       {{range .Pics}}<label>{{with .Photo}}<img src="{{.}}" alt="" loading="lazy">{{end}}
         <span class="survey-pic-name"><input type="radio" name="{{$q.Field}}" value="{{.Label}}"{{if $q.Required}} required{{end}}{{if $v.Picked $q .Label}} checked{{end}}><span>{{.Label}}</span></span>
-        {{with .Photo}}<a class="survey-zoom" href="{{.}}" target="_blank" rel="noopener">Full size</a>{{end}}
+        {{if .Photo}}<a class="survey-zoom" href="{{.Photo}}" data-label="{{.Label}}" target="_blank" rel="noopener">Full size</a>{{end}}
       </label>{{end}}
     </fieldset>
     {{else if .HasOptions}}<fieldset class="pick survey-q" id="{{.Field}}">
@@ -49,5 +49,16 @@
   {{if .Answer}}</details>{{end}}
   {{end}}
   </section>
+  {{if and .CanAnswer .Survey.HasPictures}}<dialog class="gal-view survey-view" aria-label="Picture">
+    <figure><img alt=""><figcaption><span class="gal-view-cap"></span></figcaption></figure>
+    <div class="gal-view-bar">
+      <span class="gal-view-n" aria-live="polite"></span>
+      <button type="button" class="survey-view-pick">Pick this one</button>
+      <button type="button" class="survey-view-close">Close</button>
+    </div>
+    <button type="button" class="gal-view-x" aria-label="Close">×</button>
+    <button type="button" class="gal-view-prev" aria-label="Previous picture">‹</button>
+    <button type="button" class="gal-view-next" aria-label="Next picture">›</button>
+  </dialog>{{end}}
 </article>
 {{end}}{{end}}

@@ -119,7 +119,6 @@ func adminNavFor(tab string, attention int, board, president bool, requests int)
 type guideView struct {
 	DuesIndividual, DuesFamily int
 	RidesEmail                 string
-	Stripe                     bool // card payments are on (stripe.go)
 }
 
 // guidePage explains the whole site to admins: who uses it, the signup
@@ -127,7 +126,7 @@ type guideView struct {
 // the "guide" template, so change it there when the site changes.
 func (a *App) guidePage(w http.ResponseWriter, r *http.Request) {
 	a.seenGuide(r) // and Home stops pointing them here
-	g := guideView{DuesIndividual: a.cfg.DuesIndividual, DuesFamily: a.cfg.DuesFamily, RidesEmail: a.cfg.RidesEmail, Stripe: a.cardOn()}
+	g := guideView{DuesIndividual: a.cfg.DuesIndividual, DuesFamily: a.cfg.DuesFamily, RidesEmail: a.cfg.RidesEmail}
 	a.renderAdmin(w, r, http.StatusOK, "guide", adminView{Title: "How the site works", Tab: "guide", Guide: &g})
 }
 

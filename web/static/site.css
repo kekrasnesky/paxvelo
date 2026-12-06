@@ -754,6 +754,7 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .survey-pics img{display:block;width:100%;aspect-ratio:1;object-fit:contain;border-radius:var(--r-sm);background:var(--tint)}
 .survey-pic-name{display:flex;align-items:flex-start;gap:.5rem;font-weight:500}
 .survey-zoom{align-self:flex-start;font-size:.85rem}
+.survey-view-pick:disabled{opacity:.6;cursor:default}
 .my-survey{margin:.6rem 0 0}
 .survey-as,.survey-by{margin:0!important;color:var(--muted);font-size:.92rem}
 .survey-change{margin-top:1rem}

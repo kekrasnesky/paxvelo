@@ -726,6 +726,41 @@
     });
     if(total<2)[].forEach.call(view.querySelectorAll('.gal-view-prev,.gal-view-next'),function(b){b.hidden=true});
   })();
+  // A survey's pictures (survey.html): Full size opens the picture over the
+  // page, like the gallery, with a close button, arrows (or a swipe) to the
+  // question's other pictures, and Pick this one. Tapping outside it, Esc,
+  // the back gesture or a swipe down closes it. Without <dialog> the link
+  // opens the picture on its own.
+  var sview=d.querySelector('.survey-view');
+  if(sview&&sview.showModal)(function(){
+    var img=sview.querySelector('img'),cap=sview.querySelector('.gal-view-cap'),n=sview.querySelector('.gal-view-n'),pick=sview.querySelector('.survey-view-pick'),list=[],at=0,x0=null,y0=null;
+    function radio(a){var l=a.closest('label');return l&&l.querySelector('input')}
+    function show(i){
+      at=(i+list.length)%list.length;var a=list[at],r=radio(a);
+      img.src=a.href;img.alt=a.getAttribute('data-label');cap.textContent=a.getAttribute('data-label');
+      n.textContent=list.length>1?(at+1)+' of '+list.length:'';
+      pick.textContent=r&&r.checked?'Picked':'Pick this one';pick.disabled=!r||r.checked;
+      [].forEach.call(sview.querySelectorAll('.gal-view-prev,.gal-view-next'),function(b){b.hidden=list.length<2});
+    }
+    d.addEventListener('click',function(e){
+      var a=e.target.closest&&e.target.closest('.survey-zoom');
+      if(!a||e.metaKey||e.ctrlKey||e.shiftKey)return;
+      e.preventDefault();list=[].slice.call(a.closest('fieldset').querySelectorAll('.survey-zoom'));show(list.indexOf(a));sview.showModal();
+    });
+    [].forEach.call(sview.querySelectorAll('.gal-view-x,.survey-view-close'),function(b){b.addEventListener('click',function(){sview.close()})});
+    sview.querySelector('.gal-view-prev').addEventListener('click',function(){show(at-1)});
+    sview.querySelector('.gal-view-next').addEventListener('click',function(){show(at+1)});
+    pick.addEventListener('click',function(){var r=radio(list[at]);if(r){r.checked=true;r.dispatchEvent(new Event('change',{bubbles:true}))}sview.close()});
+    sview.addEventListener('click',function(e){if(e.target===sview||e.target.tagName==='FIGURE')sview.close()});
+    sview.addEventListener('keydown',function(e){if(e.key==='ArrowLeft')show(at-1);else if(e.key==='ArrowRight')show(at+1)});
+    sview.addEventListener('close',function(){var a=list[at];if(a){var r=radio(a);(r&&r.checked?r:a).focus()}});
+    sview.addEventListener('touchstart',function(e){x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});
+    sview.addEventListener('touchend',function(e){
+      if(x0===null)return;var dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;x0=null;
+      if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy))show(at+(dx<0?1:-1));
+      else if(dy>90&&Math.abs(dy)>Math.abs(dx)*2)sview.close();
+    });
+  })();
   // A photo's own page: the arrow keys step to the next and previous photos
   if(d.querySelector('.photo-page'))d.addEventListener('keydown',function(e){
     var a=d.querySelector(e.key==='ArrowLeft'?'.photo-nav [rel=prev]':e.key==='ArrowRight'?'.photo-nav [rel=next]':null);

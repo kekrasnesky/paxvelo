@@ -194,7 +194,7 @@
     <li><b><a href="/membership" target="_blank" rel="noopener">My Membership</a></b>: each member’s dues, waiver, details, emails and open surveys.</li>
     <li><b>Admin</b> (here): everything the board runs.</li></ul></div>
   <div class="card"><h3>Outside services</h3><ul>
-    <li>{{if .Guide.Stripe}}Stripe takes card dues; PayPal still works.{{else}}PayPal takes dues.{{end}}</li>
+    <li>Stripe takes dues by card.</li>
     <li>Brevo delivers every email.</li>
     <li>Strava club events come onto the calendar every hour.</li>
     <li>Behold brings in the club’s Instagram posts.</li>
@@ -209,10 +209,8 @@
   <div class="card"><h3>A new member joins</h3><ol>
     <li>They fill in the <a href="/join" target="_blank" rel="noopener">join form</a>: Individual ${{.Guide.DuesIndividual}} or Family ${{.Guide.DuesFamily}}, one riding question, the waiver.</li>
     <li>Every admin gets a “New member” email.</li>
-    {{if .Guide.Stripe}}<li>Paid by card: marked paid by itself, and the welcome email goes out.</li>
-    <li>Paid another way: open them on Members and press <b>Mark paid</b>.</li>
-    {{else}}<li>They pay on PayPal; the receipt goes to the club.</li>
-    <li>Open them on Members and press <b>Mark paid</b>. The first time, that sends the welcome email.</li>{{end}}</ol></div>
+    <li>They pay by card, are marked paid by themselves, and get the welcome email.</li>
+    <li>Paid another way (cash, check)? Open them on Members and press <b>Mark paid</b>.</li></ol></div>
   <div class="card"><h3>Dues and renewals</h3><ul>
     <li>On January 1 everyone shows as not paid.</li>
     <li>Filter <a href="/admin/members?dues=unpaid">Not paid</a> and email a reminder with <code>{pay_link}</code>.</li>
@@ -288,10 +286,10 @@
     <li>Any admin asks on <a href="/admin/treasurer/requests">Treasurer → Requests</a>, with a photo of the receipt.</li>
     <li>The treasurer and president get Approve and Reject buttons by email. Small amounts need only the treasurer (set on Budget).</li>
     <li>Approved requests go on Expenses by themselves.</li>
-    <li>The treasurer pays by PayPal and presses <b>Paid</b>.</li></ol></div>
-  {{if .Guide.Stripe}}<div class="card"><h3>Card payments</h3><ul>
-    <li><a href="/admin/treasurer/payments">Treasurer → Payments</a> lists each payment with Stripe’s fee.</li>
-    <li>Refunds are done in Stripe; then press Undo on the member.</li></ul></div>{{end}}
+    <li>The treasurer pays them back (by PayPal) and presses <b>Paid</b>.</li></ol></div>
+  <div class="card"><h3>Card payments</h3><ul>
+    <li>{{if .IsBoard}}<a href="/admin/treasurer/payments">Treasurer → Payments</a>{{else}}Treasurer → Payments (board){{end}} lists each payment with Stripe’s fee.</li>
+    <li>Refunds are done in Stripe; then press Undo on the member.</li></ul></div>
 </div>
 
 <h2 class="section" id="g-admins">Admins</h2>
