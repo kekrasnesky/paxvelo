@@ -772,10 +772,10 @@ func TestStravaDetails(t *testing.T) {
 		t.Error("a private route stays private, and nothing says the notes are for members")
 	}
 
-	// The calendar's upcoming rides show the route's shape and distance, but
-	// not a private route's shape.
+	// The calendar's upcoming rides show the route's distance, and the bike
+	// in the card's square, not the route's shape.
 	page = do(t, h, nil, "GET", "/calendar", "", nil).Body.String()
-	if strings.Count(page, `class="rc-shape"`) != 1 || !strings.Contains(page, `<span class="rc-k">Distance</span><span class="rc-v">21<small>mi</small>`) {
+	if strings.Contains(page, `class="rc-shape"`) || !strings.Contains(page, "rc-mark-bike") || !strings.Contains(page, `<span class="rc-k">Distance</span><span class="rc-v">21<small>mi</small>`) {
 		t.Errorf("calendar route shapes:\n%s", page)
 	}
 	// The ride forms' Route box suggests the club's public routes ridden

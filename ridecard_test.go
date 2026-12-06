@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 )
 
 // Strava's lines use Google's polyline format; this is Google's own example.
@@ -29,33 +28,26 @@ func TestDecodePolyline(t *testing.T) {
 	}
 }
 
-// The shape fills the box without touching its edges, north up.
+// The small shape (My routes) fills its box without touching the edges,
+// north up; a single point has none.
 func TestRouteShape(t *testing.T) {
 	line := encodePolyline([][2]float64{{38.30, -76.50}, {38.35, -76.45}, {38.30, -76.40}, {38.30, -76.50}})
-	r := &Route{ID: "1", Name: "Loop", Checked: time.Now(), Line: line}
-	svg := string(r.Shape())
-	if !strings.Contains(svg, `class="rc-shape"`) || !strings.Contains(svg, "<circle") {
-		t.Fatalf("shape: %s", svg)
+	path, _, _, ok := shapePath(line)
+	if !ok {
+		t.Fatal("no shape")
 	}
-	for _, m := range regexp.MustCompile(`[ML](-?[\d.]+) (-?[\d.]+)`).FindAllStringSubmatch(svg, -1) {
+	for _, m := range regexp.MustCompile(`[ML](-?[\d.]+) (-?[\d.]+)`).FindAllStringSubmatch(path, -1) {
 		x, _ := strconv.ParseFloat(m[1], 64)
 		y, _ := strconv.ParseFloat(m[2], 64)
 		if x < shapePad-0.1 || x > shapeBox-shapePad+0.1 || y < shapePad-0.1 || y > shapeBox-shapePad+0.1 {
 			t.Errorf("point %v,%v is outside the box", x, y)
 		}
 	}
-	if !strings.Contains(svg, "M7.0 ") {
-		t.Errorf("the widest side should reach the padding: %s", svg)
+	if !strings.HasPrefix(path, "M7.0 ") {
+		t.Errorf("the widest side should reach the padding: %s", path)
 	}
-	for _, r := range []*Route{
-		{ID: "2", Name: "Private", Checked: time.Now(), Line: line, Private: true},
-		{ID: "3", Name: "No line", Checked: time.Now()},
-		{ID: "4", Name: "One point", Checked: time.Now(), Line: encodePolyline([][2]float64{{38.3, -76.5}})},
-		nil,
-	} {
-		if s := r.Shape(); s != "" {
-			t.Errorf("%+v should have no shape: %s", r, s)
-		}
+	if _, _, _, ok := shapePath(encodePolyline([][2]float64{{38.3, -76.5}})); ok {
+		t.Error("one point has no shape")
 	}
 }
 

@@ -31,7 +31,7 @@
         <div class="cal-day"><span>{{.Day}}</span>{{if and .InMonth (not .Past)}}<a class="cal-add" href="/calendar/new?date={{.Date}}" aria-label="Add a ride on {{.Date}}">+</a>{{end}}</div>
         {{range .Rides}}<div class="cal-item">
           <a class="cal-ride {{.Status}}" href="/calendar/ride/{{.Key}}" aria-describedby="pop-{{.Key}}">
-            <span class="cal-title">{{if .IsVirtual}}{{template "virtual-badge" .}} {{end}}<span class="cal-time">{{.TimeLabel}}</span> {{.Name}}{{if not .IsRide}} {{template "kind-badge" .}}{{end}}{{if .Unofficial}} {{template "community-badge"}}{{end}}</span>
+            <span class="cal-title">{{if .IsVirtual}}{{template "virtual-badge" .}} {{end}}{{template "bike-badge" .}}<span class="cal-time">{{.TimeLabel}}</span> {{.Name}}{{if not .IsRide}} {{template "kind-badge" .}}{{end}}{{if .Unofficial}} {{template "community-badge"}}{{end}}</span>
             <span class="lvls">{{range .Levels}}<span class="lvl lvl-{{.Key}}">{{.Name}}</span>{{end}}</span>
             {{template "cal-lead" .}}
           </a>
@@ -56,7 +56,7 @@
     {{range .Days}}<li>
       <h3>{{(index .Rides 0).DateLabel}}</h3>
       {{range .Rides}}<a class="cal-ride {{.Status}}" href="/calendar/ride/{{.Key}}">
-        {{if .IsVirtual}}{{template "virtual-badge" .}} {{end}}<span class="cal-time">{{.TimeLabel}}</span> {{.Name}}{{if not .IsRide}} {{template "kind-badge" .}}{{end}}{{if .Unofficial}} {{template "community-badge"}}{{end}}
+        {{if .IsVirtual}}{{template "virtual-badge" .}} {{end}}{{template "bike-badge" .}}<span class="cal-time">{{.TimeLabel}}</span> {{.Name}}{{if not .IsRide}} {{template "kind-badge" .}}{{end}}{{if .Unofficial}} {{template "community-badge"}}{{end}}
         {{with .Place}}<span class="cal-place">{{.}}</span>{{end}}
         <span class="lvls">{{range .Levels}}<span class="lvl lvl-{{.Key}}">{{.Name}}</span>{{end}}</span>
         {{template "cal-lead" .}}

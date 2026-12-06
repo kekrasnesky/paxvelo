@@ -100,7 +100,7 @@
   <tbody>
   {{range .Upcoming}}<tr{{if .Cancelled}} class="off"{{end}}>
     <td class="nowrap">{{.DateLabel}}<br><span class="muted small">{{.TimeLabel}}</span></td>
-    <td class="lead"><a href="/admin/rides/{{.Key}}">{{.Name}}</a>{{if .IsVirtual}} {{template "virtual-badge" .}}{{end}}{{if not .IsRide}} <span class="tag">{{template "kind-icon" .}}{{.KindName}}</span>{{end}}{{if .Custom}} <span class="tag">One-off</span>{{end}}{{if .Unofficial}} <span class="tag" title="Not a PaxVelo event">Community</span>{{end}}{{if .Cancelled}} <span class="tag"{{with .StatusNote}} title="{{.}}"{{end}}>Cancelled</span>{{else if .IsOn}} <span class="tag tag-on"{{with .StatusNote}} title="{{.}}"{{end}}>On</span>{{end}}</td>
+    <td class="lead"><a href="/admin/rides/{{.Key}}">{{.Name}}</a>{{if .IsVirtual}} {{template "virtual-badge" .}}{{end}} {{template "bike-badge" .}}{{if not .IsRide}} <span class="tag">{{template "kind-icon" .}}{{.KindName}}</span>{{end}}{{if .Custom}} <span class="tag">One-off</span>{{end}}{{if .Unofficial}} <span class="tag" title="Not a PaxVelo event">Community</span>{{end}}{{if .Cancelled}} <span class="tag"{{with .StatusNote}} title="{{.}}"{{end}}>Cancelled</span>{{else if .IsOn}} <span class="tag tag-on"{{with .StatusNote}} title="{{.}}"{{end}}>On</span>{{end}}</td>
     <td class="leaders">{{if not .IsRide}}{{with .Leaders}}{{(index . 0).Name}}{{else}}<span class="muted">–</span>{{end}}{{else}}{{range .Slots}}<span class="leader-line">{{with .Group}}<span class="muted">{{.}}:</span> {{end}}{{with .Leader}}{{.Name}}{{else}}<span class="danger">needs a leader</span>{{end}}</span>{{end}}{{end}}</td>
     <td class="right nowrap row-acts acts-cell"><a class="btn mini ghost" href="/admin/rides/{{.Key}}">{{icon "pencil"}}Edit</a>
       <form method="post" action="/admin/rides/{{.Key}}/cancel" class="inline"><input type="hidden" name="return" value="rides">{{if .Cancelled}}<input type="hidden" name="cancel" value="0"><button class="link small">{{icon "undo"}}Put back</button>{{else}}<input type="hidden" name="cancel" value="1"><button class="link danger small" onclick="return confirm('Cancel {{.Name}} on {{.ShortDate}}? It shows as cancelled on the calendar and the club is emailed.')">{{icon "ban"}}Cancel</button>{{end}}</form></td>
@@ -115,7 +115,7 @@
   <thead><tr><th>Ride</th><th>When</th><th>Season</th><th>Start</th><th><span class="sr">Actions</span></th></tr></thead>
   <tbody>
   {{range .Series}}<tr>
-    <td class="lead"><a href="/admin/weekly/{{.ID}}"><strong>{{.Name}}</strong></a>{{if .IsVirtual}} {{template "virtual-badge" .}}{{end}}{{if .Unofficial}} <span class="tag" title="Not a PaxVelo event">Community</span>{{end}}{{with .Details}}<br><span class="muted small">{{firstLine .}}</span>{{end}}{{with .Groups}}<br><span class="muted small">Groups: {{join . ", "}}</span>{{end}}</td>
+    <td class="lead"><a href="/admin/weekly/{{.ID}}"><strong>{{.Name}}</strong></a>{{if .IsVirtual}} {{template "virtual-badge" .}}{{end}} {{template "bike-badge" .}}{{if .Unofficial}} <span class="tag" title="Not a PaxVelo event">Community</span>{{end}}{{with .Details}}<br><span class="muted small">{{firstLine .}}</span>{{end}}{{with .Groups}}<br><span class="muted small">Groups: {{join . ", "}}</span>{{end}}</td>
     <td class="nowrap">{{.WeekdayName}}s, {{timeLabel .Time}}</td>
     <td class="nowrap">{{.SeasonLabel}}</td>
     <td>{{.Place}}</td>
@@ -209,6 +209,7 @@
 {{/* How a virtual ride shows: the Zwift logo, or a plain "Virtual" label for one on another app */}}
 {{define "virtual-badge"}}{{if .IsVirtual}}{{if .OnZwift}}{{template "zwift"}}{{else}}<span class="virtual-tag" title="Virtual ride">Virtual</span>{{end}}{{end}}{{end}}
 {{/* An event's label on the calendar, like "Club meeting"; a meeting has a building beside it */}}
+{{define "bike-badge"}}{{with .BikeType}}<span class="cal-bike" title="{{.Name}}">{{.Svg}}</span> {{end}}{{end}}
 {{define "kind-badge"}}<span class="cal-kind">{{template "kind-icon" .}}{{.KindName}}</span>{{end}}
 {{define "kind-icon"}}{{if eq .Kind "meeting"}}<svg class="kind-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 .8 1 4.3V6h14V4.3zM2.3 7h1.6v5H2.3zm3.3 0h1.6v5H5.6zm3.2 0h1.6v5H8.8zm3.3 0h1.6v5h-1.6zM1 12.8h14V15H1z"/></svg>{{end}}{{end}}
 {{define "virtual-check"}}<label class="check virtual-check" title="On Zwift, another app or an indoor trainer"><input type="checkbox" name="virtual"{{if .IsVirtual}} checked{{end}}> Virtual</label>
@@ -241,7 +242,10 @@
     <div class="wrap-row level-opts">{{range levelBoxes .}}<label class="check"><input type="checkbox" name="level" value="{{.Key}}"{{if .Checked}} checked{{end}}><span class="lvl lvl-{{.Key}}">{{.Name}}</span><span class="muted small">{{.MPH}}</span></label>{{end}}</div>
   </fieldset>{{end}}
 
-{{define "bike-select"}}{{$b := .}}<label>Bike <select name="bike">{{range bikeChoices}}<option value="{{.Value}}"{{if eq .Value $b}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>{{end}}
+{{define "bike-select"}}{{$b := .}}<fieldset class="levels">
+    <legend>Bike</legend>
+    <div class="wrap-row kind-opts bike-opts">{{range bikeChoices}}<label><input type="radio" name="bike" value="{{.Key}}"{{if eq .Key $b}} checked{{end}}><span>{{.Svg}}{{.Name}}</span></label>{{end}}</div>
+  </fieldset>{{end}}
 
 {{define "series"}}{{template "head" .}}{{$f := .SeriesForm}}
 <p class="crumb"><a href="/admin/rides">← Rides</a></p>
@@ -274,11 +278,11 @@
   <thead><tr><th>Sun</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th></tr></thead>
   <tbody>{{range $m.Weeks}}<tr>{{range .}}<td class="{{if not .InMonth}}out {{end}}{{if .Today}}today {{end}}{{if .Past}}past{{end}}">
     <div class="cal-day"><span>{{.Day}}</span>{{if not .Past}}<a href="/admin/rides/new?date={{.Date}}" aria-label="Add a ride on {{.Date}}">+</a>{{end}}</div>
-    {{range .Rides}}<a class="cal-ride {{.Status}}" href="/admin/rides/{{.Key}}">{{if .IsVirtual}}{{template "virtual-badge" .}} {{end}}<span class="muted">{{.TimeLabel}}</span> {{.Name}}{{if not .IsRide}} {{template "kind-badge" .}}{{end}}{{if .Unofficial}} <span class="tag">Community</span>{{end}}<span class="lvls">{{range .Levels}}<span class="lvl lvl-{{.Key}}">{{.Name}}</span>{{end}}</span><span class="cal-lead">{{.LeaderSummary}}</span></a>{{end}}
+    {{range .Rides}}<a class="cal-ride {{.Status}}" href="/admin/rides/{{.Key}}">{{if .IsVirtual}}{{template "virtual-badge" .}} {{end}}{{template "bike-badge" .}}<span class="muted">{{.TimeLabel}}</span> {{.Name}}{{if not .IsRide}} {{template "kind-badge" .}}{{end}}{{if .Unofficial}} <span class="tag">Community</span>{{end}}<span class="lvls">{{range .Levels}}<span class="lvl lvl-{{.Key}}">{{.Name}}</span>{{end}}</span><span class="cal-lead">{{.LeaderSummary}}</span></a>{{end}}
   </td>{{end}}</tr>{{end}}</tbody>
 </table></div>
 <ol class="cal-list">{{range $m.Days}}<li><h3>{{(index .Rides 0).DateLabel}}</h3>
-  {{range .Rides}}<a class="cal-ride {{.Status}}" href="/admin/rides/{{.Key}}">{{if .IsVirtual}}{{template "virtual-badge" .}} {{end}}<span class="muted">{{.TimeLabel}}</span> {{.Name}}{{if not .IsRide}} {{template "kind-badge" .}}{{end}}{{if .Unofficial}} <span class="tag">Community</span>{{end}}<span class="lvls">{{range .Levels}}<span class="lvl lvl-{{.Key}}">{{.Name}}</span>{{end}}</span><span class="cal-lead">{{.LeaderSummary}}</span></a>{{end}}</li>
+  {{range .Rides}}<a class="cal-ride {{.Status}}" href="/admin/rides/{{.Key}}">{{if .IsVirtual}}{{template "virtual-badge" .}} {{end}}{{template "bike-badge" .}}<span class="muted">{{.TimeLabel}}</span> {{.Name}}{{if not .IsRide}} {{template "kind-badge" .}}{{end}}{{if .Unofficial}} <span class="tag">Community</span>{{end}}<span class="lvls">{{range .Levels}}<span class="lvl lvl-{{.Key}}">{{.Name}}</span>{{end}}</span><span class="cal-lead">{{.LeaderSummary}}</span></a>{{end}}</li>
   {{else}}<li class="empty">{{$m.NoDays}}</li>{{end}}</ol>
 {{template "foot" .}}{{end}}
 

@@ -463,6 +463,7 @@ strong{font-weight:500}
 .rc-mark-event{background:var(--info-bg);color:var(--info-ink)}
 .rc-mark-zwift{background:var(--warn-bg)}
 .rc-mark .rc-ic{width:2.2rem;height:2.2rem}
+.rc-mark .ic{width:2.6rem;height:2.6rem;margin:0;color:var(--ink)}
 .rc-nums{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin-top:.75rem;border-block:1px solid var(--line);background:var(--tint)}
 .rc-num{display:flex;flex-direction:column;min-width:0;padding:.5rem .5rem .45rem .95rem}
 .rc-num+.rc-num{border-left:1px solid var(--line);padding-left:.75rem}
@@ -650,9 +651,8 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .ride-chip.community{background:var(--band);color:var(--ink)}
 .ride-chip.bike{background:var(--tint-2);color:var(--ink)}
 .ride-chip.bike .ic{width:1.35em;height:1.35em}
-/* The bike a ride is for (bikes.go), first in a card's foot */
-.rc-bike{display:inline-flex;align-items:center;margin-right:.35rem;color:var(--ink);font-size:.72rem;font-weight:600;vertical-align:middle}
-.rc-bike .ic{width:1.35rem;height:1.35rem;margin-right:.2rem;color:var(--muted)}
+/* The bike a ride is for (bikes.go), before its time in calendar lists */
+.cal-bike .ic{display:inline-block;width:1.2em;height:1.2em;margin:0;vertical-align:-.28em}
 .ride-when{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem 1rem;margin:.5rem 0 1.2rem}
 .date-badge{display:grid;flex:none;justify-items:center;width:3.4rem;overflow:hidden;border:1px solid var(--line);border-radius:var(--r-md);background:var(--card);box-shadow:var(--shadow-1);line-height:1.15;text-align:center}
 .date-badge b{display:block;width:100%;padding:.15rem 0;background:var(--red);color:var(--paper);font-size:.68rem;letter-spacing:.08em}

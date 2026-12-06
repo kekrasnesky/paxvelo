@@ -812,6 +812,9 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
 .kind-opts input:focus-visible+span{outline:2px solid var(--red);outline-offset:2px}
 
 .level-opts .check{gap:.45rem}
+.bike-opts span{display:inline-flex;align-items:center;gap:.4rem}
+.bike-opts .ic{width:1.4em;height:1.4em;margin:-.2em 0}
+.cal-bike .ic{display:inline-block;width:1.2em;height:1.2em;margin:0;vertical-align:-.28em} /* a ride's bike in the lists (bikes.go) */
 .lvl{display:inline-block;padding:.1rem .55rem;border-radius:var(--pill);background:var(--lc);color:#fff;font-size:.78rem;font-weight:500}
 .lvl-social{--lc:var(--ok)}.lvl-intermediate{--lc:#b45f06}.lvl-elite{--lc:#a3172d}
 .ride-only{display:grid;gap:1rem}

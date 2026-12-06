@@ -8,8 +8,9 @@ import (
 // What bike a ride is for: road, gravel or mountain bike. Whoever adds a ride
 // picks it on Add a ride, an admin on the ride or weekly ride form; left on Automatic it's guessed from the
 // name and description ("Gravel Explorer", "MTB at Myrtle Point"), else
-// road. Rides show it as a chip on their page and a tag on their card, with
-// the club's own line drawing of that bike. Events and virtual rides get
+// road. Rides show it as a chip on their page, in their card's square and
+// before their time in calendar lists, with the club's own drawing of that
+// bike. Events and virtual rides get
 // none.
 
 type bikeType struct{ Key, Name, Icon string }
@@ -45,12 +46,24 @@ func (o RideOcc) BikeType() *bikeType {
 	if !o.IsRide() || o.IsVirtual() {
 		return nil
 	}
-	key := o.Bike
+	return bikeOf(o.Bike, o.Name, o.Details)
+}
+
+// BikeType is what a weekly ride is for, like RideOcc.BikeType.
+func (s RideSeries) BikeType() *bikeType {
+	if s.Kind != "" || s.IsVirtual() {
+		return nil
+	}
+	return bikeOf(s.Bike, s.Name, s.Details)
+}
+
+// bikeOf is the picked bike, else the one its words name, else road.
+func bikeOf(key string, words ...string) *bikeType {
 	for _, n := range bikeNames {
 		if key != "" {
 			break
 		}
-		for _, s := range []string{o.Name, o.Details} {
+		for _, s := range words {
 			if n.re.MatchString(s) {
 				key = n.key
 				break
@@ -67,15 +80,12 @@ func (o RideOcc) BikeType() *bikeType {
 
 // Svg is the bike's drawing (icons.go).
 func (b bikeType) Svg() template.HTML {
+	if b.Icon == "" {
+		return ""
+	}
 	h, _ := icon(b.Icon)
 	return h
 }
 
-// bikeChoices are the admin form's Bike options.
-func bikeChoices() []paceChoice {
-	out := []paceChoice{{"", "Automatic"}}
-	for _, b := range bikeTypes {
-		out = append(out, paceChoice{b.Key, b.Name})
-	}
-	return out
-}
+// bikeChoices are the admin form's Bike options: Automatic, then each bike.
+func bikeChoices() []bikeType { return append([]bikeType{{"", "Automatic", ""}}, bikeTypes...) }

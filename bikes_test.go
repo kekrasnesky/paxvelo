@@ -38,8 +38,8 @@ func TestRideBike(t *testing.T) {
 		t.Error("only the known bikes are kept")
 	}
 	card := string(rideCard(RideOcc{Key: "r1", CalRide: CalRide{Date: "2026-12-05", Name: "Gravel Explorer"}}))
-	if !strings.Contains(card, `<span class="rc-bike"><svg class="ic"`) || !strings.Contains(card, "</svg>Gravel</span>") {
-		t.Errorf("the card shows the bike: %s", card)
+	if !strings.Contains(card, `<span class="rc-mark rc-mark-bike" title="Gravel"><svg class="ic"`) {
+		t.Errorf("the card's square shows the bike: %s", card)
 	}
 }
 
@@ -47,6 +47,12 @@ func TestRideBike(t *testing.T) {
 func TestRideBikeChip(t *testing.T) {
 	a, h, _ := rideApp(t)
 	r, _ := a.store.AddRide(CalRide{Date: a.today().AddDate(0, 0, 2).Format("2006-01-02"), Time: "08:00", Name: "Trail Night", Bike: "mtb"})
+	if cal := do(t, h, nil, "GET", "/calendar?m="+r.Date[:7], "", nil).Body.String(); !strings.Contains(cal, `<span class="cal-bike" title="Mountain bike">`) {
+		t.Error("the calendar shows the bike before the time")
+	}
+	if s := (RideSeries{Name: "ThoNR"}).BikeType(); s == nil || s.Key != "mtb" {
+		t.Error("a weekly ride gets its bike too")
+	}
 	p := do(t, h, nil, "GET", "/calendar/ride/"+r.Key, "", nil).Body.String()
 	if !strings.Contains(p, `<span class="ride-chip bike"><svg class="ic"`) || !strings.Contains(p, "</svg>Mountain bike</span>") {
 		t.Error("the ride page shows a Mountain bike chip")

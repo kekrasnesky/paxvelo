@@ -76,7 +76,7 @@ const (
 	shapePad = 7.0
 )
 
-// shapePath fits a route's line into the card's square box.
+// shapePath fits a route's line into a small square box (My routes).
 func shapePath(line string) (path string, sx, sy float64, ok bool) {
 	return shapeFit(line, shapeBox, shapeBox, shapePad, 0.8)
 }
@@ -125,19 +125,6 @@ func shapeFit(line string, bw, bh, pad, step float64) (path string, sx, sy float
 	}
 	sx, sy = xy(pts[0])
 	return b.String(), sx, sy, true
-}
-
-// Shape is the route drawn small for ride cards, or "" when there's no line
-// to draw (not read yet, private, or Strava sent none).
-func (r *Route) Shape() template.HTML {
-	if !r.Shown() || r.Line == "" {
-		return ""
-	}
-	path, sx, sy, ok := shapePath(r.Line)
-	if !ok {
-		return ""
-	}
-	return template.HTML(fmt.Sprintf(`<svg class="rc-shape" viewBox="0 0 64 64" aria-hidden="true"><path d="%s"/><circle cx="%.1f" cy="%.1f" r="3.4"/></svg>`, path, sx, sy))
 }
 
 // Banner is the route drawn wide across the top of the ride page, for a

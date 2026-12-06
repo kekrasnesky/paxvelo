@@ -45,7 +45,7 @@ type Route struct {
 	Elevation  float64   `json:"elevation"`      // meters climbed
 	MovingTime int       `json:"moving_time"`    // Strava's estimate, in seconds
 	Map        string    `json:"map,omitempty"`  // a picture of the route on a map
-	Line       string    `json:"line,omitempty"` // the route's line, encoded like Strava sends it, for its shape on ride cards (routeshape.go)
+	Line       string    `json:"line,omitempty"` // the route's line, encoded like Strava sends it, for its shape on the ride page and My routes (routeshape.go)
 	Private    bool      `json:"private,omitempty"`
 	Missing    bool      `json:"missing,omitempty"` // Strava wouldn't share it (deleted, or someone's private route)
 	Rides      int       `json:"rides,omitempty"`   // club events that used it
