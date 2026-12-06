@@ -842,7 +842,7 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .toast.show{transform:none}
 .toast .ic{flex:none;width:1.25rem;height:1.25rem;padding:.15rem;border-radius:50%;background:var(--ok-bg);color:var(--ok);stroke-width:3;margin:0}
 /* Phones and tablets: I'm in sits in a bar along the bottom, and its form
-   slides up as a sheet. Computers keep it in the column beside the ride. */
+   slides up as a sheet. Computers keep it in the Who's going card under the date. */
 @media (max-width:1099px){
   .in-dock{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.65rem max(var(--pad),1.4rem) calc(1.4rem + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:var(--card);box-shadow:var(--shadow-up)} /* room for an iPhone's rounded screen corners: public pages don't use viewport-fit=cover, so env() is 0 there */
   .in-dock.is-in{border-top-color:transparent;background:var(--ok-bg);color:var(--ok-ink)}
@@ -1554,18 +1554,25 @@ h1,h2{font-family:var(--display);font-weight:700;letter-spacing:-.01em;line-heig
 }
 
 /* ---------- Computers: page layouts. Phones keep the one column. ---------- */
-/* A ride or event: details on the left, Who's going (or the RSVP) beside them
-   from the top, so I'm in shows without scrolling.
-   The second row is flexible so a tall side column never spreads the left one. */
+/* A ride or event: one column. Who's going (or the RSVP) comes right under
+   the date, as a wide card with I'm in on its right, so it shows without
+   scrolling; then levels, details, about and route; Hosted by and loaner
+   bikes last. ride-a, ride-side and ride-b step aside (display:contents) so
+   their parts can be ordered; phones keep the template's order. */
 @media (min-width:1100px){
-  .ride-page{max-width:calc(1100px + 2 * var(--pad))}
-  .ride-cols:has(>.ride-side){display:grid;grid-template-columns:minmax(0,1fr) minmax(19rem,24rem);grid-template-rows:auto 1fr;column-gap:2.5rem;align-items:start}
-  .ride-cols>.ride-a{grid-column:1;grid-row:1}
-  .ride-cols>.ride-b{grid-column:1;grid-row:2}
-  .ride-cols>.ride-side{grid-column:2;grid-row:1/-1}
-  .ride-side>.cal-act:first-child{margin-top:2.1rem} /* level with the map, under Club calendar */
-  .ride-side .in-form{grid-template-columns:1fr}
-  .ride-side .in-form .btn{justify-self:stretch}
+  .ride-page{max-width:calc(880px + 2 * var(--pad))}
+  .ride-cols{display:grid;grid-template-columns:minmax(0,1fr)}
+  .ride-cols>:is(.ride-a,.ride-side,.ride-b){display:contents}
+  .ride-cols :is(.going-act,.rsvp-cal){order:1;margin-top:0}
+  .ride-cols :is(.ride-stats-row,.ride-sec){order:2}
+  .ride-cols :is(.lead-act,.loaner-act){order:3}
+  .ride-page .ride-banner{aspect-ratio:auto;height:clamp(10rem,25svh,20rem)} /* the column's full width */
+  /* Who's going: the names, then I'm in in a row across the card */
+  .going-act .in-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.75rem 1rem;margin-top:1rem}
+  .going-act .in-form>label,.going-act .in-form>.ride-manage-who{flex:1 1 12rem;min-width:0;margin:0}
+  .going-act .in-form>.btn{flex:1 1 10rem}
+  .going-act .in-form>:is(.in-groups,.in-err){flex-basis:100%;order:-1}
+  .going-act .in-form>.in-first{flex-basis:100%;order:1}
 }
 
 /* A folding page (Our Rides): its sections listed down the left, the one on
