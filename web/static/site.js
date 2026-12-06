@@ -6,14 +6,14 @@
   d.addEventListener('touchstart',function(){},{passive:true});
 
   // Signed in: their initials in the top bar, and on the home page the small
-  // label over the heading says Welcome back, Karl (signin.go sets the
+  // label over the heading says Glad you're here, Karl (signin.go sets the
   // cookie: "KK|Karl")
   var me=d.querySelector('.hdr .me'),mark=d.cookie.match(/(?:^|; )pv_in=([^;]+)/);
   if(mark){try{
-    var v=decodeURIComponent(mark[1]),bar=v.indexOf('|'),ini=(bar<0?v:v.slice(0,bar)).slice(0,3),first=bar<0?'':v.slice(bar+1);
+    var v=decodeURIComponent(mark[1].replace(/\+/g,' ')),bar=v.indexOf('|'),ini=(bar<0?v:v.slice(0,bar)).slice(0,3),name=bar<0?'':v.slice(bar+1);
     if(me&&ini){me.textContent=ini;me.classList.add('on')}
     var est=location.pathname==='/'&&d.querySelector('.hero .hero-est');
-    if(est&&first)est.textContent='Welcome back, '+first;
+    if(est&&name)est.textContent='Glad you’re here, '+name;
   }catch(e){}}
 
   // Phone menu. It covers the page, so while it's open everything behind it is
