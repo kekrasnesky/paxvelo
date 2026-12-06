@@ -1,0 +1,120 @@
+{{/* Email → Surveys: surveys and polls, their questions and answers (surveyadmin.go). */}}
+
+{{define "surveys"}}{{template "head" .}}{{$k := .Surveys}}
+<div class="title-row"><h1>Surveys</h1></div>
+{{with $k.Removed}}<form class="flash warn undo-flash" id="removed" method="post" action="/admin/surveys/restore">Removed {{.Title}}. <button class="link">{{icon "undo"}}Undo</button></form>{{end}}
+
+<ul class="rows">
+{{range $k.Surveys}}<li class="card">
+  <a href="/admin/surveys/{{.ID}}"><strong>{{.Title}}</strong><br><span class="muted small">{{surveyCount (len .Answers)}}</span></a>
+  <span class="act-row">
+    {{if .MembersOnly}}<span class="tag">Members only</span>{{else}}<span class="tag">Public</span>{{end}}
+    {{if .IsOpen $k.Now}}<span class="tag tag-ok">Open</span>{{else}}<span class="tag">Closed</span>{{end}}
+    <form method="post" action="/admin/surveys/{{.ID}}/remove"><button class="link danger" title="Remove this survey and its answers">{{icon "trash"}}Remove</button></form>
+  </span>
+</li>{{else}}<li class="empty">No surveys yet.</li>{{end}}
+</ul>
+
+<details class="card survey-new"{{if not $k.Surveys}} open{{end}}>
+  <summary class="btn ghost">{{icon "plus"}}New survey</summary>
+  {{template "survey-form" surveyBlank}}
+</details>
+{{template "foot" .}}{{end}}
+
+{{define "survey"}}{{template "head" .}}{{$k := .Surveys}}{{$s := $k.Survey}}
+<p class="back-link"><a href="/admin/surveys">← Surveys</a></p>
+<div class="title-row">
+  <h1>{{$s.Title}}</h1>
+  <p>{{if $s.MembersOnly}}<span class="tag" title="Signed-in members, one answer each">Members only</span>{{else}}<span class="tag" title="Anyone with the link; name optional">Public</span>{{end}}
+    {{if $k.Open}}<span class="tag tag-ok">Open{{with $s.ClosesLabel}} until {{.}}{{end}}</span>{{else}}<span class="tag">Closed</span>{{end}}</p>
+</div>
+
+<div class="card wrap-row survey-acts">
+  <input class="survey-link" readonly value="{{$k.Link}}" aria-label="Link" title="The survey’s link">
+  <a class="btn ghost" href="{{$s.Path}}" target="_blank" rel="noopener">{{icon "eye"}}See the page</a>
+  <form method="post" action="/admin/surveys/{{$s.ID}}/close" class="inline">{{if $s.Closed}}<input type="hidden" name="closed" value="0"><button class="ghost">{{icon "undo"}}Take answers again</button>{{else}}<input type="hidden" name="closed" value="1"><button class="ghost">{{icon "ban"}}Stop taking answers</button>{{end}}</form>
+  <form method="post" action="/admin/surveys/{{$s.ID}}/remove" class="inline"><button class="link danger" title="Remove this survey and its answers">{{icon "trash"}}Remove</button></form>
+</div>
+{{with $k.Dropped}}<form class="flash warn undo-flash" id="dropped" method="post" action="/admin/surveys/{{$s.ID}}/answers/restore">Removed {{if eq (len .Answers) 1}}{{(index .Answers 0).Shown}}’s answers{{else}}{{len .Answers}} answers{{end}}. <button class="link">{{icon "undo"}}Undo</button></form>{{end}}
+
+{{if $s.Answers}}<section class="card" id="results">
+  <div class="title-row">
+    <h2>Results</h2>
+    <p class="muted">{{surveyCount (len $s.Answers)}}{{if $k.Members}} · {{$k.Members}} from members{{end}}</p>
+    <a class="btn ghost mini" href="/admin/surveys/{{$s.ID}}/answers.csv">{{icon "download"}}Spreadsheet</a>
+  </div>
+  <div class="survey-results">{{range $k.Results}}<div class="box survey-result">
+    <h3>{{.Q.Text}}</h3>
+    <p class="muted small">{{surveyCount .N}}{{with .Average}} · average <strong>{{.}}</strong>{{end}}</p>
+    {{if .Bars}}<ul class="survey-bars">{{range .Bars}}<li>
+      <span class="survey-bar-label">{{with .Photo}}<a href="{{.}}" target="_blank" rel="noopener"><img src="{{.}}" alt="" width="48" height="48"></a>{{end}}{{.Label}}</span>
+      <span class="em-meter"><span style="width:{{.Pct}}%"></span></span>
+      <span class="survey-bar-n"><strong>{{.N}}</strong> <span class="muted small">{{.Pct}}%</span></span>
+    </li>{{end}}</ul>
+    {{else if .Texts}}<ul class="survey-texts">{{range .Texts}}<li>“{{.Text}}” <span class="muted small">— {{.Name}}</span></li>{{end}}</ul>{{end}}
+  </div>{{end}}</div>
+</section>
+
+<section class="card" id="answers">
+  <h2>Answers</h2>
+  <div class="table-wrap"><table class="tight cards">
+    <thead><tr><th>Name</th><th class="nowrap">Answered</th><th></th></tr></thead>
+    <tbody>{{range $s.Newest}}<tr>
+      <td data-label="Name"><strong>{{.Shown}}</strong>{{if .Member}} <span class="tag tag-ok">Member</span>{{end}}</td>
+      <td class="nowrap muted small" data-label="Answered">{{date .Updated}}</td>
+      <td class="cell-act right"><div class="acts"><form method="post" action="/admin/surveys/{{$s.ID}}/answers/remove"><input type="hidden" name="answer" value="{{.ID}}"><button class="link danger">{{icon "trash"}}Remove</button></form></div></td>
+    </tr>{{end}}</tbody>
+  </table></div>
+</section>{{end}}
+
+<details class="card" id="questions"{{if not $s.Answers}} open{{end}}>
+  <summary class="btn ghost">{{icon "pencil"}}Questions ({{len $s.Questions}})</summary>
+  <form class="survey-qs" method="post" action="/admin/surveys/{{$s.ID}}/questions" enctype="multipart/form-data">
+    <input type="hidden" name="n" value="{{len $s.Questions}}">
+    {{range $i, $q := $s.Questions}}{{$p := printf "q%d_" $i}}<fieldset class="box survey-qe" id="qe{{$i}}">
+      <legend class="muted small">{{inc $i}}</legend>
+      <input type="hidden" name="{{$p}}id" value="{{.ID}}">
+      <label class="field">Question <input name="{{$p}}text" maxlength="300" value="{{.Text}}"></label>
+      <div class="field-row">
+        <label class="field">Kind <select name="{{$p}}kind">{{range $k.Kinds}}<option value="{{.Value}}"{{if eq .Value $q.Kind}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+        <label class="check"><input type="checkbox" name="{{$p}}req" value="1"{{if .Required}} checked{{end}}> Required</label>
+      </div>
+      {{if eq .Kind "pictures"}}<input type="hidden" name="{{$p}}np" value="{{len .Options}}">
+      {{if .Options}}<ul class="survey-pics-edit">{{range $j, $c := .Pics}}<li class="box">
+        {{if .Photo}}<a href="{{.Photo}}" target="_blank" rel="noopener"><img src="{{.Photo}}" alt="" width="120" height="120"></a>{{else}}<span class="survey-nopic">{{icon "image"}}</span>{{end}}
+        <input type="hidden" name="{{$p}}pic{{$j}}" value="{{.Photo}}">
+        <input name="{{$p}}pic{{$j}}_label" maxlength="150" value="{{.Label}}" aria-label="Name">
+        <button class="link danger" name="do" value="delpic-{{$i}}-{{$j}}">{{icon "trash"}}Remove</button>
+      </li>{{end}}</ul>{{end}}
+      <label class="field">{{if .Options}}More pictures{{else}}Pictures{{end}} <input type="file" name="{{$p}}add" accept="image/*" multiple></label>
+      {{else if .HasOptions}}<label class="field">Choices <textarea name="{{$p}}opts" rows="4" placeholder="One a line">{{.OptionsText}}</textarea></label>
+      {{else if or (eq .Kind "short") (eq .Kind "long") (eq .Kind "rating")}}<input type="hidden" name="{{$p}}opts" value="{{.OptionsText}}">{{end}}
+      <div class="act-row">
+        {{if $i}}<button class="link" name="do" value="up-{{$i}}" title="Move up">{{icon "up"}}</button>{{end}}
+        {{if lt (inc $i) (len $s.Questions)}}<button class="link" name="do" value="down-{{$i}}" title="Move down">{{icon "down"}}</button>{{end}}
+        <button class="link danger" name="do" value="del-{{$i}}" title="Take this question out">{{icon "trash"}}Remove</button>
+      </div>
+    </fieldset>{{end}}
+    <div class="wrap-row">
+      <button>{{icon "save"}}Save</button>
+      <select name="kind" aria-label="Kind of question">{{range $k.Kinds}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
+      <button class="ghost" name="do" value="add">{{icon "plus"}}Add a question</button>
+    </div>
+  </form>
+</details>
+
+<details class="card" id="details">
+  <summary class="btn ghost">{{icon "settings"}}Survey settings</summary>
+  {{template "survey-form" $s}}
+</details>
+{{template "foot" .}}{{end}}
+
+{{define "survey-form"}}{{with .}}<form class="survey-edit" method="post" action="/admin/surveys{{if .ID}}/{{.ID}}{{end}}">
+  <label class="field">Name <input name="title" maxlength="120" required value="{{.Title}}" placeholder="Saturday ride times"></label>
+  <label class="field">Under the name <textarea name="details" rows="2" maxlength="1000">{{.Details}}</textarea></label>
+  <div class="field-row">
+    <label class="field">Who can answer <select name="who"><option value="anyone"{{if not .MembersOnly}} selected{{end}}>Anyone, name optional</option><option value="members"{{if .MembersOnly}} selected{{end}}>Members only, signed in</option></select></label>
+    <label class="field">Last day <input type="date" name="closes" value="{{.Closes}}"></label>
+  </div>
+  <div class="row-acts"><button>{{icon "save"}}{{if .ID}}Save{{else}}Make the survey{{end}}</button></div>
+</form>{{end}}{{end}}

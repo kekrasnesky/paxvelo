@@ -1,0 +1,53 @@
+{{define "head"}}<meta name="robots" content="noindex">{{end}}
+{{define "content"}}{{with .Data}}{{$v := .}}
+<article class="page page-narrow survey">
+  <p class="label">{{if .Survey.MembersOnly}}Members’ survey{{else}}Survey{{end}}</p>
+  <h1>{{.Survey.Title}}</h1>
+  {{with .Survey.Details}}<p class="lead survey-details">{{.}}</p>{{end}}
+
+  <section id="answer">
+  {{if .Saved}}<div class="joined" tabindex="-1">
+    <p class="joined-title">Thanks{{with .FirstName}}, {{.}}{{end}}!</p>
+    {{if not .Member}}<a class="btn btn-quiet join-link" href="/join">Join PaxVelo</a>{{end}}
+  </div>{{end}}
+
+  {{if not .Open}}<p class="cal-note">{{if .Survey.Ready}}This survey is closed.{{else}}This survey isn’t ready yet.{{end}}</p>
+  {{else if not .CanAnswer}}<div class="survey-signin">
+    <p><a class="btn" href="/signin?next=/survey/{{.Survey.ID}}">Sign in to answer</a> <a class="btn btn-quiet join-link" href="/join">Join PaxVelo</a></p>
+  </div>
+  {{else}}
+  {{if .Answer}}<details class="survey-change"{{if or .Message (not .Saved)}} open{{end}}><summary class="btn btn-quiet">Change my answers</summary>{{end}}
+  <form class="join survey-form" method="post" action="{{.Path}}">
+    <input type="hidden" name="ft" value="{{.FormToken}}">
+    <span class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></span>
+    {{with .Message}}<p class="cal-msg cal-err" role="alert">{{.}}</p>{{end}}
+    {{with .Survey.ClosesLabel}}<p class="survey-by">Open until {{.}}</p>{{end}}
+    {{if .Member}}<p class="survey-as">Answering as <strong>{{.Member.Name}}</strong></p>
+    {{else}}<label><span>Your name <span class="opt">optional</span></span> <input name="name" maxlength="100" autocomplete="name" value="{{.Name}}"></label>{{end}}
+
+    {{range .Survey.Questions}}{{$q := .}}
+    {{if eq .Kind "pictures"}}<fieldset class="pick survey-q survey-pics" id="{{.Field}}">
+      <legend>{{.Text}}{{if not .Required}} <span class="opt">optional</span>{{end}}</legend>
+      {{range .Pics}}<label>{{with .Photo}}<img src="{{.}}" alt="" loading="lazy">{{end}}
+        <span class="survey-pic-name"><input type="radio" name="{{$q.Field}}" value="{{.Label}}"{{if $q.Required}} required{{end}}{{if $v.Picked $q .Label}} checked{{end}}><span>{{.Label}}</span></span>
+        {{with .Photo}}<a class="survey-zoom" href="{{.}}" target="_blank" rel="noopener">Full size</a>{{end}}
+      </label>{{end}}
+    </fieldset>
+    {{else if .HasOptions}}<fieldset class="pick survey-q" id="{{.Field}}">
+      <legend>{{.Text}}{{if not .Required}} <span class="opt">optional</span>{{end}}</legend>
+      {{range .Options}}<label><input type="{{if eq $q.Kind "many"}}checkbox{{else}}radio{{end}}" name="{{$q.Field}}" value="{{.}}"{{if and $q.Required (eq $q.Kind "one")}} required{{end}}{{if $v.Picked $q .}} checked{{end}}><span>{{.}}</span></label>{{end}}
+    </fieldset>
+    {{else if eq .Kind "rating"}}<fieldset class="pick survey-q survey-scale" id="{{.Field}}">
+      <legend>{{.Text}}{{if not .Required}} <span class="opt">optional</span>{{end}}</legend>
+      {{range .Choices}}<label><input type="radio" name="{{$q.Field}}" value="{{.}}"{{if $q.Required}} required{{end}}{{if $v.Picked $q .}} checked{{end}}><span>{{.}}</span></label>{{end}}
+    </fieldset>
+    {{else if eq .Kind "long"}}<label class="survey-q" id="{{.Field}}"><span>{{.Text}}{{if not .Required}} <span class="opt">optional</span>{{end}}</span> <textarea name="{{.Field}}" rows="4" maxlength="1000"{{if .Required}} required{{end}}>{{$v.Typed .}}</textarea></label>
+    {{else}}<label class="survey-q" id="{{.Field}}"><span>{{.Text}}{{if not .Required}} <span class="opt">optional</span>{{end}}</span> <input name="{{.Field}}" maxlength="300"{{if .Required}} required{{end}} value="{{$v.Typed .}}"></label>{{end}}
+    {{end}}
+    <button class="btn" type="submit">{{if .Answer}}Save my answers{{else}}Send{{end}}</button>
+  </form>
+  {{if .Answer}}</details>{{end}}
+  {{end}}
+  </section>
+</article>
+{{end}}{{end}}

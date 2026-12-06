@@ -77,6 +77,9 @@ adult on their Family plan. */}}
   </ul>
   {{if .KitOpen}}<p class="kit-note kit-mine"><span><strong>{{.KitName}}.</strong> {{with .KitOrder}}Your order: {{.Summary}} ({{money .Total}}{{if .Paid}}, paid{{end}}).{{else}}Members get the club price.{{end}}</span>
     <a class="btn{{if .KitOrder}} btn-quiet{{end}}" href="/kit?t={{.Token}}">{{if .KitOrder}}See my order{{else}}Reserve my kit{{end}}</a></p>{{end}}
+  {{with .Surveys}}<h2 class="my-h" id="surveys">Open surveys</h2>
+  {{range .}}<p class="kit-note kit-mine my-survey"><span><strong>{{.Title}}</strong>{{if .Answered}} <span class="done-note">{{icon "check"}}Answered</span>{{else}}{{with .Closes}} · until {{.}}{{end}}{{end}}</span>
+    <a class="btn{{if .Answered}} btn-quiet{{end}}" href="{{.Path}}">{{if .Answered}}Change my answers{{else}}Answer{{end}}</a></p>{{end}}{{end}}
 
   {{template "my-waiver" .}}
 

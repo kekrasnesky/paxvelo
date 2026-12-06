@@ -27,6 +27,7 @@ type membershipData struct {
 	KitOpen     bool
 	KitName     string
 	KitOrder    *KitOrder
+	Surveys     []mySurvey // open surveys (survey.go), newest first
 	Year        int
 	Paid        bool
 	NewsOnly    bool      // on the email list only, not a member: no dues, waiver or details, just Join
@@ -99,6 +100,15 @@ func (a *App) membershipView(m Member, token string) membershipData {
 			d.KitOrder = &o
 		}
 	}
+	if !d.NewsOnly {
+		now := time.Now()
+		for _, sv := range a.store.Surveys() {
+			if sv.IsOpen(now) {
+				_, answered := sv.AnswerByMember(m.ID)
+				d.Surveys = append(d.Surveys, mySurvey{Title: sv.Title, Path: sv.Path(), Closes: sv.ClosesLabel(), Answered: answered})
+			}
+		}
+	}
 	d.DetailsDone = m.Phone != "" && m.EmergencyName != "" && m.EmergencyPhone != "" && d.LevelName != ""
 	if !d.Paid {
 		if link := a.payLink(m); link != "" {
@@ -115,6 +125,13 @@ func (a *App) membershipView(m Member, token string) membershipData {
 	d.Household = a.householdStatus(m, year)
 	d.HouseholdRoom = m.Plan == "family" && len(m.Household) < maxHousehold
 	return d
+}
+
+// mySurvey is an open survey on a member's page, and whether they've
+// answered it.
+type mySurvey struct {
+	Title, Path, Closes string
+	Answered            bool
 }
 
 // phoneTail is the last four digits of a phone number, for "ending in 0123".

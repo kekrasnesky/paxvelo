@@ -231,6 +231,8 @@ func newSite(cfg Config) (*Site, error) {
 		"mdy":          mdy,
 		"blankRow":     func() budgetRow { return budgetRow{} },
 		"blankKitItem": func() KitItem { return KitItem{} },
+		"surveyBlank":  func() Survey { return Survey{} },
+		"surveyCount":  surveyCount,
 		"nextKitName":  func() string { return strconv.Itoa(time.Now().In(clubTZ).Year()+1) + " club kit order" },
 		"sentBatch":    func(b submittedBatch, albums []Album) sentBatchView { return sentBatchView{Batch: b, Albums: albums} },
 		"riderLevels":  func() []choice { return riderLevels },
@@ -303,7 +305,7 @@ func newSite(cfg Config) (*Site, error) {
 	if err := s.renderContent(contentData{}); err != nil {
 		return nil, err
 	}
-	for _, name := range []string{"join", "unsubscribe", "membership", "notfound", "newsletter", "calendar", "subscribe", "offline", "qr", "ride", "ride-new", "share-photos", "gallery", "album", "photo", "minutes", "kit", "ride-waiver", "rsvp", "alerts", "pay", "signin", "myroutes"} {
+	for _, name := range []string{"join", "unsubscribe", "membership", "notfound", "newsletter", "calendar", "subscribe", "offline", "qr", "ride", "ride-new", "share-photos", "gallery", "album", "photo", "minutes", "kit", "ride-waiver", "rsvp", "alerts", "pay", "signin", "myroutes", "survey"} {
 		if s.dynamic[name], err = parse(name + ".html"); err != nil {
 			return nil, err
 		}

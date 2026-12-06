@@ -1423,6 +1423,27 @@ a.tag:hover{border-color:var(--ink);color:var(--ink)}
 .rsvp-table tr.rsvp-no td{color:var(--muted,#6b625c)}
 .rsvp-bringing{margin:.3rem 0 1rem;padding-left:1.2rem}
 .rsvp-waiting{margin-top:.8rem}
+
+/* Email → Surveys (admin-surveys.html) */
+.survey-link{flex:1 1 18rem;min-width:0}
+.survey-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:.8rem}
+.survey-result h3{margin:0 0 .2rem;font-size:1rem}
+.survey-result>p{margin:0 0 .6rem}
+.survey-bars{display:grid;gap:.45rem;margin:0;padding:0;list-style:none}
+.survey-bars li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,6rem) auto;align-items:center;gap:.6rem}
+.survey-bar-label{display:flex;align-items:center;gap:.5rem;min-width:0;overflow-wrap:anywhere}
+.survey-bar-label img{flex:none;width:3rem;height:3rem;object-fit:cover;border-radius:var(--r-sm)}
+.survey-pics-edit{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,10rem),1fr));gap:.6rem;margin:0;padding:0;list-style:none}
+.survey-pics-edit li{display:grid;gap:.4rem;padding:.5rem}
+.survey-pics-edit img,.survey-nopic{display:grid;place-items:center;width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:var(--r-sm);background:var(--tint)}
+.survey-pics-edit .link{justify-self:start}
+.survey-bar-n{white-space:nowrap;text-align:right}
+.survey-texts{display:grid;gap:.4rem;margin:0;padding-left:1.1rem;max-height:20rem;overflow:auto}
+.survey-qs{display:grid;gap:.8rem;margin-top:.8rem}
+.survey-qe{display:grid;gap:.6rem;margin:0}
+.survey-qe legend{padding:0 .3rem}
+.survey-qe .act-row{justify-content:flex-start}
+.survey-edit{display:grid;gap:.7rem;margin-top:.8rem}
 .rsvp-edit{display:grid;gap:.8rem;margin-top:.8rem}
 .rsvp-acts .rsvp-remove{margin-left:auto;align-self:center}
 

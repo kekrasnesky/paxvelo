@@ -70,6 +70,7 @@ func (a *App) appTiles(r *http.Request, requests int) []appTileGroup {
 			{"Send an email", "/admin/email", "mail", 0},
 			{"Newsletter", "/admin/newsletter", "newspaper", 0},
 			{"Send an alert", "/admin/email/alerts", "megaphone", 0},
+			{"Surveys", "/admin/surveys", "chart", 0},
 		}},
 		{Label: "Money", Tiles: []appTile{
 			{"Requests", requestsPath, "receipt", requests},

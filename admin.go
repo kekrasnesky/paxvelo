@@ -32,17 +32,18 @@ type adminView struct {
 	AudiencePick                      string // Send an email's Send to, picked by a link (?to=)
 	AboutEvents                       bool   // and its About: rides and events
 	Nav                               adminNav
-	InApp                             bool           // the admin app's frame: its Home bar, not the menu bar (appframe.go)
-	Dashboard                         *dashboardView // Home
-	App                               *adminAppView  // the admin phone app's home (adminapp.go)
-	Jobs                              *appJobsView   // the app's phone jobs: Rides today, Approvals, Mark paid (appjobs.go)
-	Guide                             *guideView     // the How the site works page
-	Stats                             *statsView     // the Stats page
-	Money                             *moneyView     // the Treasurer tab (treasureradmin.go)
-	Answer                            *answerView    // a spending request answered from the email (requestanswer.go)
-	Kit                               *kitAdminView  // Website → Club kit (kitadmin.go)
-	RSVP                              *rsvpAdminView // Email → RSVPs (rsvpadmin.go)
-	EmailPieces                       []autoPiece    // Send an email: the {pieces} filled in for each member
+	InApp                             bool             // the admin app's frame: its Home bar, not the menu bar (appframe.go)
+	Dashboard                         *dashboardView   // Home
+	App                               *adminAppView    // the admin phone app's home (adminapp.go)
+	Jobs                              *appJobsView     // the app's phone jobs: Rides today, Approvals, Mark paid (appjobs.go)
+	Guide                             *guideView       // the How the site works page
+	Stats                             *statsView       // the Stats page
+	Money                             *moneyView       // the Treasurer tab (treasureradmin.go)
+	Answer                            *answerView      // a spending request answered from the email (requestanswer.go)
+	Kit                               *kitAdminView    // Website → Club kit (kitadmin.go)
+	RSVP                              *rsvpAdminView   // Email → RSVPs (rsvpadmin.go)
+	Surveys                           *surveyAdminView // Email → Surveys (surveyadmin.go)
+	EmailPieces                       []autoPiece      // Send an email: the {pieces} filled in for each member
 	CSS                               template.CSS
 	PhotoJS                           template.JS // photos.js (photos shrink before they upload) and ridestarts.js
 	Year                              int
@@ -313,6 +314,10 @@ var flashText = map[string]string{
 	"rsvp-closed":          "No more RSVPs: the page now says they’re closed.",
 	"rsvp-opened":          "Taking RSVPs again.",
 	"rsvp-restored":        "Put back.",
+	"survey-saved":         "Saved.",
+	"survey-closed":        "Closed: the page no longer takes answers.",
+	"survey-opened":        "Taking answers again.",
+	"survey-restored":      "Put back.",
 	"kit-item":             "Saved.",
 	"kit-restored":         "Put back.",
 	"kit-round":            "Next year’s order is ready. Last year’s orders are under Orders.",
@@ -459,6 +464,11 @@ var errorText = map[string]string{
 	"rsvp-title":        "Give the invitation a name.",
 	"rsvp-date":         "Enter the dates as dates.",
 	"rsvp-gone":         "That invitation isn’t here any more.",
+	"survey-title":      "Give the survey a name.",
+	"survey-date":       "Enter the last day as a date.",
+	"survey-gone":       "That survey isn’t here any more.",
+	"survey-blank":      "Saved. Some questions still need words, or two choices or more.",
+	"survey-photo":      "That picture didn’t upload. Use a JPG, PNG or WebP photo under 20 MB.",
 	"rsvp-draft":        "There’s already an unsent email here, so the invitation didn’t replace it. Send it, or press Discard draft, then try again.",
 	"kit-pay":           "The pay link should start with https://, like https://paypal.me/paxvelo.",
 	"kit-amount":        "Enter prices in dollars, like 70 or 69.50.",

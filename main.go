@@ -202,6 +202,9 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /rsvp/{id}/google", a.rsvpGoogle)
 	mux.HandleFunc("GET /rsvp/{id}/directions", a.rsvpDirections)
 	mux.HandleFunc("POST /rsvp/{id}/link", a.rsvpSendLink)
+	// Surveys and polls (surveypage.go).
+	mux.HandleFunc("GET /survey/{id}", a.surveyPage)
+	mux.HandleFunc("POST /survey/{id}", a.surveyAnswer)
 	mux.Handle("GET /strava", http.RedirectHandler(a.cfg.StravaURL, http.StatusFound))
 
 	// The newsletter, and photos uploaded for it in the admin.
@@ -513,6 +516,17 @@ func (a *App) routes() http.Handler {
 	mux.Handle("POST /admin/rsvp/{id}/remove", a.auth(a.removeRSVP))
 	mux.Handle("POST /admin/rsvp/{id}/answers/remove", a.auth(a.dropRSVPReplies))
 	mux.Handle("POST /admin/rsvp/{id}/answers/restore", a.auth(a.restoreRSVPReplies))
+	mux.Handle("GET /admin/surveys", a.auth(a.surveysAdmin))
+	mux.Handle("POST /admin/surveys", a.auth(a.saveSurvey))
+	mux.Handle("POST /admin/surveys/restore", a.auth(a.restoreSurvey))
+	mux.Handle("GET /admin/surveys/{id}", a.auth(a.surveyAdmin))
+	mux.Handle("POST /admin/surveys/{id}", a.auth(a.saveSurvey))
+	mux.Handle("POST /admin/surveys/{id}/questions", a.auth(a.saveSurveyQuestions))
+	mux.Handle("GET /admin/surveys/{id}/answers.csv", a.auth(a.surveyCSV))
+	mux.Handle("POST /admin/surveys/{id}/close", a.auth(a.closeSurvey))
+	mux.Handle("POST /admin/surveys/{id}/remove", a.auth(a.removeSurvey))
+	mux.Handle("POST /admin/surveys/{id}/answers/remove", a.auth(a.dropSurveyAnswers))
+	mux.Handle("POST /admin/surveys/{id}/answers/restore", a.auth(a.restoreSurveyAnswers))
 	mux.Handle("GET /admin/kit", a.boardOnly(a.kitAdmin))
 	mux.Handle("GET /admin/kit/orders.csv", a.boardOnly(a.kitCSV))
 	mux.Handle("POST /admin/kit/shop", a.boardOnly(a.saveKitShop))

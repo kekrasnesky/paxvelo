@@ -299,6 +299,8 @@ type storeData struct {
 	Kit KitShop `json:"kit"`
 	// Invitations members answer from their own link (rsvp.go).
 	RSVP RSVPBook `json:"rsvp"`
+	// Surveys and polls (survey.go).
+	Surveys SurveyBook `json:"surveys"`
 	// BoardLinked: the Board page's people were tied to member records with
 	// the same name once, when that link was added (boardroles.go).
 	BoardLinked bool `json:"board_linked,omitempty"`

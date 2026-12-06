@@ -3,7 +3,7 @@ package main
 // A made-up club for trying the site on a computer: `go run . -demo` fills an
 // empty DATA_DIR with members in every state, rides (weekly, one-off,
 // waiting, virtual, community, an event), riders, an invitation with
-// answers, a loaner request, treasurer lines, card payments, a spending request and two shared
+// answers, a public survey and a members-only one, a loaner request, treasurer lines, card payments, a spending request and two shared
 // photos, made-up Stats counts and I'm ins, and months of sent email with open and click
 // counts (Email → Overview), so every admin screen has something on it. Names are invented and every
 // address is at example.com, which can't receive mail.
@@ -23,6 +23,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -239,6 +240,87 @@ func seedDemo(s *Store, loc *time.Location) error {
 	for _, a := range []struct{ email, answer, bringing string }{{mail("avery"), "yes", "Cookies"}, {mail("sam"), "maybe", ""}, {mail("priya"), "no", ""}} {
 		if m, ok := s.MemberByEmail(a.email); ok {
 			if err := s.AnswerRSVP(rid, m, RSVPReply{Name: m.Name, Email: m.Email, Answer: a.answer, Bringing: a.bringing}, now); err != nil {
+				return err
+			}
+		}
+	}
+
+	// Two surveys: a public one with answers from members and not, and a
+	// members-only vote.
+	pub, err := s.SaveSurvey(Survey{Title: "Saturday ride times", Details: "Help us plan next season’s Saturday rides.", Questions: []SurveyQuestion{
+		{Kind: qOne, Text: "Best start time on Saturdays?", Options: []string{"7:30 am", "8:00 am", "9:00 am"}, Required: true},
+		{Kind: qMany, Text: "Which rides would you come to?", Options: []string{"Road", "Gravel", "No-drop social", "Mountain bike"}},
+		{Kind: qRating, Text: "How was your last club ride?"},
+		{Kind: qLong, Text: "Anything else?"},
+	}})
+	if err != nil {
+		return err
+	}
+	for i, x := range []struct {
+		email, name, start, rating, note string
+		rides                            []string
+	}{
+		{email: mail("avery"), start: "8:00 am", rating: "5", rides: []string{"Road", "Gravel"}, note: "More gravel please!"},
+		{email: mail("sam"), start: "9:00 am", rating: "4", rides: []string{"No-drop social"}},
+		{name: "Jordan from Lexington Park", start: "8:00 am", rating: "4", rides: []string{"Road", "No-drop social"}, note: "First ride was great, thanks."},
+		{start: "7:30 am", rating: "3", rides: []string{"Mountain bike"}},
+	} {
+		var m Member
+		if x.email != "" {
+			m, _ = s.MemberByEmail(x.email)
+		}
+		picks := map[int][]string{1: {x.start}, 2: x.rides, 3: {x.rating}}
+		if x.note != "" {
+			picks[4] = []string{x.note}
+		}
+		if err := s.AnswerSurvey(pub, m, "demo-device-"+strconv.Itoa(i), SurveyAnswer{Name: x.name, Picks: picks}, now); err != nil {
+			return err
+		}
+	}
+	// The kit vote: three made-up jersey designs to pick from.
+	kitDir := filepath.Join(filepath.Dir(s.path), "media")
+	if err := os.MkdirAll(kitDir, 0o755); err != nil {
+		return err
+	}
+	designs := []struct {
+		name         string
+		body, stripe color.RGBA
+	}{
+		{"Classic red", color.RGBA{0x9a, 0x2b, 0x29, 0xff}, color.RGBA{0xf5, 0xf2, 0xec, 0xff}},
+		{"Navy and red", color.RGBA{0x1f, 0x2f, 0x4f, 0xff}, color.RGBA{0xc0, 0x39, 0x2b, 0xff}},
+		{"Black", color.RGBA{0x22, 0x22, 0x22, 0xff}, color.RGBA{0xd9, 0xa4, 0x41, 0xff}},
+	}
+	var designNames, photos []string
+	for i, d := range designs {
+		img := image.NewRGBA(image.Rect(0, 0, 600, 600))
+		draw.Draw(img, img.Bounds(), &image.Uniform{color.RGBA{0xee, 0xea, 0xe2, 0xff}}, image.Point{}, draw.Src)
+		draw.Draw(img, image.Rect(170, 90, 430, 540), &image.Uniform{d.body}, image.Point{}, draw.Src)    // the body
+		draw.Draw(img, image.Rect(70, 90, 530, 230), &image.Uniform{d.body}, image.Point{}, draw.Src)     // the sleeves
+		draw.Draw(img, image.Rect(170, 280, 430, 340), &image.Uniform{d.stripe}, image.Point{}, draw.Src) // the stripe
+		var b bytes.Buffer
+		if err := jpeg.Encode(&b, img, nil); err != nil {
+			return err
+		}
+		name := fmt.Sprintf("demo-kit-%d.jpg", i+1)
+		if err := os.WriteFile(filepath.Join(kitDir, name), b.Bytes(), 0o644); err != nil {
+			return err
+		}
+		designNames, photos = append(designNames, d.name), append(photos, "/media/"+name)
+	}
+	vote, err := s.SaveSurvey(Survey{Title: "2027 club kit", MembersOnly: true, Closes: day(20), Questions: []SurveyQuestion{
+		{Kind: qPics, Text: "Pick next year’s jersey", Options: designNames, Photos: photos, Required: true},
+		{Kind: qShort, Text: "Your size"},
+	}})
+	if err != nil {
+		return err
+	}
+	for _, x := range []struct{ email, pick, size string }{{mail("priya"), "Navy and red", "M"}, {mail("avery"), "Navy and red", "L"}, {mail("sam"), "Classic red", ""}} {
+		if m, ok := s.MemberByEmail(x.email); ok {
+			picks := map[int][]string{1: {x.pick}}
+			if x.size != "" {
+				picks[2] = []string{x.size}
+			}
+			if err := s.AnswerSurvey(vote, m, "", SurveyAnswer{Picks: picks}, now); err != nil {
 				return err
 			}
 		}
