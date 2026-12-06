@@ -5,8 +5,8 @@ import (
 	"regexp"
 )
 
-// What bike a ride is for: road, gravel or mountain bike. An admin picks it
-// on the ride or weekly ride form; left on Automatic it's guessed from the
+// What bike a ride is for: road, gravel or mountain bike. Whoever adds a ride
+// picks it on Add a ride, an admin on the ride or weekly ride form; left on Automatic it's guessed from the
 // name and description ("Gravel Explorer", "MTB at Myrtle Point"), else
 // road. Rides show it as a chip on their page and a tag on their card, with
 // the club's own line drawing of that bike. Events and virtual rides get

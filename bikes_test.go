@@ -1,8 +1,10 @@
 package main
 
 import (
+	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 // A ride's bike: the admin's pick, else a guess from its words, else road;
@@ -22,6 +24,7 @@ func TestRideBike(t *testing.T) {
 		{CalRide{Name: "Gravel Explorer"}, "gravel"},
 		{CalRide{Name: "Mountain bike at Myrtle Point"}, "mtb"},
 		{CalRide{Name: "MoNR"}, "mtb"},
+		{CalRide{Name: "ThoNR"}, "mtb"},
 		{CalRide{Name: "Night ride", Details: "MTB trails at St. Mary's River"}, "mtb"},
 		{CalRide{Name: "Gravel Explorer", Bike: "road"}, "road"},
 		{CalRide{Name: "Club meeting", Kind: "meeting"}, ""},
@@ -47,5 +50,32 @@ func TestRideBikeChip(t *testing.T) {
 	p := do(t, h, nil, "GET", "/calendar/ride/"+r.Key, "", nil).Body.String()
 	if !strings.Contains(p, `<span class="ride-chip bike"><svg class="ic"`) || !strings.Contains(p, "</svg>Mountain bike</span>") {
 		t.Error("the ride page shows a Mountain bike chip")
+	}
+}
+
+// Someone adding a ride picks its bike; an event drops it; the form shows
+// the three bikes.
+func TestAddRideBike(t *testing.T) {
+	a, h, _ := testApp(t)
+	a.store.SetClubPIN("8356")
+	date := a.today().AddDate(0, 0, 3).Format(time.DateOnly)
+	if page := do(t, h, nil, "GET", "/calendar/new", "", nil).Body.String(); strings.Count(page, `name="bike"`) != 3 || !strings.Contains(page, "</svg>Gravel</span>") {
+		t.Error("the form offers Road, Gravel and Mountain bike")
+	}
+	post := func(name, kind, bike string) {
+		v := url.Values{"date": {date}, "time": {"09:00"}, "name": {name}, "kind": {kind}, "bike": {bike}, "official": {"yes"},
+			"leader_name": {"Pat Rider"}, "pin": {"8356"}, "ft": {oldToken(a)}}
+		ct, body := form(v)
+		do(t, h, nil, "POST", "/calendar/new", ct, body)
+	}
+	post("Sunday Spin", "", "gravel")
+	post("Holiday Party", "social", "mtb")
+	post("Wednesday Ride", "", "unicycle")
+	got := map[string]string{}
+	for _, o := range a.store.Rides(a.today(), a.today().AddDate(0, 0, 7)) {
+		got[o.Name] = o.Bike
+	}
+	if got["Sunday Spin"] != "gravel" || got["Holiday Party"] != "" || got["Wednesday Ride"] != "" {
+		t.Errorf("bikes saved: %v", got)
 	}
 }

@@ -529,6 +529,8 @@ form:not(:has(input[name=virtual]:checked)) .zwift-pick{display:none!important}
 .kind-pick span{display:block;padding:.4rem .85rem;border:1px solid var(--field);border-radius:var(--pill);background:var(--card);font-size:.88rem;font-weight:500;line-height:1.2}
 .kind-pick input:checked+span{border-color:var(--red);background:var(--red);color:var(--paper)}
 .kind-pick input:focus-visible+span{box-shadow:var(--ring)}
+.bike-pick span{display:inline-flex;align-items:center;gap:.35rem}
+.bike-pick .ic{width:1.35em;height:1.35em;margin:-.2em 0}
 /* Optional boxes wait behind the buttons in .more-row (site.js). A virtual
    ride has no start or route; only a community one has a host and website. */
 .more-box{display:grid;gap:.5rem}

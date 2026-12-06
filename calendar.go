@@ -625,15 +625,15 @@ func (a *App) addRide(w http.ResponseWriter, r *http.Request) {
 		Date: strings.TrimSpace(r.FormValue("date")), Time: strings.TrimSpace(r.FormValue("time")),
 		Name: cleanName(r.FormValue("name")), Place: cleanName(r.FormValue("place")),
 		Details: cleanName(r.FormValue("details")), StravaURL: strings.TrimSpace(r.FormValue("strava_url")), AddedBy: name,
-		Groups: groupsFor(r.FormValue("pace"), nil), Kind: kindFor(r.FormValue("kind")),
+		Groups: groupsFor(r.FormValue("pace"), nil), Kind: kindFor(r.FormValue("kind")), Bike: cleanBike(r.FormValue("bike")),
 		Virtual: r.FormValue("virtual_set"), ZwiftLogo: r.FormValue("zwift_set"),
 		Unofficial: r.FormValue("official") == "no", HostedBy: cleanHost(r.FormValue("hosted_by")),
 		// Anyone can type a name here, so unless they typed the club PIN
 		// (which says they're in the club) an admin approves the ride first.
 		Held: true,
 	}
-	if !c.IsRide() { // nobody leads pace groups at a meeting or a party
-		c.Groups = nil
+	if !c.IsRide() { // nobody leads pace groups at a meeting or a party, or rides a bike there
+		c.Groups, c.Bike = nil, ""
 	}
 	for _, s := range []*string{&c.Virtual, &c.ZwiftLogo} {
 		if *s != "yes" && *s != "no" {
