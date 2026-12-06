@@ -27,7 +27,7 @@ import (
 
 const (
 	signinCookie    = "pv_signin"
-	signedInMark    = "pv_in" // the member's initials, for the top bar's circle (site.js); not HttpOnly, signs nobody in
+	signedInMark    = "pv_in" // the member's initials and first name, for the top bar's circle and the home page's welcome (site.js); not HttpOnly, signs nobody in
 	signinLinkTTL   = 30 * time.Minute
 	signinMaxAge    = 400 * 24 * time.Hour // browsers cap cookies at 400 days
 	signinPerMember = 10                   // devices; the oldest goes first
@@ -276,11 +276,17 @@ func initials(name string) string {
 	return first(f[0]) + first(f[len(f)-1])
 }
 
+// signedInMarkValue is "KK|Karl": the initials, then the first name.
+func signedInMarkValue(m Member) string {
+	return url.QueryEscape(initials(m.Name) + "|" + m.FirstName())
+}
+
 // setSignedInMark sets (maxAge < 0: clears) the cookie site.js reads to show
-// a signed-in member's initials in the top bar. The pages are the same for
-// everyone, so the circle is filled in on the phone.
+// a signed-in member's initials in the top bar and "Welcome back, Karl" over
+// the home page's heading. The pages are the same for everyone, so they're filled in
+// on the phone.
 func (a *App) setSignedInMark(w http.ResponseWriter, m Member, maxAge int) {
-	v := url.QueryEscape(initials(m.Name))
+	v := signedInMarkValue(m)
 	if maxAge < 0 {
 		v = ""
 	}
@@ -303,7 +309,7 @@ func (a *App) markSignedIn(next http.Handler) http.Handler {
 				if renewed {
 					a.setSigninCookie(w, c.Value, int(signinMaxAge.Seconds()))
 				}
-				if renewed || mark == nil || mark.Value != url.QueryEscape(initials(m.Name)) {
+				if renewed || mark == nil || mark.Value != signedInMarkValue(m) {
 					a.setSignedInMark(w, m, int(signinMaxAge.Seconds()))
 				}
 			} else {

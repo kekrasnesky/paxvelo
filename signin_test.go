@@ -383,7 +383,7 @@ func TestSignedInMark(t *testing.T) {
 	ct, body := form(url.Values{"email": {"pat@example.com"}, "code": {"123456"}})
 	w := do(t, h, nil, "POST", "/signin/code", ct, body)
 	c, mark := cookieNamed(w, signinCookie), cookieNamed(w, signedInMark)
-	if c == nil || mark == nil || mark.Value != "KK" || mark.HttpOnly || mark.Path != "/" {
+	if c == nil || mark == nil || mark.Value != "KK%7CKarl" || mark.HttpOnly || mark.Path != "/" {
 		t.Fatalf("signing in should set the initials: %+v", mark)
 	}
 	if p := do(t, h, nil, "GET", "/", "", nil).Body.String(); !strings.Contains(p, `class="me"`) {
@@ -393,7 +393,7 @@ func TestSignedInMark(t *testing.T) {
 	} else if strings.Contains(p, `nav-admin`) || !strings.Contains(p, `<a class="ftr-admin" href="/admin" rel="nofollow">Admin</a>`) {
 		t.Error("Admin is at the bottom of the footer, not in the top bar")
 	}
-	if cookieNamed(do(t, h, c, "GET", "/calendar", "", nil), signedInMark).Value != "KK" {
+	if cookieNamed(do(t, h, c, "GET", "/calendar", "", nil), signedInMark).Value != "KK%7CKarl" {
 		t.Error("a device signed in before the circle gets its initials on the next page")
 	}
 	two := func(a, b *http.Cookie) *httptest.ResponseRecorder {
