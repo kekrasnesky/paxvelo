@@ -49,11 +49,13 @@ type contentData struct {
 	// when there are none.
 	Upcoming     []RideOcc
 	UpcomingNote string
+	Today        string // 2006-01-02 in the club's time zone
 }
 
 func (a *App) contentData() contentData {
 	d := contentData{Instagram: a.store.Instagram(), InstaFeed: a.store.InstaFeed(), Board: a.store.Board(), HomePhotos: a.store.HomePhotos(), Hero: a.store.Hero(), HeroVideo: a.store.HeroVideo(), Pages: map[string]string{}}
 	d.Upcoming, d.UpcomingNote = a.upcomingRides()
+	d.Today = a.today().Format("2006-01-02")
 	for file, e := range a.store.PageEdits() {
 		d.Pages[file] = e.Text
 	}

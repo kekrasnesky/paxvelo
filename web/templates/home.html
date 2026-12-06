@@ -20,8 +20,8 @@
   <div class="hero-in">
 <p class="label hero-est">Est. 1997</p>
 {{.Data.Intro}}{{with .NextRide}}<a class="hero-next" href="/calendar/ride/{{.Key}}">
-<span class="label">Next ride</span>
-<span class="hero-next-when">{{.ShortDate}}{{with .TimeLabel}} · {{.}}{{end}}{{if .IsOn}} <span class="cal-on">On</span>{{end}}</span>
+<span class="label">Today</span>
+{{if or .TimeLabel .IsOn}}<span class="hero-next-when">{{.TimeLabel}}{{if .IsOn}} <span class="cal-on">On</span>{{end}}</span>{{end}}
 <strong>{{.Name}}</strong>{{with .Place}}
 <span class="hero-next-place">{{.}}</span>{{end}}
 </a>{{end}}

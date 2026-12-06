@@ -1478,8 +1478,8 @@ h1,h2{font-family:var(--display);font-weight:700;letter-spacing:-.01em;line-heig
   .hero .btn{display:block;width:100%;max-width:20rem;text-align:center;padding:.9rem 1.3rem}
 }
 
-/* Home sections: room to breathe, about 72px apart on phones and 128px on computers */
-.band{padding:clamp(4.5rem,9vw,8rem) var(--side)}
+/* Home sections: room to breathe, 48px in each on phones and 128px on computers */
+.band{padding:clamp(3rem,9vw,8rem) var(--side)}
 .band h2{font-size:clamp(2rem,4vw,3.25rem)}
 .band>p{max-width:36rem}
 .band>.intro{max-width:36rem;margin-top:.8rem;font-size:1.06rem;line-height:1.7}
@@ -1499,6 +1499,19 @@ h1,h2{font-family:var(--display);font-weight:700;letter-spacing:-.01em;line-heig
 .band .photos{gap:6px}
 .band .photos img,.band .photos .framed{--r:0;border-radius:0}
 @media (min-width:700px){.band .photo-strip.many .photos{grid-auto-columns:calc((100% - 12px) / 3)}}
+/* Phones: the home photo row is one photo at a time, as wide and the same
+   shape as the photos below it, inside the margins, with a dot for each
+   (site.js) */
+@media (max-width:699px){
+  .band .photo-strip .photos{grid-auto-columns:100%;gap:8px;margin:0;padding:0;scroll-padding:0}
+  .band .photo-strip .photos img{aspect-ratio:3/2}
+  .band .photo-strip .photos .framed{aspect-ratio:3/2}
+}
+.strip-dots{display:flex;justify-content:center;margin-top:.4rem}
+.strip-dots button{display:grid;place-items:center;width:22px;height:22px;padding:0;border:0;background:none;cursor:pointer}
+.strip-dots button::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--field);transition:background .15s}
+.strip-dots button[aria-current=true]::before{background:var(--red)}
+@media (min-width:700px){.strip-dots{display:none}}
 
 /* ---------- Computers: use the width. Phones and tablets keep the one
    column above; everything here starts at 768px or wider. ---------- */

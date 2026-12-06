@@ -320,16 +320,19 @@ func upcomingWidget(rides []RideOcc, note string) template.HTML {
 
 // upcomingLoop keeps the home page's next rides current. The content pages
 // are drawn ahead of time, so once a minute it draws them again if the list
-// has changed: a ride added or cancelled, a leader signed up, or a ride
-// rolled out.
+// has changed: a ride added or cancelled, a leader signed up, a ride
+// rolled out, or a new day (the top photo's card is today's ride only).
 func (a *App) upcomingLoop(ctx context.Context) {
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
-	last := upcomingWidget(a.upcomingRides())
+	key := func() template.HTML {
+		return template.HTML(a.today().Format("2006-01-02")) + upcomingWidget(a.upcomingRides())
+	}
+	last := key()
 	for {
 		select {
 		case <-t.C:
-			if now := upcomingWidget(a.upcomingRides()); now != last {
+			if now := key(); now != last {
 				last = now
 				if err := a.rebuildContent(); err != nil {
 					log.Printf("redrawing the pages for the next rides: %v", err)

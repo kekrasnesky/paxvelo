@@ -92,3 +92,32 @@ func TestICSText(t *testing.T) {
 		t.Errorf("icsText = %q, want %q", got, want)
 	}
 }
+
+// The top photo's card shows only a ride still to start today, not the
+// next ride on another day.
+func TestHeroCardToday(t *testing.T) {
+	a, h, _ := testApp(t)
+	tomorrow := a.today().AddDate(0, 0, 1).Format("2006-01-02")
+	if _, err := a.store.AddRide(CalRide{Date: tomorrow, Time: "08:30", Name: "Tomorrow Spin", Place: "Leonardtown Square"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.rebuildContent(); err != nil {
+		t.Fatal(err)
+	}
+	if home := do(t, h, nil, "GET", "/", "", nil).Body.String(); strings.Contains(home, `class="hero-next"`) {
+		t.Error("with nothing today, the top photo should have no ride card")
+	}
+	o, err := a.store.AddRide(CalRide{Date: a.today().Format("2006-01-02"), Name: "Club Picnic", Place: "Solomons"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.rebuildContent(); err != nil {
+		t.Fatal(err)
+	}
+	home := do(t, h, nil, "GET", "/", "", nil).Body.String()
+	for _, want := range []string{`<a class="hero-next" href="/calendar/ride/` + o.Key + `"`, `<span class="label">Today</span>`, "<strong>Club Picnic</strong>"} {
+		if !strings.Contains(home, want) {
+			t.Errorf("home page is missing %q", want)
+		}
+	}
+}

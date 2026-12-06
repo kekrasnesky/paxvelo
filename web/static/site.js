@@ -130,6 +130,27 @@
     update();
   });
 
+  // Phones: the home photo row shows one photo at a time, with a dot for
+  // each under it: the current one red, a tap goes to that photo.
+  d.querySelectorAll('.band .photo-strip').forEach(function(strip){
+    var row=strip.querySelector('.photos'),items=row.children;
+    if(items.length<2)return;
+    var dots=d.createElement('div');dots.className='strip-dots';
+    Array.prototype.forEach.call(items,function(it,i){
+      var b=d.createElement('button');b.type='button';b.setAttribute('aria-label','Photo '+(i+1)+' of '+items.length);
+      b.addEventListener('click',function(){row.scrollTo({left:it.offsetLeft-row.offsetLeft,behavior:'smooth'})});
+      dots.appendChild(b);
+    });
+    strip.appendChild(dots);
+    function update(){
+      var w=items[0].getBoundingClientRect().width+8,n=Math.round(row.scrollLeft/(w||1));
+      Array.prototype.forEach.call(dots.children,function(b,i){b.setAttribute('aria-current',i===n?'true':'false')});
+    }
+    row.addEventListener('scroll',update,{passive:true});
+    window.addEventListener('resize',update);
+    update();
+  });
+
   // With more than 6 photos the row is a slideshow on wider screens: it moves
   // on a screenful every 5 seconds and starts over at the end. Phones just
   // swipe. It waits while someone's pointing at it, touching it, or has it
