@@ -172,6 +172,13 @@ adult on their Family plan. */}}
   <p><a class="btn btn-quiet" href="/calendar/subscribe">{{icon "calendar"}}Subscribe on this device</a></p>
   <h2 class="my-h" id="routes">My routes</h2>
   <p><a class="btn btn-quiet" href="/my-routes">{{icon "pin"}}Strava and Ride with GPS routes</a></p>
+  <div class="signed-only">
+  <h2 class="my-h" id="look">Display</h2>
+  <form class="email-prefs" method="post" action="/membership/look#look" data-autosave>
+    <label class="switch"><input type="checkbox" name="dark" value="yes" data-dark{{if $m.Dark}} checked{{end}}><span class="switch-track" aria-hidden="true"></span><span>Dark mode</span></label>
+    <button class="btn btn-quiet save-prefs" type="submit">Save</button>
+  </form>
+  </div>
   <form class="my-signout" method="post" action="/membership/forget"><p class="muted-note"><button class="link-button" type="submit">Sign out of this device</button></p></form>
 {{else if eq .State "adult"}}
   <h1>My Waiver</h1>

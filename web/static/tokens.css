@@ -3,12 +3,17 @@
    so a token is set once here. admin.css still sets a few to its own value
    (adminOwnTokens in tokens_test.go); TestTokensShared fails on any other
    token set outside this file. Never a --r token: focus.go sets --r on
-   rounded photos. */
-:root{
-  --ink:#2d2d2d;      /* header, footer, headings, the admin bar */
-  --paper:#f5f2ec;    /* page background, light text */
+   rounded photos. The newsletter (.nl) sets them again, so it stays a light
+   printed page in the dark look too. */
+:root,.nl{
+  color-scheme:light;
+  --ink:#2d2d2d;      /* headings, the admin bar */
+  --bar:#2d2d2d;      /* header, footer and menus: dark in both looks */
+  --paper:#f5f2ec;    /* light text, on the bar and red buttons */
+  --page:#f5f2ec;     /* page background */
   --card:#fff;
-  --red:#9a2b29;      /* links, buttons, page titles */
+  --red:#9a2b29;      /* links, page titles, red outlines */
+  --red-fill:#9a2b29; /* behind light text: buttons, badges */
   --red-dark:#7e211f; /* a pressed red button */
   --text:#2f2a28;     /* body text: dark, so long paragraphs are easy to read */
   --rule:rgba(154,43,41,.22);
@@ -34,3 +39,36 @@
   --shadow-up:0 -6px 18px rgba(0,0,0,.08);
   --ring:0 0 0 3px rgba(154,43,41,.22); /* keyboard focus on fields */
 }
+
+/* The dark look (look.go): warm charcoal, not black, for a signed-in member
+   who turned it on. layout.html's first script adds .dark to <html>; the
+   admin never does. The bar, light text and photos stay as they are; printing
+   stays light. */
+@media screen{:root.dark{
+  color-scheme:dark;
+  --ink:#f0ebe4;
+  --page:#262422;
+  --card:#302d2a;
+  --red:#e5786f;
+  --red-fill:#b0403a;
+  --red-dark:#963430;
+  --text:#ddd6cd;
+  --rule:rgba(229,120,111,.3);
+  --line:#3e3a36;
+  --edge:#4a4540;
+  --muted:#aaa097;
+  --field:#5c5650;
+  --tint:#35312e;
+  --tint-2:#3b3733;
+  --band:#2c2927;
+  --ph:#3b3733;
+  --ok:#3f8a47;--ok-ink:#a9d9ae;--ok-bg:#1f3322;
+  --err:#e0625b;--err-ink:#f4b6b0;--err-bg:#3b211f;--err-line:#6e3632;
+  --warn:#d79a2b;--warn-ink:#f0c774;--warn-bg:#382d17;--warn-line:#6a5427;
+  --info-ink:#b9cde2;--info-bg:#1f2933;
+  --shadow-1:0 1px 2px rgba(0,0,0,.3),0 4px 14px rgba(0,0,0,.22);
+  --shadow-2:0 6px 16px rgba(0,0,0,.35);
+  --shadow-pop:0 8px 24px rgba(0,0,0,.45);
+  --shadow-up:0 -6px 18px rgba(0,0,0,.3);
+  --ring:0 0 0 3px rgba(229,120,111,.35);
+}}

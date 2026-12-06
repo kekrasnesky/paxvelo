@@ -27,7 +27,7 @@ import (
 
 const (
 	signinCookie    = "pv_signin"
-	signedInMark    = "pv_in" // the member's initials and first name, for the top bar's circle and the home page's greeting (site.js); not HttpOnly, signs nobody in
+	signedInMark    = "pv_in" // the member's initials and first name, for the top bar's circle and the home page's greeting (site.js), and their dark look (layout.html); not HttpOnly, signs nobody in
 	signinLinkTTL   = 30 * time.Minute
 	signinMaxAge    = 400 * 24 * time.Hour // browsers cap cookies at 400 days
 	signinPerMember = 10                   // devices; the oldest goes first
@@ -276,9 +276,14 @@ func initials(name string) string {
 	return first(f[0]) + first(f[len(f)-1])
 }
 
-// signedInMarkValue is "KK|Karl": the initials, then the first name.
+// signedInMarkValue is "KK|Karl": the initials, then the first name, then
+// "|dark" for a member who picked the dark look (look.go).
 func signedInMarkValue(m Member) string {
-	return url.QueryEscape(initials(m.Name) + "|" + m.FirstName())
+	v := initials(m.Name) + "|" + m.FirstName()
+	if m.Dark {
+		v += "|dark"
+	}
+	return url.QueryEscape(v)
 }
 
 // setSignedInMark sets (maxAge < 0: clears) the cookie site.js reads to show

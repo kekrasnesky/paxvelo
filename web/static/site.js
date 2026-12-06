@@ -7,10 +7,10 @@
 
   // Signed in: their initials in the top bar, and on the home page the small
   // label over the heading says Glad you're here, Karl (signin.go sets the
-  // cookie: "KK|Karl")
+  // cookie: "KK|Karl", then "|dark" for the dark look, which layout.html reads)
   var me=d.querySelector('.hdr .me'),mark=d.cookie.match(/(?:^|; )pv_in=([^;]+)/);
   if(mark){try{
-    var v=decodeURIComponent(mark[1].replace(/\+/g,' ')),bar=v.indexOf('|'),ini=(bar<0?v:v.slice(0,bar)).slice(0,3),name=bar<0?'':v.slice(bar+1);
+    var v=decodeURIComponent(mark[1].replace(/\+/g,' ')).split('|'),ini=v[0].slice(0,3),name=v[1]||'';
     if(me&&ini){me.textContent=ini;me.classList.add('on')}
     var est=location.pathname==='/'&&d.querySelector('.hero .hero-est');
     if(est&&name)est.textContent='Glad you’re here, '+name;
@@ -499,6 +499,8 @@
   // Switches that save as soon as they're changed (club emails on the
   // membership page); without scripts, a Save button shows instead.
   d.querySelectorAll('form[data-autosave]').forEach(function(f){f.addEventListener('change',function(){f.submit()})});
+  // The Dark mode switch turns the page at once, before its form saves it.
+  d.querySelectorAll('input[data-dark]').forEach(function(el){el.addEventListener('change',function(){root.classList.toggle('dark',el.checked)})});
 
   // A link to a closed section (like "Update" on the membership page) opens it.
   d.addEventListener('click',function(e){

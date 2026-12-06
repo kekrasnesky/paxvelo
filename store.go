@@ -69,6 +69,9 @@ type Member struct {
 	// PendingJoin is the join form filled in for their address, waiting for
 	// them to confirm it was them (renewal.go).
 	PendingJoin *PendingJoin `json:"pending_join,omitempty"`
+	// Dark is the charcoal look on the public site, picked on their page;
+	// it shows on the devices they're signed in on (look.go).
+	Dark bool `json:"dark,omitempty"`
 }
 
 // memberDetails is what someone fills in to join.

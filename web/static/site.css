@@ -20,7 +20,7 @@
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-body{margin:0;background:var(--paper);color:var(--text);font:300 1rem/1.65 var(--font);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+body{margin:0;background:var(--page);color:var(--text);font:300 1rem/1.65 var(--font);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 body{display:flex;flex-direction:column;min-height:100vh} /* the footer stays at the bottom on short pages */
 main{flex:1 0 auto}
 /* A zoomed-in photo (focus.go) is scaled up and clipped back to its box, but
@@ -41,18 +41,18 @@ h1{color:var(--red)}
 main p a,main li a,main td a{color:var(--red)}
 strong{font-weight:500}
 :focus-visible{outline:2px solid currentColor;outline-offset:3px}
-.skip{position:absolute;left:-9999px;top:.5rem;z-index:50;background:var(--paper);color:var(--ink);padding:.5rem 1rem}
+.skip{position:absolute;left:-9999px;top:.5rem;z-index:50;background:var(--paper);color:var(--bar);padding:.5rem 1rem}
 .skip:focus{left:.5rem}
 
 /* ---------- Header: a slim bar at the top. It slides away while you scroll
    down and comes back when you scroll up (site.js) ---------- */
-.hdr{position:sticky;top:0;z-index:20;transition:transform .3s ease;display:flex;align-items:center;justify-content:space-between;gap:1.5rem;min-height:60px;padding:0 var(--side);background:var(--ink);color:var(--paper)}
+.hdr{position:sticky;top:0;z-index:20;transition:transform .3s ease;display:flex;align-items:center;justify-content:space-between;gap:1.5rem;min-height:60px;padding:0 var(--side);background:var(--bar);color:var(--paper)}
 .hdr.hdr-hidden{transform:translateY(-100%)}
 /* Tarmac on the header and footer: cracked asphalt (img/tarmac.jpg, a
    740px square that tiles without a seam, grey and toned down) under a
    charcoal layer, so only faint grain and cracks show. Raise .68 toward .8
    for less, lower it for more. */
-.hdr,.ftr{background:linear-gradient(rgba(45,45,45,.68),rgba(45,45,45,.68)),var(--ink) url(/static/img/tarmac.jpg?v=__V__) center top/740px 740px repeat}
+.hdr,.ftr{background:linear-gradient(rgba(45,45,45,.68),rgba(45,45,45,.68)),var(--bar) url(/static/img/tarmac.jpg?v=__V__) center top/740px 740px repeat}
 .logo{display:flex;align-items:center;gap:12px;padding:6px 0;color:var(--paper);text-decoration:none}
 .logo img{width:84px;height:auto;transition:filter .25s}
 /* The PV mark lights up a little on hover */
@@ -63,20 +63,20 @@ strong{font-weight:500}
 .nav>a,.dd-btn{padding:.4rem .7rem;border-radius:var(--r-md);white-space:nowrap;transition:background .15s}
 .nav a[aria-current],.dd-btn[data-current]{background:rgba(245,242,236,.14)}
 @media (hover:hover){.nav>a:hover,.dd-btn:hover{background:rgba(245,242,236,.14)}}
-.nav .nav-join,.nav .nav-join[aria-current]{margin-left:6px;background:var(--red);font-weight:500}
+.nav .nav-join,.nav .nav-join[aria-current]{margin-left:6px;background:var(--red-fill);font-weight:500}
 @media (hover:hover){.nav .nav-join:hover{background:#b3322f}}
 .dd{position:relative;align-self:stretch;display:flex;align-items:center}
 .dd-btn{display:flex;align-items:center;gap:7px;border:0;background:none;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;transition:background .15s,color .15s}
 .dd-btn svg{width:10px;height:6px;fill:none;stroke:currentColor;stroke-width:1.4;transition:transform .15s}
 .dd.open .dd-btn svg{transform:rotate(180deg)}
 /* The Info menu fades in and grows from its corner; the button turns solid while it's open */
-.dd-menu{position:absolute;top:100%;right:0;min-width:220px;padding:6px;border-radius:0 0 var(--radius) var(--radius);background:var(--ink);box-shadow:0 12px 24px rgba(0,0,0,.25);
+.dd-menu{position:absolute;top:100%;right:0;min-width:220px;padding:6px;border-radius:0 0 var(--radius) var(--radius);background:var(--bar);box-shadow:0 12px 24px rgba(0,0,0,.25);
   visibility:hidden;opacity:0;transform:scale(.92);transform-origin:top right;pointer-events:none;transition:opacity .15s ease,transform .15s ease,visibility 0s linear .15s}
 .dd.open .dd-menu{visibility:visible;opacity:1;transform:none;pointer-events:auto;transition:opacity .15s ease,transform .15s ease,visibility 0s}
-.dd.open .dd-btn{background:var(--paper);color:var(--ink)}
+.dd.open .dd-btn{background:var(--paper);color:var(--bar)}
 @media (hover:hover){
   .dd:hover .dd-menu{visibility:visible;opacity:1;transform:none;pointer-events:auto;transition:opacity .15s ease,transform .15s ease,visibility 0s}
-  .dd:hover .dd-btn{background:var(--paper);color:var(--ink)}
+  .dd:hover .dd-btn{background:var(--paper);color:var(--bar)}
 }
 .dd-menu a{display:block;padding:.45rem .75rem;border-radius:var(--r-sm);white-space:nowrap}
 @media (hover:hover){.dd-menu a:hover{background:rgba(245,242,236,.14)}}
@@ -85,8 +85,9 @@ strong{font-weight:500}
 .me{display:none}
 /* Signed in (pv_in; layout.html's first script marks <html>): no Join buttons, they're a member */
 .signed-in .join-link{display:none}
+:root:not(.signed-in) .signed-only{display:none} /* the Dark mode switch on the membership page (look.go) */
 .signed-in .join-link+li{margin-top:0}
-.me.on{display:grid;place-items:center;flex:none;width:34px;height:34px;margin-left:-.75rem;border-radius:50%;background:var(--paper);color:var(--ink);font-size:13px;font-weight:600;letter-spacing:.03em;line-height:1;text-decoration:none;transition:background .15s}
+.me.on{display:grid;place-items:center;flex:none;width:34px;height:34px;margin-left:-.75rem;border-radius:50%;background:var(--paper);color:var(--bar);font-size:13px;font-weight:600;letter-spacing:.03em;line-height:1;text-decoration:none;transition:background .15s}
 @media (hover:hover){.me.on:hover{background:var(--card)}}
 .nav{margin-left:auto}
 
@@ -109,7 +110,7 @@ strong{font-weight:500}
 /* ---------- Social icons ---------- */
 .social{display:flex;justify-content:center;gap:8px;margin:0;padding:0;list-style:none}
 .social a{display:grid;place-items:center;width:40px;height:40px;border:2px solid currentColor;border-radius:50%;color:inherit;transition:background .15s,color .15s}
-@media (hover:hover){.social a:hover{background:var(--paper);color:var(--ink)}}
+@media (hover:hover){.social a:hover{background:var(--paper);color:var(--bar)}}
 .social svg{width:18px;height:18px;fill:currentColor}
 
 /* ---------- Home: hero, with the words on the photo ---------- */
@@ -128,7 +129,7 @@ strong{font-weight:500}
 .hero h1{flex:0 0 100%;font-size:clamp(2rem,4.6vw,3.8rem);color:#fff}
 .hero p{margin:0}
 .hero .lead{flex:0 0 100%;margin:-6px 0 4px;font-weight:500;font-size:clamp(1.05rem,1.9vw,1.5rem);line-height:1.3}
-.hero .btn{padding:.7rem 1.3rem;background:var(--paper);color:var(--ink);line-height:1.2;transition:background .15s}
+.hero .btn{padding:.7rem 1.3rem;background:var(--paper);color:var(--bar);line-height:1.2;transition:background .15s}
 @media (hover:hover){.hero .btn:hover{background:#fff}}
 
 /* ---------- Home: the ## sections ---------- */
@@ -161,7 +162,7 @@ strong{font-weight:500}
 @media (min-width:700px){
   .photo-strip.many .photos{grid-auto-columns:calc((100% - 20px) / 3);overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0;scroll-behavior:smooth}
   .strip-btn:not([hidden]){position:absolute;top:calc(50% + 8px);display:grid;place-items:center;width:40px;height:40px;padding:0 0 3px;border:0;border-radius:50%;background:rgba(45,45,45,.75);color:#fff;font:500 1.6rem/1 var(--font);cursor:pointer;transform:translateY(-50%);transition:background .15s}
-  @media (hover:hover){.strip-btn:hover{background:var(--red)}}
+  @media (hover:hover){.strip-btn:hover{background:var(--red-fill)}}
   .strip-btn.prev{left:10px}
   .strip-btn.next{right:10px}
 }
@@ -179,8 +180,8 @@ strong{font-weight:500}
 .plan-name{font-size:1rem;font-weight:500}
 .plan-price{font-size:2.5rem;font-weight:500;line-height:1.1}
 .plan-per{font-size:.85rem}
-.plan-go{margin-top:.7rem;padding:.5rem 1.6rem;border-radius:var(--r-md);background:var(--red);color:var(--paper);font-weight:500;line-height:1.2}
-@media (hover:hover){.plan:hover{background:var(--red);color:var(--paper)}.plan:hover .plan-go{background:var(--paper);color:var(--red)}}
+.plan-go{margin-top:.7rem;padding:.5rem 1.6rem;border-radius:var(--r-md);background:var(--red-fill);color:var(--paper);font-weight:500;line-height:1.2}
+@media (hover:hover){.plan:hover{background:var(--red-fill);color:var(--paper)}.plan:hover .plan-go{background:var(--paper);color:var(--red-fill)}}
 
 /* ---------- Inner pages ---------- */
 .page{max-width:calc(840px + 2 * var(--pad));margin:0 auto;padding:28px var(--pad) 44px}
@@ -284,7 +285,7 @@ strong{font-weight:500}
 .nl-video img{height:100%}
 .nl-play{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border:3px solid #fff;border-radius:50%;background:rgba(0,0,0,.28);transition:background .15s}
 .nl-play::after{content:"";position:absolute;left:24px;top:18px;border-style:solid;border-width:11px 0 11px 18px;border-color:transparent transparent transparent #fff}
-@media (hover:hover){.nl-video:hover .nl-play{background:var(--red)}}
+@media (hover:hover){.nl-video:hover .nl-play{background:var(--red-fill)}}
 .nl-len{position:absolute;left:10px;bottom:10px;padding:.05rem .5rem;background:rgba(0,0,0,.72);font-size:.78rem;font-weight:500}
 
 /* The lead story, with a drop cap */
@@ -406,7 +407,7 @@ strong{font-weight:500}
 /* Each post stays about phone width, so a reel isn't page-sized on a desktop. */
 .insta{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),340px));justify-content:center;gap:16px;align-items:start;margin:16px 0 0;text-align:left}
 .insta .instagram-media{min-width:0!important;width:100%!important;max-width:none!important;margin:0!important}
-.insta blockquote.instagram-media{padding:2.5rem 1.5rem;border:1px solid var(--rule);background:#fff;text-align:center}
+.insta blockquote.instagram-media{padding:2.5rem 1.5rem;border:1px solid var(--rule);background:var(--card);text-align:center}
 .ig{display:flex;flex-direction:column;align-self:stretch;margin:0;border:1px solid var(--edge);border-radius:var(--radius);background:var(--card);overflow:hidden}
 /* Phones show just the newest post */
 @media (max-width:767px){.insta>:nth-child(n+2){display:none}}
@@ -503,6 +504,7 @@ strong{font-weight:500}
 .cal-place{display:block;color:var(--muted);font-size:.85rem;font-weight:400}
 /* A virtual ride's Zwift badge. In the calendar's day boxes only the Z shows. */
 .zwift{display:inline-flex;align-items:center;gap:.25em;vertical-align:-.2em;font-weight:500;color:#c4500f;white-space:nowrap}
+:root.dark .zwift{color:#fa6618} /* the logo's own orange: the darker one is too dim on charcoal */
 .zwift svg{flex:none;width:1.08em;height:1em}
 .cal-grid .zwift-text,.cal-pop .zwift-text,.virtual-where .zwift-text,.virtual-pick .zwift-text{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .cal-grid .zwift svg{width:1.2em;height:1.1em}
@@ -525,7 +527,7 @@ form:not(:has(input[name=virtual]:checked)) .zwift-pick{display:none!important}
 .join .kind-pick label{position:relative;display:block}
 .kind-pick input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .kind-pick span{display:block;padding:.4rem .85rem;border:1px solid var(--field);border-radius:var(--pill);background:var(--card);font-size:.88rem;font-weight:500;line-height:1.2}
-.kind-pick input:checked+span{border-color:var(--red);background:var(--red);color:var(--paper)}
+.kind-pick input:checked+span{border-color:var(--red-fill);background:var(--red-fill);color:var(--paper)}
 .kind-pick input:focus-visible+span{box-shadow:var(--ring)}
 .bike-pick span{display:inline-flex;align-items:center;gap:.35rem}
 .bike-pick .ic{width:1.35em;height:1.35em;margin:-.2em 0}
@@ -546,8 +548,8 @@ form:has(input[name=kind]:checked:not([value=""])) .event-word{display:inline}
 @media (max-width:767px){.ride-tools .btn{flex:1 1 10rem}}
 /* Share, Ride alerts and Waiver code are for phones: not on a computer. */
 @media (hover:hover) and (pointer:fine) and (min-width:768px){.ride-page .ride-share,.ride-page .ride-tools,.cal-actions .push-wrap,.cal-actions .cal-sub-btn{display:none!important}}
-.rider-bar{margin:0 0 1rem;padding:.5rem .9rem;border-radius:0 var(--r-md) var(--r-md) 0;border-left:4px solid #fc4c02;background:#fff;color:var(--ink);font-size:.95rem}
-.cal-msg{margin:0 0 .8rem!important;padding:.6rem .9rem;border-radius:0 var(--r-md) var(--r-md) 0;border-left:4px solid var(--ok);background:#fff;color:var(--ink);font-weight:500}
+.rider-bar{margin:0 0 1rem;padding:.5rem .9rem;border-radius:0 var(--r-md) var(--r-md) 0;border-left:4px solid #fc4c02;background:var(--card);color:var(--ink);font-size:.95rem}
+.cal-msg{margin:0 0 .8rem!important;padding:.6rem .9rem;border-radius:0 var(--r-md) var(--r-md) 0;border-left:4px solid var(--ok);background:var(--card);color:var(--ink);font-weight:500}
 .cal-err{display:flex;align-items:flex-start;gap:.6rem;border-color:var(--err);background:var(--err-bg);color:var(--err-ink)}
 .cal-err::before{content:"!";flex:none;display:grid;place-items:center;width:1.25em;height:1.25em;margin-top:.1em;border-radius:50%;background:var(--err);color:#fff;font-size:.85em;font-weight:700;line-height:1}
 .link-button{padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
@@ -555,11 +557,11 @@ form:has(input[name=kind]:checked:not([value=""])) .event-word{display:inline}
 .cal-nav{display:flex;align-items:center;gap:.8rem;margin:0}
 .cal-nav h2{min-width:10ch;font-size:clamp(1.2rem,2vw,1.5rem);text-align:center}
 .cal-nav a{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--edge);border-radius:var(--r-md);background:var(--card);font:500 1.4rem/1 var(--font);text-decoration:none}
-@media (hover:hover){.cal-nav a:hover{background:var(--red);color:var(--paper)}}
+@media (hover:hover){.cal-nav a:hover{background:var(--red-fill);color:var(--paper)}}
 .cal-key{margin:0!important;font-size:.85rem;color:var(--muted)}
 .cal-ride.event{--c:#4f7186} /* a clinic, meeting or social, not a ride */
-.cal-grid{width:100%;border-collapse:collapse;table-layout:fixed;background:#fff;box-shadow:var(--shadow-1)}
-.cal-grid th{padding:.45rem;border:1px solid var(--ink);background:var(--ink);color:var(--paper);font:500 .85rem/1 var(--font);letter-spacing:.06em;text-transform:uppercase}
+.cal-grid{width:100%;border-collapse:collapse;table-layout:fixed;background:var(--card);box-shadow:var(--shadow-1)}
+.cal-grid th{padding:.45rem;border:1px solid var(--bar);background:var(--bar);color:var(--paper);font:500 .85rem/1 var(--font);letter-spacing:.06em;text-transform:uppercase}
 .cal-grid td{height:6.6rem;padding:.3rem;border:1px solid var(--line);vertical-align:top}
 .cal-grid td.out{background:var(--tint-2);color:var(--muted)}
 .cal-grid td.past .cal-ride{opacity:.7}
@@ -567,10 +569,10 @@ form:has(input[name=kind]:checked:not([value=""])) .event-word{display:inline}
 .cal-day{display:flex;justify-content:space-between;align-items:center;margin-bottom:.25rem;font:500 .95rem/1 var(--font)}
 .cal-add{display:grid;place-items:center;width:1.6rem;height:1.6rem;border-radius:50%;color:var(--red);text-decoration:none;opacity:.8;transition:opacity .15s,background .15s}
 td:hover .cal-add,.cal-add:focus-visible{opacity:1}
-@media (hover:hover){.cal-add:hover{background:var(--red);color:var(--paper)}}
+@media (hover:hover){.cal-add:hover{background:var(--red-fill);color:var(--paper)}}
 .cal-ride{display:block;margin-bottom:.25rem;padding:.25rem .4rem;border-left:4px solid var(--c,var(--field));border-radius:0 var(--r-sm) var(--r-sm) 0;background:var(--tint);color:var(--ink);font-size:.86rem;font-weight:500;line-height:1.3;text-decoration:none}
 .cal-ride.cancelled{--c:#8f8a86;text-decoration:line-through}
-@media (hover:hover){.cal-ride:hover{background:#f1e9df}}
+@media (hover:hover){.cal-ride:hover{background:var(--tint-2)}}
 .cal-time{font-weight:500}
 .cal-ride.cancelled .cal-lead{display:inline-block;width:100%;text-decoration:none} /* inline-block: the ride's line-through doesn't reach it */
 .cal-lead{display:block;margin-top:.15rem;color:var(--muted);font-size:.8rem;font-weight:500}
@@ -579,7 +581,7 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .cal-grid .lvl{margin:0 .2rem .15rem 0;padding:.05rem .4rem;font-size:.66rem}
 /* The details card beside a ride in the month grid: shown on hover or
    keyboard focus, or on a tap on touch screens (site.js) */
-.cal-pop{display:none;position:absolute;z-index:20;top:-.2rem;left:calc(100% + 6px);width:16rem;padding:.75rem .9rem;border:1px solid var(--edge);border-radius:var(--r-md);background:#fff;box-shadow:var(--shadow-pop);color:var(--ink);font-size:.85rem;line-height:1.4;text-align:left}
+.cal-pop{display:none;position:absolute;z-index:20;top:-.2rem;left:calc(100% + 6px);width:16rem;padding:.75rem .9rem;border:1px solid var(--edge);border-radius:var(--r-md);background:var(--card);box-shadow:var(--shadow-pop);color:var(--ink);font-size:.85rem;line-height:1.4;text-align:left}
 .cal-pop::before{content:"";position:absolute;top:0;bottom:0;right:100%;width:8px} /* keeps hover alive across the gap */
 .cal-grid td:nth-child(n+5) .cal-pop{left:auto;right:calc(100% + 6px)}
 .cal-grid td:nth-child(n+5) .cal-pop::before{right:auto;left:100%}
@@ -647,7 +649,7 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .cal-bike .ic{display:inline-block;width:1.2em;height:1.2em;margin:0;vertical-align:-.28em}
 .ride-when{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem 1rem;margin:.5rem 0 1.2rem}
 .date-badge{display:grid;flex:none;justify-items:center;width:3.4rem;overflow:hidden;border:1px solid var(--line);border-radius:var(--r-md);background:var(--card);box-shadow:var(--shadow-1);line-height:1.15;text-align:center}
-.date-badge b{display:block;width:100%;padding:.15rem 0;background:var(--red);color:var(--paper);font-size:.68rem;letter-spacing:.08em}
+.date-badge b{display:block;width:100%;padding:.15rem 0;background:var(--red-fill);color:var(--paper);font-size:.68rem;letter-spacing:.08em}
 .date-badge strong{padding-top:.1rem;font-family:var(--display);font-size:1.55rem;font-weight:700}
 .date-badge span{padding-bottom:.25rem;color:var(--muted);font-size:.7rem}
 .ride-when-text{flex:1 1 13rem;min-width:0}
@@ -656,7 +658,7 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .ride-going{display:flex;align-items:center;margin-top:.25rem!important;color:var(--muted);font-size:.85rem}
 .ride-going:empty{display:none}
 .ride-going .in-faces{display:flex;margin-right:.45rem}
-.ride-going .in-faces span{width:1.5rem;height:1.5rem;margin-left:-.4rem;border:2px solid var(--paper);border-radius:50%;background:var(--band);color:var(--ink);font-size:.55rem;font-weight:600;line-height:1.15rem;text-align:center}
+.ride-going .in-faces span{width:1.5rem;height:1.5rem;margin-left:-.4rem;border:2px solid var(--page);border-radius:50%;background:var(--band);color:var(--ink);font-size:.55rem;font-weight:600;line-height:1.15rem;text-align:center}
 .ride-going .in-faces span:first-child{margin-left:0}
 .ride-cta{display:flex;flex-wrap:wrap;gap:.6rem}
 .ride-cta:not(:has(.btn:not([hidden]))){display:none}
@@ -801,7 +803,7 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .code-box{position:relative;display:block;width:max-content;max-width:100%;margin-top:.35rem}
 .code-cells{display:none}
 .code-box.on .code-cells{display:flex;gap:.35rem}
-.code-cells i{display:flex;align-items:center;justify-content:center;width:2.4rem;height:3rem;border:1px solid var(--field);border-radius:var(--r-sm);background:#fff;font:600 1.4rem/1 var(--font);font-style:normal}
+.code-cells i{display:flex;align-items:center;justify-content:center;width:2.4rem;height:3rem;border:1px solid var(--field);border-radius:var(--r-sm);background:var(--card);font:600 1.4rem/1 var(--font);font-style:normal}
 .code-box.on:focus-within .code-cells i.cur{border-color:var(--red);box-shadow:var(--ring)}
 .code-box.on input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;background:transparent;color:transparent;caret-color:transparent;font-size:16px;letter-spacing:1.6rem}
 .code-box.on input:focus{outline:0;box-shadow:none}
@@ -814,13 +816,13 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .ride-status-by{display:block;font-size:.85rem;opacity:.8}
 .ride-status.on{border-color:var(--ok);background:var(--ok-bg);color:var(--ok-ink)}
 .ride-status.off{border-color:var(--err);background:var(--err-bg);color:var(--err-ink)}
-.ride-status.community{border-color:#5e7d3a;background:#eef3e6;color:#33461f}
+.ride-status.community{border-color:#5e7d3a;background:color-mix(in srgb,#5e7d3a 13%,var(--card));color:color-mix(in srgb,#5e7d3a 60%,var(--ink))}
 .cal-on{display:inline-block;margin-right:.35rem;padding:0 .4rem;border-radius:var(--r-sm);background:var(--ok);color:#fff;font-size:.72rem;font-weight:600;line-height:1.5;text-decoration:none}
 .cal-off-note{text-decoration:none}
 /* Who's going, and "I'm in" (imin.go) */
-.going-n{display:inline-block;min-width:1.6em;margin-left:.3rem;padding:0 .45rem;border-radius:var(--pill);background:var(--ink);color:var(--paper);font-size:.8em;text-align:center;vertical-align:.15em}
+.going-n{display:inline-block;min-width:1.6em;margin-left:.3rem;padding:0 .45rem;border-radius:var(--pill);background:var(--bar);color:var(--paper);font-size:.8em;text-align:center;vertical-align:.15em}
 .going-list{display:flex;flex-wrap:wrap;gap:.4rem;margin:.6rem 0 0;padding:0;list-style:none}
-.going-list li{padding:.2rem .65rem;border:1px solid var(--edge);border-radius:var(--pill);background:#fff;font-size:.9rem}
+.going-list li{padding:.2rem .65rem;border:1px solid var(--edge);border-radius:var(--pill);background:var(--card);font-size:.9rem}
 .going-me{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;margin-top:.9rem;padding:.7rem .9rem;border-radius:var(--r-md);background:var(--ok-bg);color:var(--ok-ink)}
 .going-me p{margin:0!important}
 .in-form{display:grid;gap:.7rem;margin-top:.9rem}
@@ -833,7 +835,7 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .in-groups label{position:relative;display:block}
 .in-groups input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .in-groups span{display:block;padding:.4rem .85rem;border:1px solid var(--field);border-radius:var(--pill);background:var(--card);font-size:.88rem;font-weight:500;line-height:1.2}
-.in-groups input:checked+span{border-color:var(--red);background:var(--red);color:var(--paper)}
+.in-groups input:checked+span{border-color:var(--red-fill);background:var(--red-fill);color:var(--paper)}
 .in-groups input:focus-visible+span{box-shadow:var(--ring)}
 .in-head,.in-dock{display:none}
 .in-err{grid-column:1/-1;margin:0!important}
@@ -866,7 +868,7 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
   .in-close{display:grid;place-items:center;flex:none;width:2.25rem;height:2.25rem;padding:0;border:0;border-radius:50%;background:var(--tint-2);color:var(--ink);cursor:pointer}
   .in-close .ic{width:1.1rem;height:1.1rem;margin:0}
   .sheet-open{overflow:hidden}
-  .in-scrim{position:fixed;inset:0;z-index:45;background:color-mix(in srgb,var(--ink) 45%,transparent)}
+  .in-scrim{position:fixed;inset:0;z-index:45;background:color-mix(in srgb,var(--bar) 45%,transparent)}
 }
 @media (prefers-reduced-motion:reduce){.js .in-form,.js.sheet-open .in-form,.toast{transition:none}}
 /* A QR code to scan (signs.go): as big as the screen allows */
@@ -880,7 +882,7 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .btn.push-btn.is-on{border-color:var(--ok);background:var(--ok-bg);color:var(--ok-ink)}
 .push-wrap{position:relative;display:inline-flex}
 .push-wrap:has(>.push-btn[hidden]){display:none}
-.push-panel{position:absolute;z-index:20;top:calc(100% + .4rem);left:0;display:grid;gap:.85rem;min-width:13.5rem;padding:1rem;border:1px solid var(--edge);border-radius:var(--radius);background:#fff;box-shadow:var(--shadow-pop);text-align:left;white-space:nowrap}
+.push-panel{position:absolute;z-index:20;top:calc(100% + .4rem);left:0;display:grid;gap:.85rem;min-width:13.5rem;padding:1rem;border:1px solid var(--edge);border-radius:var(--radius);background:var(--card);box-shadow:var(--shadow-pop);text-align:left;white-space:nowrap}
 .push-panel[hidden]{display:none}
 .push-panel{width:max-content;max-width:min(18rem,calc(100vw - 2rem))}
 .push-topics{display:grid;gap:.85rem}
@@ -907,15 +909,15 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 /* Three kinds, the same everywhere: .btn (solid red, the one thing to do),
    .btn-quiet (outlined, the other choices) and .link-button (words only).
    .btn-sm is the compact size inside cards and panels. */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;padding:.75rem 1.3rem;border:1px solid transparent;border-radius:var(--r-md);background:var(--red);color:var(--paper);font:500 .95rem/1.2 var(--font);text-align:center;text-decoration:none;cursor:pointer;transition:background .15s,border-color .15s,color .15s,transform .1s}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;padding:.75rem 1.3rem;border:1px solid transparent;border-radius:var(--r-md);background:var(--red-fill);color:var(--paper);font:500 .95rem/1.2 var(--font);text-align:center;text-decoration:none;cursor:pointer;transition:background .15s,border-color .15s,color .15s,transform .1s}
 .btn .ic,.btn .rwgps-logo,.route-conn .rwgps-logo{margin-right:0}
-@media (hover:hover){.btn:hover{background:#82211f}}
+@media (hover:hover){.btn:hover{background:var(--red-dark)}}
 .btn:focus-visible{outline-color:var(--ink)} /* the text color, cream, would vanish against the page */
-.btn.btn-quiet{border-color:var(--field);background:#fff;color:var(--ink)}
+.btn.btn-quiet{border-color:var(--field);background:var(--card);color:var(--ink)}
 .btn.btn-strava{background:#fc4c02}
 .btn-sm,.spot-act .btn,.push-mail-row .btn{padding:.5rem .9rem;font-size:.85rem}
 @media (hover:hover){
-  .btn.btn-quiet:hover{border-color:var(--ink);background:#fff;color:var(--ink)}
+  .btn.btn-quiet:hover{border-color:var(--ink);background:var(--card);color:var(--ink)}
   .btn.btn-strava:hover{background:#e04300}
   .btn.push-btn.is-on:hover{background:var(--ok-bg);border-color:var(--ok-ink);color:var(--ok-ink)}
 }
@@ -925,7 +927,7 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 /* Form fields: one look for every text box, list and note on the site.
    :where keeps these at no weight, so a form's own sizes still win. */
 :where(main) :where(input:not([type=checkbox],[type=radio],[type=file],[type=range],[type=submit],[type=button],[type=hidden],[type=image],[type=color]),select,textarea){
-  width:100%;max-width:100%;min-width:0;padding:.65rem .85rem;border:1px solid var(--field);border-radius:var(--r-md);background:#fff;color:var(--ink);font:300 1rem/1.4 var(--font);transition:border-color .15s,box-shadow .15s}
+  width:100%;max-width:100%;min-width:0;padding:.65rem .85rem;border:1px solid var(--field);border-radius:var(--r-md);background:var(--card);color:var(--ink);font:300 1rem/1.4 var(--font);transition:border-color .15s,box-shadow .15s}
 /* iPhones give date and time fields a width of their own that ignores
    width:100% until the native look is dropped (same rule in admin.css) */
 :where(main) :where(input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week])){-webkit-appearance:none;appearance:none;display:block}
@@ -948,9 +950,9 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 :where(button,input[type=submit],input[type=button]){transition:transform .1s}
 :where(button,input[type=submit],input[type=button]):not(:disabled,.strip-btn):active{transform:scale(.96)}
 .nav>a:not(.nav-join):active,.dd-btn:active,.dd-menu a:active{background:rgba(245,242,236,.22)}
-.cal-ride:active{background:#efe4d8}
+.cal-ride:active{background:var(--band)}
 .albums a:active img,.gal a:active img{opacity:.75}
-.strip-btn:active{background:var(--red)}
+.strip-btn:active{background:var(--red-fill)}
 .btn:disabled{opacity:.6;cursor:wait} /* buttons are disabled while their form sends (site.js) */
 .btn[aria-disabled=true]{opacity:.55;cursor:not-allowed;pointer-events:none}
 .join{display:grid;gap:.9rem;max-width:36rem;margin-top:1.2rem}
@@ -962,7 +964,7 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .join .btn{justify-self:start;margin-top:.2rem}
 .pick{display:grid;gap:.5rem;margin:0;padding:0;border:0}
 .pick legend{margin-bottom:.4rem;padding:0;font-size:.95rem;font-weight:500}
-.pick label{display:flex;align-items:flex-start;gap:.7rem;padding:.7rem .9rem;border:1px solid var(--field);border-radius:var(--r-md);background:#fff;color:var(--ink);font-weight:300;cursor:pointer}
+.pick label{display:flex;align-items:flex-start;gap:.7rem;padding:.7rem .9rem;border:1px solid var(--field);border-radius:var(--r-md);background:var(--card);color:var(--ink);font-weight:300;cursor:pointer}
 .pick label:has(input:checked){border-color:var(--red);outline:1px solid var(--red)}
 .pick input{flex:none;margin:.3rem 0 0;padding:0}
 @media (hover:hover){.pick label:hover:not(:has(input:checked,input:disabled)){border-color:#a89a8f}}
@@ -986,7 +988,7 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .terms li{margin:.2rem 0}
 .join .terms .check-row{align-items:flex-start;font-size:.95rem;cursor:pointer}
 .join .terms input[type=checkbox]{flex:none;margin:.2rem 0 0;padding:0}
-.waiver-text{max-height:16rem;overflow-y:auto;padding:.7rem .9rem;border:1px solid var(--field);border-radius:var(--r-md);background:#fff;font-size:.82rem;line-height:1.5;overflow-wrap:anywhere}
+.waiver-text{max-height:16rem;overflow-y:auto;padding:.7rem .9rem;border:1px solid var(--field);border-radius:var(--r-md);background:var(--card);font-size:.82rem;line-height:1.5;overflow-wrap:anywhere}
 .waiver-text p{margin:0 0 .7rem}
 .waiver-text p:last-child{margin:0}
 /* Ride waiver: the loaner agreement shows once "Club loaner bike" is picked */
@@ -1028,12 +1030,12 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .join .age input{max-width:7rem}
 .join-minors summary{font-size:.92rem}
 /* Share your photos: a big box to pick or drop photos on, then a tile for each with a caption box */
-.share-drop{position:relative;place-items:center;gap:.3rem!important;padding:1.6rem 1rem;border:2px dashed var(--field);border-radius:var(--radius);background:#fff;text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
-.share-drop:focus-within,.share-drop.over{border-color:var(--red);background:#fbf5f0}
+.share-drop{position:relative;place-items:center;gap:.3rem!important;padding:1.6rem 1rem;border:2px dashed var(--field);border-radius:var(--radius);background:var(--card);text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+.share-drop:focus-within,.share-drop.over{border-color:var(--red);background:color-mix(in srgb,var(--red) 6%,var(--card))}
 @media (hover:hover){.share-drop:hover{border-color:var(--red)}}
 .js .share-drop input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .share-drop-big{color:var(--red);font-size:1.15rem;font-weight:500}
-.share-drop-big::before{content:"+";display:block;margin:0 auto .3rem;width:2.6rem;height:2.6rem;border-radius:50%;background:var(--red);color:var(--paper);font:300 2rem/2.5rem var(--font)}
+.share-drop-big::before{content:"+";display:block;margin:0 auto .3rem;width:2.6rem;height:2.6rem;border-radius:50%;background:var(--red-fill);color:var(--paper);font:300 2rem/2.5rem var(--font)}
 .share-count{max-width:28rem;font-weight:300}
 .share-previews{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:.6rem;margin:0;padding:0;list-style:none}
 .share-previews li{position:relative;display:grid;gap:.3rem;min-width:0}
@@ -1042,10 +1044,10 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .share-previews .noprev::before{content:attr(data-name);position:absolute;inset:0 0 auto;aspect-ratio:1;display:grid;place-items:center;padding:.5rem;font-size:.75rem;overflow-wrap:anywhere;text-align:center}
 .join .share-previews input{padding:.35rem .5rem;font-size:.85rem}
 .share-x{position:absolute;top:.3rem;right:.3rem;width:1.9rem;height:1.9rem;border:0;border-radius:50%;background:rgba(20,17,16,.65);color:#fff;font:300 1.3rem/1 var(--font);cursor:pointer}
-.share-fill{position:absolute;left:0;top:calc(100% - 2.4rem);height:4px;width:0;border-radius:2px;background:var(--red);transition:width .2s}
+.share-fill{position:absolute;left:0;top:calc(100% - 2.4rem);height:4px;width:0;border-radius:2px;background:var(--red-fill);transition:width .2s}
 .share-previews .sent::after{content:"✓";position:absolute;left:.35rem;top:.35rem;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--ok);color:#fff;font-size:.9rem;line-height:1.6rem;text-align:center}
 .share-progress{height:6px;border-radius:var(--r-sm);background:var(--line);overflow:hidden}
-.share-progress span{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
+.share-progress span{display:block;height:100%;width:0;background:var(--red-fill);transition:width .2s}
 .join .share-agree{align-items:flex-start;font-size:.95rem;cursor:pointer}
 .join .share-agree input{flex:none;margin:.2rem 0 0;padding:0}
 /* Photo gallery: a grid of album covers, a grid of photos in an album, and a full-screen viewer */
@@ -1102,7 +1104,7 @@ html:has(.gal-view[open]){overflow:hidden} /* the page behind stays put */
 .gal-view-prev{left:.6rem;top:calc(50% - 1.4rem)}
 .gal-view-next{right:.6rem;top:calc(50% - 1.4rem)}
 @media (hover:none){.gal-view-prev,.gal-view-next{display:none}} /* phones swipe */
-@media (hover:hover){.gal-view-x:hover,.gal-view-prev:hover,.gal-view-next:hover{background:var(--red)}.gal-view-bar button:hover,.gal-view-bar a:hover{border-color:var(--paper)}}
+@media (hover:hover){.gal-view-x:hover,.gal-view-prev:hover,.gal-view-next:hover{background:var(--red-fill)}.gal-view-bar button:hover,.gal-view-bar a:hover{border-color:var(--paper)}}
 .photo-one{margin:0;text-align:center}
 .photo-one img{max-width:100%;width:auto;height:auto;max-height:72vh;border-radius:var(--r-sm)}
 .photo-one figcaption{margin-top:.6rem;font-size:.95rem}
@@ -1116,7 +1118,7 @@ html:has(.gal-view[open]){overflow:hidden} /* the page behind stays put */
 .household-list .dues-paid{margin:0;font-size:inherit}
 /* "Confirm my email" at the top of a new member's page */
 .confirm-box,#confirm{scroll-margin-top:4.5rem}
-.confirm-box{display:grid;gap:.7rem;justify-items:start;margin:1rem 0 1.4rem;padding:1rem 1.1rem;border:1px solid var(--edge);border-left:4px solid var(--red);border-radius:0 var(--r-md) var(--r-md) 0;background:#fff}
+.confirm-box{display:grid;gap:.7rem;justify-items:start;margin:1rem 0 1.4rem;padding:1rem 1.1rem;border:1px solid var(--edge);border-left:4px solid var(--red);border-radius:0 var(--r-md) var(--r-md) 0;background:var(--card)}
 .confirm-box p{margin:0}
 .household-tools{display:flex;flex-wrap:wrap;gap:.2rem 1rem;align-items:center;font-size:.88rem}
 .household-tools form{margin:0}
@@ -1169,7 +1171,7 @@ html:has(.gal-view[open]){overflow:hidden} /* the page behind stays put */
 .email-prefs .hint{margin:0}
 .switch{position:relative;display:inline-flex;align-items:center;gap:.7rem;cursor:pointer;font-weight:500}
 .switch input{position:absolute;width:1px;height:1px;opacity:0}
-.switch-track{position:relative;flex:none;width:2.7rem;height:1.5rem;border-radius:1rem;background:#cfc6bc;transition:background .15s}
+.switch-track{position:relative;flex:none;width:2.7rem;height:1.5rem;border-radius:1rem;background:var(--field);transition:background .15s}
 .switch-track::after{content:"";position:absolute;top:.2rem;left:.2rem;width:1.1rem;height:1.1rem;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
 .switch input:checked+.switch-track{background:var(--done,var(--ok))}
 .switch input:checked+.switch-track::after{transform:translateX(1.2rem)}
@@ -1202,7 +1204,7 @@ html:has(.gal-view[open]){overflow:hidden} /* the page behind stays put */
      revealed top to bottom, then the links settle in one by one. Closing
      rolls it up. */
   .js .nav{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.7rem;padding:5rem 2rem 2rem;overflow-y:auto;
-    background:linear-gradient(rgba(45,45,45,.68),rgba(45,45,45,.68)),var(--ink) url(/static/img/tarmac.jpg?v=__V__) center top/740px 740px repeat;font-size:1.6rem;line-height:1.3;
+    background:linear-gradient(rgba(45,45,45,.68),rgba(45,45,45,.68)),var(--bar) url(/static/img/tarmac.jpg?v=__V__) center top/740px 740px repeat;font-size:1.6rem;line-height:1.3;
     visibility:hidden;clip-path:inset(0 0 100% 0);transition:clip-path .35s cubic-bezier(.6,0,.4,1),visibility 0s linear .35s}
   .js .nav>*{position:relative;opacity:0;transform:translateY(14px);transition:opacity .15s ease,transform .15s ease}
   .menu-open .nav{visibility:visible;clip-path:inset(0);transition:clip-path .55s cubic-bezier(.5,0,.15,1),visibility 0s}
@@ -1368,7 +1370,7 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
 .kit-item h3{margin:.4rem 0 .2rem;font-size:1.15rem}
 .kit-item p{margin:0 0 .5rem}
 .kit-price{font-size:1.05rem}
-.kit-price s{margin-left:.3rem;color:#7a716b}
+.kit-price s{margin-left:.3rem;color:var(--muted)}
 .kit-save{display:inline-block;margin-left:.3rem;padding:.05rem .5rem;border-radius:var(--pill);background:var(--ok-bg);color:var(--ok);font-size:.8rem;font-weight:500}
 .kit-note-box{display:grid;gap:.3rem;margin:0 0 .8rem}
 .kit-note-box textarea{padding:.5rem .7rem}
@@ -1386,12 +1388,12 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
 .kit-seg legend a{font-size:.85rem;letter-spacing:0;text-transform:none}
 .kit-seg label{position:relative;display:block}
 .kit-seg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-.kit-seg span{display:grid;place-items:center;min-height:44px;padding:.3rem;border:1px solid var(--field);border-radius:var(--r-sm);background:#fff;font-size:.85rem;line-height:1.2;text-align:center}
+.kit-seg span{display:grid;place-items:center;min-height:44px;padding:.3rem;border:1px solid var(--field);border-radius:var(--r-sm);background:var(--card);font-size:.85rem;line-height:1.2;text-align:center}
 .kit-seg input:checked+span{border-color:var(--ink);outline:1px solid var(--ink);font-weight:500}
 .kit-seg input:focus-visible+span{box-shadow:var(--ring)}
 @media (hover:hover){.kit-seg label:hover input:not(:checked)+span{border-color:#a89a8f}}
 .kit-buy-row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:stretch}
-.kit-qty{display:inline-flex;border:1px solid var(--field);border-radius:var(--r-sm);background:#fff}
+.kit-qty{display:inline-flex;border:1px solid var(--field);border-radius:var(--r-sm);background:var(--card)}
 .kit-qty button{min-width:44px;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-size:1.2rem;cursor:pointer}
 .kit-qty input{width:2.6rem;min-height:44px;padding:0;border:0;border-radius:0;background:none;text-align:center;-moz-appearance:textfield;appearance:textfield}
 .kit-qty input::-webkit-inner-spin-button,.kit-qty input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
@@ -1401,8 +1403,8 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
 .kit-x{min-width:32px;min-height:32px;padding:0;border:0;border-radius:var(--pill);background:none;color:var(--muted);font-size:1.15rem;line-height:1;cursor:pointer}
 .kit-x:hover{background:var(--tint-2);color:var(--ink)}
 .kit-note-form{margin-top:1rem}
-.kit-store{margin-top:2rem;font-size:.95rem;color:#5d5550}
-.kit-small{margin:0;font-size:.88rem;color:#5d5550}
+.kit-store{margin-top:2rem;font-size:.95rem;color:var(--muted)}
+.kit-small{margin:0;font-size:.88rem;color:var(--muted)}
 .kit-mine{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.8rem;margin-top:1.2rem}
 
 /* The RSVP page (rsvp.html): the place and details, then the answer. The
@@ -1441,7 +1443,7 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
 .rsvp-form:has([name=answer][value=no]:checked) .rsvp-bring{display:none}
 .rsvp-going{margin-top:2.5rem}
 .rsvp-going h2{display:flex;align-items:center;gap:.6rem}
-.rsvp-going-count{font-family:inherit;font-size:.95rem;font-weight:600;line-height:1;padding:.3rem .6rem;border-radius:var(--pill);background:var(--red);color:#fff}
+.rsvp-going-count{font-family:inherit;font-size:.95rem;font-weight:600;line-height:1;padding:.3rem .6rem;border-radius:var(--pill);background:var(--red-fill);color:#fff}
 .rsvp-going-list{list-style:none;margin:0;padding-left:0}
 .rsvp-going li{padding:.65rem 0;border-bottom:1px solid var(--line)}
 .rsvp-going li:last-child{border-bottom:0}
@@ -1499,7 +1501,7 @@ h1,h2{font-family:var(--display);font-weight:700;letter-spacing:-.01em;line-heig
 .strip-dots{display:flex;justify-content:center;margin-top:.4rem}
 .strip-dots button{display:grid;place-items:center;width:22px;height:22px;padding:0;border:0;background:none;cursor:pointer}
 .strip-dots button::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--field);transition:background .15s}
-.strip-dots button[aria-current=true]::before{background:var(--red)}
+.strip-dots button[aria-current=true]::before{background:var(--red-fill)}
 @media (min-width:700px){.strip-dots{display:none}}
 
 /* ---------- Computers: use the width. Phones and tablets keep the one
@@ -1520,14 +1522,14 @@ h1,h2{font-family:var(--display);font-weight:700;letter-spacing:-.01em;line-heig
   .hero-in{position:relative}
   .hero-in:has(>.hero-next){padding-right:calc(var(--side) + clamp(16rem,22vw,20rem) + 3rem)}
   .hero-in:has(>.hero-next) h1{font-size:clamp(2.8rem,5vw,5.5rem)}
-  .hero-next{position:absolute;right:var(--side);bottom:clamp(28px,5vw,64px);display:grid;gap:.15rem;width:clamp(16rem,22vw,20rem);padding:1rem 1.2rem 1.1rem;border-left:4px solid var(--red);background:rgba(245,242,236,.94);color:var(--ink);text-decoration:none;line-height:1.35;transition:background .15s,transform .15s}
+  .hero-next{position:absolute;right:var(--side);bottom:clamp(28px,5vw,64px);display:grid;gap:.15rem;width:clamp(16rem,22vw,20rem);padding:1rem 1.2rem 1.1rem;border-left:4px solid var(--red);background:color-mix(in srgb,var(--page) 94%,transparent);color:var(--ink);text-decoration:none;line-height:1.35;transition:background .15s,transform .15s}
   .hero-next .label{margin:0 0 .3rem!important;color:var(--red)}
   .hero-next-when{font-size:.85rem;font-weight:500;letter-spacing:.04em;text-transform:uppercase}
   .hero-next strong{font:700 1.45rem/1.1 var(--display)}
   .hero-next-place{font-size:.9rem;color:var(--muted)}
   .hero-next .cal-on{vertical-align:1px;margin:0 0 0 .2rem}
 }
-@media (min-width:1100px) and (hover:hover){.hero-next:hover{background:#fff;transform:translateY(-2px)}}
+@media (min-width:1100px) and (hover:hover){.hero-next:hover{background:var(--card);transform:translateY(-2px)}}
 
 /* Sections: heading on the left, its words on the right, the rest full width.
    Become a Member puts the plans beside its words. */
