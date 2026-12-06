@@ -1,6 +1,5 @@
 @font-face{font-family:Poppins;font-weight:300;font-display:swap;src:url(/static/fonts/poppins-300.woff2?v=__V__) format("woff2")}
 @font-face{font-family:Poppins;font-weight:500;font-display:swap;src:url(/static/fonts/poppins-500.woff2?v=__V__) format("woff2")}
-@font-face{font-family:"Patrick Hand";font-display:swap;src:url(/static/fonts/patrick-hand.woff2?v=__V__) format("woff2")}
 /* One look for every admin screen: the same corners, borders, shadows and
    focus ring on buttons, boxes, cards and tables. */
 :root{--font:Poppins,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;/* the rest in tokens.css; these few the admin draws its own way */--field:#c4b9ae;--muted:#6f6863;--tint:#faf8f5;--ok:#2f7a3b;--ok-bg:#e9f6eb;--ok-ink:#1f5128;--err-bg:#fdf1f0;--err-ink:#5e1a18;--warn:#b7791f;--warn-bg:#fdf7ea;--warn-ink:#5a3d0c;--radius:var(--r-sm);--ring:0 0 0 3px rgba(154,43,41,.3);--shadow-1:0 1px 2px rgba(45,45,45,.08),0 1px 3px rgba(45,45,45,.04);--shadow-2:0 3px 8px rgba(45,45,45,.1);--shadow-pop:0 6px 18px rgba(0,0,0,.12)}
@@ -676,33 +675,13 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
 .drag-handle:active{cursor:grabbing}
 .home-photo.dragging{box-shadow:var(--shadow-pop);border-color:var(--red);position:relative;z-index:2}
 
-/* How the site works: whiteboard sketches */
+/* How the site works */
 .guide{display:grid;gap:1rem}
 .guide h2.section{margin:2rem 0 0}
 .guide-lede{margin:0;max-width:70ch;color:var(--muted)}
 
 .guide-toc a{padding:.25rem .75rem;border:1px solid var(--line);border-radius:2rem;background:var(--card);font-size:.85rem;text-decoration:none}
 .guide-toc a:hover{border-color:var(--red)}
-.guide-key{font-size:.85rem;color:var(--muted)}
-.guide-key span{display:inline-flex;align-items:center;gap:.5rem}
-.guide-key i{display:inline-block;width:28px;border-top:2px solid var(--ink)}
-.guide-key i.r{border-color:var(--red)}
-.guide-key i.n{width:18px;height:12px;border:0;background:#fbefb4}
-.guide .board{margin:0;display:grid;gap:.6rem}
-.guide .surface{overflow-x:auto;padding:14px;border:1px solid var(--line);border-radius:12px;color:var(--ink);background:var(--tint) radial-gradient(#e4ddd2 1.2px,transparent 1.3px) 0 0/22px 22px}
-.guide .board svg{display:block;width:100%;min-width:680px;height:auto}
-.guide figcaption{max-width:80ch;font-size:.88rem;color:var(--muted)}
-.guide .bx{fill:var(--tint);stroke:currentColor;stroke-width:1.8}
-.guide .hub{fill:var(--tint);stroke:currentColor;stroke-width:2.6}
-.guide .note{fill:#fbefb4;stroke:none}
-.guide .ln{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.guide .r{stroke:var(--red)}
-.guide .lane{fill:none;stroke:var(--muted);stroke-width:1.2;stroke-dasharray:3 7}
-.guide .t{font-family:"Patrick Hand","Segoe Print","Comic Sans MS",cursive;font-size:16px;fill:currentColor}
-.guide .s{font-size:14.5px}
-.guide .hd{font-size:19px}
-.guide .rt{fill:var(--red)}
-.guide .mt{fill:var(--muted)}
 .guide-flows{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
 .guide-flows h3{margin:0;font-size:1rem;font-weight:500}
 .guide-flows ul,.guide-flows ol{margin:0;padding-left:1.2rem;display:grid;gap:.45rem;font-size:.92rem}

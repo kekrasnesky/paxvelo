@@ -63,8 +63,8 @@ func TestNeedsAttention(t *testing.T) {
 	}
 }
 
-// How the site works is under Home, shows the four sketches with the club's
-// own dues and inbox, and needs an admin login.
+// How the site works is under Home, has its short sections with the club's
+// own dues, and needs an admin login.
 func TestGuidePage(t *testing.T) {
 	a, h, admin := testApp(t)
 	if w := do(t, h, nil, "GET", "/admin/guide", "", nil); w.Code == http.StatusOK {
@@ -73,16 +73,12 @@ func TestGuidePage(t *testing.T) {
 	page := do(t, h, admin, "GET", "/admin/guide", "", nil).Body.String()
 	for _, want := range []string{
 		`href="/admin/guide" aria-current="page">How the site works`,
-		"A new member signs up", "Every email the site sends", "Where the rides come from", `id="g-photos"`, "The club PIN",
-		"pays $" + strconv.Itoa(a.cfg.DuesIndividual) + " or $" + strconv.Itoa(a.cfg.DuesFamily),
-		"Club inbox (" + a.cfg.RidesEmail + ")",
+		"A new member joins", "How rides get on the calendar", "Surveys and polls", `id="g-photos"`, "The club PIN",
+		"Individual $" + strconv.Itoa(a.cfg.DuesIndividual), "Family $" + strconv.Itoa(a.cfg.DuesFamily),
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("guide missing %q", want)
 		}
-	}
-	if got := strings.Count(page, `<figure class="board">`); got != 4 {
-		t.Errorf("want 4 sketches, got %d", got)
 	}
 	if !strings.Contains(do(t, h, admin, "GET", "/admin", "", nil).Body.String(), `href="/admin/guide"`) {
 		t.Error("Needs attention should link to the guide under Home")
