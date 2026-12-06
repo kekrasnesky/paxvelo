@@ -168,8 +168,9 @@ func readRide(r *http.Request, c *CalRide, dateEditable bool) string {
 	c.EventURL = eventURL
 	c.Groups = groupsFor(r.FormValue("pace"), c.Groups)
 	c.Level = levelFor(r.Form["level"])
-	if !c.IsRide() { // one host, no pace groups or level
-		c.Groups, c.Level = nil, ""
+	c.Bike = cleanBike(r.FormValue("bike"))
+	if !c.IsRide() { // one host, no pace groups, level or bike
+		c.Groups, c.Level, c.Bike = nil, "", ""
 	}
 	if dateEditable {
 		c.Date = strings.TrimSpace(r.FormValue("date"))
@@ -436,8 +437,9 @@ func readSeries(r *http.Request, se *RideSeries) string {
 	se.EventURL = eventURL
 	se.Groups = groupsFor(r.FormValue("pace"), se.Groups)
 	se.Level = levelFor(r.Form["level"])
+	se.Bike = cleanBike(r.FormValue("bike"))
 	if se.Kind != "" {
-		se.Groups, se.Level = nil, ""
+		se.Groups, se.Level, se.Bike = nil, "", ""
 	}
 	se.Ends = ""
 	if until := r.FormValue("ends"); until != "" {

@@ -7,10 +7,11 @@
   {{with $r.RouteMap}}<a class="ride-banner" href="{{$r.Route.URL}}" target="_blank" rel="noopener"><img src="{{.}}" alt="Map of the {{or $r.Route.Name $r.Name}} route" loading="lazy"></a>{{else}}{{with $r.Route}}{{if .Shown}}{{with .Banner}}<a class="ride-banner ride-banner-shape" href="{{$r.Route.URL}}" target="_blank" rel="noopener" aria-label="The {{$r.Route.Name}} route on {{$r.Route.Site}}">{{.}}</a>{{end}}{{end}}{{end}}{{end}}
   {{with $d.StartMap}}<div class="ride-banner ride-banner-map"><a href="{{$r.Directions}}" target="_blank" rel="noopener" title="Directions"><img src="{{.}}" alt="Map of the start{{with $r.Place}}: {{.}}{{end}}" loading="lazy"></a><a class="map-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div>{{end}}
 
-  {{if or $r.Cancelled (and $r.IsOn (not .Past)) $r.Unofficial}}<p class="ride-chips">
+  {{$bike := $r.BikeType}}{{if or $r.Cancelled (and $r.IsOn (not .Past)) $r.Unofficial $bike}}<p class="ride-chips">
     {{if $r.Cancelled}}<span class="ride-chip off"{{with $r.StatusBy}} title="{{.}}{{with $r.StatusWhen}}, {{.}}{{end}}"{{end}}>{{icon "ban"}}Cancelled</span>
     {{else if and $r.IsOn (not .Past)}}<span class="ride-chip on"{{with $r.StatusBy}} title="{{.}}{{with $r.StatusWhen}}, {{.}}{{end}}"{{end}}>{{icon "check"}}{{if $r.IsRide}}Ride is on{{else}}It’s on{{end}}</span>{{end}}
     {{if $r.Unofficial}}<span class="ride-chip community">{{icon "globe"}}Community</span>{{end}}
+    {{with $bike}}<span class="ride-chip bike">{{.Svg}}{{.Name}}</span>{{end}}
   </p>{{end}}
   <h1>{{$r.Name}}</h1>
   <div class="ride-when">

@@ -192,6 +192,7 @@
   <div class="ride-only" data-ride-only>
     {{template "pace-select" .Groups}}
     {{template "level-select" .Level}}
+    {{template "bike-select" .Bike}}
   </div>
   {{template "strava-link" .StravaURL}}
   {{template "host-fields" .}}
@@ -239,6 +240,8 @@
     <legend>Level</legend>
     <div class="wrap-row level-opts">{{range levelBoxes .}}<label class="check"><input type="checkbox" name="level" value="{{.Key}}"{{if .Checked}} checked{{end}}><span class="lvl lvl-{{.Key}}">{{.Name}}</span><span class="muted small">{{.MPH}}</span></label>{{end}}</div>
   </fieldset>{{end}}
+
+{{define "bike-select"}}{{$b := .}}<label>Bike <select name="bike">{{range bikeChoices}}<option value="{{.Value}}"{{if eq .Value $b}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>{{end}}
 
 {{define "series"}}{{template "head" .}}{{$f := .SeriesForm}}
 <p class="crumb"><a href="/admin/rides">← Rides</a></p>
@@ -307,6 +310,7 @@
   <div class="ride-only" data-ride-only>
     {{$pace := $f.Pace}}<label>Pace groups <select name="pace" data-leaders>{{range paceChoices}}<option value="{{.Value}}"{{if eq .Value $pace}} selected{{end}}>{{.Label}}</option>{{end}}{{if eq $pace "keep"}}<option value="keep" selected>Keep: {{join $f.Groups ", "}}</option>{{end}}</select></label>
     {{template "level-select" $f.Level}}
+    {{template "bike-select" $f.Bike}}
   </div>
   <fieldset class="leaders">
     <legend data-ride-text="Ride leaders" data-event-text="Who’s running it">Ride leaders</legend>

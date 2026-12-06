@@ -35,6 +35,9 @@ type RideSeries struct {
 	// Level is how fast it goes ("social", "intermediate", "elite", or two of
 	// them), when an admin picked one. Empty means automatic (see Levels).
 	Level string `json:"level,omitempty"`
+	// Bike is what it's ridden on ("road", "gravel", "mtb"), when an admin
+	// picked one. Empty means automatic (bikes.go).
+	Bike string `json:"bike,omitempty"`
 	// The part of each year it runs, as month-day ("03-01" to "10-10").
 	// Empty means all year.
 	SeasonStart string `json:"season_start,omitempty"`
@@ -119,6 +122,7 @@ type CalRide struct {
 	RouteID   string   `json:"route_id,omitempty"` // a Strava route set on the ride (rideroute.go)
 	Groups    []string `json:"groups,omitempty"`
 	Level     string   `json:"level,omitempty"` // like RideSeries.Level
+	Bike      string   `json:"bike,omitempty"`  // like RideSeries.Bike
 	// Kind is what it is when it isn't a ride: a clinic, a club meeting, and so
 	// on (see eventKinds). Empty means a group ride.
 	Kind string `json:"kind,omitempty"`
@@ -677,7 +681,7 @@ func (s *Store) Rides(from, to time.Time) []RideOcc {
 			date := d.Format("2006-01-02")
 			if key := seriesKey(se.ID, date); !stored[key] {
 				out = append(out, RideOcc{Key: key, CalRide: CalRide{SeriesID: se.ID, Date: date, Time: se.Time,
-					Name: se.Name, Place: se.Place, Details: se.Details, StravaURL: se.StravaURL, RouteID: se.RouteID, Groups: append([]string(nil), se.Groups...), Level: se.Level, Kind: se.Kind, Virtual: se.Virtual, ZwiftLogo: se.ZwiftLogo, Unofficial: se.Unofficial, HostedBy: se.HostedBy, EventURL: se.EventURL}})
+					Name: se.Name, Place: se.Place, Details: se.Details, StravaURL: se.StravaURL, RouteID: se.RouteID, Groups: append([]string(nil), se.Groups...), Level: se.Level, Bike: se.Bike, Kind: se.Kind, Virtual: se.Virtual, ZwiftLogo: se.ZwiftLogo, Unofficial: se.Unofficial, HostedBy: se.HostedBy, EventURL: se.EventURL}})
 			}
 		}
 	}
@@ -735,7 +739,7 @@ func (s *Store) ride(key string, create bool) (*CalRide, error) {
 		return nil, errNoRide
 	}
 	r := &CalRide{SeriesID: id, Date: date, Time: se.Time, Name: se.Name, Place: se.Place, Details: se.Details, StravaURL: se.StravaURL, RouteID: se.RouteID,
-		Groups: append([]string(nil), se.Groups...), Level: se.Level, Kind: se.Kind, Virtual: se.Virtual, ZwiftLogo: se.ZwiftLogo, Unofficial: se.Unofficial, HostedBy: se.HostedBy, EventURL: se.EventURL, Added: time.Now().UTC()}
+		Groups: append([]string(nil), se.Groups...), Level: se.Level, Bike: se.Bike, Kind: se.Kind, Virtual: se.Virtual, ZwiftLogo: se.ZwiftLogo, Unofficial: se.Unofficial, HostedBy: se.HostedBy, EventURL: se.EventURL, Added: time.Now().UTC()}
 	if create {
 		s.d.NextRide = max(s.d.NextRide, 1)
 		r.ID = s.d.NextRide
@@ -866,6 +870,7 @@ func (s *Store) UpdateSeries(se RideSeries, from string) error {
 				follow(&r.StravaURL, old.StravaURL, se.StravaURL)
 				follow(&r.RouteID, old.RouteID, se.RouteID)
 				follow(&r.Level, old.Level, se.Level)
+				follow(&r.Bike, old.Bike, se.Bike)
 				follow(&r.Kind, old.Kind, se.Kind)
 				follow(&r.Virtual, old.Virtual, se.Virtual)
 				follow(&r.ZwiftLogo, old.ZwiftLogo, se.ZwiftLogo)

@@ -646,6 +646,11 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .ride-chip.on{background:var(--ok-bg);color:var(--ok-ink)}
 .ride-chip.off{background:var(--err-bg);color:var(--err-ink)}
 .ride-chip.community{background:var(--band);color:var(--ink)}
+.ride-chip.bike{background:var(--tint-2);color:var(--ink)}
+.ride-chip.bike .ic{width:1.35em;height:1.35em}
+/* The bike a ride is for (bikes.go), first in a card's foot */
+.rc-bike{display:inline-flex;align-items:center;margin-right:.35rem;color:var(--ink);font-size:.72rem;font-weight:600;vertical-align:middle}
+.rc-bike .ic{width:1.35rem;height:1.35rem;margin-right:.2rem;color:var(--muted)}
 .ride-when{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem 1rem;margin:.5rem 0 1.2rem}
 .date-badge{display:grid;flex:none;justify-items:center;width:3.4rem;overflow:hidden;border:1px solid var(--line);border-radius:var(--r-md);background:var(--card);box-shadow:var(--shadow-1);line-height:1.15;text-align:center}
 .date-badge b{display:block;width:100%;padding:.15rem 0;background:var(--red);color:var(--paper);font-size:.68rem;letter-spacing:.08em}

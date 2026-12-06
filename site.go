@@ -205,6 +205,7 @@ func newSite(cfg Config) (*Site, error) {
 		"paceChoices":  func() []paceChoice { return paceChoices },
 		"paceOf":       paceOf,
 		"levelBoxes":   levelBoxes,
+		"bikeChoices":  bikeChoices,
 		"eventKinds":   func() []eventKind { return eventKinds },
 		"firstLine":    firstLine,
 		"rideLevels":   func() []rideLevel { return rideLevels },
