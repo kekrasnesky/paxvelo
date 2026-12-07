@@ -721,6 +721,24 @@ func (a *App) duesIncome(year int, through string) (sum duesSum) {
 			sum.Lines = append(sum.Lines, line)
 		}
 	}
+	// Keep the original charge and retained fee on the payment date and
+	// book the refund on the day it settled, including across year-end.
+	for _, p := range a.store.StripePayments() {
+		if !p.Refund.Completed() {
+			continue
+		}
+		date := p.At.In(a.cfg.Location).Format("2006-01-02")
+		if strings.HasPrefix(date, y+"-") && date <= through {
+			sum.Lines = append(sum.Lines, duesLine{Member: p.Name, Plan: p.PlanName(), Date: date, Cents: p.Cents, Fee: p.Fee, Card: true})
+			sum.Total += p.Cents
+			sum.Fees += p.Fee
+		}
+		date = p.Refund.Settled.In(a.cfg.Location).Format("2006-01-02")
+		if strings.HasPrefix(date, y+"-") && date <= through {
+			sum.Lines = append(sum.Lines, duesLine{Member: p.Name, Plan: p.PlanName() + " refund", Date: date, Cents: -p.Cents, Card: true})
+			sum.Total -= p.Cents
+		}
+	}
 	sort.SliceStable(sum.Lines, func(i, j int) bool { return sum.Lines[i].Date > sum.Lines[j].Date })
 	return sum
 }

@@ -20,14 +20,15 @@ import (
 
 // KitCard is a card payment for a kit order.
 type KitCard struct {
-	Session string    `json:"session"`            // the Checkout session, cs_…
-	Cents   int64     `json:"cents"`              // what the member paid, card fee and all
-	Fee     int64     `json:"fee"`                // what Stripe kept
-	FeeSure bool      `json:"fee_sure,omitempty"` // from Stripe; otherwise worked out at its standard rate
-	Intent  string    `json:"intent,omitempty"`   // the payment, pi_…
-	At      time.Time `json:"at"`
-	Mode    string    `json:"mode,omitempty"` // "test" for Stripe test keys
-	Note    string    `json:"note,omitempty"` // anything odd about it
+	Refund  CardRefund `json:"refund,omitzero"`
+	Session string     `json:"session"`            // the Checkout session, cs_…
+	Cents   int64      `json:"cents"`              // what the member paid, card fee and all
+	Fee     int64      `json:"fee"`                // what Stripe kept
+	FeeSure bool       `json:"fee_sure,omitempty"` // from Stripe; otherwise worked out at its standard rate
+	Intent  string     `json:"intent,omitempty"`   // the payment, pi_…
+	At      time.Time  `json:"at"`
+	Mode    string     `json:"mode,omitempty"` // "test" for Stripe test keys
+	Note    string     `json:"note,omitempty"` // anything odd about it
 	// Credit is how much of the order's total it pays, the card fee aside:
 	// what was due when the checkout started.
 	Credit int64 `json:"credit,omitempty"`
@@ -40,7 +41,9 @@ type KitCard struct {
 func (o KitOrder) CardPaid() int64 {
 	var t int64
 	for _, c := range o.Cards {
-		t += c.Credit
+		if !c.Refund.Completed() {
+			t += c.Credit
+		}
 	}
 	return t
 }
@@ -49,7 +52,10 @@ func (o KitOrder) CardPaid() int64 {
 // what Stripe kept of it.
 func (o KitOrder) CardCents() (in, fees int64) {
 	for _, c := range o.Cards {
-		in, fees = in+c.Cents, fees+c.Fee
+		if !c.Refund.Completed() {
+			in += c.Cents
+		}
+		fees += c.Fee
 	}
 	return in, fees
 }

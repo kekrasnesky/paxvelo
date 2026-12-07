@@ -25,6 +25,7 @@
         <span class="kit-line-end">{{money .Total}}{{if $v.CanOrder}}<form method="post" action="/kit/remove"><input type="hidden" name="t" value="{{$v.Token}}"><input type="hidden" name="item" value="{{.Item}}"><input type="hidden" name="opts" value="{{.Opts}}"><input type="hidden" name="size" value="{{.Size}}"><button class="kit-x" title="Remove" aria-label="Remove {{.Name}}, {{.Choice}}">×</button></form>{{end}}</span></li>{{end}}</ul>
       {{with .Discount}}<p class="kit-total kit-off"><span>Thanks for the survey response, {{$v.Member.FirstName}}!</span> <span>−{{money .}}</span></p>{{end}}
       <p class="kit-total"><span>Total</span> <strong>{{money .Total}}</strong></p>
+      {{range .Cards}}{{if .Refund.Completed}}<p class="kit-small">Refunded {{money .Cents}} to your card.</p>{{end}}{{end}}
       {{if .Paid}}<p class="kit-small">Thanks! We’ll let you know when the kit arrives.</p>
       {{else if and $v.Card .Due}}{{with .CardPaid}}<p class="kit-total kit-off"><span>Paid by card</span> <span>−{{money .}}</span></p>{{end}}<p class="kit-total kit-fee"><span>Card fee</span> <span>{{money .CardFee}}</span></p>
         <form method="post" action="/kit/pay"><input type="hidden" name="t" value="{{$v.Token}}"><button class="btn">Pay {{money .CardTotal}} by card</button></form>

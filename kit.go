@@ -118,16 +118,17 @@ func kitKey(opts, size string) string {
 }
 
 type KitOrder struct {
-	ID      int       `json:"id"`
-	Round   int       `json:"round"`
-	Member  int       `json:"member"`
-	Name    string    `json:"name"`
-	Email   string    `json:"email"`
-	Lines   []KitLine `json:"lines"`
-	Note    string    `json:"note,omitempty"`
-	Created time.Time `json:"created"`
-	Updated time.Time `json:"updated"`
-	PaidOn  string    `json:"paid_on,omitempty"` // 2006-01-02, when an admin marked it paid
+	ID         int       `json:"id"`
+	Round      int       `json:"round"`
+	Member     int       `json:"member"`
+	Name       string    `json:"name"`
+	Email      string    `json:"email"`
+	Lines      []KitLine `json:"lines"`
+	Note       string    `json:"note,omitempty"`
+	Created    time.Time `json:"created"`
+	Updated    time.Time `json:"updated"`
+	ManualPaid bool      `json:"manual_paid,omitempty"`
+	PaidOn     string    `json:"paid_on,omitempty"` // 2006-01-02, when an admin marked it paid
 	// Off is the survey thank-you (cents): worked out afresh while the order
 	// is unpaid, kept as it was once it's paid.
 	Off int64 `json:"off,omitempty"`
@@ -414,6 +415,7 @@ func (s *Store) Kit() KitShop {
 	k.Orders = make([]*KitOrder, len(s.d.Kit.Orders))
 	for i, o := range s.d.Kit.Orders {
 		c := *o
+		c.Cards = slices.Clone(o.Cards)
 		c.Lines = slices.Clone(o.Lines)
 		s.kitOff(&c)
 		k.Orders[i] = &c
@@ -574,6 +576,7 @@ func (s *Store) KitOrderFor(member int) (KitOrder, bool) {
 	for _, o := range s.d.Kit.Orders {
 		if o.Member == member && o.Round == s.d.Kit.Round {
 			c := *o
+			c.Cards = slices.Clone(o.Cards)
 			c.Lines = slices.Clone(o.Lines)
 			s.kitOff(&c)
 			return c, true
@@ -655,6 +658,7 @@ func (s *Store) placeKitOrder(m Member, want map[int]map[string]int, note string
 		}
 	}
 	c := *o
+	c.Cards = slices.Clone(o.Cards)
 	s.kitOff(&c)
 	return c, s.save()
 }
@@ -665,6 +669,7 @@ func (s *Store) SetKitPaid(id int, paid bool, now time.Time) error {
 	defer s.mu.Unlock()
 	for _, o := range s.d.Kit.Orders {
 		if o.ID == id {
+			o.ManualPaid = paid
 			o.PaidOn = ""
 			s.kitOff(o) // unpaid: worked out again; paid: kept from now on
 			if paid {

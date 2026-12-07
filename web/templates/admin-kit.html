@@ -83,7 +83,7 @@
       <td class="nowrap"><form method="post" action="/admin/kit/orders/{{.ID}}/paid" class="inline">
         {{if .Paid}}<span class="tag tag-ok">{{mdy .PaidOn}}</span>{{range .Cards}} <span class="tag{{if .Note}} tag-warn{{end}}" title="{{money .Cents}} by card{{with .Note}}: {{.}}{{end}}">Card{{if .Mode}} (test){{end}}</span>{{end}} <input type="hidden" name="paid" value="0"><button class="link" title="Mark as not paid">{{icon "undo"}}<span class="sr">Undo</span></button>
         {{else}}{{range .Cards}}<span class="tag tag-warn" title="{{money .Cents}} by card{{with .Note}}: {{.}}{{end}}">Card{{if .Mode}} (test){{end}}</span> {{end}}<input type="hidden" name="paid" value="1"><button class="mini">{{icon "check"}}Mark paid</button>{{end}}
-      </form></td>
+      </form>{{range .Cards}}{{if $.CanRefund}}{{template "card-refund" .}}{{else}}{{with .Refund.Status}} Refund: {{.}}{{end}}{{end}}{{end}}</td>
     </tr>{{end}}</tbody>
   </table></div>
   {{else}}<p class="empty">No orders yet.</p>{{end}}

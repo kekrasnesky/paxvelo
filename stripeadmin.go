@@ -82,7 +82,9 @@ func (a *App) paymentsView(year int) *paymentsView {
 		}
 		_, found := a.store.MemberByID(p.Member)
 		v.Rows = append(v.Rows, payRow{StripePayment: p, Gone: !found})
-		v.Total += p.Cents
+		if !p.Refund.Completed() {
+			v.Total += p.Cents
+		}
 		v.Fees += p.Fee
 		if p.Renewed || p.Year > 0 && a.paidBefore(p) {
 			v.Renew++
@@ -156,7 +158,7 @@ func (a *App) paymentsDownload(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%d card payments.csv"`, year))
 	cw := csv.NewWriter(w)
-	cw.Write([]string{"Date", "Member", "Plan", "Membership year", "Amount", "Fee", "Net", "Renewal", "Stripe payment", "Test"})
+	cw.Write([]string{"Date", "Member", "Plan", "Membership year", "Amount", "Fee", "Net", "Renewal", "Stripe payment", "Test", "Refund status", "Refund ID"})
 	for _, p := range v.Rows {
 		test := ""
 		if p.Mode == "test" {
@@ -167,7 +169,7 @@ func (a *App) paymentsDownload(w http.ResponseWriter, r *http.Request) {
 			renew = "yes"
 		}
 		cw.Write([]string{p.At.In(a.cfg.Location).Format("2006-01-02"), csvSafe(p.Name), planLabel(p.Plan), strconv.Itoa(p.Year),
-			moneyInput(p.Cents), moneyInput(p.Fee), moneyInput(p.Cents - p.Fee), renew, p.Intent, test})
+			moneyInput(p.Cents), moneyInput(p.Fee), moneyInput(p.NetReceived()), renew, p.Intent, test, p.Refund.Status, p.Refund.ID})
 	}
 	cw.Flush()
 }

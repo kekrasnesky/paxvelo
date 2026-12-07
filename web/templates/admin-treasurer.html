@@ -296,7 +296,7 @@ document.querySelectorAll('.money-form select[name=category]').forEach(function(
     <td data-label="Plan">{{.PlanName}}</td>
     <td class="right nowrap" data-label="Amount">{{money .Cents}}</td>
     <td class="right nowrap" data-label="Fee"><span{{if not .FeeSure}} title="Worked out: 2.9% + 30¢"{{end}}>{{if not .FeeSure}}≈ {{end}}−{{money .Fee}}</span></td>
-    <td class="right" data-label="Stripe">{{with .DashURL}}<a class="link" href="{{.}}" target="_blank" rel="noopener noreferrer">{{icon "external"}}Stripe</a>{{end}}</td>
+    <td class="right" data-label="Stripe">{{with .DashURL}}<a class="link" href="{{.}}" target="_blank" rel="noopener noreferrer">{{icon "external"}}Stripe</a>{{end}}{{if $.CanRefund}}{{template "card-refund" .}}{{else}}{{with .Refund.Status}} Refund: {{.}}{{end}}{{end}}</td>
   </tr>{{end}}</tbody>
 </table></div>
 {{else}}<p class="empty">No card payments in {{$m.Year}}.</p>{{end}}
@@ -534,3 +534,9 @@ document.querySelectorAll('.req-reject,.req-bought').forEach(function(d){d.addEv
 {{end}}{{end}}
 </div>
 {{template "foot" .}}{{end}}
+{{define "card-refund"}}
+{{with .Refund.Status}}<span class="tag" title="Requested by {{$.Refund.By}}">Refund: {{.}}</span>{{end}}
+{{if and .Session (gt .Cents 0)}}{{if not .Refund.Status}}
+<details><summary class="link danger">Refund {{money .Cents}}</summary><form class="inline" method="post" action="/admin/treasurer/payments/refund"><input type="hidden" name="session" value="{{.Session}}"><button class="mini danger">Confirm {{money .Cents}} refund</button></form></details>
+{{else if not .Refund.Completed}}<form class="inline" method="post" action="/admin/treasurer/payments/refund"><input type="hidden" name="session" value="{{.Session}}"><button class="link">{{if eq .Refund.Status "requested"}}Retry refund{{else}}Check refund{{end}}</button></form>{{end}}{{end}}
+{{end}}

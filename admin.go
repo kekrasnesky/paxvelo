@@ -27,6 +27,7 @@ const sessionCookie = "pv_admin"
 type adminView struct {
 	Title, Tab, Flash, Error, SiteURL string
 	Me                                string // the logged-in admin's name
+	CanRefund                         bool
 	IsBoard                           bool   // on the board or president (permissions.go)
 	IsPresident                       bool   // the president or the setup password
 	AudiencePick                      string // Send an email's Send to, picked by a link (?to=)
@@ -247,6 +248,9 @@ func (a *App) auth(h http.HandlerFunc) http.Handler {
 func (a *App) renderAdmin(w http.ResponseWriter, r *http.Request, status int, name string, v adminView) {
 	v.CSS, v.SiteURL, v.PhotoJS = a.site.adminCSS, a.cfg.SiteURL, a.site.photoJS
 	v.Me, _ = a.adminName(r)
+	if v.Tab == "kit" || v.Tab == "payments" {
+		v.CanRefund = a.canRemoveMoney(r)
+	}
 	v.IsBoard, v.IsPresident = a.isBoard(r), a.level(r) == levelPresident
 	v.MovedOn = !a.store.BuiltinRemoved("moved")
 	v.InApp = inApp(r)
@@ -426,6 +430,7 @@ var errorText = map[string]string{
 	"emergency":         "Enter the emergency contact’s name.",
 	"emergency-phone":   "Enter the emergency contact’s phone number, with its area code.",
 	"president-only":    "Only the president can do that.",
+	"refund":            "Refund could not be confirmed. Check the payment in Stripe before retrying.",
 	"treasurer-only":    "Only the treasurer or the president can remove that.",
 	"pay-secret":        "A Stripe secret key starts with sk_ or rk_.",
 	"pay-secret-no":     "Stripe didn’t accept that secret key.",

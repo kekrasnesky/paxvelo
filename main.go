@@ -39,6 +39,7 @@ type App struct {
 	push    pushSender      // ride alerts to phones (push.go)
 	weather *weatherService // ride forecasts (weather.go); nil in most tests
 
+	refundMu   sync.Mutex // serialize Stripe refund creation and status reconciliation
 	rideMailMu sync.Mutex // one ride leader's club email at a time (ridemail.go)
 	renewMu    sync.Mutex // one auto-renew cancellation at a time (renewstop.go)
 }
@@ -339,6 +340,7 @@ func (a *App) routes() http.Handler {
 	mux.Handle("GET /admin/treasurer/payments", a.boardOnly(a.paymentsPage))
 	mux.Handle("GET /admin/treasurer/payments.csv", a.boardOnly(a.paymentsDownload))
 	mux.Handle("POST /admin/treasurer/payments/with", a.boardOnly(a.payWith))
+	mux.Handle("POST /admin/treasurer/payments/refund", a.treasurerOnly("/admin/treasurer/payments", a.refundPayment))
 	mux.Handle("POST /admin/treasurer/payments/auto", a.boardOnly(a.autoRenewSwitch)) // stripesub.go
 	mux.Handle("POST /admin/treasurer/payments/setup", a.president(connectionsPage, a.savePaySetup))
 	mux.Handle("POST /admin/treasurer/entries", a.boardOnly(a.addLedger))

@@ -34,23 +34,26 @@ import (
 
 // StripePayment is one dues payment made through Stripe.
 type StripePayment struct {
-	Session string    `json:"session"` // the Checkout session, cs_…
-	Member  int       `json:"member"`
-	Name    string    `json:"name"`
-	Year    int       `json:"year"` // the membership year it paid for (dues.go)
-	Cents   int64     `json:"cents"`
-	Fee     int64     `json:"fee"`                // what Stripe kept
-	FeeSure bool      `json:"fee_sure,omitempty"` // from Stripe; otherwise worked out at its standard rate
-	At      time.Time `json:"at"`                 // when it was recorded
-	Intent  string    `json:"intent,omitempty"`   // the payment, pi_…, to find it in Stripe's dashboard
-	Email   string    `json:"email,omitempty"`    // what they typed at Stripe
-	Renewed bool      `json:"renewed,omitempty"`  // paid up already: it added a year
-	Plan    string    `json:"plan,omitempty"`     // their plan when they paid
-	Via     string    `json:"via,omitempty"`      // "webhook" or "return", whichever was first
-	Mode    string    `json:"mode,omitempty"`     // "test" for Stripe test keys
-	Note    string    `json:"note,omitempty"`     // anything odd about it
-	Sub     string    `json:"sub,omitempty"`      // the yearly subscription it's part of (stripesub.go)
-	Auto    bool      `json:"auto,omitempty"`     // a yearly charge the subscription made by itself
+	ExactPaidOn bool `json:"exact_paid_on,omitempty"` // PaidOn uses the payment timestamp.
+
+	Refund  CardRefund `json:"refund,omitzero"`
+	Session string     `json:"session"` // the Checkout session, cs_…
+	Member  int        `json:"member"`
+	Name    string     `json:"name"`
+	Year    int        `json:"year"` // the membership year it paid for (dues.go)
+	Cents   int64      `json:"cents"`
+	Fee     int64      `json:"fee"`                // what Stripe kept
+	FeeSure bool       `json:"fee_sure,omitempty"` // from Stripe; otherwise worked out at its standard rate
+	At      time.Time  `json:"at"`                 // when it was recorded
+	Intent  string     `json:"intent,omitempty"`   // the payment, pi_…, to find it in Stripe's dashboard
+	Email   string     `json:"email,omitempty"`    // what they typed at Stripe
+	Renewed bool       `json:"renewed,omitempty"`  // paid up already: it added a year
+	Plan    string     `json:"plan,omitempty"`     // their plan when they paid
+	Via     string     `json:"via,omitempty"`      // "webhook" or "return", whichever was first
+	Mode    string     `json:"mode,omitempty"`     // "test" for Stripe test keys
+	Note    string     `json:"note,omitempty"`     // anything odd about it
+	Sub     string     `json:"sub,omitempty"`      // the yearly subscription it's part of (stripesub.go)
+	Auto    bool       `json:"auto,omitempty"`     // a yearly charge the subscription made by itself
 	// Started is when its checkout was started (Stripe's created), for
 	// RecordStripe: a yearly one started before auto-renew was turned off
 	// doesn't turn it back on. Not kept.
@@ -446,6 +449,10 @@ func (a *App) stripe(method, path string, form url.Values, out any) error {
 
 // stripeAs is stripe with a given secret key.
 func (a *App) stripeAs(key, method, path string, form url.Values, out any) error {
+	return a.stripeRequest(key, method, path, form, out, "")
+}
+
+func (a *App) stripeRequest(key, method, path string, form url.Values, out any, idem string) error {
 	var body io.Reader
 	if form != nil {
 		body = strings.NewReader(form.Encode())
@@ -453,6 +460,9 @@ func (a *App) stripeAs(key, method, path string, form url.Values, out any) error
 	req, err := http.NewRequest(method, a.cfg.StripeAPI+path, body)
 	if err != nil {
 		return err
+	}
+	if idem != "" {
+		req.Header.Set("Idempotency-Key", idem)
 	}
 	req.SetBasicAuth(key, "")
 	req.Header.Set("Stripe-Version", "2024-06-20")
@@ -592,6 +602,13 @@ func (a *App) stripeWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 	o := ev.Data.Object
 	switch ev.Type {
+	case "refund.created", "refund.updated", "refund.failed":
+		if o.Object == "refund" && o.Metadata["paxvelo_session"] != "" {
+			if err := a.refreshRefund(o.Metadata["paxvelo_session"], o.ID); err != nil {
+				http.Error(w, "try again", http.StatusInternalServerError)
+				return
+			}
+		}
 	case "invoice.paid": // a yearly auto-renew charge (stripesub.go)
 		// Whether it's a subscription's is read from the invoice itself:
 		// where the event carries it depends on the endpoint's API version.
@@ -707,8 +724,10 @@ func (s *Store) RecordStripe(p StripePayment) (Member, bool, error) {
 	// auto-renew was turned off, doesn't turn it back on (renewstop.go).
 	stray := p.Sub != "" && p.Sub != m.StripeSub && !slices.Contains(m.ExtraSubs, p.Sub) &&
 		(slices.Contains(m.SubsEnded, p.Sub) || (!m.RenewOffAt.IsZero() && !started.After(m.RenewOffAt)))
+	p.ExactPaidOn = true
 	s.d.Payments = append(s.d.Payments, p)
 	s.setPaid(m, p.Year, true)
+	m.PaidOn[p.Year] = p.At
 	switch {
 	case p.Sub == "" || p.Sub == m.StripeSub:
 	case stray:
@@ -814,6 +833,9 @@ func (s *Store) stripeFees() map[int]map[int]int64 {
 	defer s.mu.Unlock()
 	out := map[int]map[int]int64{}
 	for _, p := range s.d.Payments {
+		if p.Refund.Completed() {
+			continue
+		}
 		if out[p.Member] == nil {
 			out[p.Member] = map[int]int64{}
 		}
