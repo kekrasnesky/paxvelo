@@ -574,7 +574,13 @@
         o.toBlob(function(b){
           var fd=new FormData();fd.append('t',f.querySelector('[name=t]').value);fd.append('photo',b,'photo.jpg');
           fetch(f.action,{method:'POST',body:fd,credentials:'same-origin'})
-            .then(function(r){if(!r.ok)throw new Error(r.status);location.href=r.url.split('#')[0]+'#account'})
+            .then(function(r){
+              if(!r.ok)throw new Error(r.status);
+              // Back on the page it was sent from (a second change): the
+              // same address only scrolls, so load it again to show the photo.
+              var to=r.url.split('#')[0];
+              if(to===location.href.split('#')[0])location.reload();else location.href=to+'#account';
+            })
             .catch(function(){save.disabled=false;err.hidden=false;err.textContent='That didn’t save. Try again.'});
         },'image/jpeg',.9);
       });
