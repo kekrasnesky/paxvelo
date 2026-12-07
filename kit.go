@@ -130,8 +130,11 @@ type KitOrder struct {
 	PaidOn  string    `json:"paid_on,omitempty"` // 2006-01-02, when an admin marked it paid
 	// Off is the survey thank-you (cents): worked out afresh while the order
 	// is unpaid, kept as it was once it's paid.
-	Off  int64    `json:"off,omitempty"`
-	Card *KitCard `json:"card,omitempty"` // paid by card (kitcard.go)
+	Off int64 `json:"off,omitempty"`
+	// Cards are its card payments (kitcard.go), usually one; OldCard is
+	// where one was kept before, moved into Cards when the data loads.
+	Cards   []KitCard `json:"cards,omitempty"`
+	OldCard *KitCard  `json:"card,omitempty"`
 }
 
 // KitLine is one piece in one size. Name and Each are kept as they were
@@ -631,7 +634,7 @@ func (s *Store) placeKitOrder(m Member, want map[int]map[string]int, note string
 	if i >= 0 && k.Orders[i].Paid() {
 		return *k.Orders[i], errKitPaid
 	}
-	if len(lines) == 0 {
+	if len(lines) == 0 && (i < 0 || len(k.Orders[i].Cards) == 0) { // one with card payments stays, for the treasurer
 		if i >= 0 {
 			k.Orders = slices.Delete(k.Orders, i, i+1)
 			return KitOrder{}, s.save()
@@ -645,6 +648,12 @@ func (s *Store) placeKitOrder(m Member, want map[int]map[string]int, note string
 	}
 	o := k.Orders[i]
 	o.Name, o.Email, o.Lines, o.Note, o.Updated = m.Name, m.Email, lines, note, now.UTC()
+	if len(o.Cards) > 0 { // part paid by card: paid once what's left is covered
+		s.kitOff(o)
+		if o.Total() > 0 && o.CardPaid() >= o.Total() {
+			o.PaidOn = now.In(clubTZ).Format("2006-01-02")
+		}
+	}
 	c := *o
 	s.kitOff(&c)
 	return c, s.save()

@@ -460,6 +460,7 @@ func openStore(dir string) (*Store, error) {
 	s.seedTreasury()
 	s.seedFee()
 	s.seedKit()
+	s.moveKitCards() // kitcard.go
 	s.seedLoaners()
 	s.seedRenewal()
 	s.seedPayNudge()

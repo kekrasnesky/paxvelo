@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -27,6 +28,43 @@ type KitCard struct {
 	At      time.Time `json:"at"`
 	Mode    string    `json:"mode,omitempty"` // "test" for Stripe test keys
 	Note    string    `json:"note,omitempty"` // anything odd about it
+	// Credit is how much of the order's total it pays, the card fee aside:
+	// what was due when the checkout started.
+	Credit int64 `json:"credit,omitempty"`
+	// Unsaved: kept in memory but its save failed, so Stripe was told to
+	// try again (PayKitOrder).
+	Unsaved bool `json:"unsaved,omitempty"`
+}
+
+// CardPaid is what card payments have paid toward the order's total.
+func (o KitOrder) CardPaid() int64 {
+	var t int64
+	for _, c := range o.Cards {
+		t += c.Credit
+	}
+	return t
+}
+
+// CardCents is what the member paid by card, card fees and all; CardFees
+// what Stripe kept of it.
+func (o KitOrder) CardCents() (in, fees int64) {
+	for _, c := range o.Cards {
+		in, fees = in+c.Cents, fees+c.Fee
+	}
+	return in, fees
+}
+
+// Due is what's left to pay of the total.
+func (o KitOrder) Due() int64 { return max(0, o.Total()-o.CardPaid()) }
+
+// kitCredit is how much of an order a card payment of cents pays when the
+// checkout didn't say: the most whose total with its card fee fits.
+func kitCredit(cents int64) int64 {
+	t := cents - stripeFeeGuess(cents)
+	for t > 0 && t+kitCardFee(t) > cents {
+		t--
+	}
+	return max(0, t)
 }
 
 // kitCardFee is what's added to a kit order paid by card, so that after
@@ -42,11 +80,11 @@ func kitCardFee(total int64) int64 {
 	return charge - total
 }
 
-// CardFee is the card fee on this order.
-func (o KitOrder) CardFee() int64 { return kitCardFee(o.Total()) }
+// CardFee is the card fee on what's left to pay.
+func (o KitOrder) CardFee() int64 { return kitCardFee(o.Due()) }
 
-// CardTotal is what the order costs by card.
-func (o KitOrder) CardTotal() int64 { return o.Total() + o.CardFee() }
+// CardTotal is what's left to pay, by card.
+func (o KitOrder) CardTotal() int64 { return o.Due() + o.CardFee() }
 
 // kitCardOn reports whether kit orders are paid by card.
 func (a *App) kitCardOn() bool { return a.payCfg().Stripe() }
@@ -69,7 +107,7 @@ func (a *App) kitPay(w http.ResponseWriter, r *http.Request) {
 		v.Message = "That link doesn’t work any more. Open the newest kit email, or get a new link from My Membership."
 		a.renderKit(w, http.StatusBadRequest, v)
 		return
-	case v.Order == nil || v.Order.Paid() || !a.kitCardOn() || v.Order.Total() <= 0:
+	case v.Order == nil || v.Order.Paid() || !a.kitCardOn() || v.Order.Due() <= 0:
 		http.Redirect(w, r, "/kit?t="+url.QueryEscape(t)+"#order", http.StatusSeeOther)
 		return
 	}
@@ -88,10 +126,11 @@ func (a *App) kitPay(w http.ResponseWriter, r *http.Request) {
 		"metadata[member]":                       {strconv.Itoa(m.ID)},
 		"metadata[kind]":                         {"kit"},
 		"metadata[order]":                        {strconv.Itoa(o.ID)},
+		"metadata[credit]":                       {strconv.FormatInt(o.Due(), 10)},
 		"submit_type":                            {"pay"},
 		"line_items[0][quantity]":                {"1"},
 		"line_items[0][price_data][currency]":    {"usd"},
-		"line_items[0][price_data][unit_amount]": {strconv.FormatInt(o.Total(), 10)},
+		"line_items[0][price_data][unit_amount]": {strconv.FormatInt(o.Due(), 10)},
 		"line_items[0][price_data][product_data][name]":        {or(v.Shop.Name, "PaxVelo club kit")},
 		"line_items[0][price_data][product_data][description]": {clip(o.Summary(), 500)},
 		"line_items[1][quantity]":                              {"1"},
@@ -141,7 +180,10 @@ func (a *App) checkKitSession(id string, want int) (bool, error) {
 	if !sure {
 		fee = stripeFeeGuess(s.AmountTotal)
 	}
-	c := KitCard{Session: s.ID, Cents: s.AmountTotal, Fee: fee, FeeSure: sure, Intent: intent}
+	c := KitCard{Session: s.ID, Cents: s.AmountTotal, Fee: fee, FeeSure: sure, Intent: intent, Credit: kitCredit(s.AmountTotal)}
+	if n, err := strconv.ParseInt(s.Metadata["credit"], 10, 64); err == nil && n > 0 && n+kitCardFee(n) <= s.AmountTotal {
+		c.Credit = n
+	}
 	if !s.Livemode {
 		c.Mode = "test"
 	}
@@ -158,8 +200,10 @@ func (a *App) checkKitSession(id string, want int) (bool, error) {
 	return true, nil
 }
 
-// PayKitOrder marks a kit order paid by card, once per payment. It reports
-// whether the payment is new.
+// PayKitOrder adds a card payment to a kit order, once per payment, and
+// marks the order paid once its card payments cover the total. It reports
+// whether the payment is new. One whose save failed stays in memory marked
+// Unsaved; Stripe sends it again, and then it's saved.
 func (s *Store) PayKitOrder(id, member int, c KitCard, now time.Time) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -170,22 +214,52 @@ func (s *Store) PayKitOrder(id, member int, c KitCard, now time.Time) (bool, err
 		if o.Member != member {
 			return false, errNotFound
 		}
-		if o.Card != nil && o.Card.Session == c.Session {
-			return false, nil
+		if i := slices.IndexFunc(o.Cards, func(k KitCard) bool { return k.Session == c.Session }); i >= 0 {
+			if !o.Cards[i].Unsaved {
+				return false, nil
+			}
+			o.Cards[i].Unsaved = false
+			if err := s.save(); err != nil {
+				o.Cards[i].Unsaved = true
+				return false, err
+			}
+			return true, nil
 		}
-		if o.Card != nil {
-			c.Note = strings.TrimSpace(c.Note + " paid by card twice; the first was " + o.Card.Session)
-		}
-		if !o.Paid() {
-			s.kitOff(o) // the thank-you as it stands, kept from now on
-			o.PaidOn = now.In(clubTZ).Format("2006-01-02")
-		}
-		if want := o.Total() + kitCardFee(o.Total()); c.Cents < want && c.Note == "" {
-			c.Note = "paid " + money(c.Cents) + "; the order came to " + money(want) + " by card"
+		if o.Paid() {
+			c.Note = strings.TrimSpace(c.Note + " paid twice")
 		}
 		c.At = now.UTC()
-		o.Card = &c
-		return true, s.save()
+		o.Cards = append(o.Cards, c)
+		if !o.Paid() {
+			s.kitOff(o) // the thank-you as it stands, kept from now on
+			if o.CardPaid() >= o.Total() {
+				o.PaidOn = now.In(clubTZ).Format("2006-01-02")
+			} else {
+				o.Cards[len(o.Cards)-1].Note = strings.TrimSpace(c.Note + " " + money(o.Due()) + " still to pay")
+			}
+		}
+		if err := s.save(); err != nil {
+			o.Cards[len(o.Cards)-1].Unsaved = true
+			return false, err
+		}
+		return true, nil
 	}
 	return false, errNotFound
+}
+
+// moveKitCards moves each order's card payment from where it was kept
+// before into Cards. Callers hold s.mu.
+func (s *Store) moveKitCards() {
+	for _, o := range s.d.Kit.Orders {
+		if o.OldCard != nil {
+			c := *o.OldCard
+			if c.Credit == 0 {
+				c.Credit = kitCredit(c.Cents)
+				if o.Paid() {
+					c.Credit = max(c.Credit, o.Total()) // it paid the order then
+				}
+			}
+			o.Cards, o.OldCard = append([]KitCard{c}, o.Cards...), nil
+		}
+	}
 }

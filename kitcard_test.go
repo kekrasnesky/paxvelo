@@ -3,6 +3,8 @@ package main
 import (
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -75,8 +77,8 @@ func TestKitCard(t *testing.T) {
 		t.Errorf("webhook: %d", w.Code)
 	}
 	o, _ = a.store.KitOrderFor(pat.ID)
-	if !o.Paid() || o.Card == nil || o.Card.Cents != 4151 || o.Card.Fee != 132 || o.Card.Note != "" || o.Card.Mode != "test" {
-		t.Errorf("the order: %+v %+v", o, o.Card)
+	if !o.Paid() || len(o.Cards) != 1 || o.Cards[0].Cents != 4151 || o.Cards[0].Fee != 132 || o.Cards[0].Credit != 4000 || o.Cards[0].Note != "" || o.Cards[0].Mode != "test" {
+		t.Errorf("the order: %+v %+v", o, o.Cards)
 	}
 	if adm := do(t, h, admin, "GET", "/admin/kit", "", nil).Body.String(); !strings.Contains(adm, ">Card (test)<") || !strings.Contains(adm, "$41.51</strong> <span class=\"muted\">by card") {
 		t.Errorf("the admin page: %s", adm)
@@ -84,5 +86,135 @@ func TestKitCard(t *testing.T) {
 	// Someone else's session can't pay Pat's order from Pat's link.
 	if ok, err := a.checkKitSession("cs_test_1", pat.ID+1); ok || err == nil {
 		t.Error("a session for another member counted")
+	}
+}
+
+// kitCardApp is a member with an open kit order for one $40 jersey, card
+// payments on.
+func kitCardApp(t *testing.T) (*App, http.Handler, *http.Cookie, *fakeStripe, Member, KitItem) {
+	t.Helper()
+	a, h, admin := testApp(t)
+	f := newFakeStripe(t, a)
+	a.store.Import([]Member{{Name: "Pat Rider", Email: "pat@example.com", PaidYears: []int{a.cfg.ThisYear()}, Joined: time.Now().AddDate(-1, 0, -1)}})
+	pat, _ := a.store.MemberByEmail("pat@example.com")
+	jersey := *a.store.Kit().Items[0]
+	jersey.MemberPrice, jersey.Price = 4000, 9000
+	a.store.SaveKitItem(jersey)
+	a.store.SetKitShop("Kit", true, time.Now().In(clubTZ).AddDate(0, 0, 1).Format("2006-01-02"), "", false, 0, 0)
+	if _, err := a.store.PlaceKitOrder(pat, map[int]map[string]int{jersey.ID: {"M": 1}}, "", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	return a, h, admin, f, pat, jersey
+}
+
+func kitPayStart(t *testing.T, h http.Handler, m Member) {
+	t.Helper()
+	ct, body := form(url.Values{"t": {m.Token}})
+	if w := do(t, h, nil, "POST", "/kit/pay", ct, body); w.Code != http.StatusSeeOther {
+		t.Fatalf("starting a kit payment: %d", w.Code)
+	}
+}
+
+func kitWebhook(t *testing.T, h http.Handler, m Member, session string) int {
+	t.Helper()
+	ev := `{"type":"checkout.session.completed","data":{"object":{"object":"checkout.session","id":"` + session + `","metadata":{"kind":"kit","member":"` + strconv.Itoa(m.ID) + `"}}}}`
+	return webhook(t, h, ev, signStripe(ev, "whsec_test", time.Now())).Code
+}
+
+// An order that grew after its checkout started isn't paid by that
+// checkout: what's left is due, and paying it pays the order.
+func TestKitCardOrderGrewAfterCheckout(t *testing.T) {
+	a, h, _, f, pat, jersey := kitCardApp(t)
+	kitPayStart(t, h, pat)
+	o, err := a.store.PlaceKitOrder(pat, map[int]map[string]int{jersey.ID: {"M": 2}}, "", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.pay("cs_test_1")
+	if code := kitWebhook(t, h, pat, "cs_test_1"); code != http.StatusOK {
+		t.Fatalf("webhook: %d", code)
+	}
+	o, _ = a.store.KitOrderFor(pat.ID)
+	if o.Paid() || o.CardPaid() != 4000 || o.Due() != o.Total()-4000 {
+		t.Fatalf("part paid: paid %v, by card %d, due %d of %d", o.Paid(), o.CardPaid(), o.Due(), o.Total())
+	}
+	page := do(t, h, nil, "GET", "/kit?t="+pat.Token, "", nil).Body.String()
+	if !strings.Contains(page, "Paid by card") || !strings.Contains(page, "Pay "+money(o.CardTotal())+" by card") {
+		t.Errorf("the page should ask for what's left: %s", page)
+	}
+	kitPayStart(t, h, pat)
+	if got := f.started[len(f.started)-1].Get("line_items[0][price_data][unit_amount]"); got != strconv.FormatInt(o.Due(), 10) {
+		t.Errorf("the second checkout should be for what's left, got %s", got)
+	}
+	f.pay("cs_test_2")
+	kitWebhook(t, h, pat, "cs_test_2")
+	if o, _ = a.store.KitOrderFor(pat.ID); !o.Paid() || o.Due() != 0 {
+		t.Errorf("paid in full now: %+v", o)
+	}
+}
+
+// A kit payment whose save fails isn't acknowledged; Stripe's next try
+// saves it, and it's still there after a restart.
+func TestKitCardSaveFails(t *testing.T) {
+	a, h, _, f, pat, _ := kitCardApp(t)
+	kitPayStart(t, h, pat)
+	f.pay("cs_test_1")
+	block := a.store.path + ".tmp"
+	if err := os.Mkdir(block, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if code := kitWebhook(t, h, pat, "cs_test_1"); code != http.StatusInternalServerError {
+			t.Fatalf("an unsaved kit payment should be tried again: %d", code)
+		}
+	}
+	os.Remove(block)
+	if code := kitWebhook(t, h, pat, "cs_test_1"); code != http.StatusOK {
+		t.Fatalf("saved on the next try: %d", code)
+	}
+	again, err := openStore(filepath.Dir(a.store.path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	o, _ := again.KitOrderFor(pat.ID)
+	if !o.Paid() || len(o.Cards) != 1 || o.Cards[0].Unsaved {
+		t.Errorf("paid after a restart: %+v", o)
+	}
+}
+
+// Two checkouts for one order, both paid: both are kept and counted, and
+// the second is marked for the treasurer.
+func TestKitCardPaidTwice(t *testing.T) {
+	a, h, admin, f, pat, _ := kitCardApp(t)
+	kitPayStart(t, h, pat)
+	kitPayStart(t, h, pat)
+	for _, id := range []string{"cs_test_1", "cs_test_2"} {
+		f.pay(id)
+		kitWebhook(t, h, pat, id)
+	}
+	o, _ := a.store.KitOrderFor(pat.ID)
+	if !o.Paid() || len(o.Cards) != 2 || !strings.Contains(o.Cards[1].Note, "paid twice") {
+		t.Fatalf("both kept: %+v", o.Cards)
+	}
+	if adm := do(t, h, admin, "GET", "/admin/kit", "", nil).Body.String(); !strings.Contains(adm, "$83.02</strong> <span class=\"muted\">by card") {
+		t.Error("the admin total should count both card payments")
+	}
+}
+
+// A card payment kept the old way (one per order) moves into Cards.
+func TestKitCardMovesOldCard(t *testing.T) {
+	a, _, _, _, pat, _ := kitCardApp(t)
+	a.store.mu.Lock()
+	o := a.store.d.Kit.Orders[0]
+	o.PaidOn, o.OldCard = "2026-12-01", &KitCard{Session: "cs_old", Cents: 4151, Fee: 132}
+	a.store.save()
+	a.store.mu.Unlock()
+	again, err := openStore(filepath.Dir(a.store.path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := again.KitOrderFor(pat.ID)
+	if got.OldCard != nil || len(got.Cards) != 1 || got.Cards[0].Session != "cs_old" || got.Cards[0].Credit != 4000 || got.Due() != 0 {
+		t.Errorf("moved: %+v %+v", got.OldCard, got.Cards)
 	}
 }

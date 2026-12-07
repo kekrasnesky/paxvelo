@@ -51,10 +51,9 @@ func (a *App) kitAdmin(w http.ResponseWriter, r *http.Request) {
 	for _, o := range v.Orders {
 		v.Total += o.Total()
 		v.Subsidy += o.Subsidy()
-		if o.Card != nil {
-			v.CardIn += o.Card.Cents
-			v.CardFees += o.Card.Fee
-		}
+		in, fees := o.CardCents()
+		v.CardIn += in
+		v.CardFees += fees
 		if o.Paid() {
 			v.PaidTotal += o.Total()
 			v.Paid++
@@ -330,8 +329,8 @@ func (a *App) kitCSV(w http.ResponseWriter, r *http.Request) {
 	cw.Write([]string{"Name", "Email", "Item", "Options", "Size", "Qty", "Each", "Line total", "Survey off", "Order total", "Paid on", "Paid by card", "Card fee kept by Stripe", "Note"})
 	for _, o := range shop.RoundOrders(round) {
 		card, fee := "", ""
-		if o.Card != nil {
-			card, fee = moneyInput(o.Card.Cents), moneyInput(o.Card.Fee)
+		if in, fees := o.CardCents(); len(o.Cards) > 0 {
+			card, fee = moneyInput(in), moneyInput(fees)
 		}
 		for _, l := range o.Lines {
 			cw.Write([]string{o.Name, o.Email, l.Name, l.Opts, l.Size, strconv.Itoa(l.Qty), moneyInput(l.Each), moneyInput(l.LineTotal()), moneyInput(o.Discount()), moneyInput(o.Total()), o.PaidOn, card, fee, o.Note})

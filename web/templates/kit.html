@@ -26,7 +26,7 @@
       {{with .Discount}}<p class="kit-total kit-off"><span>Thanks for the survey response, {{$v.Member.FirstName}}!</span> <span>−{{money .}}</span></p>{{end}}
       <p class="kit-total"><span>Total</span> <strong>{{money .Total}}</strong></p>
       {{if .Paid}}<p class="kit-small">Thanks! We’ll let you know when the kit arrives.</p>
-      {{else if and $v.Card .Total}}<p class="kit-total kit-fee"><span>Card fee</span> <span>{{money .CardFee}}</span></p>
+      {{else if and $v.Card .Due}}{{with .CardPaid}}<p class="kit-total kit-off"><span>Paid by card</span> <span>−{{money .}}</span></p>{{end}}<p class="kit-total kit-fee"><span>Card fee</span> <span>{{money .CardFee}}</span></p>
         <form method="post" action="/kit/pay"><input type="hidden" name="t" value="{{$v.Token}}"><button class="btn">Pay {{money .CardTotal}} by card</button></form>
         <p class="kit-small">Your order goes in once it’s paid.</p>
       {{else}}{{with $v.PayLink}}<p><a class="btn" href="{{.}}" target="_blank" rel="noopener">Pay {{money $v.Order.Total}} with PayPal</a></p>

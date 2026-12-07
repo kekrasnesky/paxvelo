@@ -25,7 +25,7 @@ type fakeStripe struct {
 	started []url.Values
 	paid    map[string]bool
 	member  map[string]string
-	kit     map[string][2]string // a kit payment's order and amount (kitcard.go)
+	kit     map[string][3]string // a kit payment's order, amount and credit (kitcard.go)
 	fee     int64                // 0: the fee isn't known yet
 	// Yearly auto-renew (stripesub.go): sessions started as subscriptions,
 	// invoices by id (as JSON), and subscriptions cancelled.
@@ -37,7 +37,7 @@ type fakeStripe struct {
 }
 
 func newFakeStripe(t *testing.T, a *App) *fakeStripe {
-	f := &fakeStripe{paid: map[string]bool{}, member: map[string]string{}, kit: map[string][2]string{}, fee: 132, subs: map[string]bool{}, invoices: map[string]string{}}
+	f := &fakeStripe{paid: map[string]bool{}, member: map[string]string{}, kit: map[string][3]string{}, fee: 132, subs: map[string]bool{}, invoices: map[string]string{}}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if u, _, ok := r.BasicAuth(); !ok || u != "sk_test_abc" {
 			http.Error(w, `{"error":{"message":"bad key"}}`, http.StatusUnauthorized)
@@ -58,7 +58,7 @@ func newFakeStripe(t *testing.T, a *App) *fakeStripe {
 					n, _ := strconv.ParseInt(r.PostForm.Get(fmt.Sprintf("line_items[%d][price_data][unit_amount]", i)), 10, 64)
 					sum += n
 				}
-				f.kit[id] = [2]string{r.PostForm.Get("metadata[order]"), strconv.FormatInt(sum, 10)}
+				f.kit[id] = [3]string{r.PostForm.Get("metadata[order]"), strconv.FormatInt(sum, 10), r.PostForm.Get("metadata[credit]")}
 			}
 			fmt.Fprintf(w, `{"id":%q,"url":"https://checkout.stripe.com/c/pay/%s"}`, id, id)
 		case r.Method == "GET" && r.URL.Path == "/v1/checkout/sessions": // the key check on Payments
@@ -84,7 +84,7 @@ func newFakeStripe(t *testing.T, a *App) *fakeStripe {
 			}
 			meta, amount := fmt.Sprintf(`{"member":%q,"kind":"dues"}`, mem), "3500"
 			if k, ok := f.kit[id]; ok {
-				meta, amount = fmt.Sprintf(`{"member":%q,"kind":"kit","order":%q}`, mem, k[0]), k[1]
+				meta, amount = fmt.Sprintf(`{"member":%q,"kind":"kit","order":%q,"credit":%q}`, mem, k[0], k[2]), k[1]
 			}
 			fmt.Fprintf(w, `{"id":%q,"status":"complete","payment_status":%q,"amount_total":%s,"currency":"usd",
 				"metadata":%s,"livemode":false,"customer_details":{"email":"pat@example.com"},"payment_intent":%s,
