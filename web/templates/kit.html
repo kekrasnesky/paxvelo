@@ -14,7 +14,8 @@
       {{else if .Open}}<p class="kit-hi">Hi {{.Member.FirstName}}!</p>{{end}}
     {{else if .Open}}<p class="kit-note">Members: open the link in the kit email we sent you, or find it on <a href="/membership">My Membership</a>. Not a member yet? <a href="/join">Join</a> to get the club price.</p>{{end}}
 
-    {{if .AskSurvey}}<p class="kit-survey"><a href="{{.Survey.Path}}">{{.Survey.Title}} survey</a> <strong>{{money .SurveyOff}} off</strong> for answering</p>{{end}}
+    {{if .AskSurvey}}<p class="kit-survey"><a href="{{.Survey.Path}}">{{.Survey.Title}} survey</a> <strong>{{money .SurveyOff}} off</strong> for answering</p>
+    {{else if .SurveyApplied}}<p class="kit-survey kit-survey-done"><strong>{{money .SurveyOff}} discount applied</strong> <span>{{.Survey.Title}} survey</span></p>{{end}}
     {{with .Message}}<p class="kit-msg err" role="alert">{{.}}</p>{{end}}
 
     {{with .Order}}<div class="kit-order{{if $v.Saved}} just-saved{{end}}" tabindex="-1">
@@ -37,12 +38,12 @@
 
     {{if .Items}}
     <ul class="kit-items">
-      {{range .Items}}{{$it := .}}<li class="kit-item" id="item-{{.ID}}">
+      {{range $n, $it := .Items}}<li class="kit-item" id="item-{{.ID}}">
         {{with .Photo}}<img src="{{.}}" alt="{{$it.Name}}" loading="lazy" decoding="async">{{end}}
         <div class="kit-item-text">
           <h3>{{.Name}}</h3>
           {{with .Desc}}<p>{{.}}</p>{{end}}
-          <p class="kit-price"><strong>{{money .MemberPrice}}</strong> <span class="muted">members</span>{{if .Saving}} <s title="Regular price">{{money .Price}}</s> <span class="kit-save">Save {{money .Saving}}{{with .LimitLabel}} {{.}}{{end}}</span>{{end}}</p>
+          <p class="kit-price"><strong>{{money .MemberPrice}}</strong> <span class="muted">members</span>{{if .Saving}} <s title="Regular price">{{money .Price}}</s> <span class="kit-save">Save {{money .Saving}}{{with .LimitLabel}} {{.}}{{end}}</span>{{end}}{{if and $v.SurveyApplied (eq $n 0)}}<br><span class="kit-save kit-save-survey">Save {{money $v.SurveyOff}} from Survey</span>{{end}}</p>
           {{if $v.CanOrder}}<form method="post" action="/kit/add" class="kit-buy"><input type="hidden" name="t" value="{{$v.Token}}"><input type="hidden" name="item" value="{{.ID}}">
             {{range $n, $o := .Options}}<fieldset class="kit-seg"><legend>{{.Name}}</legend>
               {{range .Choices}}<label><input type="radio" name="o{{$n}}" value="{{.}}" required><span>{{.}}</span></label>{{end}}

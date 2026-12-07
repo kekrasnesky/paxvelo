@@ -198,7 +198,7 @@ func TestKitSurveyThankYou(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := do(t, h, nil, "GET", "/kit?t="+pat.Token, "", nil).Body.String()
-	if !strings.Contains(page, "Jersey vote survey") || !strings.Contains(page, "$10.00 off") || strings.Contains(page, "Survey thank-you") {
+	if !strings.Contains(page, "Jersey vote survey") || !strings.Contains(page, "$10.00 off") || strings.Contains(page, "Save $10.00 from Survey") || strings.Contains(page, "Survey thank-you") || strings.Contains(page, "discount applied") {
 		t.Errorf("before answering: %s", page)
 	}
 	if !strings.Contains(do(t, h, nil, "GET", "/survey/"+strconv.Itoa(sv), "", nil).Body.String(), "$10.00 off") {
@@ -213,7 +213,7 @@ func TestKitSurveyThankYou(t *testing.T) {
 		t.Errorf("after answering: total %d, club pays %d", o.Total(), o.Subsidy())
 	}
 	page = do(t, h, nil, "GET", "/kit?t="+pat.Token, "", nil).Body.String()
-	if !strings.Contains(page, "Survey thank-you") || !strings.Contains(page, "$40.00") || strings.Contains(page, "Jersey vote survey") {
+	if !strings.Contains(page, "Survey thank-you") || !strings.Contains(page, "$40.00") || !strings.Contains(page, "$10.00 discount applied") || !strings.Contains(page, "Save $10.00 from Survey") || strings.Contains(page, "for answering") {
 		t.Errorf("after answering: %s", page)
 	}
 	// Switched off: the unpaid order goes back to full price, and the

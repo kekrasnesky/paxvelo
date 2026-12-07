@@ -40,6 +40,9 @@ type kitView struct {
 	Answered  bool // this member has answered it
 }
 
+// SurveyApplied: they've answered the survey, so the thank-you comes off.
+func (v kitView) SurveyApplied() bool { return v.Survey != nil && v.Answered }
+
 // AskSurvey: the survey thank-you is on offer and they haven't had it yet.
 func (v kitView) AskSurvey() bool {
 	return v.Survey != nil && v.Open && !v.Answered && v.Survey.IsOpen(time.Now()) && (v.Order == nil || !v.Order.Paid())
