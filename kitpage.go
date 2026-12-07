@@ -102,6 +102,9 @@ func (a *App) kitToken(w http.ResponseWriter, r *http.Request) string {
 		}
 		return t
 	}
+	if m, ok := a.signedIn(r); ok {
+		return m.Token
+	}
 	if c, err := r.Cookie(kitCookie); err == nil {
 		return c.Value
 	}

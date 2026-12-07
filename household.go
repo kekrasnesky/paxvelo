@@ -30,7 +30,7 @@ type HouseholdAdult struct {
 	Token string    `json:"token"` // the secret in their link to sign the waiver
 	Added time.Time `json:"added"`
 	// LinkSent: their link has been emailed to them, once the member's dues
-	// were paid. Until then "Send me my link" doesn't send it either.
+	// were paid. Until then My Membership's sign-in form doesn't send it either.
 	LinkSent bool `json:"link_sent,omitempty"`
 }
 

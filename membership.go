@@ -46,7 +46,7 @@ type membershipData struct {
 	Renewed     bool   // they just confirmed the renewal they filled in on the join form
 	AutoConfirm bool   // opened from the button in the confirm email: the page confirms itself
 	RenewalDoes string // what confirming that renewal does, for the Confirm box
-	Email       string // typed into "send me my link"
+	Email       string // typed into My Membership's sign-in form
 	SignedOut   bool   // they just signed out of this device
 	// This year's insurance waiver (waivers.go): the signed one, or the form
 	// to sign it.
@@ -180,6 +180,11 @@ func (a *App) rememberMember(w http.ResponseWriter, token string, maxAge int) {
 func (a *App) membershipPage(w http.ResponseWriter, r *http.Request) {
 	t := r.URL.Query().Get("t")
 	remembered := false
+	if t == "" { // signed in: their own page, on any device
+		if m, ok := a.signedIn(r); ok {
+			t = m.Token
+		}
+	}
 	if t == "" {
 		if c, err := r.Cookie(memberCookie); err == nil && c.Value != "" {
 			t, remembered = c.Value, true
@@ -335,6 +340,12 @@ func (a *App) sendMembershipLink(w http.ResponseWriter, r *http.Request) {
 				d.Message = "The email didn’t send. Try again later."
 				break
 			}
+		} else if found && m.FamilyOf == 0 && canSignIn(m) { // the same sign-in as everywhere else
+			if err := a.mailSigninLink(m, "/membership"); err != nil {
+				d.Message = "The email didn’t send. Try again later."
+				break
+			}
+			codeSent = true
 		} else if found && m.FamilyOf == 0 { // a rider's link is their family one, below
 			body := fmt.Sprintf("Hi %s,\n\nHere's the link to your PaxVelo membership page. Check your %d dues, and update your phone and emergency contact:\n\n[[My membership](%s)]\n\nKeep this email: the link is just for you, and it doesn't expire.",
 				or(m.FirstName(), "there"), a.cfg.ThisYear(), a.cfg.membershipURL(m.Token))

@@ -4,7 +4,7 @@
 {{if eq .State "in"}}
   <h1>Signed in</h1>
   <p class="lead">{{.Name}} · {{.Email}}</p>
-  <p class="route-pick"><a class="btn btn-quiet route-pick-open" href="/my-routes">{{icon "pin"}}My routes</a><a class="btn btn-quiet route-pick-open" href="/calendar">{{icon "calendar"}}Club calendar</a></p>
+  <p class="route-pick"><a class="btn btn-quiet route-pick-open" href="/membership">{{icon "users"}}My Membership</a><a class="btn btn-quiet route-pick-open" href="/my-routes">{{icon "pin"}}My routes</a><a class="btn btn-quiet route-pick-open" href="/calendar">{{icon "calendar"}}Club calendar</a></p>
   <form class="my-signout" method="post" action="/signout"><p class="muted-note"><button class="link-button" type="submit">Sign out of this device</button></p></form>
 {{else if eq .State "sent"}}
   <h1>Check your email</h1>

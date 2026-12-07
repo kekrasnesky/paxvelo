@@ -321,6 +321,35 @@ func TestMembershipLinkCode(t *testing.T) {
 	}
 }
 
+// Signing in is the one way in: My Membership's form emails the usual
+// sign-in link, and a signed-in device opens My Membership and the kit page
+// without a link of its own.
+func TestSignInOpensMembership(t *testing.T) {
+	a, h, _ := testApp(t)
+	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, 2026)
+	a.store.d.Members[len(a.store.d.Members)-1].Unconfirmed = false
+	ct, body := form(url.Values{"email": {"pat@example.com"}})
+	do(t, h, nil, "POST", "/membership/link", ct, body)
+	a.mailer.bg.Wait()
+	sent := a.mailer.log.All()
+	if len(sent) == 0 || sent[0].Kind != mailSignIn {
+		t.Fatalf("My Membership should send the sign-in email: %+v", sent)
+	}
+	c := signIn(t, a, h, m, "")
+	page := do(t, h, c, "GET", "/membership", "", nil).Body.String()
+	if !strings.Contains(page, "Pat Rider · pat@example.com") {
+		t.Error("a signed-in device should open their page")
+	}
+	if page := do(t, h, c, "GET", "/signin", "", nil).Body.String(); !strings.Contains(page, `href="/membership"`) {
+		t.Error("Signed in should link to My Membership")
+	}
+	if a.kitToken(httptest.NewRecorder(), withCookie(httptest.NewRequest("GET", "/kit", nil), c)) != m.Token {
+		t.Error("the kit page should know a signed-in member")
+	}
+}
+
+func withCookie(r *http.Request, c *http.Cookie) *http.Request { r.AddCookie(c); return r }
+
 // An adult on a Family plan asking My Membership for their link gets a
 // sign-in code too, in a sign-in email, and the code signs them in.
 func TestFamilyRiderSignInCode(t *testing.T) {

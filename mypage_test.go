@@ -87,14 +87,14 @@ func followed(t *testing.T, h http.Handler, w *httptest.ResponseRecorder) string
 	return do(t, h, nil, "GET", loc, "", nil).Body.String()
 }
 
-// "Send me my link" answers the same for members and strangers.
+// My Membership's sign-in answers the same for members and strangers.
 func TestSendMembershipLink(t *testing.T) {
 	a, h, _ := testApp(t)
 	a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com"}, a.cfg.ThisYear())
 	for _, email := range []string{"pat@example.com", "nobody@example.com"} {
 		ct, body := form(url.Values{"email": {email}})
-		if page := do(t, h, nil, "POST", "/membership/link", ct, body).Body.String(); !strings.Contains(page, "your link is on its way") {
-			t.Errorf("%s: should say the link is on its way", email)
+		if page := do(t, h, nil, "POST", "/membership/link", ct, body).Body.String(); !strings.Contains(page, "a sign-in link is on its way") {
+			t.Errorf("%s: should say the sign-in link is on its way", email)
 		}
 	}
 }
@@ -294,8 +294,8 @@ func TestRememberedMember(t *testing.T) {
 	if page := do(t, h, nil, "GET", "/calendar", "", nil).Body.String(); !strings.Contains(page, `<a href="/membership">My Membership</a>`) {
 		t.Error("the menu should have My Membership")
 	}
-	if page := do(t, h, nil, "GET", "/membership", "", nil).Body.String(); !strings.Contains(page, "Send me my link") {
-		t.Fatal("a device that doesn't know them asks for their email")
+	if page := do(t, h, nil, "GET", "/membership", "", nil).Body.String(); !strings.Contains(page, "Email me a sign-in link") {
+		t.Fatal("a device that doesn't know them asks them to sign in")
 	}
 	w := do(t, h, nil, "GET", "/membership?t="+m.Token, "", nil)
 	var c *http.Cookie
@@ -320,7 +320,7 @@ func TestRememberedMember(t *testing.T) {
 	a.store.d.Members = nil
 	a.store.mu.Unlock()
 	w = do(t, h, c, "GET", "/membership", "", nil)
-	if !strings.Contains(w.Body.String(), "Send me my link") || len(w.Result().Cookies()) != 1 {
+	if !strings.Contains(w.Body.String(), "Email me a sign-in link") || len(w.Result().Cookies()) != 1 {
 		t.Error("an old device cookie should be cleared")
 	}
 	// A test email's link isn't remembered.
