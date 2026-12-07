@@ -1350,6 +1350,11 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
 .club-terms ul,.club-terms li{font-size:inherit;line-height:1.5}
 
 /* ---------- Club kit store (/kit, kit.html) ---------- */
+/* The order itself (drawn by the site, not kit.md): a panel of its own, set apart from the page's words. */
+.kit-shop{margin:1.8rem 0 2.2rem;padding:1.3rem 1.3rem 1.1rem;border:1px solid var(--line);border-top:5px solid var(--red);border-radius:var(--radius);background:var(--tint-2);box-shadow:var(--shadow-1)}
+.kit-shop>h2{margin-top:0}
+.kit-shop>:last-child{margin-bottom:0}
+@media (max-width:480px){.kit-shop{margin-inline:-.4rem;padding:1.1rem .85rem .9rem}}
 .kit-status{margin:0 0 .8rem}
 .kit-status.open strong{color:var(--ok)}
 .kit-note,.kit-hi{margin:0 0 1rem;padding:.8rem 1rem;border:1px solid var(--line);border-radius:var(--radius);background:var(--card)}
