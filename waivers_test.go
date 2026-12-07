@@ -46,7 +46,7 @@ func TestWaiverEachYear(t *testing.T) {
 	if to := w.Header().Get("Location"); w.Code != http.StatusSeeOther || !strings.HasSuffix(to, "&signed=1#waiver") {
 		t.Fatalf("signing should go back to their page: %d %s", w.Code, to)
 	}
-	if page := do(t, h, nil, "GET", strings.TrimSuffix(w.Header().Get("Location"), "#waiver"), "", nil).Body.String(); !strings.Contains(page, "waiver is signed.") || !strings.Contains(page, `class="status done"`) {
+	if page := do(t, h, nil, "GET", strings.TrimSuffix(w.Header().Get("Location"), "#waiver"), "", nil).Body.String(); !strings.Contains(page, "waiver is signed.") || !strings.Contains(page, ` signed</span>`) {
 		t.Error("their page should say the waiver is signed")
 	}
 	ws := a.store.Waivers(year)
@@ -109,7 +109,7 @@ func TestMinorWaivers(t *testing.T) {
 		}
 		v.Set(field, bad)
 		ct, body := form(v)
-		if w := do(t, h, nil, "POST", "/membership/waiver/minor", ct, body); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), `class="minor-sign" open`) {
+		if w := do(t, h, nil, "POST", "/membership/waiver/minor", ct, body); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), `id="minor-sign" open`) {
 			t.Errorf("%s %q should be refused: %d", field, bad, w.Code)
 		}
 	}
@@ -118,7 +118,7 @@ func TestMinorWaivers(t *testing.T) {
 	if w.Code != http.StatusSeeOther || !strings.HasSuffix(w.Header().Get("Location"), "&minor=1#minors") {
 		t.Fatalf("signing for a rider should go back to their page: %d", w.Code)
 	}
-	if page := do(t, h, nil, "GET", strings.TrimSuffix(w.Header().Get("Location"), "#minors"), "", nil).Body.String(); !strings.Contains(page, "<strong>Sam Rider</strong>, age 12") || !strings.Contains(page, "Sign the "+strconv.Itoa(year)+" waiver") {
+	if page := do(t, h, nil, "GET", strings.TrimSuffix(w.Header().Get("Location"), "#minors"), "", nil).Body.String(); !strings.Contains(page, "Sam Rider, age 12") || !strings.Contains(page, "Sign the "+strconv.Itoa(year)+" waiver") {
 		t.Error("the page should list the rider, and still ask the member to sign their own")
 	}
 	ct, body = form(good)

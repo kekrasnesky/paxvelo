@@ -33,6 +33,7 @@ type RideRider struct {
 	Device string    `json:"device,omitempty"`
 	Member int       `json:"member,omitempty"` // said I'm in signed in (signin.go)
 	Added  time.Time `json:"added"`
+	Photo  string    `json:"-"` // their member photo, for a signed-in viewer (memberphoto.go)
 }
 
 // isMe is whether a rider entry is this device's, or the signed-in member's.

@@ -7,11 +7,14 @@
 
   // Signed in: their initials in the top bar, and on the home page the small
   // label over the heading says Glad you're here, Karl (signin.go sets the
-  // cookie: "KK|Karl", then "|dark" for the dark look, which layout.html reads)
+  // cookie: "KK|Karl", then "|ph=<file>" for their photo, which shows in
+  // place of the initials, and "|dark" for the dark look, which layout.html reads)
   var me=d.querySelector('.hdr .me'),mark=d.cookie.match(/(?:^|; )pv_in=([^;]+)/);
   if(mark){try{
     var v=decodeURIComponent(mark[1].replace(/\+/g,' ')).split('|'),ini=v[0].slice(0,3),name=v[1]||'';
+    var ph=v.filter(function(x){return /^ph=[0-9a-f]{16}\.jpg$/.test(x)})[0];
     if(me&&ini){me.textContent=ini;me.classList.add('on')}
+    if(me&&ph){var im=d.createElement('img');im.alt='';im.src='/membership/photo/'+ph.slice(3);im.onload=function(){me.textContent='';me.appendChild(im);me.classList.add('has-photo')};}
     var est=location.pathname==='/'&&d.querySelector('.hero .hero-est');
     if(est&&name)est.textContent='Glad you’re here, '+name;
   }catch(e){}}
@@ -501,6 +504,83 @@
   d.querySelectorAll('form[data-autosave]').forEach(function(f){f.addEventListener('change',function(){f.submit()})});
   // The Dark mode switch turns the page at once, before its form saves it.
   d.querySelectorAll('input[data-dark]').forEach(function(el){el.addEventListener('change',function(){root.classList.toggle('dark',el.checked)})});
+
+  // My Membership: a To do button (Sign, Add) opens its form, folded away
+  // below, and goes to it; so does opening the page at its #address.
+  function openAt(id){
+    var t=id&&d.getElementById(id);
+    if(t&&t.tagName==='DETAILS'){t.open=true;t.scrollIntoView({block:'start'})}
+  }
+  d.querySelectorAll('a[data-open]').forEach(function(a){a.addEventListener('click',function(e){
+    var id=a.getAttribute('href').slice(1);if(!d.getElementById(id))return;
+    e.preventDefault();openAt(id);history.replaceState(null,'','#'+id);
+  })});
+  if(location.hash)openAt(location.hash.slice(1));
+
+  // My Membership's photo: picking one opens a round crop (drag to move,
+  // slider to zoom), and Save sends that square as a JPG. Without scripts
+  // the picked file goes as it is, and the server takes its middle square.
+  d.querySelectorAll('form[data-photo]').forEach(function(f){
+    var file=f.querySelector('input[type=file]'),send=f.querySelector('.photo-send');
+    if(!file||!window.FormData||!HTMLCanvasElement.prototype.toBlob)return;
+    if(send)send.hidden=true;
+    file.addEventListener('change',function(){
+      var pick=file.files&&file.files[0];if(!pick)return;
+      var url=URL.createObjectURL(pick),img=new Image();
+      img.onerror=function(){URL.revokeObjectURL(url);f.submit()}; // let the server say what's wrong
+      img.onload=function(){sheet(img,url)};
+      img.src=url;
+    });
+    function sheet(img,url){
+      var S=280,OUT=480,zoom=1,x=0,y=0,drag=null;
+      var dlg=d.createElement('dialog');dlg.className='photo-sheet';dlg.setAttribute('aria-label','My photo');
+      dlg.innerHTML='<h2>My photo</h2><div class="photo-crop"><canvas width="'+S*2+'" height="'+S*2+'"></canvas></div>'+
+        '<label class="photo-zoom">Zoom <input type="range" min="1" max="4" step="0.01" value="1"></label>'+
+        '<p class="msg err" role="alert" hidden></p>'+
+        '<div class="photo-btns"><button type="button" class="btn btn-quiet photo-cancel">Cancel</button><button type="button" class="btn photo-save">Save</button></div>';
+      d.body.appendChild(dlg);
+      var c=dlg.querySelector('canvas'),ctx=c.getContext('2d'),range=dlg.querySelector('input'),err=dlg.querySelector('.msg');
+      var base=Math.max(S/img.naturalWidth,S/img.naturalHeight); // fills the circle at zoom 1
+      function clamp(){
+        var w=img.naturalWidth*base*zoom,h=img.naturalHeight*base*zoom;
+        x=Math.min(0,Math.max(S-w,x));y=Math.min(0,Math.max(S-h,y));
+      }
+      function draw(to,side){
+        var k=side/S,g=to.getContext('2d');
+        g.fillStyle='#fff';g.fillRect(0,0,side,side);
+        g.drawImage(img,x*k,y*k,img.naturalWidth*base*zoom*k,img.naturalHeight*base*zoom*k);
+      }
+      function show(){clamp();draw(c,S*2)}
+      x=(S-img.naturalWidth*base)/2;y=(S-img.naturalHeight*base)/2;show();
+      range.addEventListener('input',function(){
+        var z=+range.value,cx=S/2-x,cy=S/2-y; // zoom about the middle
+        x=S/2-cx*z/zoom;y=S/2-cy*z/zoom;zoom=z;show();
+      });
+      c.addEventListener('pointerdown',function(e){e.preventDefault();drag=[e.clientX,e.clientY,x,y];try{c.setPointerCapture(e.pointerId)}catch(er){}});
+      c.addEventListener('pointermove',function(e){
+        if(!drag)return;
+        var k=S/c.getBoundingClientRect().width;
+        x=drag[2]+(e.clientX-drag[0])*k;y=drag[3]+(e.clientY-drag[1])*k;show();
+      });
+      function stop(){drag=null}
+      c.addEventListener('pointerup',stop);c.addEventListener('pointercancel',stop);
+      function close(){dlg.close();dlg.remove();URL.revokeObjectURL(url);file.value=''}
+      dlg.querySelector('.photo-cancel').addEventListener('click',close);
+      dlg.addEventListener('cancel',function(e){e.preventDefault();close()});
+      var save=dlg.querySelector('.photo-save');
+      save.addEventListener('click',function(){
+        save.disabled=true;
+        var o=d.createElement('canvas');o.width=o.height=OUT;draw(o,OUT);
+        o.toBlob(function(b){
+          var fd=new FormData();fd.append('t',f.querySelector('[name=t]').value);fd.append('photo',b,'photo.jpg');
+          fetch(f.action,{method:'POST',body:fd,credentials:'same-origin'})
+            .then(function(r){if(!r.ok)throw new Error(r.status);location.href=r.url.split('#')[0]+'#account'})
+            .catch(function(){save.disabled=false;err.hidden=false;err.textContent='That didn’t save. Try again.'});
+        },'image/jpeg',.9);
+      });
+      dlg.showModal();
+    }
+  });
 
   // A link to a closed section (like "Update" on the membership page) opens it.
   d.addEventListener('click',function(e){

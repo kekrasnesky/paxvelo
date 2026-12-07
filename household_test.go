@@ -148,7 +148,7 @@ func TestHouseholdAdults(t *testing.T) {
 
 	// Pat's page lists them, and can send Max's link again, add one more, and remove one.
 	mine := do(t, h, nil, "GET", "/membership?t="+m.Token, "", nil).Body.String()
-	if !strings.Contains(mine, "Other adults on your membership") || !strings.Contains(mine, "waiver not signed") || !strings.Contains(mine, "Add an adult") {
+	if !strings.Contains(mine, "Other adults") || !strings.Contains(mine, "waiver not signed") || !strings.Contains(mine, "Add an adult") {
 		t.Error("the member's page should list the adults")
 	}
 	mu.Lock()

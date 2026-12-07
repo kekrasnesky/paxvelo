@@ -80,7 +80,7 @@ func TestKitOrder(t *testing.T) {
 	if !strings.Contains(page, "https://paypal.me/paxvelo/230.00USD") || !strings.Contains(page, `action="/kit/remove"`) {
 		t.Errorf("after ordering, the pay button: %s", page)
 	}
-	if page := do(t, h, nil, "GET", "/membership?t="+pat.Token, "", nil).Body.String(); !strings.Contains(page, "See my order") || !strings.Contains(page, "2027 club kit order is open until") {
+	if page := do(t, h, nil, "GET", "/membership?t="+pat.Token, "", nil).Body.String(); !strings.Contains(page, "Your order: ") || !strings.Contains(page, `href="/kit?t=`+pat.Token+`"`) {
 		t.Errorf("their membership page should point to the order: %s", page)
 	}
 
@@ -251,13 +251,13 @@ func TestKitOnMembershipClosed(t *testing.T) {
 	a.store.Import([]Member{{Name: "Pat Rider", Email: "pat@example.com", PaidYears: []int{a.cfg.ThisYear()}, Joined: time.Now().AddDate(-1, 0, -1)}})
 	pat, _ := a.store.MemberByEmail("pat@example.com")
 	page := do(t, h, nil, "GET", "/membership?t="+pat.Token, "", nil).Body.String()
-	if !strings.Contains(page, "is closed right now") || !strings.Contains(page, ">See the kit</a>") || !strings.Contains(page, `href="/kit?t=`+pat.Token+`"`) {
+	if !strings.Contains(page, "Closed right now") || !strings.Contains(page, `href="/kit?t=`+pat.Token+`"`) {
 		t.Error("a closed shop should still show on My Membership")
 	}
 	tomorrow := time.Now().In(clubTZ).AddDate(0, 0, 1).Format("2006-01-02")
 	ct, body := form(url.Values{"name": {"Kit"}, "open": {"1"}, "closes": {tomorrow}})
 	do(t, h, admin, "POST", "/admin/kit/shop", ct, body)
-	if page := do(t, h, nil, "GET", "/membership?t="+pat.Token, "", nil).Body.String(); !strings.Contains(page, "Kit is open until") || !strings.Contains(page, "Reserve my kit") {
+	if page := do(t, h, nil, "GET", "/membership?t="+pat.Token, "", nil).Body.String(); !strings.Contains(page, "Order open until") {
 		t.Error("an open shop should offer Reserve my kit")
 	}
 }

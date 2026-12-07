@@ -66,7 +66,7 @@ func TestDarkLook(t *testing.T) {
 	// The page: the switch shows only to a signed-in device (the head script
 	// marks <html>), and the head script turns the page dark from pv_in.
 	p := do(t, h, c, "GET", "/membership?t="+m.Token, "", nil).Body.String()
-	if !strings.Contains(p, `action="/membership/look#look"`) || !strings.Contains(p, `class="signed-only"`) || !strings.Contains(p, `data-dark`) {
+	if !strings.Contains(p, `action="/membership/look#look"`) || !strings.Contains(p, `signed-only`) || !strings.Contains(p, `data-dark`) {
 		t.Error("the membership page needs the Dark mode switch")
 	}
 	if !strings.Contains(p, `%7Cdark(?:;|$)/.test(document.cookie))r.classList.add('dark')`) {

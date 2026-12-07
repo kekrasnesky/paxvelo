@@ -337,7 +337,7 @@ func TestSignInOpensMembership(t *testing.T) {
 	}
 	c := signIn(t, a, h, m, "")
 	page := do(t, h, c, "GET", "/membership", "", nil).Body.String()
-	if !strings.Contains(page, "Pat Rider · pat@example.com") {
+	if !strings.Contains(page, "Pat Rider · ") || !strings.Contains(page, "pat@example.com") {
 		t.Error("a signed-in device should open their page")
 	}
 	if page := do(t, h, c, "GET", "/signin", "", nil).Body.String(); !strings.Contains(page, `href="/membership"`) {

@@ -89,6 +89,8 @@ strong{font-weight:500}
 .signed-in .join-link+li{margin-top:0}
 .me.on{display:grid;place-items:center;flex:none;width:34px;height:34px;margin-left:-.75rem;border-radius:50%;background:var(--paper);color:var(--bar);font-size:13px;font-weight:600;letter-spacing:.03em;line-height:1;text-decoration:none;transition:background .15s}
 @media (hover:hover){.me.on:hover{background:var(--card)}}
+.me.has-photo{overflow:hidden;box-shadow:0 0 0 2px var(--paper)}
+.me.has-photo img{width:100%;height:100%;object-fit:cover}
 .nav{margin-left:auto}
 
 /* ---------- Footer ---------- */
@@ -492,6 +494,9 @@ strong{font-weight:500}
 .rc-foot .lvl{margin-right:.2rem}
 .rc-going{display:inline-flex;align-items:center;gap:.3rem;margin-left:auto;color:var(--muted);font-size:.78rem}
 .rc-going .rc-ic{width:1rem;height:1rem}
+.rc-faces{display:flex;margin-right:.15rem}
+.rc-faces>*{width:1.4rem;height:1.4rem;margin-left:-.35rem;border:2px solid var(--card);border-radius:50%;object-fit:cover;background:var(--band);color:var(--ink);font-size:.5rem;font-weight:600;line-height:1.05rem;text-align:center}
+.rc-faces>:first-child{margin-left:0}
 .ride-card.cancelled .rc-when{color:var(--muted)}
 .ride-card.cancelled .rc-name{color:var(--muted);text-decoration:line-through}
 .ride-card.cancelled .rc-mark,.ride-card.cancelled .lvl,.ride-card.cancelled .community-tag{filter:grayscale(1);opacity:.6}
@@ -660,6 +665,8 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .ride-going .in-faces{display:flex;margin-right:.45rem}
 .ride-going .in-faces span{width:1.5rem;height:1.5rem;margin-left:-.4rem;border:2px solid var(--page);border-radius:50%;background:var(--band);color:var(--ink);font-size:.55rem;font-weight:600;line-height:1.15rem;text-align:center}
 .ride-going .in-faces span:first-child{margin-left:0}
+.ride-going .in-faces img{width:1.5rem;height:1.5rem;margin-left:-.4rem;border:2px solid var(--page);border-radius:50%;object-fit:cover}
+.ride-going .in-faces img:first-child{margin-left:0}
 .ride-cta{display:flex;flex-wrap:wrap;gap:.6rem}
 .ride-cta:not(:has(.btn:not([hidden]))){display:none}
 .d-short{display:none}
@@ -755,7 +762,6 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .survey-pic-name{display:flex;align-items:flex-start;gap:.5rem;font-weight:500}
 .survey-zoom{align-self:flex-start;font-size:.85rem}
 .survey-view-pick:disabled{opacity:.6;cursor:default}
-.my-survey{margin:.6rem 0 0}
 .survey-as,.survey-by{margin:0!important;color:var(--muted);font-size:.92rem}
 .survey-change{margin-top:1rem}
 .survey-change>.join{margin-top:1rem}
@@ -840,6 +846,8 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .going-n{display:inline-block;min-width:1.6em;margin-left:.3rem;padding:0 .45rem;border-radius:var(--pill);background:var(--bar);color:var(--paper);font-size:.8em;text-align:center;vertical-align:.15em}
 .going-list{display:flex;flex-wrap:wrap;gap:.4rem;margin:.6rem 0 0;padding:0;list-style:none}
 .going-list li{padding:.2rem .65rem;border:1px solid var(--edge);border-radius:var(--pill);background:var(--card);font-size:.9rem}
+.going-list li.has-face{display:flex;align-items:center;gap:.4rem;padding-left:.2rem}
+.going-list .face{width:1.5rem;height:1.5rem;border-radius:50%;object-fit:cover}
 .going-me{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;margin-top:.9rem;padding:.7rem .9rem;border-radius:var(--r-md);background:var(--ok-bg);color:var(--ok-ink)}
 .going-me p{margin:0!important}
 .in-form{display:grid;gap:.7rem;margin-top:.9rem}
@@ -873,6 +881,8 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
   .in-faces{display:flex;margin-top:.2rem}
   .in-faces span{width:1.45rem;height:1.45rem;margin-left:-.4rem;border:2px solid var(--card);border-radius:50%;background:var(--band);color:var(--ink);font-size:.55rem;font-weight:600;line-height:1.1rem;text-align:center}
   .in-faces span:first-child{margin-left:0}
+  .in-dock .in-faces img{width:1.45rem;height:1.45rem;margin-left:-.4rem;border:2px solid var(--card);border-radius:50%;object-fit:cover}
+  .in-dock .in-faces img:first-child{margin-left:0}
   body:has(.in-dock){padding-bottom:5.5rem}
   .menu-open .in-dock{display:none}
   .js .in-form{position:fixed;left:0;right:0;bottom:0;z-index:50;grid-template-columns:minmax(0,1fr)!important;max-height:88svh;margin:0;padding:.5rem max(var(--pad),1.4rem,env(safe-area-inset-left,0px)) calc(1.5rem + env(safe-area-inset-bottom,0px));overflow-y:auto;border-radius:18px 18px 0 0;background:var(--card);box-shadow:var(--shadow-pop);visibility:hidden;transform:translateY(105%);transition:transform .25s ease,visibility 0s .25s}
@@ -1038,7 +1048,6 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .joined-minors{display:grid;gap:.6rem;justify-items:start;margin-top:1.2rem;padding-top:1rem;border-top:1px solid var(--line)}
 .joined-minors p{margin:0}
 .my-h{margin:2rem 0 .5rem;font-size:1.3rem;scroll-margin-top:4.5rem}
-.my-h3{margin:1.6rem 0 .4rem;font-size:1.05rem;font-weight:500;scroll-margin-top:4.5rem}
 .minor-list{margin:.4rem 0 .6rem;padding-left:1.2rem}
 .minor-sign{margin-top:.6rem}
 .minor-sign summary{list-style:none}
@@ -1130,16 +1139,10 @@ html:has(.gal-view[open]){overflow:hidden} /* the page behind stays put */
 .household p{margin:0;font-size:.95rem}
 .adult-row + .adult-row{padding-top:.8rem;border-top:1px dashed var(--line)}
 .join:has(input[name=plan][value=individual]:checked) .household{display:none} /* a Family plan's; without :has it shows, and an Individual plan ignores it */
-.household-list{display:grid;gap:.6rem;margin:.4rem 0 .8rem;padding:0;list-style:none}
-.household-list li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.3rem 1rem;padding:.6rem .8rem;border:1px solid var(--line);border-radius:var(--r-md)}
-.household-list .dues-paid{margin:0;font-size:inherit}
 /* "Confirm my email" at the top of a new member's page */
 .confirm-box,#confirm{scroll-margin-top:4.5rem}
 .confirm-box{display:grid;gap:.7rem;justify-items:start;margin:1rem 0 1.4rem;padding:1rem 1.1rem;border:1px solid var(--edge);border-left:4px solid var(--red);border-radius:0 var(--r-md) var(--r-md) 0;background:var(--card)}
 .confirm-box p{margin:0}
-.household-tools{display:flex;flex-wrap:wrap;gap:.2rem 1rem;align-items:center;font-size:.88rem}
-.household-tools form{margin:0}
-.household-tools button{color:var(--red)}
 .join-minors-body{display:grid;gap:.8rem}
 .rider-row{display:grid;grid-template-columns:minmax(0,1fr) 5.5rem;gap:.6rem;align-items:end}
 .rider-row .age input{max-width:none}
@@ -1158,31 +1161,80 @@ html:has(.gal-view[open]){overflow:hidden} /* the page behind stays put */
 .status-body .status-state{margin:0;line-height:1.3;font-size:1.2rem;font-weight:500;color:var(--todo)}
 .status.done .status-state{color:var(--done)}
 .status-body .status-meta{margin:.15rem 0 0;font-size:.9rem;color:var(--muted)}
-.status-facts{display:flex;flex-wrap:wrap;gap:.1rem 1.4rem;margin:.2rem 0 0;font-size:.9rem}
-.status-facts div{display:flex;gap:.35rem}
-.status-facts dt{color:var(--muted)}
-.status-facts dd{margin:0}
-.status-facts .missing{color:var(--todo);font-weight:500}
 .status-act{justify-self:end;white-space:nowrap}
-.done-note{display:inline-flex;gap:.3rem;align-items:center;color:var(--done);font-weight:500}
-.done-note svg{width:1rem;height:1rem}
-.todo-note{color:var(--todo);font-weight:500}
-.check-list{display:grid;gap:.4rem;margin:.4rem 0 .8rem;padding:0;list-style:none}
-.check-list li{display:flex;flex-wrap:wrap;gap:.2rem .8rem}
-.household-list li.done{border-left:4px solid var(--done)}
-.household-list li.todo{border-left:4px solid var(--todo)}
-.my-details{margin-top:1.4rem}
-.my-details>summary{cursor:pointer;list-style:none}
-.my-details>summary::-webkit-details-marker{display:none}
-.my-details>summary h2{display:inline;margin:0}
-.my-details>summary::after{content:" +";color:var(--red);font-size:1.3rem}
-.my-details[open]>summary::after{content:" −"}
-.my-details[open]>summary{margin-bottom:.6rem}
 .my-page .cal-msg{margin-top:1rem!important}
 .my-signout{margin-top:1.4rem}
 .ftr-end{justify-self:end;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:.2rem 1.4rem}
 .ftr-member{color:var(--paper);font-size:.9rem;font-weight:500;text-decoration:none}
 @media (hover:hover){.ftr-member:hover{text-decoration:underline}}
+/* My Membership (membership.html): the photo and title, then To do, Club,
+   Membership and Account, each a small label over a card of rows. Forms
+   fold away under their card (.my-form) until a button opens them. */
+.my-head{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;margin-bottom:1.4rem}
+.my-head h1{margin:0}
+.my-head .lead{margin:.1rem 0 0;color:var(--muted)}
+.my-face{position:relative;display:grid;place-items:center;flex:none;width:4.5rem;height:4.5rem;border-radius:50%;background:var(--red-fill);color:var(--paper);font-size:1.5rem;font-weight:500;box-shadow:0 0 0 3px var(--card),var(--shadow-1);cursor:pointer}
+.my-face img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.my-face-cam{position:absolute;right:-.15rem;bottom:-.15rem;display:grid;place-items:center;width:1.7rem;height:1.7rem;border-radius:50%;background:var(--bar);color:var(--paper);box-shadow:0 0 0 2px var(--page)}
+.my-face-cam svg{width:.95rem;height:.95rem;margin:0}
+label.my-face:focus-within{outline:2px solid var(--red);outline-offset:3px}
+.my-face-sm{width:2.5rem;height:2.5rem;font-size:.85rem;box-shadow:none;cursor:default}
+.my-allset{display:inline-flex;align-items:center;gap:.4rem;margin:0 0 0 auto;padding:.35rem .9rem;border-radius:var(--pill);background:var(--ok-bg);color:var(--ok-ink);font-weight:500}
+.my-allset svg{width:1.1rem;height:1.1rem;margin:0}
+.my-sec{margin:0 0 1.6rem;scroll-margin-top:4.5rem}
+.my-label{display:flex;align-items:center;gap:.5rem;margin:0 0 .5rem;font-family:var(--font);font-size:.8rem;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.my-count{display:grid;place-items:center;min-width:1.3rem;height:1.3rem;padding:0 .35rem;box-sizing:border-box;border-radius:var(--pill);background:var(--red-fill);color:var(--paper);font-size:.75rem;letter-spacing:0}
+.my-card{margin:0;padding:0;list-style:none;border:1px solid var(--edge);border-radius:var(--radius);background:var(--card)}
+#todo .my-card{box-shadow:var(--shadow-1)}
+.my-row{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;padding:.75rem 1rem;border-top:1px solid var(--line)}
+.my-row:first-child{border-top:0}
+.my-row>dt,.my-k{flex:0 0 5.5rem;color:var(--muted)}
+.my-row>dd,.my-v{flex:1 1 8rem;min-width:0;margin:0}
+.my-row small,.my-people small{display:block;font-size:.85rem;color:var(--muted)}
+.my-todo .my-v strong{font-weight:500}
+.my-todo .btn{flex:none}
+.my-card .ok{color:var(--ok);font-weight:500}
+.my-card .todo{color:var(--red);font-weight:500}
+.my-card small.ok{font-weight:300}
+.my-email{overflow-wrap:anywhere}
+.my-people{display:grid;gap:.6rem;margin:0 0 .6rem;padding:0;list-style:none}
+.my-people li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.2rem 1rem}
+.my-people li>span{min-width:0;overflow-wrap:anywhere}
+.my-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7.5rem),1fr));gap:.7rem}
+.my-tile{display:flex;flex-direction:column;gap:.3rem;min-height:6.5rem;padding:.9rem;border:1px solid var(--edge);border-radius:var(--radius);background:var(--card);color:var(--text);text-decoration:none;transition:box-shadow .15s}
+@media (hover:hover){.my-tile:hover{box-shadow:var(--shadow-2)}}
+.my-tile svg{width:1.5rem;height:1.5rem;margin:0;color:var(--red)}
+.my-tile strong{font-weight:500}
+.my-tile small{font-size:.82rem;color:var(--muted);line-height:1.35}
+.my-tile small.ok{color:var(--ok)}
+.my-photo .my-v{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem}
+.my-photo form{display:flex;align-items:center;gap:.6rem;margin:0}
+.my-photo label.link-button{font-weight:500;color:var(--red)}
+.my-photo label.link-button:focus-within{outline:2px solid var(--red);outline-offset:2px}
+.my-switches{display:grid;gap:.4rem}
+.my-switches .email-prefs{margin:0}
+.my-acts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.6rem 1rem;margin-top:.7rem;font-size:.95rem}
+.my-acts form{margin:0}
+.my-form{margin-top:.8rem}
+.my-form>summary{display:inline-flex;align-items:center;gap:.4rem;cursor:pointer;list-style:none;color:var(--red);font-weight:500}
+.my-form>summary::-webkit-details-marker{display:none}
+.my-form>summary::after{content:"+";font-size:1.2rem;line-height:1}
+.my-form[open]>summary::after{content:"−"}
+.my-form[open]>summary{margin-bottom:.6rem}
+.my-form{scroll-margin-top:4.5rem}
+.my-row-form{margin:0;padding:.75rem 1rem;border-top:1px solid var(--line)}
+/* The photo crop (site.js): a sheet from the bottom on a phone */
+.photo-sheet{width:min(100%,24rem);max-width:100%;box-sizing:border-box;margin:auto auto 0;padding:1.1rem 1rem 1.6rem;border:0;border-radius:var(--radius) var(--radius) 0 0;background:var(--page);color:var(--text);box-shadow:var(--shadow-up)}
+.photo-sheet::backdrop{background:rgba(45,45,45,.55)}
+.photo-sheet h2{margin:0 0 .8rem;color:var(--red)}
+.photo-crop{position:relative;width:280px;max-width:100%;aspect-ratio:1;margin:0 auto;border-radius:var(--radius);overflow:hidden;background:var(--ph)}
+.photo-crop canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.photo-crop::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px rgba(45,45,45,.55);pointer-events:none}
+.photo-zoom{display:flex;align-items:center;gap:.8rem;margin:1rem 0;color:var(--muted)}
+.photo-zoom input{flex:1;accent-color:var(--red)}
+.photo-btns{display:flex;gap:.6rem}
+.photo-btns .btn{flex:1;justify-content:center}
+@media (min-width:768px){.photo-sheet{margin:auto;border-radius:var(--radius)}}
 /* Club emails: a switch for each kind a member can turn off */
 .email-prefs{display:grid;gap:.6rem;justify-items:start;margin:.5rem 0 .8rem}
 .email-prefs .hint{margin:0}
@@ -1437,7 +1489,6 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
 .kit-note-form{margin-top:1rem}
 .kit-store{margin-top:2rem;font-size:.95rem;color:var(--muted)}
 .kit-small{margin:0;font-size:.88rem;color:var(--muted)}
-.kit-mine{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.8rem;margin-top:1.2rem}
 
 /* The RSVP page (rsvp.html): the place and details, then the answer. The
    guest and bring boxes show once an answer is picked (:has; older browsers

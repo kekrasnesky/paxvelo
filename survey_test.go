@@ -294,7 +294,7 @@ func TestSurveysOnMyMembership(t *testing.T) {
 	a.store.AnswerSurvey(kit, pat, "", SurveyAnswer{Picks: map[int][]string{1: {"Navy"}}}, time.Now())
 
 	page := do(t, h, nil, "GET", "/membership?t="+pat.Token, "", nil).Body.String()
-	if !strings.Contains(page, "Open surveys") || !strings.Contains(page, `href="/survey/2">Answer</a>`) || !strings.Contains(page, `href="/survey/1">Change my answers</a>`) || strings.Contains(page, "Old poll") {
+	if !strings.Contains(page, `href="/survey/2">Answer</a>`) || !strings.Contains(page, `<a class="my-tile" href="/survey/2">`) || !strings.Contains(page, "1 open") || strings.Contains(page, "Kit vote</strong>") || strings.Contains(page, "Old poll") {
 		t.Errorf("My Membership's surveys: %s", page)
 	}
 }

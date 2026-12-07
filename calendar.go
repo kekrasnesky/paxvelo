@@ -239,6 +239,9 @@ func (a *App) calendarPage(w http.ResponseWriter, r *http.Request) {
 	a.withRSVPsMonth(&m)
 	v.MonthLabel, v.Prev, v.Next, v.Weeks, v.Days, v.NoDays = m.MonthLabel, m.Prev, m.Next, m.Weeks, m.Days, m.NoDays
 	v.Upcoming, v.UpcomingNote = a.upcomingRides()
+	for i := range v.Upcoming { // their photos, for a signed-in viewer (memberphoto.go)
+		v.Upcoming[i].Riders = a.ridersWithPhotos(r, v.Upcoming[i].Riders)
+	}
 	if m.MonthLabel == a.today().Format("January 2006") {
 		v.Days = skipUpcoming(v.Days, v.Upcoming)
 		if len(v.Days) == 0 {
@@ -364,6 +367,7 @@ func (a *App) ridePage(w http.ResponseWriter, r *http.Request) {
 		a.site.notFound(w, r)
 		return
 	}
+	o.Riders = a.ridersWithPhotos(r, o.Riders) // memberphoto.go: signed-in viewers only
 	v := a.calBase(r)
 	a.rideRights(&v, o)
 	if v.LeadAs = a.leaderAs(r, o.CalRide); v.LeadAs != "" {

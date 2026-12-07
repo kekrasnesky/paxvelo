@@ -282,6 +282,8 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /membership/household", a.saveHousehold)
 	mux.HandleFunc("POST /membership/autorenew", a.memberAutoRenewOff) // stripesub.go
 	mux.HandleFunc("POST /membership/look", a.saveLook)                // look.go
+	mux.HandleFunc("POST /membership/photo", a.saveMemberPhoto)        // memberphoto.go
+	mux.HandleFunc("GET /membership/photo/{name}", a.memberPhoto)
 	mux.HandleFunc("GET "+rideWaiverPath, a.rideWaiverPage)
 	mux.HandleFunc("POST "+rideWaiverPath, a.signRideWaiver)
 	mux.Handle("GET /loaner", http.RedirectHandler(rideWaiverPath+"?bike="+bikeLoaner, http.StatusFound))

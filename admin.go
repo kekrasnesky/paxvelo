@@ -728,6 +728,7 @@ func (a *App) deleteMember(w http.ResponseWriter, r *http.Request) {
 		back(w, r, "/admin/members?err=save")
 		return
 	}
+	a.dropUnusedMemberPhotos()
 	back(w, r, "/admin/members?ok=deleted")
 }
 

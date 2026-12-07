@@ -141,6 +141,7 @@ func (a *App) deleteMembers(w http.ResponseWriter, r *http.Request) {
 	}
 	a.cancelAutoRenews(ids)
 	n, err := a.store.DeleteMembers(ids)
+	a.dropUnusedMemberPhotos()
 	if err != nil {
 		q.Set("err", "save")
 	} else {

@@ -70,6 +70,16 @@ type membershipData struct {
 	HouseholdMessage string // a problem with that
 	HouseholdForm    adultRow
 	Adult            *HouseholdAdult
+	// The page's own parts (the To do list, the Club tiles, the photo).
+	Initials     string
+	PhotoURL     string // their photo (memberphoto.go), or "" for the initials
+	PhotoSaved   string // "saved" or "removed", just now
+	PhotoMessage string // a problem with the photo they sent
+	KitStatus    string // the kit tile's line: their order, or open until, or closed
+	SurveyOpen   int    // open surveys not answered yet
+	SurveyPath   string // the Surveys tile's link: the first unanswered, else the first
+	TodoCount    int    // things on the To do list
+	Missing      string // the details not on file yet: "Phone · Riding"
 }
 
 // membershipURL is a member's private link to their page.
@@ -131,6 +141,60 @@ func (a *App) membershipView(m Member, token string) membershipData {
 	}
 	d.Household = a.householdStatus(m, year)
 	d.HouseholdRoom = m.Plan == "family" && len(m.Household) < maxHousehold
+	d.Initials, d.PhotoURL = initials(m.Name), memberPhotoURL(m)
+	var missing []string
+	for _, f := range []struct {
+		have bool
+		name string
+	}{{m.Phone != "", "Phone"}, {m.EmergencyName != "" && m.EmergencyPhone != "", "Emergency contact"}, {d.LevelName != "", "Riding"}} {
+		if !f.have {
+			missing = append(missing, f.name)
+		}
+	}
+	d.Missing = strings.Join(missing, " · ")
+	if d.KitShow {
+		shop := a.store.Kit()
+		switch {
+		case d.KitOrder != nil:
+			d.KitStatus = "Your order: " + d.KitOrder.Summary()
+			if d.KitOrder.Paid() {
+				d.KitStatus += ", paid"
+			}
+		case !d.KitOpen:
+			d.KitStatus = "Closed right now"
+		case shop.ClosesLabel() != "":
+			d.KitStatus = "Order open until " + shop.ClosesLabel()
+		default:
+			d.KitStatus = "Order open"
+		}
+	}
+	for _, s := range d.Surveys {
+		if !s.Answered {
+			if d.SurveyOpen == 0 {
+				d.SurveyPath = s.Path
+			}
+			d.SurveyOpen++
+		}
+	}
+	if d.SurveyPath == "" && len(d.Surveys) > 0 {
+		d.SurveyPath = d.Surveys[0].Path
+	}
+	// The To do list: what's left for them, each with its button.
+	if !d.NewsOnly {
+		d.TodoCount = d.SurveyOpen
+		for _, done := range []bool{d.Paid, d.Waiver != nil, d.DetailsDone} {
+			if !done {
+				d.TodoCount++
+			}
+		}
+		if d.Paid {
+			for _, h := range d.Household {
+				if h.Waiver == nil {
+					d.TodoCount++
+				}
+			}
+		}
+	}
 	return d
 }
 
@@ -228,6 +292,12 @@ func (a *App) membershipPage(w http.ResponseWriter, r *http.Request) {
 	v.Renewed = q.Get("renewed") != "" && !v.Member.RenewalWaiting()
 	v.EmailsBack = q.Get("emails") == "on" && v.Member.Emailable()
 	v.TopicsSaved = q.Get("emails") == "saved"
+	switch p := q.Get("photo"); p { // back from the photo form (memberphoto.go)
+	case "saved", "removed":
+		v.PhotoSaved = p
+	default:
+		v.PhotoMessage = memberPhotoProblems[p]
+	}
 	// The button in the confirm email: the page's script presses Confirm as
 	// soon as a person's browser opens it, so one click does it. Loading the
 	// link alone changes nothing, because email scanners open every link in

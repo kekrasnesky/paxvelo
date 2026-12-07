@@ -72,6 +72,9 @@ type Member struct {
 	// Dark is the charcoal look on the public site, picked on their page;
 	// it shows on the devices they're signed in on (look.go).
 	Dark bool `json:"dark,omitempty"`
+	// Photo is their photo's file name in data/member-photos, shown in
+	// place of their initials to signed-in members (memberphoto.go).
+	Photo string `json:"photo,omitempty"`
 }
 
 // memberDetails is what someone fills in to join.

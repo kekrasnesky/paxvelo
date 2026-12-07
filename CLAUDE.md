@@ -1,6 +1,6 @@
 # PaxVelo site: technical notes
 
-Single Go program (stdlib only, no DB, no third-party code). Pages, templates, CSS, fonts and images are embedded in one binary (`web/`, `content/`). State lives in `data/paxvelo.json` (written on every change); uploads in `data/media`, minutes in `data/files`, receipts in `data/receipts`, Instagram cache in `data/instagram`, start maps in `data/maps` (drawn again when missing), stats in `data/stats.json` (counts only, not backed up). Board-facing docs are in README.md; keep it short and non-technical.
+Single Go program (stdlib only, no DB, no third-party code). Pages, templates, CSS, fonts and images are embedded in one binary (`web/`, `content/`). State lives in `data/paxvelo.json` (written on every change); uploads in `data/media`, minutes in `data/files`, receipts in `data/receipts`, member photos in `data/member-photos` (members only), Instagram cache in `data/instagram`, start maps in `data/maps` (drawn again when missing), stats in `data/stats.json` (counts only, not backed up). Board-facing docs are in README.md; keep it short and non-technical.
 
 **Detailed notes are in `docs/`. Before changing a feature, read its section there, and update it when behaviour changes.** Keep this file to what applies everywhere.
 

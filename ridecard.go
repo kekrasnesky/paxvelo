@@ -6,6 +6,7 @@ import (
 	"html/template"
 	"log"
 	"math"
+	"slices"
 	"strings"
 )
 
@@ -79,6 +80,16 @@ func (o RideOcc) GoingCount() int {
 		return o.RSVP.Count.Coming
 	}
 	return o.AllGoing()
+}
+
+// Faces are the first four riders' circles on a ride card, only once one of
+// them has a member photo: photos are added for signed-in viewers alone
+// (memberphoto.go), so everyone else, and the home page, keep the icon.
+func (o RideOcc) Faces() []RideRider {
+	if !slices.ContainsFunc(o.Riders, func(r RideRider) bool { return r.Photo != "" }) {
+		return nil
+	}
+	return o.Riders[:min(len(o.Riders), 4)]
 }
 
 // AllGoing is how many are riding: who said I'm in here and who joined the
@@ -201,7 +212,7 @@ var rideCardTpl = template.Must(template.New("card").Funcs(template.FuncMap{"car
 {{with .MilesRounded}}<span class="rc-num"><span class="rc-k">Distance</span><span class="rc-v">{{.}}<small>mi</small></span></span>{{end}}
 {{with .Weather}}<span class="rc-num rc-wx wx-{{.Kind}}{{if .Night}} wx-night{{end}}{{if .Rainy}} wx-wet{{end}}" title="{{.Line}}"><span class="rc-k">Weather</span><span class="rc-v">{{.Icon}}{{.Temp}}°</span>{{with .CardFlag}}<span class="rc-sub rc-flag flag-{{.Level}}">{{.Text}}</span>{{else}}{{with .Note}}<span class="rc-sub">{{if not $.Weather.Rainy}}{{cardIcon "wind"}}{{end}}{{.}}</span>{{end}}{{end}}</span>{{end}}
 </span>{{end}}
-<span class="rc-foot"><span class="lvls">{{range .Levels}}<span class="lvl lvl-{{.Key}}">{{.Name}}</span>{{end}}</span>{{with .GoingCount}}<span class="rc-going">{{cardIcon "users"}}{{.}} going</span>{{end}}</span>
+<span class="rc-foot"><span class="lvls">{{range .Levels}}<span class="lvl lvl-{{.Key}}">{{.Name}}</span>{{end}}</span>{{with .GoingCount}}<span class="rc-going">{{with $.Faces}}<span class="rc-faces" aria-hidden="true">{{range .}}{{if .Photo}}<img src="{{.Photo}}" alt="">{{else}}<span>{{.Initials}}</span>{{end}}{{end}}</span>{{else}}{{cardIcon "users"}}{{end}}{{.}} going</span>{{end}}</span>
 </a>`))
 
 // rideCard is the {{rideCard .}} template function.

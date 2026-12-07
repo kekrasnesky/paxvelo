@@ -20,7 +20,7 @@ func TestMembershipPage(t *testing.T) {
 		Phone: "301-555-0177", EmergencyName: "Sam Rider", EmergencyPhone: "240-555-0199", Level: "some"}, a.cfg.ThisYear())
 
 	page := do(t, h, nil, "GET", "/membership?t="+m.Token, "", nil).Body.String()
-	for _, want := range []string{"Pat Rider · pat@example.com", "Not paid", "https://paypal.example/one", "···0177", "Sam R., ···0199", "Filled in", `value="some" required checked`} {
+	for _, want := range []string{"Pat Rider · Individual plan", "pat@example.com", "Not paid", "https://paypal.example/one", "···0177", "Sam R., ···0199", "Update my details", `value="some" required checked`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("membership page should show %q", want)
 		}
@@ -64,7 +64,7 @@ func TestMembershipPage(t *testing.T) {
 	}
 
 	a.store.SetPaid(m.ID, a.cfg.ThisYear(), true)
-	if page := do(t, h, nil, "GET", "/membership?t="+m.Token, "", nil).Body.String(); !strings.Contains(page, "Confirmed by the club on ") || !strings.Contains(page, "Filled in") || strings.Contains(page, "paypal.example") {
+	if page := do(t, h, nil, "GET", "/membership?t="+m.Token, "", nil).Body.String(); !strings.Contains(page, "Confirmed by the club on ") || !strings.Contains(page, "Update my details") || strings.Contains(page, "paypal.example") {
 		t.Error("a paid member should see it, and no PayPal button")
 	}
 
@@ -264,9 +264,9 @@ func TestMembershipSummary(t *testing.T) {
 	year := a.cfg.ThisYear()
 	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual", Phone: "301-555-0177"}, year)
 	page := do(t, h, nil, "GET", "/membership?t="+m.Token, "", nil).Body.String()
-	if strings.Count(page, `class="status todo"`) != 3 || !strings.Contains(page, "Not paid") || !strings.Contains(page, "Not signed") ||
-		!strings.Contains(page, "Missing") || !strings.Contains(page, "···0177") || !strings.Contains(page, "<details class=\"my-details\" id=\"details\" open>") {
-		t.Error("an unpaid, unsigned member with no emergency contact has three things to do, and the details form open")
+	if !strings.Contains(page, `To do <span class="my-count">3</span>`) || !strings.Contains(page, "Not paid") || !strings.Contains(page, "not signed") ||
+		!strings.Contains(page, "Add your details") || !strings.Contains(page, "···0177") || !strings.Contains(page, `href="#details" data-open`) {
+		t.Error("an unpaid, unsigned member with no emergency contact has three things to do, one opening the details form")
 	}
 	ct, body := form(url.Values{"paid": {"1"}})
 	do(t, h, admin, "POST", "/admin/members/"+strconv.Itoa(m.ID)+"/paid", ct, body)
@@ -275,7 +275,7 @@ func TestMembershipSummary(t *testing.T) {
 		t.Fatalf("marking paid should record when: %v", got.PaidOn)
 	}
 	page = do(t, h, nil, "GET", "/membership?t="+m.Token, "", nil).Body.String()
-	if strings.Count(page, `class="status done"`) != 1 || !strings.Contains(page, "Confirmed by the club on "+got.PaidOn[year].In(a.cfg.Location).Format("Jan 2, 2006")) {
+	if !strings.Contains(page, `To do <span class="my-count">2</span>`) || !strings.Contains(page, `<span class="ok">Paid</span>`) || !strings.Contains(page, "Confirmed by the club on "+got.PaidOn[year].In(a.cfg.Location).Format("Jan 2, 2006")) {
 		t.Error("paid dues should show done, with the date")
 	}
 	ct, body = form(url.Values{"paid": {"0"}})
@@ -308,7 +308,7 @@ func TestRememberedMember(t *testing.T) {
 		t.Fatalf("opening their link should remember them here: %+v", c)
 	}
 	page := do(t, h, c, "GET", "/membership", "", nil).Body.String()
-	if !strings.Contains(page, "Pat Rider · pat@example.com") || !strings.Contains(page, "Sign out of this device") {
+	if !strings.Contains(page, "pat@example.com") || !strings.Contains(page, "Sign out of this device") {
 		t.Fatal("My Membership should open their page on this device")
 	}
 	w = do(t, h, c, "POST", "/membership/forget", "", nil)

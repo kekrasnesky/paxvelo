@@ -277,9 +277,14 @@ func initials(name string) string {
 }
 
 // signedInMarkValue is "KK|Karl": the initials, then the first name, then
-// "|dark" for a member who picked the dark look (look.go).
+// "|ph=<file>" for a member with a photo (memberphoto.go), then "|dark" for
+// a member who picked the dark look (look.go), last, as layout.html's first
+// script looks for it at the end.
 func signedInMarkValue(m Member) string {
 	v := initials(m.Name) + "|" + m.FirstName()
+	if m.Photo != "" {
+		v += "|ph=" + m.Photo
+	}
 	if m.Dark {
 		v += "|dark"
 	}
