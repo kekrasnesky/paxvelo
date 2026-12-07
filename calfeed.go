@@ -118,8 +118,9 @@ type subApp struct {
 
 // subView is the Subscribe page: the visitor's own app first.
 type subView struct {
-	Apps []subApp
-	Feed string // the address, for any other app
+	Apps   []subApp
+	Feed   string // the address, for any other app
+	FromMy bool   // opened from My Membership's Calendar tile: back goes there
 }
 
 // feedURL is the feed's address; webcal is the same address the way calendar
@@ -132,7 +133,7 @@ func (a *App) subscribeView(r *http.Request) *subView {
 	apple := subApp{"Apple Calendar", template.URL(a.webcalURL()), false}
 	google := subApp{"Google Calendar", template.URL("https://calendar.google.com/calendar/render?cid=" + url.QueryEscape(a.webcalURL())), true}
 	outlook := subApp{"Outlook", template.URL("https://outlook.live.com/calendar/0/addfromweb?name=" + url.QueryEscape(siteName) + "&url=" + url.QueryEscape(a.feedURL())), true}
-	v := &subView{Feed: a.feedURL(), Apps: []subApp{google, apple, outlook}}
+	v := &subView{Feed: a.feedURL(), Apps: []subApp{google, apple, outlook}, FromMy: r.URL.Query().Get("from") == "membership"}
 	if appleDevice(r) {
 		v.Apps = []subApp{apple, google, outlook}
 	}

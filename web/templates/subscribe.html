@@ -1,7 +1,7 @@
 {{define "head"}}<meta name="robots" content="noindex">{{end}}
 {{define "content"}}{{with .Data}}{{with .Sub}}
 <article class="page page-narrow cal-sub">
-  <p class="cal-back"><a href="/calendar">← Club calendar</a></p>
+  <p class="cal-back">{{if .FromMy}}<a href="/membership">← My Membership</a>{{else}}<a href="/calendar">← Club calendar</a>{{end}}</p>
   <h1>Subscribe to the Calendar</h1>
   <p class="ride-tools">{{range $i, $a := .Apps}}<a class="btn{{if $i}} btn-quiet{{end}}" href="{{$a.URL}}"{{if $a.NewTab}} target="_blank" rel="noopener"{{end}}>{{if not $i}}{{icon "calendar"}}{{end}}{{$a.Label}}</a>{{end}}</p>
   <label class="cal-sub-feed">Other apps <input readonly value="{{.Feed}}"></label>

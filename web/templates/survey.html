@@ -1,6 +1,7 @@
 {{define "head"}}<meta name="robots" content="noindex">{{end}}
 {{define "content"}}{{with .Data}}{{$v := .}}
 <article class="page page-narrow survey">
+  {{if .Member}}<p class="cal-back"><a href="/membership">← My Membership</a></p>{{end}}
   <p class="label">{{if .Survey.MembersOnly}}Members’ survey{{else}}Survey{{end}}</p>
   <h1>{{.Survey.Title}}</h1>
   {{with .Survey.Details}}<p class="lead survey-details">{{.}}</p>{{end}}

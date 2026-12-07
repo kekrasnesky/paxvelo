@@ -221,6 +221,8 @@ func (d myRoutesData) BackName() string {
 		return "Add to the Calendar"
 	case strings.HasPrefix(d.Back, "/calendar/ride/"):
 		return "Back to the ride"
+	case d.Back == "/membership":
+		return "My Membership"
 	}
 	return "Back"
 }

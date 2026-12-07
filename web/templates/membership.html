@@ -72,8 +72,8 @@ adult on their Family plan. */}}
     <div class="my-tiles">
       {{if .KitShow}}<a class="my-tile" href="/kit?t={{.Token}}">{{icon "shirt"}}<strong>Club kit</strong><small>{{.KitStatus}}</small></a>{{end}}
       {{with .Surveys}}<a class="my-tile" href="{{$.Data.SurveyPath}}">{{icon "clipboard"}}<strong>Surveys</strong>{{if $.Data.SurveyOpen}}<small>{{$.Data.SurveyOpen}} open</small>{{else}}<small class="ok">All answered</small>{{end}}</a>{{end}}
-      <a class="my-tile" href="/my-routes">{{icon "pin"}}<strong>My routes</strong><small>Strava · Ride with GPS</small></a>
-      <a class="my-tile" href="/calendar/subscribe">{{icon "calendar"}}<strong>Calendar</strong><small>Add to my phone</small></a>
+      <a class="my-tile" href="/my-routes?back=%2Fmembership">{{icon "pin"}}<strong>My routes</strong><small>Strava · Ride with GPS</small></a>
+      <a class="my-tile" href="/calendar/subscribe?from=membership">{{icon "calendar"}}<strong>Calendar</strong><small>Add to my phone</small></a>
     </div>
   </section>
 

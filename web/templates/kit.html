@@ -1,5 +1,6 @@
 {{define "content"}}{{with .Data}}{{$v := .}}
 <article class="page page-wide kit">
+  {{if .Member}}<p class="cal-back"><a href="/membership">← My Membership</a></p>{{end}}
   {{with .Page}}{{.Intro}}{{else}}<h1>Club Kit</h1>{{end}}
 
   <section class="section kit-shop" id="order">
