@@ -30,7 +30,7 @@ func TestAdminApp(t *testing.T) {
 	}
 
 	page := do(t, h, board, "GET", adminAppPath, "", nil).Body.String()
-	for _, want := range []string{`rel="manifest" href="/admin-app.webmanifest"`, `class="app-tile" href="/admin/calendar"`, `href="/admin/treasurer"`, `href="/admin/newsletter"`} {
+	for _, want := range []string{`rel="manifest" href="/admin-app.webmanifest"`, `class="app-tile" href="/admin/calendar"`, `href="/admin/treasurer"`, `href="/admin/newsletter"`, `class="app-tile" href="/admin/kit"`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("board app home is missing %s", want)
 		}
@@ -39,7 +39,7 @@ func TestAdminApp(t *testing.T) {
 		t.Error("the app home shouldn't have the Home bar")
 	}
 	page = do(t, h, web, "GET", adminAppPath, "", nil).Body.String()
-	if strings.Contains(page, `href="/admin/treasurer"`) || strings.Contains(page, `href="/admin/newsletter"`) || !strings.Contains(page, `href="/admin/calendar"`) {
+	if strings.Contains(page, `href="/admin/treasurer"`) || strings.Contains(page, `href="/admin/newsletter"`) || strings.Contains(page, `href="/admin/kit"`) || !strings.Contains(page, `href="/admin/calendar"`) {
 		t.Error("website admins should see only their own screens")
 	}
 	cal := do(t, h, web, "GET", "/admin/calendar", "", nil).Body.String()

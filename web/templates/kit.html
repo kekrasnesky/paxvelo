@@ -50,7 +50,7 @@
             {{range $n, $o := .Options}}<fieldset class="kit-seg"><legend>{{.Name}}</legend>
               {{range .Choices}}<label><input type="radio" name="o{{$n}}" value="{{.}}" required><span>{{.}}</span></label>{{end}}
             </fieldset>{{end}}
-            <fieldset class="kit-seg kit-seg-size"><legend>Size{{with $v.StoreURL}} <a href="{{.}}" target="_blank" rel="noopener">Find my size</a>{{end}}</legend>
+            <fieldset class="kit-seg kit-seg-size"><legend>Size <a href="{{$v.SizeURL}}" target="_blank" rel="noopener">Find my size</a></legend>
               {{range .Sizes}}<label><input type="radio" name="size" value="{{.}}" required{{if eq (len $it.Sizes) 1}} checked{{end}}><span>{{.}}</span></label>{{end}}
             </fieldset>
             <div class="kit-buy-row">

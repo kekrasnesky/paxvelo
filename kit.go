@@ -418,6 +418,19 @@ func (s *Store) Kit() KitShop {
 	return k
 }
 
+// KitUnpaid is how many of this round's orders aren't paid yet.
+func (s *Store) KitUnpaid() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for _, o := range s.d.Kit.Orders {
+		if o.Round == s.d.Kit.Round && !o.Paid() {
+			n++
+		}
+	}
+	return n
+}
+
 // KitWindow is the store's order window, without its items and orders.
 func (s *Store) KitWindow() KitShop {
 	s.mu.Lock()

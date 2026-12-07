@@ -47,8 +47,9 @@ type adminAppView struct {
 // screens are left out for website admins.
 func (a *App) appTiles(r *http.Request, requests int) []appTileGroup {
 	board := a.isBoard(r)
-	unsigned := 0
+	unsigned, unpaidKit := 0, 0
 	if board {
+		unpaidKit = a.store.KitUnpaid()
 		for _, u := range a.unsignedRiders(a.cfg.ThisYear()) {
 			if u.Member.Paid() {
 				unsigned++
@@ -81,6 +82,7 @@ func (a *App) appTiles(r *http.Request, requests int) []appTileGroup {
 			{"Review photos", "/admin/submitted", "image", a.store.NewSubmitted()},
 			{"Gallery", "/admin/gallery", "images", 0},
 			{"Pages", "/admin/pages", "file", 0},
+			{"Club kit", "/admin/kit", "shirt", unpaidKit},
 		}},
 	}
 	for i := range groups {

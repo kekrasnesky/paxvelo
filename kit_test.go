@@ -51,7 +51,7 @@ func TestKitOrder(t *testing.T) {
 
 	// Pat's link shows the form, and remembers them on /kit.
 	w := do(t, h, nil, "GET", "/kit?t="+pat.Token, "", nil)
-	if !strings.Contains(w.Body.String(), "Add to my order") || strings.Count(w.Body.String(), ">Order this<") != 2 || !strings.Contains(w.Header().Get("Set-Cookie"), "pv_kit=") {
+	if !strings.Contains(w.Body.String(), "Add to my order") || strings.Count(w.Body.String(), ">Order this<") != 2 || !strings.Contains(w.Body.String(), `href="https://jakroo.com/fit-and-sizing" target="_blank" rel="noopener">Find my size`) || !strings.Contains(w.Header().Get("Set-Cookie"), "pv_kit=") {
 		t.Errorf("a member's page: %s", w.Body)
 	}
 	// A jersey in M, then a bib in L twice, and a note.

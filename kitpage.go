@@ -33,6 +33,7 @@ type kitView struct {
 	Message   string
 	MyLink    string  // their membership page
 	StoreURL  string  // the team store, open all year
+	SizeURL   string  // Find my size: Jakroo's fit and sizing guide
 	Card      bool    // orders are paid by card (kitcard.go)
 	Ordering  int     // members who've ordered this round, shown from kitShowCount
 	Survey    *Survey // answering it takes SurveyOff off the order
@@ -64,6 +65,9 @@ func (v kitView) InOrder(item int) int {
 func (v kitView) AskSurvey() bool {
 	return v.Survey != nil && v.Open && !v.Answered && v.Survey.IsOpen(time.Now()) && (v.Order == nil || !v.Order.Paid())
 }
+
+// kitSizeURL is Jakroo's fit and sizing guide, for Find my size.
+const kitSizeURL = "https://jakroo.com/fit-and-sizing"
 
 // kitShowCount: fewer members ordering than this isn't worth saying.
 const kitShowCount = 3
@@ -114,7 +118,7 @@ func (a *App) rememberKit(w http.ResponseWriter, token string, maxAge int) {
 // kitView builds the page for a member's token ("" for a visitor).
 func (a *App) kitView(token string) kitView {
 	shop := a.store.Kit()
-	v := kitView{Shop: shop, Open: shop.IsOpen(time.Now()), StoreURL: a.cfg.KitURL, Token: token, Ordering: shop.Ordering(), Card: a.kitCardOn()}
+	v := kitView{Shop: shop, Open: shop.IsOpen(time.Now()), StoreURL: a.cfg.KitURL, SizeURL: kitSizeURL, Token: token, Ordering: shop.Ordering(), Card: a.kitCardOn()}
 	if p := a.site.contentPage("/kit"); p != nil {
 		v.Page = p
 	}
