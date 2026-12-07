@@ -26,6 +26,7 @@ type surveyView struct {
 	Message   string
 	FormToken string
 	Path      string // this page, for Sign in's way back
+	KitOff    int64  // members who answer get this off their kit order
 }
 
 // CanAnswer says the form shows: open, and signed in if it's members only.
@@ -75,6 +76,9 @@ func (a *App) surveyView(r *http.Request, id int) (surveyView, bool) {
 		return surveyView{}, false
 	}
 	v := surveyView{Survey: sv, Open: sv.IsOpen(time.Now()), FormToken: a.formToken(), Path: sv.Path()}
+	if ks, off, ok := a.store.KitSurvey(); ok && ks.ID == sv.ID && a.store.KitWindow().IsOpen(time.Now()) {
+		v.KitOff = off
+	}
 	var ans SurveyAnswer
 	found := false
 	if m, ok := a.signedIn(r); ok {

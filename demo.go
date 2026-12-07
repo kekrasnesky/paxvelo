@@ -445,7 +445,13 @@ func seedDemoKit(s *Store, day func(int) string) error {
 			return err
 		}
 	}
-	if err := s.SetKitShop("Club kit order", true, day(12), "https://paypal.me/example"); err != nil {
+	vote := 0 // the kit vote: $10 off for answering it
+	for _, sv := range s.Surveys() {
+		if sv.Title == "2027 club kit" {
+			vote = sv.ID
+		}
+	}
+	if err := s.SetKitShop("Club kit order", true, day(12), "https://paypal.me/example", true, vote, 1000); err != nil {
 		return err
 	}
 	now := time.Now()

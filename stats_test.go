@@ -304,7 +304,7 @@ func TestStatsViewAnswers(t *testing.T) {
 			}
 		}
 	}
-	o, err := a.store.AddRide(CalRide{Date: ago(1).Format(time.DateOnly), Time: "08:00", Name: "Coffee Run"})
+	o, err := a.store.AddRide(CalRide{Date: ago(1).In(a.cfg.Location).Format(time.DateOnly), Time: "08:00", Name: "Coffee Run"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -14,6 +14,11 @@
     <label>Last day to order <input type="date" name="closes" value="{{$s.Closes}}"></label>
   </div>
   <label title="PayPal.me link: totals fill in">PayPal link for payments <input type="url" name="pay_url" value="{{$s.PayURL}}" placeholder="https://paypal.me/paxvelo"></label>
+  <label class="check"><input type="checkbox" name="survey_on" value="1"{{if $s.SurveyOn}} checked{{end}}> Survey thank-you</label>
+  <div class="pair">
+    <label>Survey <select name="survey"><option value="0">Pick one</option>{{range $k.Surveys}}<option value="{{.ID}}"{{if eq .ID $s.SurveyID}} selected{{end}}>{{.Title}}</option>{{end}}</select></label>
+    <label title="Off the order of each member who answers the survey, signed in">Off for answering <span class="money-in"><span aria-hidden="true">$</span><input name="survey_off" inputmode="decimal" autocomplete="off" value="{{if $s.SurveyOff}}{{moneyInput $s.SurveyOff}}{{end}}" placeholder="10"></span></label>
+  </div>
   <label class="check"><input type="checkbox" name="open" value="1"{{if $s.Open}} checked{{end}}> Taking orders</label>
   <div class="row-acts">
     <button>{{icon "save"}}Save</button>
@@ -70,7 +75,7 @@
     <tbody>{{range $k.Orders}}<tr id="o{{.ID}}">
       <td><strong>{{.Name}}</strong><br><span class="muted small">{{.Email}}</span></td>
       <td>{{.Summary}}{{with .Note}}<br><span class="muted small">“{{.}}”</span>{{end}}</td>
-      <td class="right nowrap">{{money .Total}}</td>
+      <td class="right nowrap">{{money .Total}}{{with .Discount}}<br><span class="muted small" title="Survey thank-you">−{{money .}}</span>{{end}}</td>
       <td class="nowrap"><form method="post" action="/admin/kit/orders/{{.ID}}/paid" class="inline">
         {{if .Paid}}<span class="tag tag-ok">{{mdy .PaidOn}}</span> <input type="hidden" name="paid" value="0"><button class="link" title="Mark as not paid">{{icon "undo"}}<span class="sr">Undo</span></button>
         {{else}}<input type="hidden" name="paid" value="1"><button class="mini">{{icon "check"}}Mark paid</button>{{end}}

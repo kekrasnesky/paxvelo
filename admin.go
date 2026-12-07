@@ -471,6 +471,8 @@ var errorText = map[string]string{
 	"survey-photo":      "That picture didn’t upload. Use a JPG, PNG or WebP photo under 20 MB.",
 	"rsvp-draft":        "There’s already an unsent email here, so the invitation didn’t replace it. Send it, or press Discard draft, then try again.",
 	"kit-pay":           "The pay link should start with https://, like https://paypal.me/paxvelo.",
+	"kit-off":           "The survey thank-you should be an amount, like 10.",
+	"kit-survey":        "Pick a survey and an amount for the survey thank-you.",
 	"kit-amount":        "Enter prices in dollars, like 70 or 69.50.",
 	"kit-photo":         "That photo couldn’t be used. Try a JPG or PNG.",
 	"reuse-draft":       "There’s already an unsent email here, so the old one didn’t replace it. Send it, or press Discard draft, then try again.",

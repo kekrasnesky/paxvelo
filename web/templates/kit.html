@@ -14,12 +14,14 @@
       {{else if .Open}}<p class="kit-hi">Hi {{.Member.FirstName}}!</p>{{end}}
     {{else if .Open}}<p class="kit-note">Members: open the link in the kit email we sent you, or find it on <a href="/membership">My Membership</a>. Not a member yet? <a href="/join">Join</a> to get the club price.</p>{{end}}
 
+    {{if .AskSurvey}}<p class="kit-survey"><a href="{{.Survey.Path}}">{{.Survey.Title}} survey</a> <strong>{{money .SurveyOff}} off</strong> for answering</p>{{end}}
     {{with .Message}}<p class="kit-msg err" role="alert">{{.}}</p>{{end}}
 
     {{with .Order}}<div class="kit-order{{if $v.Saved}} just-saved{{end}}" tabindex="-1">
       <p class="kit-order-head">{{if $v.Saved}}Saved! {{end}}Your order{{if .Paid}} · <span class="kit-paid">Paid</span>{{end}}</p>
       <ul class="kit-lines">{{range .Picks}}<li><span>{{.Name}} · {{.Choice}}{{if gt .Qty 1}} ×{{.Qty}}{{end}}{{if .AtFull}} <span class="muted">{{if eq .AtFull .Qty}}regular price{{else}}{{.AtFull}} at regular price{{end}}</span>{{end}}</span>
         <span class="kit-line-end">{{money .Total}}{{if $v.CanOrder}}<form method="post" action="/kit/remove"><input type="hidden" name="t" value="{{$v.Token}}"><input type="hidden" name="item" value="{{.Item}}"><input type="hidden" name="opts" value="{{.Opts}}"><input type="hidden" name="size" value="{{.Size}}"><button class="kit-x" title="Remove" aria-label="Remove {{.Name}}, {{.Choice}}">×</button></form>{{end}}</span></li>{{end}}</ul>
+      {{with .Discount}}<p class="kit-total kit-off"><span>Survey thank-you</span> <span>−{{money .}}</span></p>{{end}}
       <p class="kit-total"><span>Total</span> <strong>{{money .Total}}</strong></p>
       {{if .Paid}}<p class="kit-small">Thanks! We’ll let you know when the kit arrives.</p>
       {{else}}{{with $v.PayLink}}<p><a class="btn" href="{{.}}" target="_blank" rel="noopener">Pay {{money $v.Order.Total}} with PayPal</a></p>

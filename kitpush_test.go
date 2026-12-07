@@ -125,7 +125,7 @@ func TestKitAutomations(t *testing.T) {
 		t.Fatalf("sent while closed: %q", s)
 	}
 
-	a.store.SetKitShop("Kit", true, closes, "")
+	a.store.SetKitShop("Kit", true, closes, "", false, 0, 0)
 	a.store.mu.Lock()
 	a.store.d.Kit.Opened = now.AddDate(0, 0, -5).Format("2006-01-02")
 	a.store.mu.Unlock()
@@ -172,7 +172,7 @@ func TestKitOptions(t *testing.T) {
 	if jersey.OptionText() != "Gender: Men, Women\nFit: Standard, Relaxed, Slim" || len(jersey.Variants()) != 6 || jersey.Variants()[1] != "Men, Relaxed" {
 		t.Fatalf("options: %q %q", jersey.OptionText(), jersey.Variants())
 	}
-	a.store.SetKitShop("Kit", true, time.Now().In(clubTZ).AddDate(0, 0, 7).Format("2006-01-02"), "")
+	a.store.SetKitShop("Kit", true, time.Now().In(clubTZ).AddDate(0, 0, 7).Format("2006-01-02"), "", false, 0, 0)
 
 	page := do(t, h, nil, "GET", "/kit?t="+pat.Token, "", nil).Body.String()
 	if !strings.Contains(page, "<legend>Fit</legend>") || !strings.Contains(page, `name="o1" value="Slim" required`) || !strings.Contains(page, `name="size" value="M" required`) {

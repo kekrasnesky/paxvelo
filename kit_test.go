@@ -97,7 +97,7 @@ func TestKitOrder(t *testing.T) {
 	if page := do(t, h, admin, "GET", "/admin/kit", "", nil).Body.String(); !strings.Contains(page, "Pat Rider") || !strings.Contains(page, "Mark paid") || !strings.Contains(page, "$0.00</strong> <span class=\"muted\">of $230.00") {
 		t.Errorf("the admin page: %s", page)
 	}
-	if csv := do(t, h, admin, "GET", "/admin/kit/orders.csv", "", nil).Body.String(); !strings.Contains(csv, "Pat Rider,pat@example.com,Bib shorts,,L,2,80.00,160.00,230.00,,Long legs") {
+	if csv := do(t, h, admin, "GET", "/admin/kit/orders.csv", "", nil).Body.String(); !strings.Contains(csv, "Pat Rider,pat@example.com,Bib shorts,,L,2,80.00,160.00,0.00,230.00,,Long legs") {
 		t.Errorf("csv: %s", csv)
 	}
 	tally := a.store.Kit().Tally(a.store.Kit().RoundOrders(1))
@@ -130,7 +130,7 @@ func TestKitOrder(t *testing.T) {
 
 	// Closed: nothing changes.
 	yesterday := time.Now().In(clubTZ).AddDate(0, 0, -1).Format("2006-01-02")
-	a.store.SetKitShop("2027 club kit order", true, yesterday, "")
+	a.store.SetKitShop("2027 club kit order", true, yesterday, "", false, 0, 0)
 	if _, err := a.store.PlaceKitOrder(pat, map[int]map[string]int{1: {"S": 1}}, "", time.Now()); err != errKitClosed {
 		t.Errorf("ordering after it closed: %v", err)
 	}
@@ -157,5 +157,89 @@ func TestKitPayLink(t *testing.T) {
 		if got := (KitShop{PayURL: c.url}).PayLink(4550); got != c.want {
 			t.Errorf("%q: %q, want %q", c.url, got, c.want)
 		}
+	}
+}
+
+// Answering the kit's survey, signed in, takes the thank-you off the order,
+// whether they answer before or after ordering; a paid order keeps it.
+func TestKitSurveyThankYou(t *testing.T) {
+	a, h, admin := testApp(t)
+	year := a.cfg.ThisYear()
+	a.store.Import([]Member{
+		{Name: "Pat Rider", Email: "pat@example.com", PaidYears: []int{year}, Joined: time.Now().AddDate(-1, 0, -1)},
+		{Name: "Kim Rider", Email: "kim@example.com", PaidYears: []int{year}, Joined: time.Now().AddDate(-1, 0, -1)},
+	})
+	pat, _ := a.store.MemberByEmail("pat@example.com")
+	kim, _ := a.store.MemberByEmail("kim@example.com")
+	shop := a.store.Kit()
+	jersey := *shop.Items[0]
+	jersey.MemberPrice, jersey.Price = 5000, 10000
+	a.store.SaveKitItem(jersey)
+	sv, err := a.store.SaveSurvey(Survey{Title: "Jersey vote", MembersOnly: true, Questions: []SurveyQuestion{{Kind: qOne, Text: "Which?", Options: []string{"A", "B"}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tomorrow := time.Now().In(clubTZ).AddDate(0, 0, 1).Format("2006-01-02")
+	ct, body := form(url.Values{"name": {"Kit"}, "open": {"1"}, "closes": {tomorrow}, "survey_on": {"1"}, "survey": {strconv.Itoa(sv)}, "survey_off": {"10"}})
+	if w := do(t, h, admin, "POST", "/admin/kit/shop", ct, body); !strings.Contains(w.Header().Get("Location"), "ok=kit-saved") {
+		t.Fatalf("saving the shop: %s", w.Header().Get("Location"))
+	}
+	if k := a.store.Kit(); !k.SurveyOn || k.SurveyID != sv || k.SurveyOff != 1000 {
+		t.Fatalf("thank-you not saved: %v %d %d", k.SurveyOn, k.SurveyID, k.SurveyOff)
+	}
+	// On with no amount is refused.
+	ct2, body2 := form(url.Values{"name": {"Kit"}, "open": {"1"}, "closes": {tomorrow}, "survey_on": {"1"}, "survey": {strconv.Itoa(sv)}})
+	if w := do(t, h, admin, "POST", "/admin/kit/shop", ct2, body2); !strings.Contains(w.Header().Get("Location"), "err=kit-survey") {
+		t.Errorf("on with no amount: %s", w.Header().Get("Location"))
+	}
+
+	// Pat orders first: full price, and the page asks for the survey.
+	if _, err := a.store.PlaceKitOrder(pat, map[int]map[string]int{jersey.ID: {"M": 1}}, "", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	page := do(t, h, nil, "GET", "/kit?t="+pat.Token, "", nil).Body.String()
+	if !strings.Contains(page, "Jersey vote survey") || !strings.Contains(page, "$10.00 off") || strings.Contains(page, "Survey thank-you") {
+		t.Errorf("before answering: %s", page)
+	}
+	if !strings.Contains(do(t, h, nil, "GET", "/survey/"+strconv.Itoa(sv), "", nil).Body.String(), "$10.00 off") {
+		t.Error("the survey doesn't say what answering gets")
+	}
+	// Then answers: $10 off the order already placed, and no more asking.
+	if err := a.store.AnswerSurvey(sv, pat, "", SurveyAnswer{Picks: map[int][]string{1: {"A"}}}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	o, _ := a.store.KitOrderFor(pat.ID)
+	if o.Total() != 4000 || o.Subsidy() != 6000 {
+		t.Errorf("after answering: total %d, club pays %d", o.Total(), o.Subsidy())
+	}
+	page = do(t, h, nil, "GET", "/kit?t="+pat.Token, "", nil).Body.String()
+	if !strings.Contains(page, "Survey thank-you") || !strings.Contains(page, "$40.00") || strings.Contains(page, "Jersey vote survey") {
+		t.Errorf("after answering: %s", page)
+	}
+	// Switched off: the unpaid order goes back to full price, and the
+	// survey and amount stay for switching it on again.
+	a.store.SetKitShop("Kit", true, tomorrow, "", false, sv, 1000)
+	if o, _ := a.store.KitOrderFor(pat.ID); o.Total() != 5000 {
+		t.Errorf("switched off: %d", o.Total())
+	}
+	if k := a.store.Kit(); k.SurveyOn || k.SurveyID != sv || k.SurveyOff != 1000 {
+		t.Errorf("switching off lost the settings: %+v", k)
+	}
+	if strings.Contains(do(t, h, nil, "GET", "/survey/"+strconv.Itoa(sv), "", nil).Body.String(), "$10.00 off") {
+		t.Error("the survey still offers the thank-you when it's off")
+	}
+	a.store.SetKitShop("Kit", true, tomorrow, "", true, sv, 1000)
+	// Paid, it keeps the thank-you even if the board turns it off.
+	a.store.SetKitPaid(o.ID, true, time.Now())
+	a.store.SetKitShop("Kit", true, tomorrow, "", false, sv, 1000)
+	if o, _ := a.store.KitOrderFor(pat.ID); o.Total() != 4000 {
+		t.Errorf("a paid order lost its thank-you: %d", o.Total())
+	}
+
+	// Kim answers first, then orders: off from the start, once only.
+	a.store.SetKitShop("Kit", true, tomorrow, "", true, sv, 1000)
+	a.store.AnswerSurvey(sv, kim, "", SurveyAnswer{Picks: map[int][]string{1: {"B"}}}, time.Now())
+	if o, _ := a.store.PlaceKitOrder(kim, map[int]map[string]int{jersey.ID: {"M": 1}}, "", time.Now()); o.Total() != 4000 {
+		t.Errorf("Kim's order: %d", o.Total())
 	}
 }

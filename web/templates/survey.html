@@ -4,10 +4,12 @@
   <p class="label">{{if .Survey.MembersOnly}}Members’ survey{{else}}Survey{{end}}</p>
   <h1>{{.Survey.Title}}</h1>
   {{with .Survey.Details}}<p class="lead survey-details">{{.}}</p>{{end}}
+  {{if and .KitOff .Open}}<p class="survey-perk"><strong>{{money .KitOff}} off</strong> your club kit order{{if not .Member}} for members who answer signed in{{end}}</p>{{end}}
 
   <section id="answer">
   {{if .Saved}}<div class="joined" tabindex="-1">
     <p class="joined-title">Thanks{{with .FirstName}}, {{.}}{{end}}!</p>
+    {{if and .KitOff .Member}}<p><strong>{{money .KitOff}} off</strong> your <a href="/kit">kit order</a></p>{{end}}
     {{if not .Member}}<a class="btn btn-quiet join-link" href="/join">Join PaxVelo</a>{{end}}
   </div>{{end}}
 

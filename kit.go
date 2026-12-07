@@ -35,6 +35,12 @@ type KitShop struct {
 	Orders   []*KitOrder `json:"orders,omitempty"`
 	Seeded   bool        `json:"seeded,omitempty"`
 	Removed  *KitItem    `json:"removed,omitempty"` // the last item removed, for Undo
+	// A thank-you for answering a survey: while SurveyOn, members who've
+	// answered it, signed in, get SurveyOff (cents) off their order. Off
+	// keeps the survey and amount for next time.
+	SurveyOn  bool  `json:"survey_on,omitempty"`
+	SurveyID  int   `json:"survey_id,omitempty"`
+	SurveyOff int64 `json:"survey_off,omitempty"`
 }
 
 type KitItem struct {
@@ -121,6 +127,9 @@ type KitOrder struct {
 	Created time.Time `json:"created"`
 	Updated time.Time `json:"updated"`
 	PaidOn  string    `json:"paid_on,omitempty"` // 2006-01-02, when an admin marked it paid
+	// Off is the survey thank-you (cents): worked out afresh while the order
+	// is unpaid, kept as it was once it's paid.
+	Off int64 `json:"off,omitempty"`
 }
 
 // KitLine is one piece in one size. Name and Each are kept as they were
@@ -146,7 +155,7 @@ func (l KitLine) Subsidy() int64 {
 }
 
 func (o KitOrder) Subsidy() int64 {
-	var t int64
+	t := o.Discount()
 	for _, l := range o.Lines {
 		t += l.Subsidy()
 	}
@@ -156,13 +165,20 @@ func (o KitOrder) Subsidy() int64 {
 // LineTotal is the line's price: each × how many.
 func (l KitLine) LineTotal() int64 { return int64(l.Qty) * l.Each }
 
-func (o KitOrder) Total() int64 {
+// Total is what the member pays: the pieces less any survey thank-you.
+func (o KitOrder) Total() int64 { return o.Pieces() - o.Discount() }
+
+// Pieces is the pieces' prices added up.
+func (o KitOrder) Pieces() int64 {
 	var t int64
 	for _, l := range o.Lines {
 		t += int64(l.Qty) * l.Each
 	}
 	return t
 }
+
+// Discount is the survey thank-you, never more than the pieces.
+func (o KitOrder) Discount() int64 { return max(0, min(o.Off, o.Pieces())) }
 
 func (o KitOrder) Paid() bool { return o.PaidOn != "" }
 
@@ -394,6 +410,7 @@ func (s *Store) Kit() KitShop {
 	for i, o := range s.d.Kit.Orders {
 		c := *o
 		c.Lines = slices.Clone(o.Lines)
+		s.kitOff(&c)
 		k.Orders[i] = &c
 	}
 	return k
@@ -408,16 +425,55 @@ func (s *Store) KitWindow() KitShop {
 	return k
 }
 
-// SetKitShop saves the order window and pay link.
-func (s *Store) SetKitShop(name string, open bool, closes, payURL string) error {
+// SetKitShop saves the order window, pay link and survey thank-you.
+func (s *Store) SetKitShop(name string, open bool, closes, payURL string, surveyOn bool, surveyID int, surveyOff int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	k := &s.d.Kit
 	if open && !k.Open {
 		k.Opened = time.Now().In(clubTZ).Format("2006-01-02")
 	}
+	if surveyOff <= 0 || s.survey(surveyID) == nil {
+		surveyOn = false
+	}
 	k.Name, k.Open, k.Closes, k.PayURL = name, open, closes, payURL
+	k.SurveyOn, k.SurveyID, k.SurveyOff = surveyOn, surveyID, max(0, surveyOff)
 	return s.save()
+}
+
+// kitOff works out an unpaid order's survey thank-you: the shop's amount if
+// the member has answered its survey, signed in. A paid order keeps what it
+// was paid with. Callers hold s.mu.
+func (s *Store) kitOff(o *KitOrder) {
+	if o.Paid() {
+		return
+	}
+	o.Off = 0
+	k := &s.d.Kit
+	if o.Round != k.Round || !k.SurveyOn || k.SurveyOff <= 0 {
+		return
+	}
+	if sv := s.survey(k.SurveyID); sv != nil {
+		if _, ok := sv.AnswerByMember(o.Member); ok {
+			o.Off = k.SurveyOff
+		}
+	}
+}
+
+// KitSurvey is the survey that takes money off the kit order, if any, and
+// how much.
+func (s *Store) KitSurvey() (Survey, int64, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	k := &s.d.Kit
+	if !k.SurveyOn || k.SurveyOff <= 0 {
+		return Survey{}, 0, false
+	}
+	sv := s.survey(k.SurveyID)
+	if sv == nil {
+		return Survey{}, 0, false
+	}
+	return cloneSurvey(sv), k.SurveyOff, true
 }
 
 // NewKitRound starts next year's order: closed, with no orders yet. The old
@@ -501,6 +557,7 @@ func (s *Store) KitOrderFor(member int) (KitOrder, bool) {
 		if o.Member == member && o.Round == s.d.Kit.Round {
 			c := *o
 			c.Lines = slices.Clone(o.Lines)
+			s.kitOff(&c)
 			return c, true
 		}
 	}
@@ -573,7 +630,9 @@ func (s *Store) placeKitOrder(m Member, want map[int]map[string]int, note string
 	}
 	o := k.Orders[i]
 	o.Name, o.Email, o.Lines, o.Note, o.Updated = m.Name, m.Email, lines, note, now.UTC()
-	return *o, s.save()
+	c := *o
+	s.kitOff(&c)
+	return c, s.save()
 }
 
 // SetKitPaid marks an order paid today, or not paid.
@@ -583,6 +642,7 @@ func (s *Store) SetKitPaid(id int, paid bool, now time.Time) error {
 	for _, o := range s.d.Kit.Orders {
 		if o.ID == id {
 			o.PaidOn = ""
+			s.kitOff(o) // unpaid: worked out again; paid: kept from now on
 			if paid {
 				o.PaidOn = now.In(clubTZ).Format("2006-01-02")
 			}

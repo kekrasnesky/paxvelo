@@ -27,7 +27,8 @@ type kitAdminView struct {
 	Subsidy   int64 // what the club pays toward the round's orders
 	Paid      int
 	Removed   *KitItem
-	Edit      int // the item whose box opens
+	Edit      int      // the item whose box opens
+	Surveys   []Survey // to pick the one that takes money off
 }
 
 func (a *App) kitAdmin(w http.ResponseWriter, r *http.Request) {
@@ -41,6 +42,7 @@ func (a *App) kitAdmin(w http.ResponseWriter, r *http.Request) {
 	}
 	v.Current = v.Round == shop.Round
 	v.Edit, _ = strconv.Atoi(r.URL.Query().Get("item"))
+	v.Surveys = a.store.Surveys()
 	v.Orders = shop.RoundOrders(v.Round)
 	v.Tally = shop.Tally(v.Orders)
 	for _, o := range v.Orders {
@@ -80,8 +82,23 @@ func (a *App) saveKitShop(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	survey, _ := strconv.Atoi(r.FormValue("survey"))
+	var off int64
+	if t := strings.TrimSpace(r.FormValue("survey_off")); t != "" {
+		c, ok := parseMoney(t)
+		if !ok || c < 0 {
+			back(w, r, "/admin/kit?err=kit-off")
+			return
+		}
+		off = c
+	}
 	name := cleanLine(r.FormValue("name"), 80)
-	if err := a.store.SetKitShop(name, open, closes, pay); err != nil {
+	on := r.FormValue("survey_on") != ""
+	if on && (survey == 0 || off == 0) {
+		back(w, r, "/admin/kit?err=kit-survey")
+		return
+	}
+	if err := a.store.SetKitShop(name, open, closes, pay, on, survey, off); err != nil {
 		back(w, r, "/admin/kit?err=save")
 		return
 	}
@@ -275,6 +292,9 @@ func (a *App) kitEmail(w http.ResponseWriter, r *http.Request) {
 	}
 	b.WriteString("\nPick your pieces and sizes here. The link is just for you, and you can change your order until it closes:\n\n")
 	b.WriteString("[[Reserve my kit]({kit_link})]\n\n")
+	if sv, off, ok := a.store.KitSurvey(); ok && sv.IsOpen(time.Now()) {
+		b.WriteString("Answer the [" + sv.Title + " survey](" + a.cfg.SiteURL + sv.Path() + ") and get " + money(off) + " more off your order.\n\n")
+	}
 	if shop.PayURL != "" {
 		b.WriteString("Once you’ve reserved, the page has a button to pay with PayPal. Your order goes in once it’s paid.\n\n")
 	}
@@ -295,10 +315,10 @@ func (a *App) kitCSV(w http.ResponseWriter, r *http.Request) {
 	}
 	var buf bytes.Buffer
 	cw := csv.NewWriter(&buf)
-	cw.Write([]string{"Name", "Email", "Item", "Options", "Size", "Qty", "Each", "Line total", "Order total", "Paid on", "Note"})
+	cw.Write([]string{"Name", "Email", "Item", "Options", "Size", "Qty", "Each", "Line total", "Survey off", "Order total", "Paid on", "Note"})
 	for _, o := range shop.RoundOrders(round) {
 		for _, l := range o.Lines {
-			cw.Write([]string{o.Name, o.Email, l.Name, l.Opts, l.Size, strconv.Itoa(l.Qty), moneyInput(l.Each), moneyInput(l.LineTotal()), moneyInput(o.Total()), o.PaidOn, o.Note})
+			cw.Write([]string{o.Name, o.Email, l.Name, l.Opts, l.Size, strconv.Itoa(l.Qty), moneyInput(l.Each), moneyInput(l.LineTotal()), moneyInput(o.Discount()), moneyInput(o.Total()), o.PaidOn, o.Note})
 		}
 	}
 	cw.Flush()

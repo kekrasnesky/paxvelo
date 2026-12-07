@@ -19,21 +19,29 @@ import (
 const kitCookie = "pv_kit"
 
 type kitView struct {
-	Page     *contentPage // content/kit.md
-	Shop     KitShop
-	Items    []KitItem // the ones on show
-	Open     bool
-	Token    string
-	Member   *Member
-	Lapsed   bool // their dues ran out: no member prices until they renew
-	Test     bool // the link in a test email
-	Invalid  bool // a link that isn't anyone's (any more)
-	Order    *KitOrder
-	Saved    bool
-	Message  string
-	MyLink   string // their membership page
-	StoreURL string // the team store, open all year
-	Ordering int    // members who've ordered this round, shown from kitShowCount
+	Page      *contentPage // content/kit.md
+	Shop      KitShop
+	Items     []KitItem // the ones on show
+	Open      bool
+	Token     string
+	Member    *Member
+	Lapsed    bool // their dues ran out: no member prices until they renew
+	Test      bool // the link in a test email
+	Invalid   bool // a link that isn't anyone's (any more)
+	Order     *KitOrder
+	Saved     bool
+	Message   string
+	MyLink    string  // their membership page
+	StoreURL  string  // the team store, open all year
+	Ordering  int     // members who've ordered this round, shown from kitShowCount
+	Survey    *Survey // answering it takes SurveyOff off the order
+	SurveyOff int64
+	Answered  bool // this member has answered it
+}
+
+// AskSurvey: the survey thank-you is on offer and they haven't had it yet.
+func (v kitView) AskSurvey() bool {
+	return v.Survey != nil && v.Open && !v.Answered && v.Survey.IsOpen(time.Now()) && (v.Order == nil || !v.Order.Paid())
 }
 
 // kitShowCount: fewer members ordering than this isn't worth saying.
@@ -107,6 +115,12 @@ func (a *App) kitView(token string) kitView {
 		v.Member, v.Lapsed, v.MyLink = &m, !m.Paid(), a.cfg.membershipURL(m.Token)
 		if o, ok := a.store.KitOrderFor(m.ID); ok {
 			v.Order = &o
+		}
+	}
+	if sv, off, ok := a.store.KitSurvey(); ok {
+		v.Survey, v.SurveyOff = &sv, off
+		if v.Member != nil {
+			_, v.Answered = sv.AnswerByMember(v.Member.ID)
 		}
 	}
 	return v
