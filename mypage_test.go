@@ -92,7 +92,7 @@ func TestSendMembershipLink(t *testing.T) {
 	a, h, _ := testApp(t)
 	a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com"}, a.cfg.ThisYear())
 	for _, email := range []string{"pat@example.com", "nobody@example.com"} {
-		ct, body := form(url.Values{"email": {email}})
+		ct, body := form(url.Values{"email": {email}, "ft": {oldToken(a)}})
 		if page := do(t, h, nil, "POST", "/membership/link", ct, body).Body.String(); !strings.Contains(page, "a sign-in link is on its way") {
 			t.Errorf("%s: should say the sign-in link is on its way", email)
 		}
@@ -246,7 +246,7 @@ func TestConfirmEmail(t *testing.T) {
 		"level": {"some"}, "emergency_name": {"Lee Rider"}, "emergency_phone": {"240-555-0100"}})
 	do(t, h, nil, "POST", "/join", ct, body)
 	confirmFor("lou@example.com")
-	ct, body = form(url.Values{"email": {"lou@example.com"}})
+	ct, body = form(url.Values{"email": {"lou@example.com"}, "ft": {oldToken(a)}})
 	do(t, h, nil, "POST", "/membership/link", ct, body)
 	confirmFor("lou@example.com")
 
@@ -326,5 +326,32 @@ func TestRememberedMember(t *testing.T) {
 	// A test email's link isn't remembered.
 	if w := do(t, h, nil, "GET", "/membership?t="+testToken, "", nil); len(w.Result().Cookies()) != 0 {
 		t.Error("a test link must not be remembered")
+	}
+}
+
+// "Email me a sign-in link" has the public forms' safeguards: a form token
+// and a honeypot, on all three pages it's on.
+func TestMembershipLinkFormGuards(t *testing.T) {
+	a, h, _ := testApp(t)
+	a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com"}, a.cfg.ThisYear())
+	sent := 0
+	a.mailer.onSend = func(to, subject, body string) { sent++ }
+	for name, v := range map[string]url.Values{
+		"no token":  {"email": {"pat@example.com"}},
+		"bad token": {"email": {"pat@example.com"}, "ft": {"1.abc"}},
+		"honeypot":  {"email": {"pat@example.com"}, "ft": {oldToken(a)}, "website": {"x"}},
+	} {
+		ct, body := form(v)
+		if w := do(t, h, nil, "POST", "/membership/link", ct, body); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), `name="ft"`) {
+			t.Errorf("%s: %d, the form should come back with a new token", name, w.Code)
+		}
+	}
+	if sent != 0 {
+		t.Errorf("nothing should be sent, sent %d", sent)
+	}
+	for _, path := range []string{"/membership", "/unsubscribe?t=guess"} {
+		if page := do(t, h, nil, "GET", path, "", nil).Body.String(); !strings.Contains(page, `name="ft" value="1`) || !strings.Contains(page, `name="website"`) {
+			t.Errorf("%s: the link form should carry a token and a honeypot", path)
+		}
 	}
 }

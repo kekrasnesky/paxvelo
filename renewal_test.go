@@ -164,7 +164,7 @@ func TestRenewOnJoinForm(t *testing.T) {
 		t.Fatal("their page should ask them to confirm the renewal")
 	}
 	// "Email me my link" sends the email with the Confirm button.
-	ct, body := form(url.Values{"email": {"pat@example.com"}})
+	ct, body := form(url.Values{"email": {"pat@example.com"}, "ft": {oldToken(a)}})
 	do(t, h, nil, "POST", "/membership/link", ct, body)
 	if mail := box.to(a, "pat@example.com"); len(mail) != 2 || mail[1].subject != "Finish renewing your PaxVelo membership" {
 		t.Errorf("their link should come with the Confirm button: %+v", mail)

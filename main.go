@@ -575,6 +575,9 @@ func secureHeaders(next http.Handler, csp string) http.Handler {
 		if p := cspFor(r.URL.Path, csp); p != "" {
 			h.Set("Content-Security-Policy", p)
 		}
+		if c, err := r.Cookie(signinCookie); err == nil && c.Value != "" {
+			h.Set("X-Signed-In", "1") // sw.js keeps no copy: it may show members' photos
+		}
 		next.ServeHTTP(w, r)
 	})
 }

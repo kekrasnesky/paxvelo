@@ -18,6 +18,7 @@ import (
 type membershipData struct {
 	State  string // page, adult, find (no link), invalid, sent, test (the link in a test email)
 	Token  string
+	FT     string // the form token, on the email-me-a-link form (State find)
 	Member Member
 	Form   memberDetails // what was typed, to show again after a mistake
 	// What's on file, in part: club emails carry this page's link and get
@@ -232,6 +233,9 @@ func firstName(name string) string {
 }
 
 func (a *App) renderMembership(w http.ResponseWriter, status int, d membershipData) {
+	if d.State == "find" {
+		d.FT = a.formToken()
+	}
 	a.site.render(w, status, "membership", "/membership", "My Membership — "+siteName, d)
 }
 
@@ -404,6 +408,8 @@ func (a *App) sendMembershipLink(w http.ResponseWriter, r *http.Request) {
 	d := membershipData{State: "find", Email: typed}
 	email, ok := cleanEmail(typed)
 	switch {
+	case r.PostFormValue("website") != "" || !a.validFormToken(r.PostFormValue("ft")):
+		d.Message = "This page was open a long time. Try again."
 	case !ok:
 		d.Message = joinProblems["email"]
 	case !a.limit.Allow("mylink:"+clientIP(r), 5, time.Hour) || !a.limit.Allow("mylink:"+email, 3, time.Hour):

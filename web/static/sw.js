@@ -4,7 +4,8 @@
 //
 // Pages always come from the site first; the saved copy is only for when the
 // network fails. Nothing personal is saved: no admin, membership, RSVP, kit,
-// form or link-with-a-token pages, and nothing from another site. A new
+// form or link-with-a-token pages, no page made for a signed-in member
+// (X-Signed-In: it may show members' photos), and nothing from another site. A new
 // version of the site (__V__) starts with empty caches.
 var V='__V__',PAGES='pages-'+V,FILES='files-'+V,OFFLINE='/offline',MAX_PAGES=40;
 
@@ -108,7 +109,7 @@ self.addEventListener('fetch',function(e){
   if(r.mode==='navigate'){
     var keep=keepable(url);
     e.respondWith(fetch(r).then(function(res){
-      if(keep&&res.ok&&!res.redirected&&res.type==='basic'){
+      if(keep&&res.ok&&!res.redirected&&res.type==='basic'&&!res.headers.get('X-Signed-In')){
         var copy=res.clone();
         e.waitUntil(caches.open(PAGES).then(function(c){return c.delete(r.url).then(function(){return c.put(r.url,copy)}).then(function(){return trim(c)})}));
       }

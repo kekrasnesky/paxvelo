@@ -74,7 +74,7 @@ func TestHouseholdAdults(t *testing.T) {
 
 	// Nothing goes to them until an admin marks Pat's dues paid: not from
 	// the join form, "Send me my link", or Pat's page.
-	ct, fbody := form(url.Values{"email": {"jo@example.com"}})
+	ct, fbody := form(url.Values{"email": {"jo@example.com"}, "ft": {oldToken(a)}})
 	do(t, h, nil, "POST", "/membership/link", ct, fbody)
 	ct, fbody = form(url.Values{"t": {m.Token}, "do": {"send"}, "email": {"jo@example.com"}})
 	if w := do(t, h, nil, "POST", "/membership/household", ct, fbody); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "once your "+strconv.Itoa(year)+" dues are paid") {
@@ -193,7 +193,7 @@ func TestHouseholdAdults(t *testing.T) {
 	mu.Lock()
 	delete(sent, "kim@example.com")
 	mu.Unlock()
-	ct, fbody = form(url.Values{"email": {"kim@example.com"}})
+	ct, fbody = form(url.Values{"email": {"kim@example.com"}, "ft": {oldToken(a)}})
 	do(t, h, nil, "POST", "/membership/link", ct, fbody)
 	link("kim@example.com")
 }

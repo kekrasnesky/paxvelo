@@ -377,6 +377,7 @@ func (a *App) applyJoin(m Member, year int, signature string, drawing []byte, ip
 
 type unsubData struct {
 	Token, Email string
+	FT           string // the form token, on the email-me-a-link form (State invalid)
 	State        string // ask, done, topic (one kind turned off), test (the link in a test email), invalid
 	From         string // the topic of the email the link came in (emailtopics.go), offered first
 	Topic        string // the kind just turned off, as it reads ("the newsletter")
@@ -396,6 +397,7 @@ func (a *App) unsubscribePage(w http.ResponseWriter, r *http.Request) {
 	case !m.Active():
 		d.State = "done"
 	}
+	d.FT = a.formToken()
 	a.site.render(w, http.StatusOK, "unsubscribe", "/unsubscribe", "Unsubscribe — "+siteName, d)
 }
 
@@ -435,6 +437,7 @@ func (a *App) unsubscribe(w http.ResponseWriter, r *http.Request) {
 	case !ok:
 		d.State = "invalid"
 	}
+	d.FT = a.formToken()
 	a.site.render(w, http.StatusOK, "unsubscribe", "/unsubscribe", "Unsubscribe — "+siteName, d)
 }
 

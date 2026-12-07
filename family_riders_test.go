@@ -137,7 +137,7 @@ func TestRiderLinkWaitsForDues(t *testing.T) {
 	a.store.AddHousehold(pat.ID, []HouseholdAdult{{Name: "Jo Rider", Email: "jo@example.com"}}, false)
 	sent := 0
 	a.mailer.onSend = func(to, subject, body string) { sent++ }
-	form := url.Values{"email": {"jo@example.com"}}.Encode()
+	form := url.Values{"email": {"jo@example.com"}, "ft": {oldToken(a)}}.Encode()
 	do(t, h, nil, "POST", "/membership/link", "application/x-www-form-urlencoded", strings.NewReader(form))
 	if sent != 0 {
 		t.Fatalf("no link before the dues are paid, sent %d", sent)

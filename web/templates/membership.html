@@ -246,6 +246,7 @@ adult on their Family plan. */}}
   {{else if .SignedOut}}<p class="cal-msg" role="status">Signed out of this device.</p>
   {{end}}
   <form class="join" method="post" action="/membership/link">
+    <input type="hidden" name="ft" value="{{.FT}}"><div class="hp" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></div>
     <label>Email <input type="email" name="email" required maxlength="254" autocomplete="email" value="{{.Email}}"></label>
     <button class="btn" type="submit">{{icon "send"}}Email me a sign-in link</button>
     <p class="msg{{if .Message}} err{{end}}" role="status">{{.Message}}</p>

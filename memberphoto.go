@@ -96,8 +96,13 @@ func (s *Store) SetMemberPhoto(id int, name string) error {
 	if m == nil {
 		return errors.New("no such member")
 	}
+	old := m.Photo
 	m.Photo = name
-	return s.save()
+	if err := s.save(); err != nil {
+		m.Photo = old // not on disk: the page keeps showing what is
+		return err
+	}
+	return nil
 }
 
 // memberPhotoOwner is the member a photo file belongs to.
@@ -155,6 +160,8 @@ func (a *App) saveMemberPhoto(w http.ResponseWriter, r *http.Request) {
 	if r.FormValue("do") == "remove" {
 		if err := a.store.SetMemberPhoto(m.ID, ""); err != nil {
 			log.Printf("member photo: %v", err)
+			a.memberPhotoBack(w, r, t, "save")
+			return
 		}
 		a.afterMemberPhoto(w, r, m.ID)
 		a.memberPhotoBack(w, r, t, "removed")
@@ -185,6 +192,7 @@ func (a *App) saveMemberPhoto(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		log.Printf("member photo: %v", err)
+		os.Remove(filepath.Join(a.memberPhotosDir(), name))
 		a.memberPhotoBack(w, r, t, "save")
 		return
 	}

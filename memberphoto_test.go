@@ -161,3 +161,36 @@ func TestMemberPhoto(t *testing.T) {
 		t.Errorf("a removed photo is gone: %d", w.Code)
 	}
 }
+
+// A photo that can't be saved says so, and the page keeps the photo that
+// is on file, both for a new one and for Remove.
+func TestMemberPhotoSaveFails(t *testing.T) {
+	a, h, _ := testApp(t)
+	pat, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, a.cfg.ThisYear())
+	ct, body := photoForm(t, map[string]string{"t": pat.Token}, testPNG(t, 640, 480))
+	do(t, h, nil, "POST", "/membership/photo", ct, body)
+	before, _ := a.store.MemberByID(pat.ID)
+	if before.Photo == "" {
+		t.Fatal("the first photo should save")
+	}
+
+	block := a.store.path + ".tmp" // a folder where save writes its temp file
+	if err := os.Mkdir(block, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Remove(block)
+	ct, body = photoForm(t, map[string]string{"t": pat.Token}, testPNG(t, 320, 320))
+	if to := do(t, h, nil, "POST", "/membership/photo", ct, body).Header().Get("Location"); !strings.Contains(to, "photo=save#") {
+		t.Errorf("a new photo that didn't save: %s", to)
+	}
+	ct, body = photoForm(t, map[string]string{"t": pat.Token, "do": "remove"}, nil)
+	if to := do(t, h, nil, "POST", "/membership/photo", ct, body).Header().Get("Location"); !strings.Contains(to, "photo=save#") {
+		t.Errorf("a Remove that didn't save: %s", to)
+	}
+	if got, _ := a.store.MemberByID(pat.ID); got.Photo != before.Photo {
+		t.Errorf("the photo on file should stay: %q → %q", before.Photo, got.Photo)
+	}
+	if files, _ := os.ReadDir(a.memberPhotosDir()); len(files) != 1 {
+		t.Errorf("only the photo on file should be on disk: %d files", len(files))
+	}
+}

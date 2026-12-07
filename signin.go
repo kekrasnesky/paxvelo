@@ -553,6 +553,13 @@ func (a *App) forgetSignin(w http.ResponseWriter, r *http.Request) {
 	if _, err := r.Cookie(signedInMark); err == nil {
 		a.setSignedInMark(w, Member{}, -1)
 	}
+	if _, err := r.Cookie(kitCookie); err == nil {
+		a.rememberKit(w, "", -1) // the kit page's own link (kitpage.go)
+	}
+	// Pages kept for no signal and photos in the browser's cache may show
+	// what only members see (sw.js keeps none made for a signed-in member
+	// now, but a copy from before may linger).
+	w.Header().Set("Clear-Site-Data", `"cache"`)
 }
 
 // leaderAs is the name a signed-in member leads this ride under, or "".

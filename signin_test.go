@@ -310,7 +310,7 @@ func TestMembershipLinkCode(t *testing.T) {
 	a, h, _ := testApp(t)
 	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, 2026)
 	a.store.d.Members[len(a.store.d.Members)-1].Unconfirmed = false
-	ct, body := form(url.Values{"email": {"pat@example.com"}})
+	ct, body := form(url.Values{"email": {"pat@example.com"}, "ft": {oldToken(a)}})
 	p := do(t, h, nil, "POST", "/membership/link", ct, body).Body.String()
 	if !strings.Contains(p, `action="/signin/code"`) || !strings.Contains(p, `name="next" value="/membership"`) {
 		t.Fatalf("Check your email should have a code box: %s", p)
@@ -328,7 +328,7 @@ func TestSignInOpensMembership(t *testing.T) {
 	a, h, _ := testApp(t)
 	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, 2026)
 	a.store.d.Members[len(a.store.d.Members)-1].Unconfirmed = false
-	ct, body := form(url.Values{"email": {"pat@example.com"}})
+	ct, body := form(url.Values{"email": {"pat@example.com"}, "ft": {oldToken(a)}})
 	do(t, h, nil, "POST", "/membership/link", ct, body)
 	a.mailer.bg.Wait()
 	sent := a.mailer.log.All()
@@ -359,14 +359,14 @@ func TestFamilyRiderSignInCode(t *testing.T) {
 		t.Fatal(err)
 	}
 	jo, _ := a.store.MemberByEmail("jo@example.com")
-	ct, body := form(url.Values{"email": {"jo@example.com"}})
+	ct, body := form(url.Values{"email": {"jo@example.com"}, "ft": {oldToken(a)}})
 	do(t, h, nil, "POST", "/membership/link", ct, body)
 	a.mailer.bg.Wait()
 	if len(a.store.d.SignInLinks) != 0 {
 		t.Fatal("before the plan's dues are paid, a rider gets no email at all")
 	}
 	a.store.MarkLinksSent(pat.ID, []string{"jo@example.com"}) // dues paid: their link went out
-	ct, body = form(url.Values{"email": {"jo@example.com"}})
+	ct, body = form(url.Values{"email": {"jo@example.com"}, "ft": {oldToken(a)}})
 	do(t, h, nil, "POST", "/membership/link", ct, body)
 	a.mailer.bg.Wait()
 	links := a.store.d.SignInLinks
@@ -388,7 +388,7 @@ func TestFamilyRiderSignInCode(t *testing.T) {
 	pat2, _, _ := a.store.Join(memberDetails{Name: "Sam Solo", Email: "sam@example.com", Plan: "individual"}, a.cfg.ThisYear())
 	_ = pat2
 	before := len(a.mailer.log.All())
-	ct, body = form(url.Values{"email": {"sam@example.com"}})
+	ct, body = form(url.Values{"email": {"sam@example.com"}, "ft": {oldToken(a)}})
 	do(t, h, nil, "POST", "/membership/link", ct, body)
 	a.mailer.bg.Wait()
 	if n := len(a.mailer.log.All()) - before; n != 1 {
@@ -452,5 +452,41 @@ func TestSignedInMark(t *testing.T) {
 	a.store.EndSession(c.Value) // signed out on another page, or dropped as the oldest
 	if got := cookieNamed(two(c, mark), signedInMark); got == nil || got.MaxAge >= 0 {
 		t.Error("an ended sign-in should clear the initials")
+	}
+}
+
+// Signing out, from either button, forgets the kit page's own link too, and
+// empties what the browser kept; signed-in pages say so, so the home-screen
+// app keeps no copy of them (sw.js).
+func TestSignOutForgetsKit(t *testing.T) {
+	a, h, _ := testApp(t)
+	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, a.cfg.ThisYear())
+	kit := cookieNamed(do(t, h, nil, "GET", "/kit?t="+m.Token, "", nil), kitCookie)
+	if kit == nil || kit.Value != m.Token {
+		t.Fatalf("the kit link should be remembered: %v", kit)
+	}
+	for _, path := range []string{"/signout", "/membership/forget"} {
+		in := signIn(t, a, h, m, "")
+		if w := do(t, h, in, "GET", "/calendar", "", nil); w.Header().Get("X-Signed-In") != "1" {
+			t.Errorf("a signed-in page should say so for sw.js")
+		}
+		r := httptest.NewRequest("POST", path, nil)
+		r.AddCookie(in)
+		r.AddCookie(kit)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		c := cookieNamed(w, kitCookie)
+		if c == nil || c.MaxAge >= 0 || c.Path != "/kit" {
+			t.Errorf("%s should expire the kit cookie on /kit: %v", path, c)
+		}
+		if w.Header().Get("Clear-Site-Data") != `"cache"` {
+			t.Errorf("%s should empty the browser's kept pages and photos", path)
+		}
+	}
+	if w := do(t, h, nil, "GET", "/calendar", "", nil); w.Header().Get("X-Signed-In") != "" {
+		t.Error("signed out: the page may be kept")
+	}
+	if sw, _ := webFS.ReadFile("web/static/sw.js"); !strings.Contains(string(sw), "!res.headers.get('X-Signed-In')") {
+		t.Error("sw.js should keep no page made for a signed-in member")
 	}
 }
