@@ -361,6 +361,14 @@ func seedDemo(s *Store, loc *time.Location) error {
 		s.d.Checkouts = append(s.d.Checkouts, StripeCheckout{Session: sess, Member: m.ID, Cents: cents, Started: at.Add(-3 * time.Minute), From: "pay", Paid: true})
 		m.ownPaidOn()
 		m.PaidOn[m.LastPaid()] = at
+		// Yearly auto-renew (stripesub.go): Priya's is on; Gabe's was turned
+		// off without a Stripe key, so it isn't finished (renewstop.go).
+		sub := fmt.Sprintf("sub_test_demo%d", i+1)
+		s.d.Payments[len(s.d.Payments)-1].Sub, m.StripeSub = sub, sub
+		if c.renewed {
+			m.RenewOffAt = now.Add(-time.Hour).UTC()
+			m.RenewStop = &RenewStop{At: m.RenewOffAt, Left: []StopItem{{ID: sub, Why: "nokey"}}, Reason: "nokey"}
+		}
 	}
 	if m := s.byEmail(mail("marcus")); m != nil {
 		s.d.Checkouts = append(s.d.Checkouts, StripeCheckout{Session: "cs_test_demo3", Member: m.ID, Cents: 3500, Started: now.Add(-26 * time.Hour).UTC(), From: "join"})

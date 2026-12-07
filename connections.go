@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -61,6 +62,7 @@ type connectionsView struct {
 	EmailFrom    string
 	EmailLogin   string
 	APIOn        bool
+	Back         *Member // came from a member whose auto-renew is waiting on Stripe (renewstop.go)
 }
 
 func (a *App) connectionsPage(w http.ResponseWriter, r *http.Request) {
@@ -82,6 +84,11 @@ func (a *App) connectionsPage(w http.ResponseWriter, r *http.Request) {
 		v.PaySetup = &p
 	}
 	v.Flash, v.Error = flashFrom(r)
+	if id, _ := strconv.Atoi(r.URL.Query().Get("member")); id > 0 {
+		if m, ok := a.store.MemberByID(id); ok {
+			c.Back = &m
+		}
+	}
 	a.renderAdmin(w, r, http.StatusOK, "connections", v)
 }
 

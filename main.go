@@ -40,6 +40,7 @@ type App struct {
 	weather *weatherService // ride forecasts (weather.go); nil in most tests
 
 	rideMailMu sync.Mutex // one ride leader's club email at a time (ridemail.go)
+	renewMu    sync.Mutex // one auto-renew cancellation at a time (renewstop.go)
 }
 
 func main() {

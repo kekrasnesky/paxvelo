@@ -35,6 +35,12 @@ func (a *App) memberPage(w http.ResponseWriter, r *http.Request) {
 	}
 	v := adminView{Title: m.Name, Tab: "members", Year: a.cfg.ThisYear(), CanManage: a.isBoard(r)}
 	v.Flash, v.Error = flashFrom(r)
+	switch q := r.URL.Query(); {
+	case q.Get("ok") == "autorenew-off": // only while it's true, reload or not (renewstop.go)
+		v.Flash = autoRenewOffText(m, a.cfg.Location)
+	case q.Get("err") == "autorenew" && m.RenewStop != nil:
+		v.Error = "" // the Dues card says what's left
+	}
 	v.MemberPage = &memberView{Member: m, Waivers: a.store.WaiversOf(id), RideWaivers: a.store.RideWaiversOf(id)}
 	v.MemberPage.Card, v.MemberPage.LeftPaying = a.memberPayments(m)
 	if m.FamilyOf != 0 {

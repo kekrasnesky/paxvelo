@@ -4,6 +4,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -84,8 +85,13 @@ func (a *App) paySetupView(r *http.Request) paySetupView {
 // secret key is tried on Stripe first, so a typo shows here and not when a
 // member presses Pay.
 func (a *App) savePaySetup(w http.ResponseWriter, r *http.Request) {
-	const to = connectionsPage
 	r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
+	to := connectionsPage
+	if id, _ := strconv.Atoi(r.FormValue("member")); id > 0 { // back to a member waiting on Stripe (renewstop.go)
+		to += "?member=" + strconv.Itoa(id) + "&"
+	} else {
+		to += "?"
+	}
 	c := a.payCfg()
 	p := PaySettings{StripeSecretKey: c.StripeSecretKey, StripeWebhookSecret: c.StripeWebhookSecret}
 	if r.FormValue("remove") != "" {
@@ -95,20 +101,20 @@ func (a *App) savePaySetup(w http.ResponseWriter, r *http.Request) {
 	hook := strings.TrimSpace(r.FormValue("webhook"))
 	if secret != "" {
 		if !strings.HasPrefix(secret, "sk_") && !strings.HasPrefix(secret, "rk_") {
-			back(w, r, to+"?err=pay-secret#setup")
+			back(w, r, to+"err=pay-secret#setup")
 			return
 		}
 		var out struct{}
 		if err := a.stripeAs(secret, "GET", "/v1/checkout/sessions?limit=1", nil, &out); err != nil {
 			log.Printf("stripe: checking a new secret key: %v", err)
-			back(w, r, to+"?err=pay-secret-no#setup")
+			back(w, r, to+"err=pay-secret-no#setup")
 			return
 		}
 		p.StripeSecretKey = secret
 	}
 	if hook != "" {
 		if !strings.HasPrefix(hook, "whsec_") {
-			back(w, r, to+"?err=pay-webhook#setup")
+			back(w, r, to+"err=pay-webhook#setup")
 			return
 		}
 		p.StripeWebhookSecret = hook
@@ -119,7 +125,7 @@ func (a *App) savePaySetup(w http.ResponseWriter, r *http.Request) {
 	}{{"paypal_individual", &p.PayPalIndividual}, {"paypal_family", &p.PayPalFamily}} {
 		v := strings.TrimSpace(r.FormValue(f.name))
 		if u, err := url.Parse(v); v != "" && (err != nil || u.Scheme != "https" || u.Host == "") {
-			back(w, r, to+"?err=pay-paypal#setup")
+			back(w, r, to+"err=pay-paypal#setup")
 			return
 		}
 		*f.to = v
@@ -127,9 +133,9 @@ func (a *App) savePaySetup(w http.ResponseWriter, r *http.Request) {
 	p.By, _ = a.adminName(r)
 	p.At = time.Now()
 	if err := a.store.SetPaySettings(p); err != nil {
-		back(w, r, to+"?err=save#setup")
+		back(w, r, to+"err=save#setup")
 		return
 	}
 	log.Printf("payments: card and PayPal setup changed by %s", or(p.By, "the setup password"))
-	back(w, r, to+"?ok=pay-setup#setup")
+	back(w, r, to+"ok=pay-setup#setup")
 }

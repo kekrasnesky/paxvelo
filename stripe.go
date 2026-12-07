@@ -51,6 +51,10 @@ type StripePayment struct {
 	Note    string    `json:"note,omitempty"`     // anything odd about it
 	Sub     string    `json:"sub,omitempty"`      // the yearly subscription it's part of (stripesub.go)
 	Auto    bool      `json:"auto,omitempty"`     // a yearly charge the subscription made by itself
+	// Started is when its checkout was started (Stripe's created), for
+	// RecordStripe: a yearly one started before auto-renew was turned off
+	// doesn't turn it back on. Not kept.
+	Started time.Time `json:"-"`
 	// Unsaved: kept in memory but its save failed, so Stripe was told to try
 	// again and what follows a payment hasn't run yet (RecordStripe).
 	Unsaved bool `json:"unsaved,omitempty"`
@@ -65,6 +69,7 @@ type StripeCheckout struct {
 	Cents   int64     `json:"cents"`
 	Started time.Time `json:"started"`
 	From    string    `json:"from,omitempty"` // "join" (the join form) or "pay" (a pay link)
+	Mode    string    `json:"mode,omitempty"` // "subscription" (yearly) or "payment"; older records: not known
 	Paid    bool      `json:"paid,omitempty"`
 }
 
@@ -338,7 +343,7 @@ func (a *App) startPay(w http.ResponseWriter, r *http.Request) {
 	if join {
 		src = "join"
 	}
-	a.store.RecordCheckout(StripeCheckout{Session: s.ID, Member: m.ID, Cents: cents, From: src})
+	a.store.RecordCheckout(StripeCheckout{Session: s.ID, Member: m.ID, Cents: cents, From: src, Mode: f.Get("mode")})
 	http.Redirect(w, r, s.URL, http.StatusSeeOther)
 }
 
@@ -371,6 +376,7 @@ type stripeSession struct {
 	Metadata          map[string]string `json:"metadata"`
 	Livemode          bool              `json:"livemode"`
 	Subscription      string            `json:"subscription"` // a yearly auto-renew (stripesub.go)
+	Created           int64             `json:"created"`      // when it was started (Unix)
 	CustomerDetails   struct {
 		Email string `json:"email"`
 	} `json:"customer_details"`
@@ -514,6 +520,9 @@ func (a *App) recordStripe(s stripeSession, member int, via string) error {
 	}
 	p := StripePayment{Session: s.ID, Member: member, Cents: s.AmountTotal, Fee: fee, FeeSure: sure,
 		Intent: intent, Email: s.CustomerDetails.Email, Via: via, Sub: s.Subscription}
+	if s.Created > 0 {
+		p.Started = time.Unix(s.Created, 0)
+	}
 	if !s.Livemode {
 		p.Mode = "test"
 	}
@@ -536,7 +545,12 @@ func (a *App) recordPayment(p StripePayment) error {
 		return nil
 	}
 	log.Printf("stripe: %s paid $%s for member %d (%s)", p.Session, moneyInput(p.Cents), p.Member, m.Name)
-	if len(m.ExtraSubs) > 0 {
+	switch {
+	case m.RenewStop != nil: // auto-renew is being turned off, or a checkout from before it was turned off was paid
+		if _, err := a.stopAutoRenew(p.Member); err != nil {
+			log.Printf("stripe: %s paid; auto-renew for member %d not fully off: %v", p.Session, p.Member, err)
+		}
+	case len(m.ExtraSubs) > 0:
 		a.cancelExtraSubs(m) // one yearly charge is enough; the treasurer sees the second payment's note
 	}
 	a.afterPaid(p.Member)
@@ -683,10 +697,33 @@ func (s *Store) RecordStripe(p StripePayment) (Member, bool, error) {
 	now := time.Now()
 	p.Name, p.Plan, p.Renewed, p.At = m.Name, m.Plan, m.PaidAt(now), now.UTC()
 	p.Year = m.nextPaidYear(now)
+	started := p.Started
+	for _, c := range s.d.Checkouts {
+		if c.Session == p.Session {
+			started = c.Started
+		}
+	}
+	// A subscription that was stopped, or a yearly checkout started before
+	// auto-renew was turned off, doesn't turn it back on (renewstop.go).
+	stray := p.Sub != "" && p.Sub != m.StripeSub && !slices.Contains(m.ExtraSubs, p.Sub) &&
+		(slices.Contains(m.SubsEnded, p.Sub) || (!m.RenewOffAt.IsZero() && !started.After(m.RenewOffAt)))
 	s.d.Payments = append(s.d.Payments, p)
 	s.setPaid(m, p.Year, true)
 	switch {
 	case p.Sub == "" || p.Sub == m.StripeSub:
+	case stray:
+		s.d.Payments[len(s.d.Payments)-1].Note = strings.TrimSpace(p.Note + " auto-renew was off")
+		if !slices.Contains(m.SubsEnded, p.Sub) {
+			rs := RenewStop{At: now.UTC()}
+			if m.RenewStop != nil {
+				rs = *m.RenewStop
+			}
+			if !slices.ContainsFunc(rs.Left, func(i StopItem) bool { return i.ID == p.Sub }) {
+				rs.Left = append(slices.Clone(rs.Left), StopItem{ID: p.Sub, Why: "new"})
+			}
+			rs.Reason = reasonOf(rs.Left)
+			m.RenewStop = &rs
+		}
 	case m.StripeSub == "":
 		m.StripeSub = p.Sub // renews by itself from now on (stripesub.go)
 	default: // two checkouts paid as yearly: keep both, so neither is forgotten

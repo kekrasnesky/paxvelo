@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -21,8 +20,8 @@ import (
 // a year the same way, as RecordStripe always does. The member's
 // subscription id is kept (Member.StripeSub) so the Renewal reminder skips
 // them and they, or a board member, can turn it off (it's cancelled in
-// Stripe at once; what they paid stays paid). Stripe saying the
-// subscription ended (customer.subscription.deleted: cancelled in its
+// Stripe at once, renewstop.go; what they paid stays paid). Stripe saying
+// the subscription ended (customer.subscription.deleted: cancelled in its
 // dashboard, or the card kept failing) clears it too, and deleting a member
 // cancels theirs.
 //
@@ -118,103 +117,6 @@ func (a *App) checkInvoice(id string) error {
 	return a.recordPayment(p)
 }
 
-// cancelAutoRenew stops a member's yearly charges in Stripe and forgets
-// each one Stripe confirms. Stripe not knowing one (cancelled there
-// already) counts; anything less sure keeps the id to try again, and
-// without a key nothing can be asked.
-func (a *App) cancelAutoRenew(m Member) error {
-	var first error
-	for _, sub := range append(slices.Clone(m.ExtraSubs), m.StripeSub) {
-		if sub == "" {
-			continue
-		}
-		if err := a.cancelSub(m, sub); err != nil && first == nil {
-			first = err
-		}
-	}
-	return first
-}
-
-// cancelExtraSubs cancels the subscriptions started by mistake after the
-// first, keeping the one the member chose.
-func (a *App) cancelExtraSubs(m Member) {
-	for _, sub := range m.ExtraSubs {
-		if err := a.cancelSub(m, sub); err != nil {
-			log.Printf("stripe: member %d has a second auto-renew %s, not cancelled: %v", m.ID, sub, err)
-		}
-	}
-}
-
-func (a *App) cancelSub(m Member, sub string) error {
-	if a.payCfg().StripeSecretKey == "" {
-		return errors.New("no Stripe key to cancel " + sub + " with")
-	}
-	var out struct{}
-	if err := a.stripe("DELETE", "/v1/subscriptions/"+url.PathEscape(sub), nil, &out); err != nil && !stripeMissing(err) {
-		return err
-	}
-	log.Printf("stripe: auto-renew %s off for member %d (%s)", sub, m.ID, m.Name)
-	_, err := a.store.DropStripeSub(m.ID, sub)
-	return err
-}
-
-// cancelAutoRenews cancels the subscriptions of members about to be deleted
-// and returns those it may delete: anyone whose charge couldn't be stopped
-// is kept, with the id to try again.
-func (a *App) cancelAutoRenews(ids []int) (ok []int) {
-	for _, id := range ids {
-		if m, found := a.store.MemberByID(id); found && m.StripeSub != "" {
-			if err := a.cancelAutoRenew(m); err != nil {
-				log.Printf("stripe: cancelling %s for member %d being deleted, kept: %v", m.StripeSub, id, err)
-				continue
-			}
-		}
-		ok = append(ok, id)
-	}
-	return ok
-}
-
-// memberAutoRenewOff is My Membership's "Turn off auto-renew".
-func (a *App) memberAutoRenewOff(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
-	if !sameOrigin(r) {
-		http.Error(w, "Blocked a request from another website.", http.StatusForbidden)
-		return
-	}
-	m, ok := a.store.MemberByToken(r.PostFormValue("t"))
-	if !ok {
-		http.Redirect(w, r, "/membership", http.StatusSeeOther)
-		return
-	}
-	if err := a.cancelAutoRenew(m); err != nil {
-		log.Printf("stripe: member %d turning off auto-renew: %v", m.ID, err)
-		http.Redirect(w, r, "/membership?t="+url.QueryEscape(m.Token)+"&err=autorenew#dues", http.StatusSeeOther)
-		return
-	}
-	http.Redirect(w, r, "/membership?t="+url.QueryEscape(m.Token)+"&ok=autorenew#dues", http.StatusSeeOther)
-}
-
-// adminAutoRenewOff is the member page's "Turn off auto-renew" (board).
-func (a *App) adminAutoRenewOff(w http.ResponseWriter, r *http.Request) {
-	id, _ := strconv.Atoi(r.PathValue("id"))
-	here := "/admin/members/" + strconv.Itoa(id)
-	if !a.isBoard(r) {
-		back(w, r, here+"?err=board-only")
-		return
-	}
-	m, ok := a.store.MemberByID(id)
-	if !ok {
-		back(w, r, "/admin/members?err=save")
-		return
-	}
-	if err := a.cancelAutoRenew(m); err != nil {
-		log.Printf("stripe: admin turning off auto-renew for %d: %v", id, err)
-		back(w, r, here+"?err=autorenew")
-		return
-	}
-	back(w, r, here+"?ok=autorenew-off")
-}
-
 // autoRenewSwitch is the Yearly auto-renew switch on Treasurer → Payments.
 func (a *App) autoRenewSwitch(w http.ResponseWriter, r *http.Request) {
 	r.ParseForm()
@@ -305,12 +207,18 @@ func (s *Store) DropStripeSub(member int, sub string) (Member, error) {
 	return *m, s.save()
 }
 
-// EndStripeSub forgets a subscription Stripe says has ended, on whoever had it.
+// EndStripeSub forgets a subscription Stripe says has ended, on whoever had
+// it, and counts it as stopped if their auto-renew is being turned off.
 func (s *Store) EndStripeSub(sub string) (Member, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if sub == "" {
+		return Member{}, false
+	}
 	for _, m := range s.d.Members {
-		if dropSub(m, sub) {
+		left := m.RenewStop != nil && slices.ContainsFunc(m.RenewStop.Left, func(i StopItem) bool { return i.ID == sub })
+		if m.StripeSub == sub || slices.Contains(m.ExtraSubs, sub) || left {
+			markEnded(m, sub)
 			s.saveOrLog()
 			return *m, true
 		}

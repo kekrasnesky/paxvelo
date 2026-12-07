@@ -37,7 +37,14 @@ type Member struct {
 	// ExtraSubs are more yearly subscriptions they started by mistake (two
 	// checkouts paid), until cancelled. Only set while StripeSub is.
 	ExtraSubs []string `json:"extra_subs,omitempty"`
-	Phone     string   `json:"phone,omitempty"`
+	// Turning auto-renew off (renewstop.go): when it was turned off (a
+	// yearly checkout started before then never turns it back on), the
+	// subscriptions Stripe confirmed stopped, and, until every one is,
+	// what's still to do.
+	RenewOffAt time.Time  `json:"renew_off_at,omitzero"`
+	SubsEnded  []string   `json:"subs_ended,omitempty"`
+	RenewStop  *RenewStop `json:"renew_stop,omitempty"`
+	Phone      string     `json:"phone,omitempty"`
 	// Who to call if something happens on a ride.
 	EmergencyName  string `json:"emergency_name,omitempty"`
 	EmergencyPhone string `json:"emergency_phone,omitempty"`

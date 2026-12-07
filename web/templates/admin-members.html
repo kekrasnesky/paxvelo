@@ -149,7 +149,7 @@ body.addEventListener('submit',function(e){var f=e.target;if(!f.classList.contai
     <label>Riding <select name="level"><option value="">Not given</option>{{range riderLevels}}<option value="{{.Value}}"{{if eq .Value $m.Level}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
     <button>{{icon "save"}}Save</button>
   </form>
-  <div class="card">
+  <div class="card" id="dues">
     <h2>Dues</h2>
     <form method="post" action="/admin/members/{{.ID}}/paid" class="inline">
       <input type="hidden" name="return" value="/admin/members/{{.ID}}">
@@ -157,7 +157,14 @@ body.addEventListener('submit',function(e){var f=e.target;if(!f.classList.contai
       {{else}}<span class="muted">{{if .DuesExpire.IsZero}}Not paid{{else}}Expired {{date .DuesExpire}}{{end}}</span> <input type="hidden" name="paid" value="1"><button class="mini">{{icon "check"}}Mark paid</button>{{end}}
     </form>
     {{with .DuesExpire}}{{if not .IsZero}}<p class="small">Dues good through <strong>{{date .}}</strong></p>{{end}}{{end}}
-    {{if .StripeSub}}<form method="post" action="/admin/members/{{.ID}}/autorenew" class="wrap-row small"><span class="tag tag-ok" title="Charged by card every year">Auto-renew</span><button class="link small">Turn off</button></form>{{end}}
+    {{with .RenewStop}}<div class="renew-stop" role="alert">
+      <p class="flash err">{{if .KeyProblem}}Cancellation could not be verified. This member may still be charged.{{else}}Cancellation isn’t finished. This member may still be charged.{{end}}</p>
+      <ul class="rows small">{{range .Done}}<li><span><span class="tag tag-ok">Stopped</span> <code>{{.}}</code></span></li>{{end}}{{range .Left}}<li><span><span class="tag tag-warn">Still on</span> <code>{{.ID}}</code></span><span class="muted">{{.Text}}</span></li>{{end}}{{if and (eq .Reason "save") (not .Left)}}<li><span><span class="tag tag-warn">Not saved</span></span></li>{{end}}</ul>
+      <div class="wrap-row">
+        <form method="post" action="/admin/members/{{$m.ID}}/autorenew"><button class="mini">Retry cancellation</button></form>
+        {{if .KeyProblem}}{{if $.IsPresident}}<a class="btn mini ghost" href="/admin/connections?member={{$m.ID}}#stripe">Fix Stripe connection</a>{{else}}<span class="small">Ask the president to restore the Stripe connection.</span>{{end}}{{end}}
+      </div>
+    </div>{{else}}{{if .StripeSub}}<form method="post" action="/admin/members/{{.ID}}/autorenew" class="wrap-row small"><span class="tag tag-ok" title="Charged by card every year">Auto-renew</span><button class="link small">Turn off auto-renew</button></form>{{end}}{{end}}
     {{with .Card}}<ul class="rows card-pays">{{range .}}<li><span class="small">{{date .At}} · {{money .Cents}} by card{{if .Auto}} · auto-renew{{else if .Renewed}} · renewal{{end}}{{if eq .Mode "test"}} <span class="tag tag-warn">Test</span>{{end}}</span>{{with .DashURL}}<span class="act-row"><a class="link" href="{{.}}" target="_blank" rel="noopener noreferrer">{{icon "external"}}Stripe</a></span>{{end}}</li>{{end}}</ul>{{end}}
     {{if not .LeftPaying.IsZero}}<p class="small"><span class="tag tag-warn" title="Went to the card payment page and left">Started paying {{date .LeftPaying}}, not finished</span></p>{{end}}
     {{if $paid}}<form method="post" action="/admin/members/{{.ID}}/paid" class="inline" onsubmit="return confirm('Record an early renewal for {{.FirstName}}? Their dues then run a year past {{date .DuesExpire}}.')">

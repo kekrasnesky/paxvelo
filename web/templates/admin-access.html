@@ -115,6 +115,7 @@
 {{template "foot" .}}{{end}}
 
 {{define "connections"}}{{template "head" .}}{{$c := .Connections}}
+{{with $c.Back}}<p><a href="/admin/members/{{.ID}}#dues">← {{.Name}}</a></p>{{end}}
 <div class="title-row"><h1>Connections</h1></div>
 
 <section class="card sec-card" id="strava">
@@ -180,6 +181,7 @@
 {{with .PaySetup}}<section class="card sec-card" id="stripe">
   <h2>Card and PayPal <span class="sec-on{{if not .Secret}} off{{end}}">{{if .Secret}}On{{else}}Off{{end}}</span></h2>
   <form method="post" action="/admin/treasurer/payments/setup" autocomplete="off">
+    {{with $c.Back}}<input type="hidden" name="member" value="{{.ID}}">{{end}}
     <h3>Stripe</h3>
     <div class="field-row">
       <label class="field">Secret key <input type="password" name="secret" placeholder="{{or .Secret "sk_live_… or rk_live_…"}}" spellcheck="false" autocomplete="new-password" title="Stripe → Developers → API keys"></label>

@@ -34,24 +34,89 @@ type fakeStripe struct {
 	cancelled []string
 	cantStop  string   // a subscription Stripe won't cancel (500)
 	expired   []string // checkouts closed before a new one started
+	// Subscriptions Stripe has (renewstop.go), when each checkout started,
+	// and, for the tests, Stripe down for subscriptions and something to do
+	// right after a cancel.
+	sub      map[string]*fakeSub
+	created  map[string]int64
+	down     bool
+	onCancel func()
+}
+
+// fakeSub is a subscription in the fake Stripe.
+type fakeSub struct {
+	Status, Member, Customer, Kind string
+}
+
+func (f *fakeSub) json(id string) string {
+	return fmt.Sprintf(`{"id":%q,"status":%q,"customer":%q,"livemode":false,"metadata":{"kind":%q,"member":%q}}`, id, f.Status, f.Customer, f.Kind, f.Member)
+}
+
+// addSub puts an active dues subscription in the fake Stripe.
+func (f *fakeStripe) addSub(id string, member int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sub[id] = &fakeSub{Status: "active", Member: strconv.Itoa(member), Customer: "cus_" + id, Kind: "dues"}
+}
+
+// subStatus is a subscription's status in the fake Stripe ("" = none).
+func (f *fakeStripe) subStatus(id string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if s := f.sub[id]; s != nil {
+		return s.Status
+	}
+	return ""
 }
 
 func newFakeStripe(t *testing.T, a *App) *fakeStripe {
-	f := &fakeStripe{paid: map[string]bool{}, member: map[string]string{}, kit: map[string][3]string{}, fee: 132, subs: map[string]bool{}, invoices: map[string]string{}}
+	f := &fakeStripe{paid: map[string]bool{}, member: map[string]string{}, kit: map[string][3]string{}, fee: 132, subs: map[string]bool{}, invoices: map[string]string{},
+		sub: map[string]*fakeSub{}, created: map[string]int64{}}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if u, _, ok := r.BasicAuth(); !ok || u != "sk_test_abc" {
-			http.Error(w, `{"error":{"message":"bad key"}}`, http.StatusUnauthorized)
+		u, _, _ := r.BasicAuth()
+		switch u {
+		case "sk_test_abc":
+		case "sk_test_other", "sk_live_other": // a working key for another account or mode: it has none of these
+			if r.Method == "GET" && (r.URL.Path == "/v1/subscriptions" || r.URL.Path == "/v1/checkout/sessions") {
+				fmt.Fprint(w, `{"data":[]}`)
+				return
+			}
+			http.Error(w, `{"error":{"code":"resource_missing","message":"No such object"}}`, http.StatusNotFound)
+			return
+		default:
+			http.Error(w, `{"error":{"message":"Invalid API Key provided"}}`, http.StatusUnauthorized)
 			return
 		}
 		f.mu.Lock()
 		defer f.mu.Unlock()
+		if f.down && strings.HasPrefix(r.URL.Path, "/v1/subscriptions") {
+			http.Error(w, `{"error":{"message":"try later"}}`, http.StatusInternalServerError)
+			return
+		}
 		switch {
+		case r.Method == "GET" && r.URL.Path == "/v1/subscriptions":
+			var out []string
+			for id, s := range f.sub {
+				if s.Customer == r.URL.Query().Get("customer") {
+					out = append(out, s.json(id))
+				}
+			}
+			fmt.Fprintf(w, `{"data":[%s]}`, strings.Join(out, ","))
+		case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/v1/subscriptions/"):
+			id := strings.TrimPrefix(r.URL.Path, "/v1/subscriptions/")
+			s := f.sub[id]
+			if s == nil {
+				http.Error(w, `{"error":{"code":"resource_missing","message":"No such subscription: '`+id+`'"}}`, http.StatusNotFound)
+				return
+			}
+			fmt.Fprint(w, s.json(id))
 		case r.Method == "POST" && r.URL.Path == "/v1/checkout/sessions":
 			r.ParseForm()
 			f.started = append(f.started, r.PostForm)
 			id := fmt.Sprintf("cs_test_%d", len(f.started))
 			f.member[id] = r.PostForm.Get("metadata[member]")
 			f.subs[id] = r.PostForm.Get("mode") == "subscription"
+			f.created[id] = time.Now().Unix()
 			if r.PostForm.Get("metadata[kind]") == "kit" {
 				var sum int64
 				for i := 0; r.PostForm.Has(fmt.Sprintf("line_items[%d][quantity]", i)); i++ {
@@ -86,10 +151,19 @@ func newFakeStripe(t *testing.T, a *App) *fakeStripe {
 			if k, ok := f.kit[id]; ok {
 				meta, amount = fmt.Sprintf(`{"member":%q,"kind":"kit","order":%q,"credit":%q}`, mem, k[0], k[2]), k[1]
 			}
-			fmt.Fprintf(w, `{"id":%q,"status":"complete","payment_status":%q,"amount_total":%s,"currency":"usd",
+			state, cus := "open", ""
+			if f.paid[id] {
+				state = "complete"
+			} else if slices.Contains(f.expired, id) {
+				state = "expired"
+			}
+			if f.subs[id] {
+				cus = "cus_sub_" + id
+			}
+			fmt.Fprintf(w, `{"id":%q,"status":%q,"payment_status":%q,"amount_total":%s,"currency":"usd",
 				"metadata":%s,"livemode":false,"customer_details":{"email":"pat@example.com"},"payment_intent":%s,
-				"subscription":%q,"invoice":%s}`,
-				id, status, amount, meta, pi, sub, inv)
+				"subscription":%q,"invoice":%s,"customer":%q,"created":%d}`,
+				id, state, status, amount, meta, pi, sub, inv, cus, f.created[id])
 		case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/v1/invoices/"):
 			in, ok := f.invoices[strings.TrimPrefix(r.URL.Path, "/v1/invoices/")]
 			if !ok {
@@ -99,14 +173,29 @@ func newFakeStripe(t *testing.T, a *App) *fakeStripe {
 			fmt.Fprint(w, in)
 		case r.Method == "DELETE" && r.URL.Path == "/v1/subscriptions/"+f.cantStop:
 			http.Error(w, `{"error":{"message":"try later"}}`, http.StatusInternalServerError)
-		case r.Method == "DELETE" && r.URL.Path == "/v1/subscriptions/sub_missing":
-			http.Error(w, `{"error":{"code":"resource_missing","message":"No such subscription: 'sub_missing'"}}`, http.StatusNotFound)
 		case r.Method == "POST" && strings.HasSuffix(r.URL.Path, "/expire"):
-			f.expired = append(f.expired, strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/v1/checkout/sessions/"), "/expire"))
+			id := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/v1/checkout/sessions/"), "/expire")
+			if f.paid[id] {
+				http.Error(w, `{"error":{"message":"Only Checkout Sessions with a status of open can be expired."}}`, http.StatusBadRequest)
+				return
+			}
+			f.expired = append(f.expired, id)
 			fmt.Fprint(w, `{"status":"expired"}`)
 		case r.Method == "DELETE" && strings.HasPrefix(r.URL.Path, "/v1/subscriptions/"):
-			f.cancelled = append(f.cancelled, strings.TrimPrefix(r.URL.Path, "/v1/subscriptions/"))
-			fmt.Fprint(w, `{"status":"canceled"}`)
+			id := strings.TrimPrefix(r.URL.Path, "/v1/subscriptions/")
+			s := f.sub[id]
+			if s == nil {
+				http.Error(w, `{"error":{"code":"resource_missing","message":"No such subscription: '`+id+`'"}}`, http.StatusNotFound)
+				return
+			}
+			if s.Status != "canceled" {
+				s.Status = "canceled"
+				f.cancelled = append(f.cancelled, id)
+			}
+			if f.onCancel != nil {
+				f.onCancel()
+			}
+			fmt.Fprint(w, s.json(id))
 		default:
 			http.NotFound(w, r)
 		}
@@ -116,7 +205,15 @@ func newFakeStripe(t *testing.T, a *App) *fakeStripe {
 	return f
 }
 
-func (f *fakeStripe) pay(id string) { f.mu.Lock(); f.paid[id] = true; f.mu.Unlock() }
+// pay marks a checkout paid; a yearly one starts its subscription.
+func (f *fakeStripe) pay(id string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.paid[id] = true
+	if f.subs[id] && f.sub["sub_"+id] == nil {
+		f.sub["sub_"+id] = &fakeSub{Status: "active", Member: f.member[id], Customer: "cus_sub_" + id, Kind: "dues"}
+	}
+}
 
 func signStripe(body, secret string, at time.Time) string {
 	ts := strconv.FormatInt(at.Unix(), 10)
@@ -710,6 +807,7 @@ func TestStripeAutoRenew(t *testing.T) {
 
 	// Deleting a member cancels theirs.
 	a.store.SetStripeSub(m.ID, "sub_gone")
+	f.addSub("sub_gone", m.ID)
 	do(t, h, admin, "POST", "/admin/members/"+strconv.Itoa(m.ID)+"/delete", "", nil)
 	if !slices.Contains(f.cancelled, "sub_gone") {
 		t.Errorf("deleting a member should cancel their auto-renew: %v", f.cancelled)
@@ -767,6 +865,7 @@ func TestStripeDeleteKeepsUncancelled(t *testing.T) {
 	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, year)
 	m2, _, _ := a.store.Join(memberDetails{Name: "Sam Spoke", Email: "sam@example.com", Plan: "individual"}, year)
 	a.store.SetStripeSub(m.ID, "sub_stuck")
+	f.addSub("sub_stuck", m.ID)
 	f.cantStop = "sub_stuck"
 
 	do(t, h, admin, "POST", "/admin/members/"+strconv.Itoa(m.ID)+"/delete", "", nil)
@@ -789,7 +888,7 @@ func TestStripeDeleteKeepsUncancelled(t *testing.T) {
 	a.cfg.StripeSecretKey = ""
 	f.cantStop = ""
 	m, _ = a.store.MemberByID(m.ID)
-	if err := a.cancelAutoRenew(m); err == nil {
+	if _, err := a.stopAutoRenew(m.ID); err == nil {
 		t.Error("no key: it can't be cancelled, so it isn't forgotten")
 	}
 	if got, _ := a.store.MemberByID(m.ID); got.StripeSub != "sub_stuck" {
@@ -890,24 +989,5 @@ func TestStripeTwoSubscriptions(t *testing.T) {
 	do(t, h, nil, "POST", "/membership/autorenew", ct, body)
 	if m, _ = a.store.MemberByID(m.ID); m.StripeSub != "" {
 		t.Errorf("both off now: %q", m.StripeSub)
-	}
-}
-
-// Only Stripe's own "no such subscription" counts as cancelled: an error
-// that merely has 404 in it keeps the member and the id.
-func TestStripeCancelNeedsRealNotFound(t *testing.T) {
-	a, h, admin := testApp(t)
-	f := newFakeStripe(t, a)
-	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, a.cfg.ThisYear())
-	a.store.SetStripeSub(m.ID, "sub_404x")
-	f.cantStop = "sub_404x"
-	do(t, h, admin, "POST", "/admin/members/"+strconv.Itoa(m.ID)+"/delete", "", nil)
-	if got, ok := a.store.MemberByID(m.ID); !ok || got.StripeSub != "sub_404x" {
-		t.Fatalf("a 500 with 404 in it isn't cancelled: %v %+v", ok, got)
-	}
-	a.store.SetStripeSub(m.ID, "sub_missing")
-	do(t, h, admin, "POST", "/admin/members/"+strconv.Itoa(m.ID)+"/delete", "", nil)
-	if _, ok := a.store.MemberByID(m.ID); ok {
-		t.Error("Stripe saying it doesn't exist counts as cancelled")
 	}
 }

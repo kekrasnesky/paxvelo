@@ -458,9 +458,9 @@ var errorText = map[string]string{
 	"empty":             "Add a subject and a message first.",
 	"welcome":           "The welcome email needs a subject and a message.",
 	"save":              "Couldn’t save. Check the server log.",
-	"autorenew":         "Couldn’t turn off auto-renew in Stripe. Try again, or cancel it in Stripe’s dashboard.",
-	"autorenew-delete":  "Not deleted: their auto-renew couldn’t be cancelled in Stripe. Turn it off first.",
-	"autorenew-kept":    "Anyone whose auto-renew couldn’t be cancelled in Stripe wasn’t deleted.",
+	"autorenew":         "Auto-renew isn’t fully off.",
+	"autorenew-delete":  "Not deleted: their auto-renew isn’t fully off.",
+	"autorenew-kept":    "Some weren’t deleted: their auto-renew isn’t fully off.",
 	"kit-date":          "Enter the last day as a date.",
 	"kit-noclose":       "Pick a last day to order before taking orders.",
 	"kit-past":          "That last day has passed. Pick a later one.",
@@ -626,6 +626,17 @@ func (a *App) membersPage(w http.ResponseWriter, r *http.Request) {
 	v := adminView{Title: "Members", Tab: "members", Q: q, Dues: dues, Year: a.cfg.ThisYear(), CanManage: a.isBoard(r)}
 	v.Signed = a.store.SignedWaivers(v.Year)
 	v.Flash, v.Error = flashFrom(r)
+	if kept := r.URL.Query().Get("kept"); kept != "" && r.URL.Query().Get("err") == "autorenew-kept" {
+		var names []string
+		for _, id := range splitInts(kept) {
+			if m, ok := a.store.MemberByID(id); ok {
+				names = append(names, m.Name)
+			}
+		}
+		if len(names) > 0 {
+			v.Error = "Not deleted, auto-renew not fully off: " + strings.Join(names, ", ") + "."
+		}
+	}
 	if r.URL.Query().Get("ok") == "orders" {
 		v.Flash = a.ordersFlash(r)
 	}
@@ -726,8 +737,8 @@ func (a *App) deleteMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := strconv.Atoi(r.PathValue("id"))
-	if len(a.cancelAutoRenews([]int{id})) == 0 {
-		back(w, r, "/admin/members/"+strconv.Itoa(id)+"?err=autorenew-delete")
+	if _, kept := a.stopAutoRenews([]int{id}); len(kept) > 0 {
+		back(w, r, "/admin/members/"+strconv.Itoa(id)+"?err=autorenew-delete#dues")
 		return
 	}
 	if err := a.store.DeleteMember(id); err != nil {

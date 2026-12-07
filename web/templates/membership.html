@@ -80,10 +80,11 @@ adult on their Family plan. */}}
   <section class="my-sec" id="membership">
     <h2 class="my-label">Membership</h2>
     <dl class="my-card">
-      <div class="my-row"><dt>Dues</dt><dd>{{if .Paid}}<span class="ok">Paid</span>
+      <div class="my-row" id="dues"><dt>Dues</dt><dd>{{if .Paid}}<span class="ok">Paid</span>
         <small>{{with .DuesExpire}}{{if not .IsZero}}Good through {{date .}}. {{end}}{{end}}{{if .PaidOn.IsZero}}Confirmed by the club{{else}}Confirmed by the club on {{date .PaidOn}}{{end}}</small>
-        {{if $m.StripeSub}}<form method="post" action="/membership/autorenew"><input type="hidden" name="t" value="{{$.Data.Token}}"><small>Renews automatically each year. <button class="link-button" type="submit">Turn off auto-renew</button></small></form>{{end}}
-        {{else}}<span class="todo">Not paid</span><small>{{$m.PlanName}} plan</small>{{end}}</dd></div>
+        {{if and $m.StripeSub (not $m.RenewStop)}}<form method="post" action="/membership/autorenew"><input type="hidden" name="t" value="{{$.Data.Token}}"><small>Renews automatically each year. <button class="link-button" type="submit">Turn off auto-renew</button></small></form>{{else if .RenewOff}}<small role="status">Auto-renew is off.</small>{{end}}
+        {{else}}<span class="todo">Not paid</span><small>{{$m.PlanName}} plan</small>{{end}}
+        {{if $m.RenewStop}}<form method="post" action="/membership/autorenew"><input type="hidden" name="t" value="{{$.Data.Token}}"><p class="msg err" role="alert">Auto-renew isn’t off yet. You may still be charged. <button class="link-button" type="submit">Try again</button></p></form>{{end}}</dd></div>
       <div class="my-row"><dt>Waiver</dt><dd>{{with .Waiver}}<span class="ok">{{$.Data.Year}} signed</span><small>As {{.Signature}}, {{date .Signed}}</small>{{else}}<span class="todo">{{.Year}} not signed</span>{{end}}</dd></div>
       {{if or .HouseholdRoom .Household}}<div class="my-row" id="household"><dt>Other adults</dt><dd>
         {{with .Household}}<ul class="my-people">{{range .}}<li><span>{{.Adult.Name}}<small>{{.Adult.Email}}</small>{{if .Waiver}}<small class="ok">{{.Waiver.Year}} waiver signed {{date .Waiver.Signed}}</small>{{else}}<small class="todo">{{$.Data.Year}} waiver not signed</small>{{end}}</span>

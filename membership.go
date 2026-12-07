@@ -46,6 +46,7 @@ type membershipData struct {
 	TopicsSaved bool   // they just changed which kinds of club email they get
 	Confirmed   bool   // they just confirmed their email
 	Renewed     bool   // they just confirmed the renewal they filled in on the join form
+	RenewOff    bool   // they just turned auto-renew off, and it is (renewstop.go)
 	AutoConfirm bool   // opened from the button in the confirm email: the page confirms itself
 	RenewalDoes string // what confirming that renewal does, for the Confirm box
 	Email       string // typed into My Membership's sign-in form
@@ -296,6 +297,7 @@ func (a *App) membershipPage(w http.ResponseWriter, r *http.Request) {
 	v.Renewed = q.Get("renewed") != "" && !v.Member.RenewalWaiting()
 	v.EmailsBack = q.Get("emails") == "on" && v.Member.Emailable()
 	v.TopicsSaved = q.Get("emails") == "saved"
+	v.RenewOff = q.Get("ok") == "autorenew" && v.Member.StripeSub == "" && v.Member.RenewStop == nil
 	switch p := q.Get("photo"); p { // back from the photo form (memberphoto.go)
 	case "saved", "removed":
 		v.PhotoSaved = p

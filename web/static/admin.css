@@ -72,6 +72,7 @@ h2.section{margin:2.75rem 0 .9rem}
 .rows{display:grid;gap:.6rem;margin:0;padding:0;list-style:none}
 .rows>li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem 1rem;padding:.85rem 1rem;border:1px solid var(--line);background:var(--card)}
 .rows>li>:first-child{flex:1 1 12rem;min-width:0}
+.renew-stop{display:grid;gap:.6rem;margin:.6rem 0}.renew-stop .flash{margin:0}.renew-stop code{overflow-wrap:anywhere} /* auto-renew not fully off (renewstop.go) */
 .act-row{display:flex;flex:none;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.5rem}
 .act-row form{margin:0}
 .act-row button{padding:.55rem .9rem}
