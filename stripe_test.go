@@ -32,7 +32,8 @@ type fakeStripe struct {
 	subs      map[string]bool
 	invoices  map[string]string
 	cancelled []string
-	cantStop  string // a subscription Stripe won't cancel (500)
+	cantStop  string   // a subscription Stripe won't cancel (500)
+	expired   []string // checkouts closed before a new one started
 }
 
 func newFakeStripe(t *testing.T, a *App) *fakeStripe {
@@ -98,6 +99,11 @@ func newFakeStripe(t *testing.T, a *App) *fakeStripe {
 			fmt.Fprint(w, in)
 		case r.Method == "DELETE" && r.URL.Path == "/v1/subscriptions/"+f.cantStop:
 			http.Error(w, `{"error":{"message":"try later"}}`, http.StatusInternalServerError)
+		case r.Method == "DELETE" && r.URL.Path == "/v1/subscriptions/sub_missing":
+			http.Error(w, `{"error":{"code":"resource_missing","message":"No such subscription: 'sub_missing'"}}`, http.StatusNotFound)
+		case r.Method == "POST" && strings.HasSuffix(r.URL.Path, "/expire"):
+			f.expired = append(f.expired, strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/v1/checkout/sessions/"), "/expire"))
+			fmt.Fprint(w, `{"status":"expired"}`)
 		case r.Method == "DELETE" && strings.HasPrefix(r.URL.Path, "/v1/subscriptions/"):
 			f.cancelled = append(f.cancelled, strings.TrimPrefix(r.URL.Path, "/v1/subscriptions/"))
 			fmt.Fprint(w, `{"status":"canceled"}`)
@@ -824,5 +830,84 @@ func TestStripePaymentSaveFails(t *testing.T) {
 	got, _ := a.store.MemberByID(m.ID)
 	if ps := a.store.StripePayments(); !got.Paid() || len(ps) != 1 || got.PaidYears[len(got.PaidYears)-1] != ps[0].Year {
 		t.Errorf("paid once: %+v %+v", got, ps)
+	}
+}
+
+// Two yearly checkouts for one member: starting the second closes the
+// first; if both are paid anyway, the second subscription isn't lost: it's
+// cancelled at once, or kept with the first until it can be, and Turn off
+// stops both.
+func TestStripeTwoSubscriptions(t *testing.T) {
+	a, h, _ := testApp(t)
+	f := newFakeStripe(t, a)
+	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, a.cfg.ThisYear())
+	code := payCode(a.store, m.ID)
+	for range 2 {
+		ct, body := form(url.Values{"auto_renew": {"yes"}})
+		do(t, h, nil, "POST", "/pay/"+code, ct, body)
+	}
+	if len(f.expired) != 1 || f.expired[0] != "cs_test_1" {
+		t.Errorf("the second checkout should close the first: %v", f.expired)
+	}
+
+	// Both paid anyway (the first was paid as it closed).
+	for _, id := range []string{"cs_test_1", "cs_test_2"} {
+		f.pay(id)
+		do(t, h, nil, "GET", "/pay/"+code+"?session="+id, "", nil)
+	}
+	m, _ = a.store.MemberByID(m.ID)
+	if m.StripeSub != "sub_cs_test_1" || len(m.ExtraSubs) != 0 || !slices.Contains(f.cancelled, "sub_cs_test_2") {
+		t.Errorf("the first kept, the second cancelled: %q %v %v", m.StripeSub, m.ExtraSubs, f.cancelled)
+	}
+	if pays := a.store.StripePayments(); len(pays) != 2 || !strings.Contains(pays[0].Note, "second auto-renew") {
+		t.Errorf("the treasurer should see the second payment: %+v", pays)
+	}
+
+	// Stripe won't cancel the second: both are kept, and Turn off tries both.
+	f.cantStop = "sub_cs_test_4"
+	m, _, _ = a.store.Join(memberDetails{Name: "Sam Spoke", Email: "sam@example.com", Plan: "individual"}, a.cfg.ThisYear())
+	code = payCode(a.store, m.ID)
+	for range 2 {
+		ct, body := form(url.Values{"auto_renew": {"yes"}})
+		do(t, h, nil, "POST", "/pay/"+code, ct, body)
+	}
+	for _, id := range []string{"cs_test_3", "cs_test_4"} {
+		f.pay(id)
+		do(t, h, nil, "GET", "/pay/"+code+"?session="+id, "", nil)
+	}
+	m, _ = a.store.MemberByID(m.ID)
+	if m.StripeSub != "sub_cs_test_3" || !slices.Equal(m.ExtraSubs, []string{"sub_cs_test_4"}) {
+		t.Fatalf("both kept: %q %v", m.StripeSub, m.ExtraSubs)
+	}
+	ct, body := form(url.Values{"t": {m.Token}})
+	do(t, h, nil, "POST", "/membership/autorenew", ct, body)
+	m, _ = a.store.MemberByID(m.ID)
+	if m.StripeSub != "sub_cs_test_4" || len(m.ExtraSubs) != 0 || !slices.Contains(f.cancelled, "sub_cs_test_3") {
+		t.Errorf("the one Stripe wouldn't cancel should still show as auto-renew: %q %v", m.StripeSub, m.ExtraSubs)
+	}
+	f.cantStop = ""
+	ct, body = form(url.Values{"t": {m.Token}})
+	do(t, h, nil, "POST", "/membership/autorenew", ct, body)
+	if m, _ = a.store.MemberByID(m.ID); m.StripeSub != "" {
+		t.Errorf("both off now: %q", m.StripeSub)
+	}
+}
+
+// Only Stripe's own "no such subscription" counts as cancelled: an error
+// that merely has 404 in it keeps the member and the id.
+func TestStripeCancelNeedsRealNotFound(t *testing.T) {
+	a, h, admin := testApp(t)
+	f := newFakeStripe(t, a)
+	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, a.cfg.ThisYear())
+	a.store.SetStripeSub(m.ID, "sub_404x")
+	f.cantStop = "sub_404x"
+	do(t, h, admin, "POST", "/admin/members/"+strconv.Itoa(m.ID)+"/delete", "", nil)
+	if got, ok := a.store.MemberByID(m.ID); !ok || got.StripeSub != "sub_404x" {
+		t.Fatalf("a 500 with 404 in it isn't cancelled: %v %+v", ok, got)
+	}
+	a.store.SetStripeSub(m.ID, "sub_missing")
+	do(t, h, admin, "POST", "/admin/members/"+strconv.Itoa(m.ID)+"/delete", "", nil)
+	if _, ok := a.store.MemberByID(m.ID); ok {
+		t.Error("Stripe saying it doesn't exist counts as cancelled")
 	}
 }

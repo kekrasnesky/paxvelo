@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -117,22 +118,44 @@ func (a *App) checkInvoice(id string) error {
 	return a.recordPayment(p)
 }
 
-// cancelAutoRenew stops a member's yearly charge in Stripe and forgets it.
-// Stripe not knowing the subscription (cancelled there already) is fine.
-// The id is kept unless Stripe said so: without a key it can't be asked.
+// cancelAutoRenew stops a member's yearly charges in Stripe and forgets
+// each one Stripe confirms. Stripe not knowing one (cancelled there
+// already) counts; anything less sure keeps the id to try again, and
+// without a key nothing can be asked.
 func (a *App) cancelAutoRenew(m Member) error {
-	if m.StripeSub == "" {
-		return nil
+	var first error
+	for _, sub := range append(slices.Clone(m.ExtraSubs), m.StripeSub) {
+		if sub == "" {
+			continue
+		}
+		if err := a.cancelSub(m, sub); err != nil && first == nil {
+			first = err
+		}
 	}
+	return first
+}
+
+// cancelExtraSubs cancels the subscriptions started by mistake after the
+// first, keeping the one the member chose.
+func (a *App) cancelExtraSubs(m Member) {
+	for _, sub := range m.ExtraSubs {
+		if err := a.cancelSub(m, sub); err != nil {
+			log.Printf("stripe: member %d has a second auto-renew %s, not cancelled: %v", m.ID, sub, err)
+		}
+	}
+}
+
+func (a *App) cancelSub(m Member, sub string) error {
 	if a.payCfg().StripeSecretKey == "" {
-		return errors.New("no Stripe key to cancel " + m.StripeSub + " with")
+		return errors.New("no Stripe key to cancel " + sub + " with")
 	}
 	var out struct{}
-	if err := a.stripe("DELETE", "/v1/subscriptions/"+url.PathEscape(m.StripeSub), nil, &out); err != nil && !strings.Contains(err.Error(), "404") {
+	if err := a.stripe("DELETE", "/v1/subscriptions/"+url.PathEscape(sub), nil, &out); err != nil && !stripeMissing(err) {
 		return err
 	}
-	log.Printf("stripe: auto-renew off for member %d (%s), %s", m.ID, m.Name, m.StripeSub)
-	return a.store.SetStripeSub(m.ID, "")
+	log.Printf("stripe: auto-renew %s off for member %d (%s)", sub, m.ID, m.Name)
+	_, err := a.store.DropStripeSub(m.ID, sub)
+	return err
 }
 
 // cancelAutoRenews cancels the subscriptions of members about to be deleted
@@ -240,7 +263,46 @@ func (s *Store) SetStripeSub(member int, sub string) error {
 		return errNotFound
 	}
 	m.StripeSub = sub
+	if sub == "" {
+		m.ExtraSubs = nil
+	}
 	return s.save()
+}
+
+// dropSub forgets one of a member's subscriptions; an extra one takes the
+// first's place when that goes. Callers hold s.mu.
+func dropSub(m *Member, sub string) bool {
+	switch {
+	case sub == "":
+		return false
+	case m.StripeSub == sub:
+		m.StripeSub = ""
+		if len(m.ExtraSubs) > 0 {
+			m.StripeSub, m.ExtraSubs = m.ExtraSubs[0], slices.Clone(m.ExtraSubs[1:])
+		}
+	case slices.Contains(m.ExtraSubs, sub):
+		m.ExtraSubs = slices.DeleteFunc(slices.Clone(m.ExtraSubs), func(x string) bool { return x == sub })
+	default:
+		return false
+	}
+	if len(m.ExtraSubs) == 0 {
+		m.ExtraSubs = nil
+	}
+	return true
+}
+
+// DropStripeSub forgets a subscription Stripe confirmed cancelled.
+func (s *Store) DropStripeSub(member int, sub string) (Member, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m := s.byID(member)
+	if m == nil {
+		return Member{}, errNotFound
+	}
+	if !dropSub(m, sub) {
+		return *m, nil
+	}
+	return *m, s.save()
 }
 
 // EndStripeSub forgets a subscription Stripe says has ended, on whoever had it.
@@ -248,8 +310,7 @@ func (s *Store) EndStripeSub(sub string) (Member, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, m := range s.d.Members {
-		if sub != "" && m.StripeSub == sub {
-			m.StripeSub = ""
+		if dropSub(m, sub) {
 			s.saveOrLog()
 			return *m, true
 		}

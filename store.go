@@ -34,7 +34,10 @@ type Member struct {
 	PaidOn map[int]time.Time `json:"paid_on,omitempty"`
 	// StripeSub is their yearly auto-renew in Stripe, sub_… (stripesub.go).
 	StripeSub string `json:"stripe_sub,omitempty"`
-	Phone     string `json:"phone,omitempty"`
+	// ExtraSubs are more yearly subscriptions they started by mistake (two
+	// checkouts paid), until cancelled. Only set while StripeSub is.
+	ExtraSubs []string `json:"extra_subs,omitempty"`
+	Phone     string   `json:"phone,omitempty"`
 	// Who to call if something happens on a ride.
 	EmergencyName  string `json:"emergency_name,omitempty"`
 	EmergencyPhone string `json:"emergency_phone,omitempty"`

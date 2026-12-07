@@ -326,6 +326,7 @@ func (a *App) startPay(w http.ResponseWriter, r *http.Request) {
 	if d.AutoRenew && r.FormValue("auto_renew") != "" {
 		subscriptionForm(f, m, cents)
 	}
+	a.expireOpenCheckouts(m.ID)
 	var s stripeSession
 	if err := a.stripe("POST", "/v1/checkout/sessions", f, &s); err != nil || s.URL == "" {
 		log.Printf("stripe: starting a payment for member %d: %v", m.ID, err)
@@ -339,6 +340,21 @@ func (a *App) startPay(w http.ResponseWriter, r *http.Request) {
 	}
 	a.store.RecordCheckout(StripeCheckout{Session: s.ID, Member: m.ID, Cents: cents, From: src})
 	http.Redirect(w, r, s.URL, http.StatusSeeOther)
+}
+
+// expireOpenCheckouts closes a member's earlier unpaid dues checkouts at
+// Stripe before a new one starts, so two tabs can't both be paid (two
+// yearly subscriptions). One already paid, or gone, is left as it is.
+func (a *App) expireOpenCheckouts(member int) {
+	for _, c := range a.store.Checkouts() {
+		if c.Member != member || c.Paid || time.Since(c.Started) > 24*time.Hour || !strings.HasPrefix(c.Session, "cs_") {
+			continue
+		}
+		var out struct{}
+		if err := a.stripe("POST", "/v1/checkout/sessions/"+url.PathEscape(c.Session)+"/expire", url.Values{}, &out); err != nil {
+			log.Printf("stripe: expiring %s for member %d: %v", c.Session, member, err)
+		}
+	}
 }
 
 // ---- Stripe's API ----
@@ -399,6 +415,24 @@ func (s stripeSession) payment() (id string, fee int64, sure bool) {
 
 var stripeHTTP = &http.Client{Timeout: 20 * time.Second}
 
+// stripeError is Stripe answering with an error: its HTTP status and code.
+type stripeError struct {
+	Method, Path, StatusText string
+	Status                   int
+	Code, Message            string // e.g. resource_missing
+}
+
+func (e *stripeError) Error() string {
+	return fmt.Sprintf("stripe %s %s: %s %s", e.Method, e.Path, e.StatusText, e.Message)
+}
+
+// stripeMissing reports whether Stripe said the thing asked for doesn't
+// exist (404, resource_missing), and nothing less sure.
+func stripeMissing(err error) bool {
+	var e *stripeError
+	return errors.As(err, &e) && e.Status == http.StatusNotFound && e.Code == "resource_missing"
+}
+
 // stripe calls Stripe's API with the secret key, reading the answer into out.
 func (a *App) stripe(method, path string, form url.Values, out any) error {
 	return a.stripeAs(a.payCfg().StripeSecretKey, method, path, form, out)
@@ -431,11 +465,12 @@ func (a *App) stripeAs(key, method, path string, form url.Values, out any) error
 	if resp.StatusCode != http.StatusOK {
 		var e struct {
 			Error struct {
+				Code    string `json:"code"`
 				Message string `json:"message"`
 			} `json:"error"`
 		}
 		json.Unmarshal(b, &e)
-		return fmt.Errorf("stripe %s %s: %s %s", method, path, resp.Status, e.Error.Message)
+		return &stripeError{Method: method, Path: path, Status: resp.StatusCode, StatusText: resp.Status, Code: e.Error.Code, Message: e.Error.Message}
 	}
 	return json.Unmarshal(b, out)
 }
@@ -501,6 +536,9 @@ func (a *App) recordPayment(p StripePayment) error {
 		return nil
 	}
 	log.Printf("stripe: %s paid $%s for member %d (%s)", p.Session, moneyInput(p.Cents), p.Member, m.Name)
+	if len(m.ExtraSubs) > 0 {
+		a.cancelExtraSubs(m) // one yearly charge is enough; the treasurer sees the second payment's note
+	}
 	a.afterPaid(p.Member)
 	a.alertPaid(m, p.Cents)
 	if a.mailer != nil {
@@ -647,8 +685,15 @@ func (s *Store) RecordStripe(p StripePayment) (Member, bool, error) {
 	p.Year = m.nextPaidYear(now)
 	s.d.Payments = append(s.d.Payments, p)
 	s.setPaid(m, p.Year, true)
-	if p.Sub != "" {
+	switch {
+	case p.Sub == "" || p.Sub == m.StripeSub:
+	case m.StripeSub == "":
 		m.StripeSub = p.Sub // renews by itself from now on (stripesub.go)
+	default: // two checkouts paid as yearly: keep both, so neither is forgotten
+		if !slices.Contains(m.ExtraSubs, p.Sub) {
+			m.ExtraSubs = append(m.ExtraSubs, p.Sub)
+		}
+		s.d.Payments[len(s.d.Payments)-1].Note = strings.TrimSpace(p.Note + " second auto-renew")
 	}
 	for i := range s.d.Checkouts {
 		if s.d.Checkouts[i].Session == p.Session {
