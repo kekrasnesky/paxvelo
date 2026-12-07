@@ -29,6 +29,9 @@ type kitAdminView struct {
 	Removed   *KitItem
 	Edit      int      // the item whose box opens
 	Surveys   []Survey // to pick the one that takes money off
+	Card      bool     // orders are paid by card (kitcard.go)
+	CardIn    int64    // paid by card, card fees and all
+	CardFees  int64    // what Stripe kept of that
 }
 
 func (a *App) kitAdmin(w http.ResponseWriter, r *http.Request) {
@@ -42,12 +45,16 @@ func (a *App) kitAdmin(w http.ResponseWriter, r *http.Request) {
 	}
 	v.Current = v.Round == shop.Round
 	v.Edit, _ = strconv.Atoi(r.URL.Query().Get("item"))
-	v.Surveys = a.store.Surveys()
+	v.Surveys, v.Card = a.store.Surveys(), a.kitCardOn()
 	v.Orders = shop.RoundOrders(v.Round)
 	v.Tally = shop.Tally(v.Orders)
 	for _, o := range v.Orders {
 		v.Total += o.Total()
 		v.Subsidy += o.Subsidy()
+		if o.Card != nil {
+			v.CardIn += o.Card.Cents
+			v.CardFees += o.Card.Fee
+		}
 		if o.Paid() {
 			v.PaidTotal += o.Total()
 			v.Paid++
@@ -76,6 +83,9 @@ func (a *App) saveKitShop(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pay := strings.TrimSpace(r.FormValue("pay_url"))
+	if _, sent := r.Form["pay_url"]; !sent { // paid by card: the form has no PayPal box, so keep the link
+		pay = a.store.KitWindow().PayURL
+	}
 	if pay != "" {
 		if u, err := url.Parse(pay); err != nil || u.Scheme != "https" || u.Host == "" {
 			back(w, r, "/admin/kit?err=kit-pay")
@@ -295,7 +305,9 @@ func (a *App) kitEmail(w http.ResponseWriter, r *http.Request) {
 	if sv, off, ok := a.store.KitSurvey(); ok && sv.IsOpen(time.Now()) {
 		b.WriteString("Answer the [" + sv.Title + " survey](" + a.cfg.SiteURL + sv.Path() + ") and get " + money(off) + " more off your order.\n\n")
 	}
-	if shop.PayURL != "" {
+	if a.kitCardOn() {
+		b.WriteString("Once you’ve reserved, the page has a button to pay by card. Your order goes in once it’s paid.\n\n")
+	} else if shop.PayURL != "" {
 		b.WriteString("Once you’ve reserved, the page has a button to pay with PayPal. Your order goes in once it’s paid.\n\n")
 	}
 	b.WriteString("Not sure of your size? Ask on Discord: plenty of members have been through it.\n\nSee you on the road!\nPaxVelo")
@@ -315,10 +327,14 @@ func (a *App) kitCSV(w http.ResponseWriter, r *http.Request) {
 	}
 	var buf bytes.Buffer
 	cw := csv.NewWriter(&buf)
-	cw.Write([]string{"Name", "Email", "Item", "Options", "Size", "Qty", "Each", "Line total", "Survey off", "Order total", "Paid on", "Note"})
+	cw.Write([]string{"Name", "Email", "Item", "Options", "Size", "Qty", "Each", "Line total", "Survey off", "Order total", "Paid on", "Paid by card", "Card fee kept by Stripe", "Note"})
 	for _, o := range shop.RoundOrders(round) {
+		card, fee := "", ""
+		if o.Card != nil {
+			card, fee = moneyInput(o.Card.Cents), moneyInput(o.Card.Fee)
+		}
 		for _, l := range o.Lines {
-			cw.Write([]string{o.Name, o.Email, l.Name, l.Opts, l.Size, strconv.Itoa(l.Qty), moneyInput(l.Each), moneyInput(l.LineTotal()), moneyInput(o.Discount()), moneyInput(o.Total()), o.PaidOn, o.Note})
+			cw.Write([]string{o.Name, o.Email, l.Name, l.Opts, l.Size, strconv.Itoa(l.Qty), moneyInput(l.Each), moneyInput(l.LineTotal()), moneyInput(o.Discount()), moneyInput(o.Total()), o.PaidOn, card, fee, o.Note})
 		}
 	}
 	cw.Flush()

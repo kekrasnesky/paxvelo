@@ -97,7 +97,7 @@ func TestKitOrder(t *testing.T) {
 	if page := do(t, h, admin, "GET", "/admin/kit", "", nil).Body.String(); !strings.Contains(page, "Pat Rider") || !strings.Contains(page, "Mark paid") || !strings.Contains(page, "$0.00</strong> <span class=\"muted\">of $230.00") {
 		t.Errorf("the admin page: %s", page)
 	}
-	if csv := do(t, h, admin, "GET", "/admin/kit/orders.csv", "", nil).Body.String(); !strings.Contains(csv, "Pat Rider,pat@example.com,Bib shorts,,L,2,80.00,160.00,0.00,230.00,,Long legs") {
+	if csv := do(t, h, admin, "GET", "/admin/kit/orders.csv", "", nil).Body.String(); !strings.Contains(csv, "Pat Rider,pat@example.com,Bib shorts,,L,2,80.00,160.00,0.00,230.00,,,,Long legs") {
 		t.Errorf("csv: %s", csv)
 	}
 	tally := a.store.Kit().Tally(a.store.Kit().RoundOrders(1))

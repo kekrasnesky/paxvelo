@@ -549,6 +549,14 @@ func (a *App) stripeWebhook(w http.ResponseWriter, r *http.Request) {
 			a.subEnded(o.ID)
 		}
 	case "checkout.session.completed", "checkout.session.async_payment_succeeded":
+		if o.Object == "checkout.session" && o.Metadata["kind"] == "kit" { // a kit order (kitcard.go)
+			if _, err := a.checkKitSession(o.ID, 0); err != nil {
+				log.Printf("stripe: webhook %s: %v", o.ID, err)
+				http.Error(w, "try again", http.StatusInternalServerError)
+				return
+			}
+			break
+		}
 		if o.Object != "checkout.session" || o.Metadata["kind"] != "dues" {
 			break // not one of ours: Payment Links, invoices…
 		}

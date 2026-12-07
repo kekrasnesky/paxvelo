@@ -13,8 +13,9 @@ import (
 // the club puts in one bulk order with Jakroo. Members reserve their pieces
 // and sizes from their own link (/kit?t=<member token>, sent in a club email
 // with {kit_link}), see the member price the club's subsidy brings it down
-// to, and pay their total with PayPal; admins press Mark paid, and the
-// totals by size are what goes to Jakroo. The team store stays open all year
+// to, and pay their total by card (kitcard.go; PayPal while Stripe isn't set
+// up, with admins pressing Mark paid), and the totals by size are what goes
+// to Jakroo. The team store stays open all year
 // at the regular price.
 //
 // The store is a list of items the board builds (photo, name, prices,
@@ -129,7 +130,8 @@ type KitOrder struct {
 	PaidOn  string    `json:"paid_on,omitempty"` // 2006-01-02, when an admin marked it paid
 	// Off is the survey thank-you (cents): worked out afresh while the order
 	// is unpaid, kept as it was once it's paid.
-	Off int64 `json:"off,omitempty"`
+	Off  int64    `json:"off,omitempty"`
+	Card *KitCard `json:"card,omitempty"` // paid by card (kitcard.go)
 }
 
 // KitLine is one piece in one size. Name and Each are kept as they were

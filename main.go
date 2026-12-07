@@ -195,6 +195,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /kit/order", a.kitOrder)
 	mux.HandleFunc("POST /kit/add", a.kitAdd)
 	mux.HandleFunc("POST /kit/remove", a.kitRemove)
+	mux.HandleFunc("POST /kit/pay", a.kitPay)
 	// RSVPs: each member's own page to answer an invitation (rsvppage.go).
 	mux.HandleFunc("GET /rsvp/{id}", a.rsvpPage)
 	mux.HandleFunc("POST /rsvp/{id}", a.rsvpAnswer)

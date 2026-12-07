@@ -9,17 +9,21 @@
 
 <form class="card kit-shop" method="post" action="/admin/kit/shop">
   <h2>{{or $s.Name "This year’s order"}}</h2>
-  <div class="pair">
-    <label>Name <input name="name" maxlength="80" value="{{$s.Name}}" placeholder="2027 club kit order"></label>
-    <label>Last day to order <input type="date" name="closes" value="{{$s.Closes}}"></label>
+  <div class="kit-part">
+    <label class="check-switch" title="Members can order from their kit link until the last day"><input type="checkbox" name="open" value="1"{{if $s.Open}} checked{{end}}> <span>Members can order</span></label>
+    <div class="pair">
+      <label>Name <input name="name" maxlength="80" value="{{$s.Name}}" placeholder="2027 club kit order"></label>
+      <label>Last day to order <input type="date" name="closes" value="{{$s.Closes}}"></label>
+    </div>
+    {{if not $k.Card}}<label title="PayPal.me link: totals fill in">PayPal link for payments <input type="url" name="pay_url" value="{{$s.PayURL}}" placeholder="https://paypal.me/paxvelo"></label>{{end}}
   </div>
-  <label title="PayPal.me link: totals fill in">PayPal link for payments <input type="url" name="pay_url" value="{{$s.PayURL}}" placeholder="https://paypal.me/paxvelo"></label>
-  <label class="check"><input type="checkbox" name="survey_on" value="1"{{if $s.SurveyOn}} checked{{end}}> Survey thank-you</label>
-  <div class="pair">
-    <label>Survey <select name="survey"><option value="0">Pick one</option>{{range $k.Surveys}}<option value="{{.ID}}"{{if eq .ID $s.SurveyID}} selected{{end}}>{{.Title}}</option>{{end}}</select></label>
-    <label title="Off the order of each member who answers the survey, signed in">Off for answering <span class="money-in"><span aria-hidden="true">$</span><input name="survey_off" inputmode="decimal" autocomplete="off" value="{{if $s.SurveyOff}}{{moneyInput $s.SurveyOff}}{{end}}" placeholder="10"></span></label>
+  <div class="kit-part kit-perk">
+    <label class="check-switch" title="Members who answer the survey, signed in, get money off their order"><input type="checkbox" name="survey_on" value="1"{{if $s.SurveyOn}} checked{{end}}> <span>Money off for answering a survey</span></label>
+    <div class="pair">
+      <label>Survey <select name="survey"><option value="0">Pick one</option>{{range $k.Surveys}}<option value="{{.ID}}"{{if eq .ID $s.SurveyID}} selected{{end}}>{{.Title}}</option>{{end}}</select></label>
+      <label>Amount off <span class="money-in"><span aria-hidden="true">$</span><input name="survey_off" inputmode="decimal" autocomplete="off" value="{{if $s.SurveyOff}}{{moneyInput $s.SurveyOff}}{{end}}" placeholder="10"></span></label>
+    </div>
   </div>
-  <label class="check"><input type="checkbox" name="open" value="1"{{if $s.Open}} checked{{end}}> Taking orders</label>
   <div class="row-acts">
     <button>{{icon "save"}}Save</button>
   </div>
@@ -65,7 +69,7 @@
     {{if $k.Orders}}<a class="btn ghost mini" href="/admin/kit/orders.csv?round={{$k.Round}}">{{icon "download"}}Spreadsheet</a>{{end}}
   </div>
   {{if $k.Orders}}
-  <p class="wrap-row kit-sums"><span><strong>{{len $k.Orders}}</strong> <span class="muted">{{if eq (len $k.Orders) 1}}order{{else}}orders{{end}}</span></span> <span><strong>{{$k.Paid}}</strong> <span class="muted">paid</span></span> <span><strong>{{money $k.PaidTotal}}</strong> <span class="muted">of {{money $k.Total}} in</span></span>{{if $k.Subsidy}} <span><strong>{{money $k.Subsidy}}</strong> <span class="muted">club pays</span></span>{{end}}</p>
+  <p class="wrap-row kit-sums"><span><strong>{{len $k.Orders}}</strong> <span class="muted">{{if eq (len $k.Orders) 1}}order{{else}}orders{{end}}</span></span> <span><strong>{{$k.Paid}}</strong> <span class="muted">paid</span></span> <span><strong>{{money $k.PaidTotal}}</strong> <span class="muted">of {{money $k.Total}} in</span></span>{{if $k.Subsidy}} <span><strong>{{money $k.Subsidy}}</strong> <span class="muted">club pays</span></span>{{end}}{{if $k.CardIn}} <span title="Card fees included; Stripe kept {{money $k.CardFees}}"><strong>{{money $k.CardIn}}</strong> <span class="muted">by card</span></span>{{end}}</p>
   <div class="wrap-row kit-tally">{{range $k.Tally}}<div><h3>{{.Item}} <span class="muted small">{{.Total}}</span></h3>
     {{$fits := gt (len .Rows) 1}}{{if not $fits}}{{with index .Rows 0}}{{if .Opts}}{{$fits = true}}{{end}}{{end}}{{end}}
     <table class="tight"><thead><tr>{{if $fits}}<td></td>{{end}}{{range .Cols}}<th>{{.}}</th>{{end}}</tr></thead>
@@ -77,7 +81,7 @@
       <td>{{.Summary}}{{with .Note}}<br><span class="muted small">“{{.}}”</span>{{end}}</td>
       <td class="right nowrap">{{money .Total}}{{with .Discount}}<br><span class="muted small" title="Survey thank-you">−{{money .}}</span>{{end}}</td>
       <td class="nowrap"><form method="post" action="/admin/kit/orders/{{.ID}}/paid" class="inline">
-        {{if .Paid}}<span class="tag tag-ok">{{mdy .PaidOn}}</span> <input type="hidden" name="paid" value="0"><button class="link" title="Mark as not paid">{{icon "undo"}}<span class="sr">Undo</span></button>
+        {{if .Paid}}<span class="tag tag-ok">{{mdy .PaidOn}}</span>{{with .Card}} <span class="tag" title="{{money .Cents}} by card{{with .Note}}: {{.}}{{end}}">Card{{if .Mode}} (test){{end}}</span>{{end}} <input type="hidden" name="paid" value="0"><button class="link" title="Mark as not paid">{{icon "undo"}}<span class="sr">Undo</span></button>
         {{else}}<input type="hidden" name="paid" value="1"><button class="mini">{{icon "check"}}Mark paid</button>{{end}}
       </form></td>
     </tr>{{end}}</tbody>

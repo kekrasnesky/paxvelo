@@ -33,6 +33,7 @@ type kitView struct {
 	Message   string
 	MyLink    string  // their membership page
 	StoreURL  string  // the team store, open all year
+	Card      bool    // orders are paid by card (kitcard.go)
 	Ordering  int     // members who've ordered this round, shown from kitShowCount
 	Survey    *Survey // answering it takes SurveyOff off the order
 	SurveyOff int64
@@ -62,7 +63,7 @@ func (v kitView) CanOrder() bool {
 
 // PayLink is where they pay their order's total.
 func (v kitView) PayLink() string {
-	if v.Order == nil || v.Order.Paid() {
+	if v.Order == nil || v.Order.Paid() || v.Card {
 		return ""
 	}
 	return v.Shop.PayLink(v.Order.Total())
@@ -93,7 +94,7 @@ func (a *App) rememberKit(w http.ResponseWriter, token string, maxAge int) {
 // kitView builds the page for a member's token ("" for a visitor).
 func (a *App) kitView(token string) kitView {
 	shop := a.store.Kit()
-	v := kitView{Shop: shop, Open: shop.IsOpen(time.Now()), StoreURL: a.cfg.KitURL, Token: token, Ordering: shop.Ordering()}
+	v := kitView{Shop: shop, Open: shop.IsOpen(time.Now()), StoreURL: a.cfg.KitURL, Token: token, Ordering: shop.Ordering(), Card: a.kitCardOn()}
 	if p := a.site.contentPage("/kit"); p != nil {
 		v.Page = p
 	}
@@ -132,6 +133,13 @@ func (a *App) kitPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	t := a.kitToken(w, r)
+	if id := r.URL.Query().Get("session"); id != "" && a.kitCardOn() { // back from paying by card
+		if m, ok := a.store.MemberByToken(t); ok {
+			if _, err := a.checkKitSession(id, m.ID); err != nil {
+				log.Printf("stripe: kit return %s: %v", id, err)
+			}
+		}
+	}
 	v := a.kitView(t)
 	if v.Invalid && r.URL.Query().Get("t") == "" { // a remembered member since deleted
 		a.rememberKit(w, "", -1)

@@ -24,7 +24,8 @@ type fakeStripe struct {
 	started []url.Values
 	paid    map[string]bool
 	member  map[string]string
-	fee     int64 // 0: the fee isn't known yet
+	kit     map[string][2]string // a kit payment's order and amount (kitcard.go)
+	fee     int64                // 0: the fee isn't known yet
 	// Yearly auto-renew (stripesub.go): sessions started as subscriptions,
 	// invoices by id (as JSON), and subscriptions cancelled.
 	subs      map[string]bool
@@ -33,7 +34,7 @@ type fakeStripe struct {
 }
 
 func newFakeStripe(t *testing.T, a *App) *fakeStripe {
-	f := &fakeStripe{paid: map[string]bool{}, member: map[string]string{}, fee: 132, subs: map[string]bool{}, invoices: map[string]string{}}
+	f := &fakeStripe{paid: map[string]bool{}, member: map[string]string{}, kit: map[string][2]string{}, fee: 132, subs: map[string]bool{}, invoices: map[string]string{}}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if u, _, ok := r.BasicAuth(); !ok || u != "sk_test_abc" {
 			http.Error(w, `{"error":{"message":"bad key"}}`, http.StatusUnauthorized)
@@ -48,6 +49,14 @@ func newFakeStripe(t *testing.T, a *App) *fakeStripe {
 			id := fmt.Sprintf("cs_test_%d", len(f.started))
 			f.member[id] = r.PostForm.Get("metadata[member]")
 			f.subs[id] = r.PostForm.Get("mode") == "subscription"
+			if r.PostForm.Get("metadata[kind]") == "kit" {
+				var sum int64
+				for i := 0; r.PostForm.Has(fmt.Sprintf("line_items[%d][quantity]", i)); i++ {
+					n, _ := strconv.ParseInt(r.PostForm.Get(fmt.Sprintf("line_items[%d][price_data][unit_amount]", i)), 10, 64)
+					sum += n
+				}
+				f.kit[id] = [2]string{r.PostForm.Get("metadata[order]"), strconv.FormatInt(sum, 10)}
+			}
 			fmt.Fprintf(w, `{"id":%q,"url":"https://checkout.stripe.com/c/pay/%s"}`, id, id)
 		case r.Method == "GET" && r.URL.Path == "/v1/checkout/sessions": // the key check on Payments
 			fmt.Fprint(w, `{"data":[]}`)
@@ -70,10 +79,14 @@ func newFakeStripe(t *testing.T, a *App) *fakeStripe {
 				}
 				pi = fmt.Sprintf(`{"id":"pi_%s","latest_charge":{"balance_transaction":%s}}`, id, bt)
 			}
-			fmt.Fprintf(w, `{"id":%q,"status":"complete","payment_status":%q,"amount_total":3500,"currency":"usd",
-				"metadata":{"member":%q,"kind":"dues"},"livemode":false,"customer_details":{"email":"pat@example.com"},"payment_intent":%s,
+			meta, amount := fmt.Sprintf(`{"member":%q,"kind":"dues"}`, mem), "3500"
+			if k, ok := f.kit[id]; ok {
+				meta, amount = fmt.Sprintf(`{"member":%q,"kind":"kit","order":%q}`, mem, k[0]), k[1]
+			}
+			fmt.Fprintf(w, `{"id":%q,"status":"complete","payment_status":%q,"amount_total":%s,"currency":"usd",
+				"metadata":%s,"livemode":false,"customer_details":{"email":"pat@example.com"},"payment_intent":%s,
 				"subscription":%q,"invoice":%s}`,
-				id, status, mem, pi, sub, inv)
+				id, status, amount, meta, pi, sub, inv)
 		case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/v1/invoices/"):
 			in, ok := f.invoices[strings.TrimPrefix(r.URL.Path, "/v1/invoices/")]
 			if !ok {
