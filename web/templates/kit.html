@@ -15,14 +15,14 @@
     {{else if .Open}}<p class="kit-note">Members: open the link in the kit email we sent you, or find it on <a href="/membership">My Membership</a>. Not a member yet? <a href="/join">Join</a> to get the club price.</p>{{end}}
 
     {{if .AskSurvey}}<p class="kit-survey"><a href="{{.Survey.Path}}">{{.Survey.Title}} survey</a> <strong>{{money .SurveyOff}} off</strong> for answering</p>
-    {{else if .SurveyApplied}}<p class="kit-survey kit-survey-done"><strong>{{money .SurveyOff}} discount applied</strong> <span>{{.Survey.Title}} survey</span></p>{{end}}
+    {{else if .SurveyApplied}}<p class="kit-survey kit-survey-done"><span>Thanks for the survey response, {{.Member.FirstName}}!</span> <strong>{{money .SurveyOff}} discount applied</strong></p>{{end}}
     {{with .Message}}<p class="kit-msg err" role="alert">{{.}}</p>{{end}}
 
     {{with .Order}}<div class="kit-order{{if $v.Saved}} just-saved{{end}}" tabindex="-1">
       <p class="kit-order-head">{{if $v.Saved}}Saved! {{end}}Your order{{if .Paid}} · <span class="kit-paid">Paid</span>{{end}}</p>
       <ul class="kit-lines">{{range .Picks}}<li><span>{{.Name}} · {{.Choice}}{{if gt .Qty 1}} ×{{.Qty}}{{end}}{{if .AtFull}} <span class="muted">{{if eq .AtFull .Qty}}regular price{{else}}{{.AtFull}} at regular price{{end}}</span>{{end}}</span>
         <span class="kit-line-end">{{money .Total}}{{if $v.CanOrder}}<form method="post" action="/kit/remove"><input type="hidden" name="t" value="{{$v.Token}}"><input type="hidden" name="item" value="{{.Item}}"><input type="hidden" name="opts" value="{{.Opts}}"><input type="hidden" name="size" value="{{.Size}}"><button class="kit-x" title="Remove" aria-label="Remove {{.Name}}, {{.Choice}}">×</button></form>{{end}}</span></li>{{end}}</ul>
-      {{with .Discount}}<p class="kit-total kit-off"><span>Survey thank-you</span> <span>−{{money .}}</span></p>{{end}}
+      {{with .Discount}}<p class="kit-total kit-off"><span>Thanks for the survey response, {{$v.Member.FirstName}}!</span> <span>−{{money .}}</span></p>{{end}}
       <p class="kit-total"><span>Total</span> <strong>{{money .Total}}</strong></p>
       {{if .Paid}}<p class="kit-small">Thanks! We’ll let you know when the kit arrives.</p>
       {{else if and $v.Card .Total}}<p class="kit-total kit-fee"><span>Card fee</span> <span>{{money .CardFee}}</span></p>
@@ -43,8 +43,10 @@
         <div class="kit-item-text">
           <h3>{{.Name}}</h3>
           {{with .Desc}}<p>{{.}}</p>{{end}}
-          <p class="kit-price"><strong>{{money .MemberPrice}}</strong> <span class="muted">members</span>{{if .Saving}} <s title="Regular price">{{money .Price}}</s> <span class="kit-save">Save {{money .Saving}}{{with .LimitLabel}} {{.}}{{end}}</span>{{end}}{{if and $v.SurveyApplied (eq $n 0)}}<br><span class="kit-save kit-save-survey">Save {{money $v.SurveyOff}} from Survey</span>{{end}}</p>
-          {{if $v.CanOrder}}<form method="post" action="/kit/add" class="kit-buy"><input type="hidden" name="t" value="{{$v.Token}}"><input type="hidden" name="item" value="{{.ID}}">
+          <p class="kit-price">{{if and $v.SurveyApplied (eq $n 0)}}<strong>{{money ($v.SurveyPrice .)}}</strong> <span class="muted">for you</span>{{else}}<strong>{{money .MemberPrice}}</strong> <span class="muted">members</span>{{end}}{{if .Saving}} <s title="Regular price">{{money .Price}}</s> <span class="kit-save">Save {{money .Saving}}{{with .LimitLabel}} {{.}}{{end}}</span>{{end}}{{if and $v.SurveyApplied (eq $n 0)}}<br><span class="kit-save kit-save-survey">Save {{money $v.SurveyOff}} from Survey</span>{{end}}</p>
+          {{with $v.InOrder .ID}}<p class="kit-in">✓ {{.}} in your order</p>{{end}}
+          {{if $v.CanOrder}}<details class="kit-pick"><summary class="btn{{if $v.InOrder .ID}} btn-quiet{{end}}"><span class="kit-pick-closed">{{if $v.InOrder .ID}}Add another{{else}}Order this{{end}}</span><span class="kit-pick-open">Close</span></summary>
+          <form method="post" action="/kit/add" class="kit-buy"><input type="hidden" name="t" value="{{$v.Token}}"><input type="hidden" name="item" value="{{.ID}}">
             {{range $n, $o := .Options}}<fieldset class="kit-seg"><legend>{{.Name}}</legend>
               {{range .Choices}}<label><input type="radio" name="o{{$n}}" value="{{.}}" required><span>{{.}}</span></label>{{end}}
             </fieldset>{{end}}
@@ -55,7 +57,7 @@
               <span class="kit-qty"><button type="button" data-step="-1" aria-label="One fewer">−</button><input type="number" name="qty" value="1" min="1" max="5" inputmode="numeric" aria-label="How many"><button type="button" data-step="1" aria-label="One more">+</button></span>
               <button class="btn">Add to my order</button>
             </div>
-          </form>{{end}}
+          </form></details>{{end}}
         </div>
       </li>{{end}}
     </ul>

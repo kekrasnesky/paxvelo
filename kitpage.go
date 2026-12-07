@@ -43,6 +43,23 @@ type kitView struct {
 // SurveyApplied: they've answered the survey, so the thank-you comes off.
 func (v kitView) SurveyApplied() bool { return v.Survey != nil && v.Answered }
 
+// SurveyPrice is a piece's member price less the survey thank-you, for the
+// first piece of a member who has it.
+func (v kitView) SurveyPrice(it KitItem) int64 { return max(0, it.MemberPrice-v.SurveyOff) }
+
+// InOrder is how many of a piece are in the member's order, 0 for none.
+func (v kitView) InOrder(item int) int {
+	n := 0
+	if v.Order != nil {
+		for _, l := range v.Order.Lines {
+			if l.Item == item {
+				n += l.Qty
+			}
+		}
+	}
+	return n
+}
+
 // AskSurvey: the survey thank-you is on offer and they haven't had it yet.
 func (v kitView) AskSurvey() bool {
 	return v.Survey != nil && v.Open && !v.Answered && v.Survey.IsOpen(time.Now()) && (v.Order == nil || !v.Order.Paid())

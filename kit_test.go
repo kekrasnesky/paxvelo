@@ -51,7 +51,7 @@ func TestKitOrder(t *testing.T) {
 
 	// Pat's link shows the form, and remembers them on /kit.
 	w := do(t, h, nil, "GET", "/kit?t="+pat.Token, "", nil)
-	if !strings.Contains(w.Body.String(), "Add to my order") || !strings.Contains(w.Header().Get("Set-Cookie"), "pv_kit=") {
+	if !strings.Contains(w.Body.String(), "Add to my order") || strings.Count(w.Body.String(), ">Order this<") != 2 || !strings.Contains(w.Header().Get("Set-Cookie"), "pv_kit=") {
 		t.Errorf("a member's page: %s", w.Body)
 	}
 	// A jersey in M, then a bib in L twice, and a note.
@@ -198,7 +198,7 @@ func TestKitSurveyThankYou(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := do(t, h, nil, "GET", "/kit?t="+pat.Token, "", nil).Body.String()
-	if !strings.Contains(page, "Jersey vote survey") || !strings.Contains(page, "$10.00 off") || strings.Contains(page, "Save $10.00 from Survey") || strings.Contains(page, "Survey thank-you") || strings.Contains(page, "discount applied") {
+	if !strings.Contains(page, "Jersey vote survey") || !strings.Contains(page, "$10.00 off") || strings.Contains(page, "Save $10.00 from Survey") || strings.Contains(page, "Thanks for the survey response") || strings.Contains(page, "discount applied") {
 		t.Errorf("before answering: %s", page)
 	}
 	if !strings.Contains(do(t, h, nil, "GET", "/survey/"+strconv.Itoa(sv), "", nil).Body.String(), "$10.00 off") {
@@ -213,7 +213,7 @@ func TestKitSurveyThankYou(t *testing.T) {
 		t.Errorf("after answering: total %d, club pays %d", o.Total(), o.Subsidy())
 	}
 	page = do(t, h, nil, "GET", "/kit?t="+pat.Token, "", nil).Body.String()
-	if !strings.Contains(page, "Survey thank-you") || !strings.Contains(page, "$40.00") || !strings.Contains(page, "$10.00 discount applied") || !strings.Contains(page, "Save $10.00 from Survey") || strings.Contains(page, "for answering") {
+	if !strings.Contains(page, "Thanks for the survey response, Pat!") || !strings.Contains(page, "$40.00") || !strings.Contains(page, "$10.00 discount applied") || !strings.Contains(page, "Save $10.00 from Survey") || !strings.Contains(page, "<strong>$40.00</strong> <span class=\"muted\">for you</span>") || strings.Contains(page, "for answering") {
 		t.Errorf("after answering: %s", page)
 	}
 	// Switched off: the unpaid order goes back to full price, and the
