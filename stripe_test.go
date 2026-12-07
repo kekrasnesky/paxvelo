@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -31,6 +32,7 @@ type fakeStripe struct {
 	subs      map[string]bool
 	invoices  map[string]string
 	cancelled []string
+	cantStop  string // a subscription Stripe won't cancel (500)
 }
 
 func newFakeStripe(t *testing.T, a *App) *fakeStripe {
@@ -94,6 +96,8 @@ func newFakeStripe(t *testing.T, a *App) *fakeStripe {
 				return
 			}
 			fmt.Fprint(w, in)
+		case r.Method == "DELETE" && r.URL.Path == "/v1/subscriptions/"+f.cantStop:
+			http.Error(w, `{"error":{"message":"try later"}}`, http.StatusInternalServerError)
 		case r.Method == "DELETE" && strings.HasPrefix(r.URL.Path, "/v1/subscriptions/"):
 			f.cancelled = append(f.cancelled, strings.TrimPrefix(r.URL.Path, "/v1/subscriptions/"))
 			fmt.Fprint(w, `{"status":"canceled"}`)
@@ -715,5 +719,110 @@ func TestStripeAutoRenew(t *testing.T) {
 	do(t, h, nil, "POST", "/pay/"+payCode(a.store, m2.ID), ct, body)
 	if got := f.started[len(f.started)-1].Get("mode"); got != "payment" {
 		t.Errorf("auto-renew off: a one-off payment, got %q", got)
+	}
+}
+
+// A yearly charge's event in Stripe's newer format (2025-03-31.basil on):
+// the subscription sits under parent.subscription_details, not at the top.
+// It still adds a year: the invoice is read from Stripe either way.
+func TestStripeAutoRenewNewEventFormat(t *testing.T) {
+	a, h, _ := testApp(t)
+	f := newFakeStripe(t, a)
+	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, a.cfg.ThisYear())
+	a.store.Pay(m.ID, false)
+	a.store.SetStripeSub(m.ID, "sub_1")
+	m, _ = a.store.MemberByID(m.ID)
+	expire := m.DuesExpire()
+	f.invoices["in_new"] = fmt.Sprintf(`{"id":"in_new","billing_reason":"subscription_cycle","subscription":"sub_1","paid":true,"amount_paid":3500,
+		"currency":"usd","livemode":false,"subscription_details":{"metadata":{"member":"%d","kind":"dues"}}}`, m.ID)
+	ev := `{"type":"invoice.paid","data":{"object":{"object":"invoice","id":"in_new",
+		"parent":{"type":"subscription_details","subscription_details":{"subscription":"sub_1","metadata":{"kind":"dues"}}}}}}`
+	if w := webhook(t, h, ev, signStripe(ev, "whsec_test", time.Now())); w.Code != http.StatusOK {
+		t.Fatalf("webhook: %d %s", w.Code, w.Body)
+	}
+	m, _ = a.store.MemberByID(m.ID)
+	if pays := a.store.StripePayments(); len(pays) != 1 || !pays[0].Auto || !m.DuesExpire().After(expire) {
+		t.Errorf("the yearly charge should add a year: %+v, %v → %v", pays, expire, m.DuesExpire())
+	}
+	// An invoice that isn't a subscription's yearly dues adds nothing.
+	f.invoices["in_other"] = `{"id":"in_other","billing_reason":"manual","paid":true,"amount_paid":900,"currency":"usd"}`
+	ev = `{"type":"invoice.paid","data":{"object":{"object":"invoice","id":"in_other"}}}`
+	if w := webhook(t, h, ev, signStripe(ev, "whsec_test", time.Now())); w.Code != http.StatusOK || len(a.store.StripePayments()) != 1 {
+		t.Errorf("another invoice: %d, %d payments", w.Code, len(a.store.StripePayments()))
+	}
+}
+
+// Deleting a member whose yearly charge Stripe won't stop keeps them, with
+// the subscription, so it can be tried again; so does having no key.
+func TestStripeDeleteKeepsUncancelled(t *testing.T) {
+	a, h, admin := testApp(t)
+	f := newFakeStripe(t, a)
+	year := a.cfg.ThisYear()
+	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, year)
+	m2, _, _ := a.store.Join(memberDetails{Name: "Sam Spoke", Email: "sam@example.com", Plan: "individual"}, year)
+	a.store.SetStripeSub(m.ID, "sub_stuck")
+	f.cantStop = "sub_stuck"
+
+	do(t, h, admin, "POST", "/admin/members/"+strconv.Itoa(m.ID)+"/delete", "", nil)
+	if got, ok := a.store.MemberByID(m.ID); !ok || got.StripeSub != "sub_stuck" {
+		t.Fatalf("kept, with the subscription: %v %+v", ok, got)
+	}
+
+	ct, body := form(url.Values{"id": {strconv.Itoa(m.ID), strconv.Itoa(m2.ID)}})
+	w := do(t, h, admin, "POST", "/admin/members/delete", ct, body)
+	if got, ok := a.store.MemberByID(m.ID); !ok || got.StripeSub != "sub_stuck" {
+		t.Errorf("bulk delete should keep them too: %v %+v", ok, got)
+	}
+	if _, ok := a.store.MemberByID(m2.ID); ok {
+		t.Error("the others are still deleted")
+	}
+	if loc := w.Header().Get("Location"); !strings.Contains(loc, "err=autorenew-kept") {
+		t.Errorf("the list should say who was kept: %q", loc)
+	}
+
+	a.cfg.StripeSecretKey = ""
+	f.cantStop = ""
+	m, _ = a.store.MemberByID(m.ID)
+	if err := a.cancelAutoRenew(m); err == nil {
+		t.Error("no key: it can't be cancelled, so it isn't forgotten")
+	}
+	if got, _ := a.store.MemberByID(m.ID); got.StripeSub != "sub_stuck" {
+		t.Errorf("no key: the subscription is kept, got %q", got.StripeSub)
+	}
+}
+
+// A payment whose save fails isn't acknowledged: the webhook answers 500,
+// and Stripe's next try saves it and runs what follows a payment, once.
+func TestStripePaymentSaveFails(t *testing.T) {
+	a, h, _ := testApp(t)
+	f := newFakeStripe(t, a)
+	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, a.cfg.ThisYear())
+	do(t, h, nil, "POST", "/pay/"+payCode(a.store, m.ID), "application/x-www-form-urlencoded", nil)
+	f.pay("cs_test_1")
+	ev := `{"type":"checkout.session.completed","data":{"object":{"object":"checkout.session","id":"cs_test_1","metadata":{"kind":"dues"}}}}`
+
+	block := a.store.path + ".tmp" // a folder where save writes its temp file
+	if err := os.Mkdir(block, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if w := webhook(t, h, ev, signStripe(ev, "whsec_test", time.Now())); w.Code != http.StatusInternalServerError {
+			t.Fatalf("an unsaved payment should be tried again: %d", w.Code)
+		}
+	}
+	if b, _ := os.ReadFile(a.store.path); strings.Contains(string(b), `"via": "webhook"`) {
+		t.Fatal("it can't be on disk yet")
+	}
+	os.Remove(block)
+	if w := webhook(t, h, ev, signStripe(ev, "whsec_test", time.Now())); w.Code != http.StatusOK {
+		t.Fatalf("saved on the next try: %d %s", w.Code, w.Body)
+	}
+	b, _ := os.ReadFile(a.store.path)
+	if !strings.Contains(string(b), `"via": "webhook"`) || strings.Contains(string(b), `"unsaved"`) {
+		t.Error("the payment should be on disk, saved")
+	}
+	got, _ := a.store.MemberByID(m.ID)
+	if ps := a.store.StripePayments(); !got.Paid() || len(ps) != 1 || got.PaidYears[len(got.PaidYears)-1] != ps[0].Year {
+		t.Errorf("paid once: %+v %+v", got, ps)
 	}
 }

@@ -51,6 +51,9 @@ type StripePayment struct {
 	Note    string    `json:"note,omitempty"`     // anything odd about it
 	Sub     string    `json:"sub,omitempty"`      // the yearly subscription it's part of (stripesub.go)
 	Auto    bool      `json:"auto,omitempty"`     // a yearly charge the subscription made by itself
+	// Unsaved: kept in memory but its save failed, so Stripe was told to try
+	// again and what follows a payment hasn't run yet (RecordStripe).
+	Unsaved bool `json:"unsaved,omitempty"`
 }
 
 // StripeCheckout is a card payment someone started: they pressed Pay and
@@ -460,14 +463,16 @@ func (a *App) checkSession(id string, want int, via string) (bool, error) {
 	if s.PaymentStatus != "paid" {
 		return false, nil
 	}
-	a.recordStripe(s, member, via)
+	if err := a.recordStripe(s, member, via); err != nil {
+		return false, err
+	}
 	return true, nil
 }
 
 // recordStripe marks the member paid for a Stripe payment, once, then does
 // what Mark paid does: the welcome email when it's due, waiver links for
 // the other adults on a Family plan, and a note to admins' phones.
-func (a *App) recordStripe(s stripeSession, member int, via string) {
+func (a *App) recordStripe(s stripeSession, member int, via string) error {
 	intent, fee, sure := s.payment()
 	if !sure {
 		fee = stripeFeeGuess(s.AmountTotal)
@@ -480,19 +485,20 @@ func (a *App) recordStripe(s stripeSession, member int, via string) {
 	if !strings.EqualFold(s.Currency, "usd") {
 		p.Note = "paid in " + strings.ToUpper(s.Currency)
 	}
-	a.recordPayment(p)
+	return a.recordPayment(p)
 }
 
 // recordPayment records a Stripe payment (a Checkout session's, or a
-// subscription's yearly charge) once, then does what Mark paid does.
-func (a *App) recordPayment(p StripePayment) {
+// subscription's yearly charge) once, then does what Mark paid does. An
+// error means it isn't safely on disk: the webhook answers 500 so Stripe
+// sends it again.
+func (a *App) recordPayment(p StripePayment) error {
 	m, isNew, err := a.store.RecordStripe(p)
 	if err != nil {
-		log.Printf("stripe: recording %s: %v", p.Session, err)
-		return
+		return fmt.Errorf("recording %s: %w", p.Session, err)
 	}
 	if !isNew {
-		return
+		return nil
 	}
 	log.Printf("stripe: %s paid $%s for member %d (%s)", p.Session, moneyInput(p.Cents), p.Member, m.Name)
 	a.afterPaid(p.Member)
@@ -500,6 +506,7 @@ func (a *App) recordPayment(p StripePayment) {
 	if a.mailer != nil {
 		a.mailer.Go(func() { a.runAutomations(time.Now()) }) // the receipt now, not in 15 minutes (from 9 am)
 	}
+	return nil
 }
 
 // stripeWebhook is where Stripe says a payment went through.
@@ -524,8 +531,6 @@ func (a *App) stripeWebhook(w http.ResponseWriter, r *http.Request) {
 				Object   string            `json:"object"`
 				ID       string            `json:"id"`
 				Metadata map[string]string `json:"metadata"`
-				// An invoice's subscription (invoice.paid)
-				Subscription string `json:"subscription"`
 			} `json:"object"`
 		} `json:"data"`
 	}
@@ -536,7 +541,9 @@ func (a *App) stripeWebhook(w http.ResponseWriter, r *http.Request) {
 	o := ev.Data.Object
 	switch ev.Type {
 	case "invoice.paid": // a yearly auto-renew charge (stripesub.go)
-		if o.Object != "invoice" || o.Subscription == "" {
+		// Whether it's a subscription's is read from the invoice itself:
+		// where the event carries it depends on the endpoint's API version.
+		if o.Object != "invoice" {
 			break
 		}
 		if err := a.checkInvoice(o.ID); err != nil {
@@ -606,18 +613,34 @@ func stripeSigned(body []byte, header, secret string, now time.Time) bool {
 // RecordStripe records a Stripe payment and marks the member paid for the
 // next membership year (a year more, if they're paid up), unless that
 // payment was recorded before. It reports whether it was new.
+//
+// A payment whose save failed stays in memory marked Unsaved (taking it back
+// out would race other changes); Stripe sends it again, and then it's saved
+// and reported new, so what follows a payment runs once it's on disk.
 func (s *Store) RecordStripe(p StripePayment) (Member, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if slices.ContainsFunc(s.d.Payments, func(q StripePayment) bool { return q.Session == p.Session }) {
-		return Member{}, false, nil
+	if i := slices.IndexFunc(s.d.Payments, func(q StripePayment) bool { return q.Session == p.Session }); i >= 0 {
+		if !s.d.Payments[i].Unsaved {
+			return Member{}, false, nil
+		}
+		s.d.Payments[i].Unsaved = false
+		if err := s.save(); err != nil {
+			s.d.Payments[i].Unsaved = true
+			return Member{}, false, err
+		}
+		m := s.byID(p.Member)
+		if m == nil {
+			return Member{}, false, nil
+		}
+		return *m, true, nil
 	}
 	m := s.byID(p.Member)
 	if m == nil { // deleted since: keep the payment, so the treasurer can see it
 		p.Note = strings.TrimSpace(p.Note + " member deleted")
 		p.At = time.Now().UTC()
 		s.d.Payments = append(s.d.Payments, p)
-		return Member{}, false, s.save()
+		return Member{}, false, s.savePayment()
 	}
 	now := time.Now()
 	p.Name, p.Plan, p.Renewed, p.At = m.Name, m.Plan, m.PaidAt(now), now.UTC()
@@ -632,7 +655,17 @@ func (s *Store) RecordStripe(p StripePayment) (Member, bool, error) {
 			s.d.Checkouts[i].Paid = true
 		}
 	}
-	return *m, true, s.save()
+	return *m, true, s.savePayment()
+}
+
+// savePayment saves after a payment was added last, marking it Unsaved when
+// that fails. Callers hold s.mu.
+func (s *Store) savePayment() error {
+	err := s.save()
+	if err != nil {
+		s.d.Payments[len(s.d.Payments)-1].Unsaved = true
+	}
+	return err
 }
 
 // RecordCheckout keeps a payment someone just started, dropping ones older

@@ -458,6 +458,9 @@ var errorText = map[string]string{
 	"empty":             "Add a subject and a message first.",
 	"welcome":           "The welcome email needs a subject and a message.",
 	"save":              "Couldn’t save. Check the server log.",
+	"autorenew":         "Couldn’t turn off auto-renew in Stripe. Try again, or cancel it in Stripe’s dashboard.",
+	"autorenew-delete":  "Not deleted: their auto-renew couldn’t be cancelled in Stripe. Turn it off first.",
+	"autorenew-kept":    "Anyone whose auto-renew couldn’t be cancelled in Stripe wasn’t deleted.",
 	"kit-date":          "Enter the last day as a date.",
 	"kit-noclose":       "Pick a last day to order before taking orders.",
 	"kit-past":          "That last day has passed. Pick a later one.",
@@ -723,7 +726,10 @@ func (a *App) deleteMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := strconv.Atoi(r.PathValue("id"))
-	a.cancelAutoRenews([]int{id})
+	if len(a.cancelAutoRenews([]int{id})) == 0 {
+		back(w, r, "/admin/members/"+strconv.Itoa(id)+"?err=autorenew-delete")
+		return
+	}
 	if err := a.store.DeleteMember(id); err != nil {
 		back(w, r, "/admin/members?err=save")
 		return

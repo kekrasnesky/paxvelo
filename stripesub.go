@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -113,35 +114,41 @@ func (a *App) checkInvoice(id string) error {
 	if !strings.EqualFold(in.Currency, "usd") {
 		p.Note = "paid in " + strings.ToUpper(in.Currency)
 	}
-	a.recordPayment(p)
-	return nil
+	return a.recordPayment(p)
 }
 
 // cancelAutoRenew stops a member's yearly charge in Stripe and forgets it.
 // Stripe not knowing the subscription (cancelled there already) is fine.
+// The id is kept unless Stripe said so: without a key it can't be asked.
 func (a *App) cancelAutoRenew(m Member) error {
 	if m.StripeSub == "" {
 		return nil
 	}
-	if a.payCfg().StripeSecretKey != "" {
-		var out struct{}
-		if err := a.stripe("DELETE", "/v1/subscriptions/"+url.PathEscape(m.StripeSub), nil, &out); err != nil && !strings.Contains(err.Error(), "404") {
-			return err
-		}
+	if a.payCfg().StripeSecretKey == "" {
+		return errors.New("no Stripe key to cancel " + m.StripeSub + " with")
+	}
+	var out struct{}
+	if err := a.stripe("DELETE", "/v1/subscriptions/"+url.PathEscape(m.StripeSub), nil, &out); err != nil && !strings.Contains(err.Error(), "404") {
+		return err
 	}
 	log.Printf("stripe: auto-renew off for member %d (%s), %s", m.ID, m.Name, m.StripeSub)
 	return a.store.SetStripeSub(m.ID, "")
 }
 
-// cancelAutoRenews cancels the subscriptions of members about to be deleted.
-func (a *App) cancelAutoRenews(ids []int) {
+// cancelAutoRenews cancels the subscriptions of members about to be deleted
+// and returns those it may delete: anyone whose charge couldn't be stopped
+// is kept, with the id to try again.
+func (a *App) cancelAutoRenews(ids []int) (ok []int) {
 	for _, id := range ids {
-		if m, ok := a.store.MemberByID(id); ok && m.StripeSub != "" {
+		if m, found := a.store.MemberByID(id); found && m.StripeSub != "" {
 			if err := a.cancelAutoRenew(m); err != nil {
-				log.Printf("stripe: cancelling %s for deleted member %d: %v", m.StripeSub, id, err)
+				log.Printf("stripe: cancelling %s for member %d being deleted, kept: %v", m.StripeSub, id, err)
+				continue
 			}
 		}
+		ok = append(ok, id)
 	}
+	return ok
 }
 
 // memberAutoRenewOff is My Membership's "Turn off auto-renew".

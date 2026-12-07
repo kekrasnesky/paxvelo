@@ -139,12 +139,17 @@ func (a *App) deleteMembers(w http.ResponseWriter, r *http.Request) {
 			ids = append(ids, id)
 		}
 	}
-	a.cancelAutoRenews(ids)
-	n, err := a.store.DeleteMembers(ids)
+	ok := a.cancelAutoRenews(ids)
+	n, err := a.store.DeleteMembers(ok)
 	a.dropUnusedMemberPhotos()
-	if err != nil {
+	switch {
+	case err != nil:
 		q.Set("err", "save")
-	} else {
+	case len(ok) < len(ids):
+		q.Set("err", "autorenew-kept")
+		q.Set("ok", "deleted-many")
+		q.Set("n", strconv.Itoa(n))
+	default:
 		q.Set("ok", "deleted-many")
 		q.Set("n", strconv.Itoa(n))
 	}
