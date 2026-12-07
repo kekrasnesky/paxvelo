@@ -243,3 +243,21 @@ func TestKitSurveyThankYou(t *testing.T) {
 		t.Errorf("Kim's order: %d", o.Total())
 	}
 }
+
+// My Membership shows the kit line while the shop is closed too, so members
+// know where the order will be.
+func TestKitOnMembershipClosed(t *testing.T) {
+	a, h, admin := testApp(t)
+	a.store.Import([]Member{{Name: "Pat Rider", Email: "pat@example.com", PaidYears: []int{a.cfg.ThisYear()}, Joined: time.Now().AddDate(-1, 0, -1)}})
+	pat, _ := a.store.MemberByEmail("pat@example.com")
+	page := do(t, h, nil, "GET", "/membership?t="+pat.Token, "", nil).Body.String()
+	if !strings.Contains(page, "is closed right now") || !strings.Contains(page, ">See the kit</a>") || !strings.Contains(page, `href="/kit?t=`+pat.Token+`"`) {
+		t.Error("a closed shop should still show on My Membership")
+	}
+	tomorrow := time.Now().In(clubTZ).AddDate(0, 0, 1).Format("2006-01-02")
+	ct, body := form(url.Values{"name": {"Kit"}, "open": {"1"}, "closes": {tomorrow}})
+	do(t, h, admin, "POST", "/admin/kit/shop", ct, body)
+	if page := do(t, h, nil, "GET", "/membership?t="+pat.Token, "", nil).Body.String(); !strings.Contains(page, "Kit is open until") || !strings.Contains(page, "Reserve my kit") {
+		t.Error("an open shop should offer Reserve my kit")
+	}
+}

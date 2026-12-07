@@ -24,6 +24,7 @@ type membershipData struct {
 	// forwarded, so it never shows a whole phone number or emergency contact.
 	PhoneOnFile, EmergencyOnFile string
 	// The club kit order, while it's open (kit.go): their order, if any.
+	KitShow     bool // the kit line, open or closed
 	KitOpen     bool
 	KitName     string
 	KitOrder    *KitOrder
@@ -89,11 +90,17 @@ func (a *App) membershipView(m Member, token string) membershipData {
 		}
 	}
 	d.LevelName = m.LevelName()
-	if shop := a.store.Kit(); shop.IsOpen(time.Now()) && d.Paid {
-		d.KitOpen, d.KitName = true, or(shop.Name, "The club kit order")
-		if shop.ClosesLabel() != "" {
+	if shop := a.store.Kit(); d.Paid && len(shop.Items) > 0 {
+		// Shown closed too, so members know where the order will be.
+		d.KitShow, d.KitName = true, or(shop.Name, "The club kit order")
+		switch {
+		case !shop.IsOpen(time.Now()):
+			d.KitName += " is closed right now"
+		case shop.ClosesLabel() != "":
+			d.KitOpen = true
 			d.KitName += " is open until " + shop.ClosesLabel()
-		} else {
+		default:
+			d.KitOpen = true
 			d.KitName += " is open"
 		}
 		if o, ok := a.store.KitOrderFor(m.ID); ok {
