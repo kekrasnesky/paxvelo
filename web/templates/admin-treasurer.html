@@ -537,6 +537,6 @@ document.querySelectorAll('.req-reject,.req-bought').forEach(function(d){d.addEv
 {{define "card-refund"}}
 {{with .Refund.Status}}<span class="tag" title="Requested by {{$.Refund.By}}">Refund: {{.}}</span>{{end}}
 {{if and .Session (gt .Cents 0)}}{{if not .Refund.Status}}
-<details><summary class="link danger">Refund {{money .Cents}}</summary><form class="inline" method="post" action="/admin/treasurer/payments/refund"><input type="hidden" name="session" value="{{.Session}}"><button class="mini danger">Confirm {{money .Cents}} refund</button></form></details>
+<details><summary class="link danger">Refund {{money .Cents}}</summary><form class="inline" method="post" action="/admin/treasurer/payments/refund"><input type="hidden" name="session" value="{{.Session}}"><button class="mini ghost danger">{{icon "undo"}}Confirm {{money .Cents}} refund</button></form></details>
 {{else if not .Refund.Completed}}<form class="inline" method="post" action="/admin/treasurer/payments/refund"><input type="hidden" name="session" value="{{.Session}}"><button class="link">{{if eq .Refund.Status "requested"}}Retry refund{{else}}Check refund{{end}}</button></form>{{end}}{{end}}
 {{end}}
