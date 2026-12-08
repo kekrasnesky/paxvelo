@@ -97,6 +97,7 @@ func TestICSText(t *testing.T) {
 // next ride on another day.
 func TestHeroCardToday(t *testing.T) {
 	a, h, _ := testApp(t)
+	a.store.d.Series = nil // no weekly ride: on its weekday it would be today's (the Tuesday Night Ride)
 	tomorrow := a.today().AddDate(0, 0, 1).Format("2006-01-02")
 	if _, err := a.store.AddRide(CalRide{Date: tomorrow, Time: "08:30", Name: "Tomorrow Spin", Place: "Leonardtown Square"}); err != nil {
 		t.Fatal(err)
