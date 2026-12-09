@@ -382,6 +382,10 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) {
 	}
 	a.store.RecordAdminLogin(u.ID)
 	a.setSession(w, accountSession(u), 30*24*3600)
+	if next, ok := connectAfterLogin(w, r); ok { // came from Connect Claude (mcpauth.go)
+		http.Redirect(w, r, next, http.StatusSeeOther)
+		return
+	}
 	http.Redirect(w, r, "/admin", http.StatusSeeOther)
 }
 

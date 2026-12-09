@@ -15,6 +15,23 @@
 </form>
 {{template "foot" .}}{{end}}
 
+{{define "connect"}}{{template "head" .}}
+{{with .Connect}}{{if not $.Error}}<form class="card login" method="post" action="/admin/connect">
+  <h1>Connect {{.ClientName}}</h1>
+  <dl class="facts">
+    <div><dt>Reads</dt><dd>Member counts, rides, surveys, site visits</dd></div>
+    <div><dt>As</dt><dd>{{$.Me}}</dd></div>
+  </dl>
+  <input type="hidden" name="client_id" value="{{.ClientID}}">
+  <input type="hidden" name="redirect_uri" value="{{.Redirect}}">
+  <input type="hidden" name="state" value="{{.State}}">
+  <input type="hidden" name="code_challenge" value="{{.Challenge}}">
+  <input type="hidden" name="code_challenge_method" value="S256">
+  <input type="hidden" name="response_type" value="code">
+  <div class="act-row"><button name="do" value="allow">{{icon "check"}}Allow</button><button class="ghost" name="do" value="deny">{{icon "x"}}Cancel</button></div>
+</form>{{end}}{{end}}
+{{template "foot" .}}{{end}}
+
 {{define "forgot"}}{{template "head" .}}
 <form class="card login" method="post" action="/admin/forgot">
   <h1>Reset your password</h1>

@@ -1,4 +1,4 @@
-# Calendar API, deploy, backups, imports
+# Calendar API, Claude connector, deploy, backups, imports
 
 ## Calendar API
 ```sh
@@ -10,6 +10,11 @@ curl -X DELETE https://www.paxvelo.club/api/rides/coffee-2026-11-07 -H "Authoriz
 curl -X POST https://www.paxvelo.club/api/strava/sync -H "Authorization: Bearer $CALENDAR_API_KEY"   # import Strava events now
 ```
 Ride fields: `date` (required), `name` (required), `time` (24-hour), `place`, `details`, `groups` (each gets a leader), `strava_url`, `cancelled`. API changes keep leaders who signed up on the website.
+
+## Claude connector (MCP)
+- `POST /mcp` (`mcp.go`) is an MCP server (Streamable HTTP, no sessions: one JSON-RPC message in, one JSON reply out) so the president's Claude can read the club. Tools, all read-only: `club_overview` (members by standing and plan, dues at today's prices, next 7 days' rides, open surveys), `upcoming_rides` (same data as `GET /api/rides`), `site_stats` (weekly visitors/views, top pages, referrers), `list_surveys`, `survey_results` (counts, averages, typed answers without names). No tool returns a member's name, email, phone or address; keep it that way unless the president decides otherwise.
+- Sign-in (`mcpauth.go`) is OAuth 2.1 with PKCE and dynamic client registration, as Claude's custom connectors expect: `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `POST /oauth/register`, `GET|POST /admin/connect` (the Allow page; president's own account only, never the setup password; logged out → Log in → back to Allow), `POST /oauth/token`. Codes may only go to Claude's callbacks (`mcpRedirects`). Nothing is stored: client IDs, codes (5 min, used once) and tokens (access 1 hour, refresh 30 days) are signed with a key from `sessionKey`, so a new ADMIN_PASSWORD ends them all and a new president password, or a new president, ends theirs.
+- Connect: in Claude, add a custom connector with the URL `https://www.paxvelo.club/mcp`, then press Allow on the page that opens. No server or Caddy change is needed: Caddy already passes every path to the site.
 
 ## Deploy
 - **Cloudflare CDN** (optional): with the DNS record "Proxied", `deploy/Caddyfile` makes Caddy take the visitor's address from `CF-Connecting-IP` only on connections from Cloudflare's ranges (`trusted_proxies static …`, refresh from cloudflare.com/ips) and pass it as the one `X-Forwarded-For` value `clientIP` reads; without it every visitor would share Cloudflare's addresses (spam limits, waiver IPs). Needs Caddy ≥2.7 from Caddy's apt source: `deploy/cloudflare-prep.sh` upgrades it and installs the Caddyfile (validates first, keeps a backup, rolls back if the site doesn't answer). Cloudflare SSL mode must be Full (strict); its free plan refuses uploads over 100 MB (long 4K clips on Top video).

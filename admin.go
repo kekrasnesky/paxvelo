@@ -35,6 +35,7 @@ type adminView struct {
 	Nav                               adminNav
 	InApp                             bool             // the admin app's frame: its Home bar, not the menu bar (appframe.go)
 	Dashboard                         *dashboardView   // Home
+	Connect                           *connectRequest  // Connect Claude's Allow page (mcpauth.go)
 	App                               *adminAppView    // the admin phone app's home (adminapp.go)
 	Jobs                              *appJobsView     // the app's phone jobs: Rides today, Approvals, Mark paid (appjobs.go)
 	Guide                             *guideView       // the How the site works page

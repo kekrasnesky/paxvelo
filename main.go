@@ -471,6 +471,17 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("PUT /api/rides/{id}", a.apiPutRide)
 	mux.HandleFunc("DELETE /api/rides/{id}", a.apiDeleteRide)
 	mux.HandleFunc("POST /api/strava/sync", a.apiStravaSync)
+
+	// The MCP connector for Claude, and its sign-in (mcp.go, mcpauth.go).
+	mux.HandleFunc("POST /mcp", a.mcpPost)
+	mux.HandleFunc("GET /mcp", a.mcpGet)
+	mux.HandleFunc("GET /.well-known/oauth-protected-resource", a.oauthResourceMeta)
+	mux.HandleFunc("GET /.well-known/oauth-protected-resource/mcp", a.oauthResourceMeta)
+	mux.HandleFunc("GET /.well-known/oauth-authorization-server", a.oauthServerMeta)
+	mux.HandleFunc("POST /oauth/register", a.oauthRegister)
+	mux.HandleFunc("POST /oauth/token", a.oauthToken)
+	mux.HandleFunc("GET /admin/connect", a.connectPage)
+	mux.Handle("POST /admin/connect", a.president("/admin", a.connectAnswer))
 	mux.Handle("GET /admin/calendar", a.auth(a.calendarAdmin))
 	mux.Handle("GET /admin/history", a.auth(a.historyAdmin))
 	mux.Handle("GET /admin/starts", a.auth(a.startsAdmin)) // startpinadmin.go
