@@ -69,6 +69,7 @@ var icons = map[string]string{
 	"bike-mtb":    `<g stroke-width="1.3" stroke-linecap="butt" stroke-linejoin="miter"><mask id="bk-mtb"><rect x="-1" y="-1" width="26" height="26" fill="#fff"/><path d="M8.6 9 5 14.5H12.2L15.65 6.9 9.13 9.8M6.2 5.3 12.2 14.5M14.9 5.2 19 14.5M4.2 5.3H8.8M13.6 5.2H17.6" fill="none" stroke="#000" stroke-width="3.3"/></mask><g mask="url(#bk-mtb)"><circle cx="5" cy="14.5" r="3.8"/><circle cx="19" cy="14.5" r="3.8"/><g stroke-width=".75" stroke-dasharray=".6 .5"><circle cx="5" cy="14.5" r="4.45"/><circle cx="19" cy="14.5" r="4.45"/></g></g><path d="M8.6 9 5 14.5H12.2L15.65 6.9 9.13 9.8M6.2 5.3 12.2 14.5M14.9 5.2 19 14.5M4.2 5.3H8.8M13.6 5.2H17.6"/><path d="M.5 22.8 4 20.8 7.5 22.4 11.5 20.4 15.5 22.2 19 20.8 23.5 22.8"/></g>`,
 	"shirt":       `<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>`,
 	"message":     `<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>`,
+	"drop":        `<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>`,
 	"wind":        `<path d="M12.8 19.6A2 2 0 1 0 14 16H2"/><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2"/><path d="M9.8 4.4A2 2 0 1 1 11 8H2"/>`,
 }
 

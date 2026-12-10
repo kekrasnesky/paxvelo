@@ -274,11 +274,11 @@ The closed card shows the top and foot; open, .mr-more too. */}}
     </form>{{end}}
   </div>
   <div class="mr-more">
-    {{with .Map}}<a class="mr-map" href="{{$.Directions}}" target="_blank" rel="noopener"><img src="{{.}}" alt="Map of the start{{with $r.Place}}: {{.}}{{end}}" loading="lazy"><span>Directions</span></a>
-    {{else}}{{with .Directions}}<a class="mr-pill mr-dir" href="{{.}}" target="_blank" rel="noopener">{{icon "pin"}}<span>Directions</span></a>{{end}}{{end}}
+    <p class="mr-links"><a class="mr-pill mr-cal" href="/calendar">{{icon "calendar"}}<span>Full calendar</span></a>{{if not .Map}}{{with .Directions}}<a class="mr-pill mr-dir" href="{{.}}" target="_blank" rel="noopener">{{icon "pin"}}<span>Directions</span></a>{{end}}{{end}}</p>
+    {{with .Map}}<a class="mr-map" href="{{$.Directions}}" target="_blank" rel="noopener"><img src="{{.}}" alt="Map of the start{{with $r.Place}}: {{.}}{{end}}" loading="lazy"><span>Directions</span></a>{{end}}
     {{with .Weather}}<div class="mr-sec" id="mr-weather">{{/* the same hours as the ride page's forecast (ride.html) */}}
       {{with .Flags}}<p class="wx-flags">{{range .}}<span class="wx-flag flag-{{.Level}}" title="{{.Title}}">{{icon .Icon}}{{.Text}}</span>{{end}}</p>{{end}}
-      <ol class="wx-hours" title="National Weather Service forecast">{{range .Hours}}<li class="wx-{{.Kind}}" title="{{.Hour}}: {{.Line}}"><span class="wx-at">{{.Hour}}</span>{{.Icon}}<strong>{{.Temp}}°</strong><span class="wx-bar{{if .Rainy}} wet{{end}}"><span style="height:{{.Rain}}%"></span></span><span class="wx-pct">{{if .Rain}}{{.Rain}}%{{end}}</span><span class="wx-wind">{{if ge .WindTo 0}}<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate({{.WindTo}}deg)"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>{{end}}{{with .WindTop}}{{.}}{{end}}</span></li>{{end}}</ol>
+      <ol class="wx-hours" title="National Weather Service forecast">{{range .Hours}}<li class="wx-{{.Kind}}" title="{{.Hour}}: {{.Line}}"><span class="wx-at">{{.Hour}}</span>{{.Icon}}<strong>{{.Temp}}°</strong><span class="wx-bar{{if .Rainy}} wet{{end}}"><span style="height:{{.Rain}}%"></span></span><span class="wx-pct">{{if .Rain}}{{icon "drop"}}{{.Rain}}%{{end}}</span><span class="wx-wind">{{if ge .WindTo 0}}<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate({{.WindTo}}deg)"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>{{end}}{{with .WindDir}}<b>{{.}}</b>{{end}}{{with .WindTop}}{{.}}{{end}}</span></li>{{end}}</ol>
     </div>{{end}}
     {{if or .Recent .CanComment}}<div class="mr-sec" id="mr-comments">
       <h3>Comments{{with .Comments}} <span class="mm-n">{{.}}</span>{{end}}</h3>

@@ -1088,6 +1088,41 @@
       }
       if(!mmIsOpen()&&!t.closest('a,button,form,label,input,textarea'))mmOpen();
     });
+    // Drag: up on the closed card grows it with the finger and opens it past
+    // a short pull (or a flick); down on the open sheet's top (or its content
+    // scrolled to the top) shrinks it again on phones. A drag swallows the
+    // tap that would follow it.
+    var drag=null,dragEnd=0;
+    d.addEventListener('touchstart',function(e){
+      if(!mm||e.touches.length!==1||!mm.contains(e.target)||e.target.closest('input,textarea,select,.mm-x'))return;
+      var open=mmIsOpen(),sc=mm.querySelector('.mm-scroll');
+      if(open&&(innerWidth>=768||(!e.target.closest('.mm-bar')&&sc.scrollTop>0)))return;
+      drag={y:e.touches[0].clientY,x:e.touches[0].clientX,t:Date.now(),h:mm.offsetHeight,open:open,on:false,dy:0};
+    },{passive:true});
+    d.addEventListener('touchmove',function(e){
+      if(!drag||!mm)return;
+      var dy=e.touches[0].clientY-drag.y,dx=e.touches[0].clientX-drag.x;
+      if(!drag.on){
+        if(Math.abs(dy)<8||Math.abs(dx)>Math.abs(dy)||(drag.open?dy<0:dy>0)){if(Math.abs(dy)>=8||Math.abs(dx)>=8)drag=null;return}
+        drag.on=true;mm.style.transition='none';mm.classList.add('mm-drag');
+      }
+      e.preventDefault();drag.dy=dy;
+      if(drag.open)mm.style.transform='translateY('+Math.max(0,dy)+'px)';
+      else mm.style.height=Math.min(innerHeight-44,drag.h-dy)+'px';
+    },{passive:false});
+    var dragDone=function(){
+      if(!drag)return;
+      var g=drag;drag=null;
+      if(!g.on||!mm)return;
+      dragEnd=Date.now();
+      var fast=Math.abs(g.dy)/Math.max(1,dragEnd-g.t)>.5;
+      mm.style.transition='';mm.classList.remove('mm-drag');void mm.offsetHeight;
+      if(g.open){mm.style.transform='';if(g.dy>100||(fast&&g.dy>30))mmClose()}
+      else{mm.style.height='';if(-g.dy>70||(fast&&-g.dy>25))mmOpen()}
+    };
+    d.addEventListener('touchend',dragDone);
+    d.addEventListener('touchcancel',dragDone);
+    d.addEventListener('click',function(e){if(Date.now()-dragEnd<400&&mm&&mm.contains(e.target)){e.preventDefault();e.stopPropagation()}},true);
     // Capture: runs before the menu's Esc, so an Esc that shuts the menu or
     // Info leaves the card alone, and one in the photo crop only shuts that.
     d.addEventListener('keydown',function(e){

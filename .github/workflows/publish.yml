@@ -44,7 +44,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - run: go test -race ./...
+      - run: go test -race -timeout 30m ./... # the suite takes over 10 minutes with -race
 
   publish:
     name: Put it live
