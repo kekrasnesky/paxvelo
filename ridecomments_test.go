@@ -167,13 +167,13 @@ func TestRideCommentsOnCards(t *testing.T) {
 	a.store.d.Series = nil
 	a.store.mu.Unlock()
 	card := do(t, h, karl, "GET", "/calendar/next", "", nil).Body.String()
-	if !strings.Contains(card, `class="nr-cbtn"`) || !strings.Contains(card, `<form class="nr-cform" method="post" action="/calendar/ride/`+o.Key+`/comment" hidden>`) || !strings.Contains(card, `name="from" value="card"`) {
+	if !strings.Contains(card, `class="mr-pill mr-cbtn"`) || !strings.Contains(card, `<form class="mr-cform" method="post" action="/calendar/ride/`+o.Key+`/comment">`) || !strings.Contains(card, `name="from" value="card"`) {
 		t.Fatalf("card:\n%s", card)
 	}
 	comment(t, a, h, karl, o.Key, "On my way", url.Values{"from": {"card"}})
 	comment(t, a, h, karl, o.Key, "Me too", nil)
 	card = do(t, h, karl, "GET", "/calendar/next", "", nil).Body.String()
-	if !strings.Contains(card, `</svg><span>2</span></button>`) {
+	if !strings.Contains(card, `</svg><span>2</span></a>`) {
 		t.Errorf("card count:\n%s", card)
 	}
 	o, _ = a.store.Ride(o.Key)
@@ -188,7 +188,7 @@ func TestRideCommentsOnCards(t *testing.T) {
 		c.Riders = []RideRider{{ID: "r1", Name: "Karl Krasnesky", Member: km.ID, Added: time.Now()}}
 		return nil
 	})
-	if card := do(t, h, karl, "GET", "/calendar/next?after="+o.Key, "", nil).Body.String(); !strings.Contains(card, "is-in") || !strings.Contains(card, "nr-cbtn") || !strings.Contains(card, "nr-cform") {
+	if card := do(t, h, karl, "GET", "/calendar/next?after="+o.Key, "", nil).Body.String(); !strings.Contains(card, "is-in") || !strings.Contains(card, "mr-cbtn") || !strings.Contains(card, "mr-cform") {
 		t.Errorf("you're in card:\n%s", card)
 	}
 }

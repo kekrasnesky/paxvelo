@@ -82,6 +82,11 @@ type membershipData struct {
 	SurveyPath   string // the Surveys tile's link: the first unanswered, else the first
 	TodoCount    int    // things on the To do list
 	Missing      string // the details not on file yet: "Phone · Riding"
+	PlanLine     string // under the title: "Karl K., Family plan"
+	// The My Membership card (nextride.go): this page drawn as a card on the
+	// home page, without the long forms and the messages.
+	Card bool
+	Next *nextRideView // their next ride, for a signed-in member
 }
 
 // membershipURL is a member's private link to their page.
@@ -144,6 +149,10 @@ func (a *App) membershipView(m Member, token string) membershipData {
 	d.Household = a.householdStatus(m, year)
 	d.HouseholdRoom = m.Plan == "family" && len(m.Household) < maxHousehold
 	d.Initials, d.PhotoURL = initials(m.Name), memberPhotoURL(m)
+	d.PlanLine = shortName(m.Name)
+	if !d.NewsOnly {
+		d.PlanLine += ", " + m.PlanName() + " plan"
+	}
 	var missing []string
 	for _, f := range []struct {
 		have bool
@@ -309,6 +318,11 @@ func (a *App) membershipPage(w http.ResponseWriter, r *http.Request) {
 	// link alone changes nothing, because email scanners open every link in
 	// an email; a renewal must never be signed by one.
 	v.AutoConfirm = q.Get("confirm") != "" && (v.Member.Unconfirmed || v.Member.RenewalWaiting())
+	// Their next ride heads the page, as on the card, when it's them signed
+	// in (Join ride and comments need it).
+	if me, in := a.signedIn(r); in && v.State == "page" && me.ID == v.Member.ID && a.nextRideFor(me) {
+		v.Next = a.nextRideOf(r, me, "")
+	}
 	a.renderMembership(w, http.StatusOK, v)
 }
 

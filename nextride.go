@@ -4,15 +4,18 @@ import (
 	"bytes"
 	"log"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
 )
 
-// The next ride card: a signed-in member opening the home page gets a small
-// card offering the next club ride with a one-tap I'm in. The home page is
-// the same cached page for everyone, so site.js asks GET /calendar/next for
-// it and slides it up from the bottom (docs/rides.md, Next ride card).
+// The My Membership card: a signed-in member opening the home page gets the
+// top of their My Membership page as a card along the bottom (all set or
+// what's left to do, and their next club ride with a one-tap Join ride);
+// tapped, it grows into the whole page. The home page is the same cached
+// page for everyone, so site.js asks GET /calendar/next for it (docs/rides.md,
+// Next ride card; docs/members.md, Member page).
 //
 // Admins switch it on at Rides: Off, Board only (members whose email is an
 // admin login on the board, or the president's) or Everyone.
@@ -60,28 +63,40 @@ func (a *App) nextRideFor(m Member) bool {
 	return false
 }
 
-// nextRideView is what the next-ride template draws.
+// nextRideView is what the card's ride part draws (membership.html,
+// "mm-ride"): the closed card shows its top and foot; the open card and the
+// page show the rest too (start map, weather hours, comments).
 type nextRideView struct {
-	Ride     RideOcc
-	Badge    dateBadge
-	When     string // "Sat 8:00 AM · Start place"
-	Faces    []RideRider
-	Going    int
-	Level    string // "B · 18–20 mph"
-	LvName   string // "B", shown from 430px (the pace alone on narrower phones)
-	LvMPH    string // "18–20 mph"
-	Group    string // the pace group the I'm in form sends
-	Token    string
-	In       bool         // the member is on it
-	InAs     string       // their group, once in
-	Waiver   bool         // asks for the ride waiver, and they haven't one for the year
-	Comments int          // the ride's comments, on the Comment button (ridecomments.go)
-	Weather  *RideWeather // the forecast over the ride, when there is one (the Weather button)
+	Ride       RideOcc
+	Badge      dateBadge
+	Label      string // "Next ride", "Community ride", "Next event"…
+	When       string // "8:30 am, Start place"
+	Faces      []RideRider
+	More       int // going beyond the faces shown: the "+3" face
+	Going      int
+	Level      string   // "B · 18–20 mph": the pace's tooltip
+	PaceName   string   // "B", "Social": beside the pace bar
+	Pace       []string // the bar's three parts, social to elite: the level's key when lit, else ""
+	Group      string   // the pace group Join ride sends
+	Token      string
+	In         bool          // the member is on it
+	InAs       string        // their group, once in
+	Waiver     bool          // asks for the ride waiver, and they haven't one for the year
+	Comments   int           // the ride's comments, on the Comment pill (ridecomments.go)
+	Recent     []commentView // the last few, on the open card
+	CanComment bool
+	Weather    *RideWeather // the forecast over the ride, when there is one (the Weather pill)
+	Map        string       // the start's map picture (startpin.go), once drawn
+	Directions string
 }
 
-// nextRide is GET /calendar/next: the card for this signed-in member's next
-// ride, or 204 when there's nothing to show. ?after=<key> draws that ride's
-// card, green once they're on it (site.js asks right after I'm in).
+// recentComments is how many of a ride's comments the open card shows.
+const recentComments = 3
+
+// nextRide is GET /calendar/next: the My Membership card for this signed-in
+// member (membership.html "mm-card"), or 204 when there's nothing to show
+// (no ride in the week and nothing to do). ?after=<key> draws that ride,
+// green once they're on it (site.js asks right after Join ride or a comment).
 func (a *App) nextRide(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	m, in := a.signedIn(r)
@@ -89,34 +104,63 @@ func (a *App) nextRide(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
+	d := a.membershipView(m, m.Token)
+	d.Card = true
+	d.Next = a.nextRideOf(r, m, r.URL.Query().Get("after"))
+	if d.Next == nil && d.TodoCount == 0 {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	var buf bytes.Buffer
+	if err := a.site.dynamic["membership"].ExecuteTemplate(&buf, "mm-card", d); err != nil {
+		log.Printf("my membership card: %v", err)
+		http.Error(w, "Something went wrong.", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write(buf.Bytes())
+}
+
+// nextRideOf is a signed-in member's next ride, for the card and their page,
+// or nil: the one pickNextRide picks or, with after, that ride while it
+// still takes Join ride.
+func (a *App) nextRideOf(r *http.Request, m Member, after string) *nextRideView {
 	device := a.riderDevice(r)
 	want := rideLevelsFor[m.Level]
 	var o RideOcc
 	var ok bool
-	if key := r.URL.Query().Get("after"); key != "" {
-		o, ok = a.store.Ride(key)
+	if after != "" {
+		o, ok = a.store.Ride(after)
 		ok = ok && a.takesImIn(o)
 	} else {
 		o, ok = a.pickNextRide(device, m.ID, want)
 	}
 	if !ok {
-		w.WriteHeader(http.StatusNoContent)
-		return
+		return nil
 	}
-	v := nextRideView{Ride: o, Badge: o.Badge(), Going: o.AllGoing(), Token: a.formToken(), Comments: o.CommentCount()}
+	v := &nextRideView{Ride: o, Badge: o.Badge(), Going: o.AllGoing(), Token: a.formToken(), Comments: o.CommentCount(), Directions: o.Directions()}
+	if o.Unofficial {
+		v.Label = "Community " + o.Noun()
+	} else {
+		v.Label = "Next " + o.Noun()
+	}
 	var when []string
-	if s := strings.TrimSpace(v.Badge.Wday + " " + timeLabel(o.Time)); s != "" {
-		when = append(when, s)
+	if o.Time != "" {
+		when = append(when, strings.ToLower(timeLabel(o.Time)))
 	}
 	if o.Place != "" {
 		when = append(when, o.Place)
 	}
-	v.When = strings.Join(when, " · ")
+	v.When = strings.Join(when, ", ")
 	if f, ok := a.forecastFor(o); ok {
 		v.Weather = &f
 	}
+	if lat, lng, spot := o.Spot(); spot && !o.IsVirtual() && a.startMapReady(lat, lng) {
+		v.Map = "/calendar/ride/" + url.PathEscape(o.Key) + "/map"
+	}
 	v.Faces = a.ridersWithPhotos(r, o.Riders)
-	v.Faces = v.Faces[:min(len(v.Faces), 4)]
+	v.Faces = v.Faces[:min(len(v.Faces), 3)]
+	v.More = max(0, v.Going-len(v.Faces))
 	if me := riderOf(o.CalRide, device, m.ID); me != nil {
 		v.In, v.InAs = true, me.Group
 	}
@@ -125,20 +169,38 @@ func (a *App) nextRide(w http.ResponseWriter, r *http.Request) {
 		v.Group = v.InAs
 	}
 	v.Level = rideLevelTag(o, v.Group, want)
-	if name, mph, ok := strings.Cut(v.Level, " · "); ok {
-		v.LvName, v.LvMPH = name, mph
-	}
+	v.PaceName, _, _ = strings.Cut(v.Level, " · ")
+	v.Pace = paceParts(o, v.Group)
 	if !v.In && o.AsksWaiver() {
 		v.Waiver = !a.waiverCounts(m.ID, o.Date)
 	}
-	var buf bytes.Buffer
-	if err := a.site.dynamic["nextride"].ExecuteTemplate(&buf, "next-ride", v); err != nil {
-		log.Printf("next ride card: %v", err)
-		http.Error(w, "Something went wrong.", http.StatusInternalServerError)
-		return
+	v.Recent = a.commentViews(r, o)
+	v.Recent = v.Recent[max(0, len(v.Recent)-recentComments):]
+	v.CanComment = a.commentsOpen(o.CalRide)
+	return v
+}
+
+// paceParts is the card's pace bar: the picked group's level lit, else each
+// of the ride's levels; nil for one with none (an event).
+func paceParts(o RideOcc, group string) []string {
+	on := map[string]bool{}
+	if group != "" {
+		on[groupLevel[group]] = true
+	} else {
+		for _, l := range o.Levels() {
+			on[l.Key] = true
+		}
 	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Write(buf.Bytes())
+	if len(on) == 0 {
+		return nil
+	}
+	out := make([]string, len(rideLevels))
+	for i, l := range rideLevels {
+		if on[l.Key] {
+			out[i] = l.Key
+		}
+	}
+	return out
 }
 
 // pickNextRide is the soonest ride in the coming week the member can still
