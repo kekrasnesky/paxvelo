@@ -295,6 +295,17 @@ strong{font-weight:600}
 .dues-price sup{margin-right:.05em;font-size:.45em;vertical-align:.75em;line-height:0}
 .dues-per{margin:0;color:var(--bar-muted);font-size:.95rem;line-height:1.3}
 .dues .btn{align-self:flex-start;margin-top:.6rem}
+/* Phones: one short row per plan: name over its note, price, then the button */
+@media (max-width:620px){
+  .dues{margin-top:var(--space-md)}
+  .dues-col{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"name price btn" "per price btn";align-items:center;column-gap:1rem;row-gap:.1rem;padding:.9rem 0}
+  .dues h3{grid-area:name;align-self:end;font-size:1.15rem}
+  .dues-per{grid-area:per;align-self:start;font-size:.85rem}
+  .dues-price{grid-area:price;font-size:2.4rem}
+  .dues .btn{grid-area:btn;margin:0;padding:.55em 1.05em;font-size:.95rem}
+  .dues-col:has(.btn-line){grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name price" "per price" "btn btn"}
+  .dues-col:has(.btn-line) .btn{justify-self:start;margin-top:.6rem}
+}
 @media (min-width:621px){
   .dues{grid-template-columns:repeat(3,minmax(0,1fr))}
   .dues-col{padding:.4rem clamp(1rem,2.5vw,2rem);border-top:0;border-left:1px solid var(--bar-line)}
@@ -1188,7 +1199,7 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 :root.mm-open{overflow:hidden}
 .mm-scroll{height:100%;overflow:hidden}
 :root.mm-open .mm-scroll{overflow-y:auto;overscroll-behavior:contain}
-:root:not(.mm-open) .mm .mm-more{visibility:hidden} /* below the fold of the closed card: not tabbable */
+:root:not(.mm-open) .mm:not(.mm-drag) .mm-more{visibility:hidden} /* below the fold of the closed card: not tabbable */
 @media (max-width:767px){
   body:has(>.mm){padding-bottom:calc(var(--mm-h,9rem) + 1.5rem)}
   /* the card floats over the hero's foot: lift its words and buttons above it, with the card */
