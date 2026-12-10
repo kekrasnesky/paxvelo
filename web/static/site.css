@@ -981,9 +981,11 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .wx-bar{display:flex;align-items:flex-end;width:.55rem;height:1.6rem;margin-top:.15rem;border-radius:var(--r-sm);background:var(--tint-2);overflow:hidden}
 .wx-bar>span{display:block;width:100%;background:var(--wx);opacity:.45}
 .wx-bar.wet>span{opacity:1}
-.wx-pct{min-height:1em;color:var(--wx);font-size:.68rem;font-weight:600;line-height:1}
+.wx-pct{display:inline-flex;align-items:center;gap:.08rem;min-height:1em;color:var(--wx);font-size:.68rem;font-weight:600;line-height:1}
+.wx-pct .ic{width:.7rem;height:.7rem;margin:0}
 .wx-wind{display:inline-flex;align-items:center;gap:.1rem;color:var(--muted);font-size:.72rem;line-height:1}
 .wx-wind .ic{width:.85rem;height:.85rem;margin:0}
+.wx-wind b{font-weight:600;color:var(--ink)}
 .ride-about{white-space:pre-line}
 .ride-page .cal-act h2{color:var(--ink);font-size:var(--fs-h3)}
 .host-club{display:flex;align-items:center;gap:.7rem;margin:.5rem 0 .7rem!important;padding-bottom:.7rem;border-bottom:1px solid var(--line)}
@@ -1304,7 +1306,8 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .mr-map img{display:block;width:100%;height:100%;object-fit:cover}
 :root.dark .mr-map img{filter:brightness(.82)}
 .mr-map span{position:absolute;right:.5rem;bottom:.5rem;padding:.45rem .85rem;border-radius:var(--pill);background:var(--card);color:var(--ink);font:600 .85rem/1 var(--font);box-shadow:var(--shadow-2)}
-.mr-dir{justify-self:start;padding:0 1rem 0 .8rem}
+.mr-links{display:flex;flex-wrap:wrap;gap:.5rem;margin:0}
+.mr-dir,.mr-cal{padding:0 1rem 0 .8rem}
 .mr-sec{scroll-margin-top:6rem}
 .mr-sec h3{display:flex;align-items:center;gap:.45rem;margin:0 0 .55rem;color:var(--ink);font:700 1.05rem/1.1 var(--display)}
 .mr-sec .wx-hours{max-width:none;border-radius:14px}
