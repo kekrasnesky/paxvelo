@@ -1,12 +1,12 @@
 {{define "content"}}{{with .Data}}{{$v := .}}
-<article class="page page-wide kit">
+<article class="page prose kit">
   {{if .Member}}<p class="cal-back"><a href="/membership">← My Membership</a></p>{{end}}
   {{with .Page}}{{.Intro}}{{else}}<h1>Club Kit</h1>{{end}}
 
   <section class="section kit-shop" id="order">
     <h2>{{or .Shop.Name "The yearly bulk order"}}</h2>
-    {{if .Open}}<p class="kit-status open"><strong>Open now</strong>{{with .Shop.ClosesLabel}}, until {{.}}{{end}}. Members pay the club price.{{with .OrderingLabel}} <span class="kit-count">{{.}}</span>{{end}}</p>
-    {{else}}<p class="kit-status">Closed right now.</p>{{end}}
+    {{if .Open}}<p class="kit-status open"><strong>Open now</strong> <span>{{with .Shop.ClosesLabel}}Until {{.}}. {{end}}Members pay the club price.</span>{{with .OrderingLabel}} <span class="kit-count">{{.}}</span>{{end}}</p>
+    {{else}}<p class="kit-status"><strong>Closed right now</strong></p>{{end}}
 
     {{if .Test}}<p class="kit-note">That was a test email, so this link isn’t anyone’s.</p>
     {{else if .Invalid}}<p class="kit-note">That link doesn’t work any more. Open the newest kit email, or get your link from <a href="/membership">My Membership</a>.</p>

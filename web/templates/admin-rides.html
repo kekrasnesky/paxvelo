@@ -134,7 +134,7 @@
 <form class="card" id="next-ride" method="post" action="/admin/rides/next-ride">
   <h2>Next ride card</h2>
   <div class="wrap-row">
-    <label title="On the home page, a signed-in member’s next ride with I’m in">Shown to <select name="next_ride" onchange="this.form.requestSubmit()">{{range nextRideChoices}}<option value="{{.Value}}"{{if eq .Value $.NextRideCard}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+    <label title="On the home page, a signed-in member’s next ride with Join ride">Shown to <select name="next_ride" onchange="this.form.requestSubmit()">{{range nextRideChoices}}<option value="{{.Value}}"{{if eq .Value $.NextRideCard}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
     <button class="mini ghost">{{icon "save"}}Save</button>
   </div>
 </form>

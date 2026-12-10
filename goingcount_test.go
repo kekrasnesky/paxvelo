@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// The going count adds who said I'm in to who joined on Strava, counting
+// The going count adds who tapped Join ride to who joined on Strava, counting
 // someone who did both once, on the ride page, its phone bar, the cards and
 // the calendar lists; the Details row still says how many joined on Strava.
 func TestAllGoing(t *testing.T) {

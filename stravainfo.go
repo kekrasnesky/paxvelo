@@ -30,7 +30,7 @@ type StravaInfo struct {
 	OrganizerID int64    `json:"organizer_id,omitempty"`
 	Pace        int      `json:"pace,omitempty"`  // Strava's skill level: 1 casual, 2 tempo, 4 hammerfest
 	Going       int      `json:"going,omitempty"` // riders who joined the event on Strava
-	Names       []string `json:"names,omitempty"` // their short names, only to count someone who also said I'm in once (AllGoing); never shown
+	Names       []string `json:"names,omitempty"` // their short names, only to count someone who also joined once (AllGoing); never shown
 	Lat         float64  `json:"lat,omitempty"`
 	Lng         float64  `json:"lng,omitempty"`
 	Private     bool     `json:"private,omitempty"` // only club members can see the event on Strava
@@ -132,7 +132,7 @@ func (o RideOcc) Meta() string {
 	if o.Route.Shown() {
 		parts = append(parts, o.Route.Miles())
 	}
-	switch { // who said "I'm in" here (imin.go) and on Strava, else who joined on Strava
+	switch { // who tapped Join ride here (imin.go) and on Strava, else who joined on Strava
 	case o.Cancelled:
 	case len(o.Riders) > 0:
 		parts = append(parts, fmt.Sprintf("%d going", o.AllGoing()))

@@ -145,9 +145,9 @@ func TestAdminAlerts(t *testing.T) {
 	}
 }
 
-// Riders saying "I'm in" and waivers signed are alerts an admin turns on
+// Riders joining rides and waivers signed are alerts an admin turns on
 // (they start off); waivers go to the board only. Each comes from the real
-// form, once: saying "I'm in" again or signing twice the same day doesn't.
+// form, once: joining again or signing twice the same day doesn't.
 func TestAdminAlertsRidersAndWaivers(t *testing.T) {
 	a, h, _ := testApp(t)
 	adminLevels(t, a)
@@ -197,16 +197,16 @@ func TestAdminAlertsRidersAndWaivers(t *testing.T) {
 		}
 	}
 
-	// I'm in: one alert per ride, saying how many are going.
+	// Join ride: one alert per ride, saying how many are going.
 	jo := in(nil, "Jo Rider")
 	in(jo, "Jo Rider") // again from the same browser: not a new rider
 	got := sent(beaPhone)
 	if len(got) != 1 || got[0].Title != "Jo Rider is in: Coffee Spin" || !strings.HasSuffix(got[0].Body, "2 going") ||
 		got[0].URL != "/admin/rides/"+o.Key+"#riders" || got[0].Tag != "in-"+o.Key {
-		t.Fatalf("I'm in alert = %+v", got)
+		t.Fatalf("Join ride alert = %+v", got)
 	}
 	if n := len(sent(wesPhone)); n != 1 {
-		t.Errorf("website admins get I'm in too: %d", n)
+		t.Errorf("website admins get Join ride too: %d", n)
 	}
 
 	// A ride waiver: the board only, once a day.
