@@ -107,7 +107,7 @@ func TestDarkTokens(t *testing.T) {
 	}
 	// White on purpose: the photo hero's button, printing, the signature pad,
 	// kit photos (shot on white) and the switch's knob.
-	allowed := []string{".hero .btn:hover{", "body{background:#fff}", ".sig-canvas{", ".kit-item img{", ".switch-track::after{"}
+	allowed := []string{".hero .btn:hover{", "body{background:#fff}", ".sig-canvas{", ".kit-media img{", ".kit-thumb img{", ".switch-track::after{"}
 	rule := regexp.MustCompile(`[^{}]*\{[^{}]*background:#fff[;}\s][^{}]*\}?`)
 	for _, r := range rule.FindAllString(string(css), -1) {
 		ok := false

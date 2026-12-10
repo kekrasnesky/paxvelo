@@ -45,14 +45,29 @@ func TestKitOrder(t *testing.T) {
 
 	// A visitor sees the prices but no form.
 	page = do(t, h, nil, "GET", "/kit", "", nil).Body.String()
-	if !strings.Contains(page, "Open now") || !strings.Contains(page, "$70.00") || !strings.Contains(page, "Save $25.00") || strings.Contains(page, "Add to my order") {
+	if !strings.Contains(page, "Open now") || !strings.Contains(page, "$70.00") || !strings.Contains(page, "Save $25.00") || strings.Count(page, `class="kit-card"`) != 2 || strings.Contains(page, "Add to cart") {
 		t.Errorf("a visitor's page: %s", page)
+	}
+	if page := do(t, h, nil, "GET", "/kit/p/1", "", nil).Body.String(); !strings.Contains(page, "<h1>Club jersey</h1>") || !strings.Contains(page, "Sign in to order") || strings.Contains(page, "Add to cart") {
+		t.Errorf("a visitor's product page: %s", page)
+	}
+	for _, p := range []string{"/kit/p/99", "/kit/p/x"} {
+		if w := do(t, h, nil, "GET", p, "", nil); w.Code != http.StatusNotFound {
+			t.Errorf("%s: %d", p, w.Code)
+		}
 	}
 
 	// Pat's link shows the form, and remembers them on /kit.
 	w := do(t, h, nil, "GET", "/kit?t="+pat.Token, "", nil)
-	if !strings.Contains(w.Body.String(), "Add to my order") || strings.Count(w.Body.String(), ">Order this<") != 2 || !strings.Contains(w.Body.String(), `href="https://jakroo.com/fit-and-sizing" target="_blank" rel="noopener">Find my size`) || !strings.Contains(w.Header().Get("Set-Cookie"), "pv_kit=") {
+	if !strings.Contains(w.Body.String(), `href="/kit/p/1?t=`+pat.Token+`"`) || !strings.Contains(w.Header().Get("Set-Cookie"), "pv_kit=") {
 		t.Errorf("a member's page: %s", w.Body)
+	}
+	if page := do(t, h, nil, "GET", "/kit/p/1?t="+pat.Token, "", nil).Body.String(); !strings.Contains(page, "Add to cart") || !strings.Contains(page, `href="https://jakroo.com/fit-and-sizing" target="_blank" rel="noopener">Find my size`) {
+		t.Errorf("a member's product page: %s", page)
+	}
+	// An empty cart: no checkout yet.
+	if w := do(t, h, nil, "GET", "/kit/checkout?t="+pat.Token, "", nil); w.Code != http.StatusSeeOther || !strings.HasPrefix(w.Header().Get("Location"), "/kit/cart") {
+		t.Errorf("checking out an empty cart: %d %s", w.Code, w.Header().Get("Location"))
 	}
 	// A jersey in M, then a bib in L twice, and a note.
 	for _, f := range []url.Values{
@@ -61,9 +76,13 @@ func TestKitOrder(t *testing.T) {
 		{"t": {pat.Token}, "item": {"2"}, "size": {"L"}, "qty": {"1"}},
 	} {
 		ct, body = form(f)
-		if w := do(t, h, nil, "POST", "/kit/add", ct, body); w.Code != http.StatusSeeOther {
-			t.Fatalf("adding %v: %d %s", f, w.Code, w.Body)
+		if w := do(t, h, nil, "POST", "/kit/add", ct, body); w.Code != http.StatusSeeOther || !strings.Contains(w.Header().Get("Location"), "/kit/p/"+f.Get("item")+"?") || !strings.Contains(w.Header().Get("Location"), "added=1") {
+			t.Fatalf("adding %v: %d %s", f, w.Code, w.Header().Get("Location"))
 		}
+	}
+	// After adding, the piece's page opens the cart.
+	if page := do(t, h, nil, "GET", "/kit/p/2?t="+pat.Token+"&added=1", "", nil).Body.String(); !strings.Contains(page, `class="kit-drawer open"`) || !strings.Contains(page, "Added to your cart") || !strings.Contains(page, "Bib shorts") {
+		t.Errorf("the cart after adding: %s", page)
 	}
 	ct, body = form(url.Values{"t": {pat.Token}, "note": {"Long legs"}})
 	do(t, h, nil, "POST", "/kit/order", ct, body)
@@ -76,16 +95,35 @@ func TestKitOrder(t *testing.T) {
 	if !ok || o.Total() != 23000 || o.Summary() != "Club jersey M, Bib shorts L ×2" || o.Note != "Long legs" {
 		t.Fatalf("Pat's order: %+v", o)
 	}
-	page = do(t, h, nil, "GET", "/kit?t="+pat.Token+"&saved=1", "", nil).Body.String()
-	if !strings.Contains(page, "https://paypal.me/paxvelo/230.00USD") || !strings.Contains(page, `action="/kit/remove"`) {
-		t.Errorf("after ordering, the pay button: %s", page)
+	page = do(t, h, nil, "GET", "/kit/cart?t="+pat.Token+"&saved=1", "", nil).Body.String()
+	if !strings.Contains(page, "Cart updated") || !strings.Contains(page, `action="/kit/remove"`) || !strings.Contains(page, `action="/kit/qty"`) || !strings.Contains(page, "$230.00") || !strings.Contains(page, `href="/kit/checkout?t=`+pat.Token+`"`) {
+		t.Errorf("the cart: %s", page)
 	}
+	if page = do(t, h, nil, "GET", "/kit/checkout?t="+pat.Token, "", nil).Body.String(); !strings.Contains(page, "https://paypal.me/paxvelo/230.00USD") || !strings.Contains(page, "Pat Rider") {
+		t.Errorf("the checkout, the pay button: %s", page)
+	}
+	// One more bib, then one fewer, from the cart; none takes the line out.
+	for _, f := range []url.Values{{"qty": {"3"}}, {"n": {"1"}}} {
+		f.Set("t", pat.Token)
+		f.Set("item", "2")
+		f.Set("size", "L")
+		ct, body = form(f)
+		if w := do(t, h, nil, "POST", "/kit/qty", ct, body); w.Code != http.StatusSeeOther || !strings.HasPrefix(w.Header().Get("Location"), "/kit/cart") {
+			t.Fatalf("changing how many %v: %d %s", f, w.Code, w.Header().Get("Location"))
+		}
+		want := map[string]int{"3": 3, "": 1}[f.Get("qty")]
+		if o, _ := a.store.KitOrderFor(pat.ID); o.Qty(2, "", "L") != want {
+			t.Errorf("after %v: %d bibs", f, o.Qty(2, "", "L"))
+		}
+	}
+	ct, body = form(url.Values{"t": {pat.Token}, "item": {"2"}, "size": {"L"}, "qty": {"2"}})
+	do(t, h, nil, "POST", "/kit/qty", ct, body)
 	if page := do(t, h, nil, "GET", "/membership?t="+pat.Token, "", nil).Body.String(); !strings.Contains(page, "Your order: ") || !strings.Contains(page, `href="/kit?t=`+pat.Token+`"`) {
 		t.Errorf("their membership page should point to the order: %s", page)
 	}
 
 	// Lee's dues ran out: no member price.
-	if page := do(t, h, nil, "GET", "/kit?t="+lee.Token, "", nil).Body.String(); !strings.Contains(page, "membership has lapsed") || strings.Contains(page, "Add to my order") {
+	if page := do(t, h, nil, "GET", "/kit/p/1?t="+lee.Token, "", nil).Body.String(); !strings.Contains(page, "membership has lapsed") || !strings.Contains(page, "Renew to order") || strings.Contains(page, "Add to cart") {
 		t.Errorf("a lapsed member's page: %s", page)
 	}
 	ct, body = form(url.Values{"t": {lee.Token}, "item": {"1"}, "size": {"M"}})

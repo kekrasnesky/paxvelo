@@ -435,7 +435,7 @@ func TestRenewStopPermissionAndKit(t *testing.T) {
 	do(t, h, nil, "POST", "/kit/pay", ct, body)
 	kitCS := "cs_test_" + strconv.Itoa(len(f.started))
 	f.pay(kitCS)
-	do(t, h, nil, "GET", "/kit?t="+m.Token+"&session="+kitCS, "", nil)
+	do(t, h, nil, "GET", "/kit/checkout?t="+m.Token+"&session="+kitCS, "", nil)
 	before, _ := a.store.KitOrderFor(m.ID)
 	if !before.Paid() || len(before.Cards) != 1 {
 		t.Fatalf("set up the kit order: %+v", before)

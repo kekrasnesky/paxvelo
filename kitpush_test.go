@@ -88,7 +88,7 @@ func TestKitOpenAndCount(t *testing.T) {
 		t.Errorf("admin page: %s", page)
 	}
 	m, _ := a.store.MemberByEmail("c@example.com")
-	if page := do(t, h, nil, "GET", "/kit?t="+m.Token, "", nil); page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "regular price</span>") {
+	if page := do(t, h, nil, "GET", "/kit/cart?t="+m.Token, "", nil); page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "regular price</span>") {
 		t.Errorf("C's order should show the regular-price pieces: %s", page.Body)
 	}
 }
@@ -174,7 +174,7 @@ func TestKitOptions(t *testing.T) {
 	}
 	a.store.SetKitShop("Kit", true, time.Now().In(clubTZ).AddDate(0, 0, 7).Format("2006-01-02"), "", false, 0, 0)
 
-	page := do(t, h, nil, "GET", "/kit?t="+pat.Token, "", nil).Body.String()
+	page := do(t, h, nil, "GET", "/kit/p/1?t="+pat.Token, "", nil).Body.String()
 	if !strings.Contains(page, "<legend>Fit</legend>") || !strings.Contains(page, `name="o1" value="Slim" required`) || !strings.Contains(page, `name="size" value="M" required`) {
 		t.Fatalf("the form: %s", page)
 	}
@@ -193,8 +193,8 @@ func TestKitOptions(t *testing.T) {
 	if o.Total() != 6000+2*11000 || o.Summary() != "Classic jersey Men, Standard, M, Classic jersey Women, Relaxed, L ×2" || o.Qty(1, "Women, Relaxed", "L") != 2 {
 		t.Fatalf("order: %+v", o)
 	}
-	page = do(t, h, nil, "GET", "/kit?t="+pat.Token, "", nil).Body.String()
-	if !strings.Contains(page, "Classic jersey · Women, Relaxed, L ×2 <span class=\"muted\">regular price</span>") {
+	page = do(t, h, nil, "GET", "/kit/cart?t="+pat.Token, "", nil).Body.String()
+	if !strings.Contains(page, `<span class="kit-line-choice">Women, Relaxed, L</span> <span class="kit-line-note">regular price</span>`) || !strings.Contains(page, `name="n" value="2"`) {
 		t.Errorf("the order list: %s", page)
 	}
 	tally := a.store.Kit().Tally(a.store.Kit().RoundOrders(a.store.Kit().Round))

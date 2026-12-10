@@ -73,10 +73,30 @@
     openHash();addEventListener('hashchange',openHash);
   }
 
-  // The kit page's − and + beside How many.
+  // A kit piece's − and + beside How many (on the cart page they're buttons that save).
   d.querySelectorAll('.kit-qty').forEach(function(q){var n=q.querySelector('input');
     q.addEventListener('click',function(e){var b=e.target.closest('[data-step]');if(!b)return;
       n.value=Math.max(+n.min,Math.min(+n.max,(parseInt(n.value,10)||1)+(+b.dataset.step)))})});
+  // The cart page: a new number in How many saves it, without the Update button.
+  d.querySelectorAll('.kit-qty-form input[name=n]').forEach(function(n){
+    function save(){if(n.form.requestSubmit)n.form.requestSubmit();else n.form.submit()}
+    n.addEventListener('change',save);
+    n.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();save()}})});
+  // The kit's cart drawer: Cart in the store's bar opens it over the page;
+  // Esc, the close button or a tap outside closes it. Without scripts Cart
+  // goes to the cart page.
+  var drawer=d.getElementById('cart');
+  if(drawer&&drawer.classList.contains('kit-drawer')){
+    var panel=drawer.querySelector('.kit-drawer-panel'),opener=null;
+    var shut=function(){drawer.hidden=true;drawer.classList.remove('open');if(opener)opener.focus();
+      if(/[?&]added=1/.test(location.search))history.replaceState(null,'',location.pathname+location.search.replace(/[?&]added=1/,'').replace(/^&/,'?'))};
+    d.querySelectorAll('[data-cart]').forEach(function(b){b.addEventListener('click',function(e){
+      if(e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+      e.preventDefault();opener=b;drawer.hidden=false;drawer.classList.add('open');panel.focus()})});
+    drawer.addEventListener('click',function(e){if(e.target.closest('[data-close]')){e.preventDefault();shut()}});
+    d.addEventListener('keydown',function(e){if(e.key==='Escape'&&!drawer.hidden)shut()});
+    if(!drawer.hidden)panel.focus();
+  }
 
   // The header slides away while you scroll down the page and comes back as
   // soon as you scroll up, so phones get the whole screen for reading. It

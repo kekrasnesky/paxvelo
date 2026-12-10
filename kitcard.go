@@ -13,9 +13,10 @@ import (
 )
 
 // Paying for a kit order by card. While Stripe is set up (the same keys as
-// dues, stripe.go), a member's order on /kit has Pay by card: the member
-// pays the card fee on top, so the club gets the order's total. The order is
-// marked paid when Stripe says so, by the webhook or the way back to /kit,
+// dues, stripe.go), the store's checkout (/kit/checkout) has Pay by card: the
+// member pays the card fee on top, so the club gets the order's total. The
+// order is marked paid when Stripe says so, by the webhook or the way back to
+// the checkout,
 // whichever comes first; Mark paid on Club kit still works for cash.
 
 // KitCard is a card payment for a kit order.
@@ -105,6 +106,7 @@ func (a *App) kitPay(w http.ResponseWriter, r *http.Request) {
 	}
 	t := r.PostFormValue("t")
 	v := a.kitView(t)
+	v.View = "checkout"
 	switch {
 	case v.Test:
 		a.renderKit(w, http.StatusOK, v)
@@ -114,7 +116,7 @@ func (a *App) kitPay(w http.ResponseWriter, r *http.Request) {
 		a.renderKit(w, http.StatusBadRequest, v)
 		return
 	case v.Order == nil || v.Order.Paid() || !a.kitCardOn() || v.Order.Due() <= 0:
-		http.Redirect(w, r, "/kit?t="+url.QueryEscape(t)+"#order", http.StatusSeeOther)
+		http.Redirect(w, r, v.U("/kit/cart"), http.StatusSeeOther)
 		return
 	}
 	if !a.limit.Allow("kitpay:"+clientIP(r), 20, time.Hour) {
@@ -123,11 +125,11 @@ func (a *App) kitPay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	o, m := *v.Order, *v.Member
-	back := a.cfg.SiteURL + "/kit?t=" + url.QueryEscape(t)
+	back := a.cfg.SiteURL + "/kit/checkout?t=" + url.QueryEscape(t)
 	f := url.Values{
 		"mode":                                   {"payment"},
-		"success_url":                            {back + "&session={CHECKOUT_SESSION_ID}#order"},
-		"cancel_url":                             {back + "#order"},
+		"success_url":                            {back + "&session={CHECKOUT_SESSION_ID}"},
+		"cancel_url":                             {back},
 		"client_reference_id":                    {strconv.Itoa(m.ID)},
 		"metadata[member]":                       {strconv.Itoa(m.ID)},
 		"metadata[kind]":                         {"kit"},

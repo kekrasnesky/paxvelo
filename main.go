@@ -196,8 +196,12 @@ func (a *App) routes() http.Handler {
 	// that page is ever removed, so the links already out there keep working.
 	// It's also the club kit store (kitpage.go).
 	mux.HandleFunc("GET /kit", a.kitPage)
+	mux.HandleFunc("GET /kit/p/{id}", a.kitProduct)
+	mux.HandleFunc("GET /kit/cart", a.kitCart)
+	mux.HandleFunc("GET /kit/checkout", a.kitCheckout)
 	mux.HandleFunc("POST /kit/order", a.kitOrder)
 	mux.HandleFunc("POST /kit/add", a.kitAdd)
+	mux.HandleFunc("POST /kit/qty", a.kitQty)
 	mux.HandleFunc("POST /kit/remove", a.kitRemove)
 	mux.HandleFunc("POST /kit/pay", a.kitPay)
 	// RSVPs: each member's own page to answer an invitation (rsvppage.go).

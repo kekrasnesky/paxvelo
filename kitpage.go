@@ -11,14 +11,23 @@ import (
 	"time"
 )
 
-// The public /kit page: kit.md's words around the store (kit.go). From a
-// member's own link (/kit?t=) the items get size boxes, and saving reserves
-// them in this year's bulk order. The link is remembered in a cookie on
-// /kit, like /membership's, so the page opens their order next time.
+// The public club store, laid out like an online shop: /kit is the
+// storefront (kit.md's words around a grid of pieces), /kit/p/<id> a piece's
+// own page (photo, price, options, size, Add to cart), /kit/cart the cart
+// and /kit/checkout the checkout, which pays by card through Stripe
+// (kitcard.go) and then shows the order as placed. The cart is the member's
+// KitOrder for this year's bulk order (kit.go), so prices, the member-price
+// limit and the survey thank-you work as they always have. From a member's
+// own link (/kit?t=) or signed in, Add to cart reserves pieces; the link is
+// remembered in a cookie on /kit (and the pages under it), like
+// /membership's, so the store opens their cart next time.
 
 const kitCookie = "pv_kit"
 
 type kitView struct {
+	View      string       // "store", "product", "cart" or "checkout"
+	Item      *KitItem     // the piece on its own page
+	Added     bool         // a piece just went in the cart: the cart drawer opens
 	Page      *contentPage // content/kit.md
 	Shop      KitShop
 	Items     []KitItem // the ones on show
@@ -59,6 +68,102 @@ func (v kitView) InOrder(item int) int {
 		}
 	}
 	return n
+}
+
+// CartCount is how many pieces are in the cart.
+func (v kitView) CartCount() int {
+	n := 0
+	if v.Order != nil {
+		for _, l := range v.Order.Lines {
+			n += l.Qty
+		}
+	}
+	return n
+}
+
+// Photo is a piece's photo, by its item number, for the cart's lines.
+func (v kitView) Photo(item int) string {
+	for _, it := range v.Shop.Items {
+		if it.ID == item {
+			return it.Photo
+		}
+	}
+	return ""
+}
+
+// First says whether it is the first piece on show: the survey thank-you
+// shows on its price, since it comes off once per order.
+func (v kitView) First(it KitItem) bool { return len(v.Items) > 0 && v.Items[0].ID == it.ID }
+
+// Others are the pieces on show besides the one on its own page.
+func (v kitView) Others() []KitItem {
+	var out []KitItem
+	for _, it := range v.Items {
+		if v.Item == nil || it.ID != v.Item.ID {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
+// U is a store address carrying the member's link, so the pages work for a
+// member whose browser doesn't keep the cookie.
+func (v kitView) U(path string) string {
+	if v.Token == "" || v.Invalid {
+		return path
+	}
+	sep := "?"
+	if strings.Contains(path, "?") {
+		sep = "&"
+	}
+	return path + sep + "t=" + url.QueryEscape(v.Token)
+}
+
+// SignInURL signs a visitor in and brings them back to the page they're on.
+func (v kitView) SignInURL() string {
+	next := "/kit"
+	switch {
+	case v.Item != nil:
+		next = "/kit/p/" + strconv.Itoa(v.Item.ID)
+	case v.View == "cart" || v.View == "checkout":
+		next = "/kit/cart"
+	}
+	return "/signin?next=" + url.QueryEscape(next)
+}
+
+// kitPiece is a piece with the page it's on, for the price template.
+type kitPiece struct {
+	V  kitView
+	It KitItem
+}
+
+// Piece pairs a piece with the page, for {{template "kit-price"}}.
+func (v kitView) Piece(it KitItem) kitPiece { return kitPiece{v, it} }
+
+// kitLineView is a cart line with the page it's on.
+type kitLineView struct {
+	V kitView
+	P KitPick
+}
+
+// Line pairs a cart line with the page, for {{template "kit-line-what"}}.
+func (v kitView) Line(p KitPick) kitLineView { return kitLineView{v, p} }
+
+// Less and More are the cart's − and + without scripts: how many each sets.
+func (p KitPick) Less() int { return max(0, p.Qty-1) }
+func (p KitPick) More() int { return min(maxKitQty, p.Qty+1) }
+
+// OGImage is the piece's photo when a piece's page is shared.
+func (v kitView) OGImage() string {
+	if v.Item != nil && strings.HasPrefix(v.Item.Photo, "/") {
+		return v.Item.Photo
+	}
+	return ""
+}
+
+// CanCheckout: there's something in the cart still to pay.
+func (v kitView) CanCheckout() bool {
+	return v.Member != nil && !v.Lapsed && v.Order != nil && len(v.Order.Lines) > 0 && !v.Order.Paid()
 }
 
 // AskSurvey: the survey thank-you is on offer and they haven't had it yet.
@@ -121,7 +226,7 @@ func (a *App) rememberKit(w http.ResponseWriter, token string, maxAge int) {
 // kitView builds the page for a member's token ("" for a visitor).
 func (a *App) kitView(token string) kitView {
 	shop := a.store.Kit()
-	v := kitView{Shop: shop, Open: shop.IsOpen(time.Now()), StoreURL: a.cfg.KitURL, SizeURL: kitSizeURL, Token: token, Ordering: shop.Ordering(), Card: a.kitCardOn()}
+	v := kitView{View: "store", Shop: shop, Open: shop.IsOpen(time.Now()), StoreURL: a.cfg.KitURL, SizeURL: kitSizeURL, Token: token, Ordering: shop.Ordering(), Card: a.kitCardOn()}
 	if p := a.site.contentPage("/kit"); p != nil {
 		v.Page = p
 	}
@@ -154,8 +259,72 @@ func (a *App) kitView(token string) kitView {
 	return v
 }
 
-func (a *App) kitPage(w http.ResponseWriter, r *http.Request) {
+// kitStore is the store's own pages' start: kit.md removed means the team
+// store, as before; otherwise the view for the member's link, sign-in or
+// cookie (a remembered member since deleted is forgotten).
+func (a *App) kitStore(w http.ResponseWriter, r *http.Request) (kitView, bool) {
 	if a.site.contentPage("/kit") == nil { // the page was removed: the team store, as before
+		http.Redirect(w, r, a.cfg.KitURL, http.StatusFound)
+		return kitView{}, false
+	}
+	t := a.kitToken(w, r)
+	v := a.kitView(t)
+	if v.Invalid && r.URL.Query().Get("t") == "" {
+		a.rememberKit(w, "", -1)
+		v = a.kitView("")
+	}
+	return v, true
+}
+
+// kitPage is the storefront: the pieces in a grid, each opening its page.
+func (a *App) kitPage(w http.ResponseWriter, r *http.Request) {
+	if id := r.URL.Query().Get("session"); id != "" { // a card payment started before the checkout page: it lands there now
+		q := url.Values{"session": {id}}
+		if t := r.URL.Query().Get("t"); t != "" {
+			q.Set("t", t)
+		}
+		http.Redirect(w, r, "/kit/checkout?"+q.Encode(), http.StatusSeeOther)
+		return
+	}
+	v, ok := a.kitStore(w, r)
+	if !ok {
+		return
+	}
+	v.Added = r.URL.Query().Get("added") != ""
+	a.renderKit(w, http.StatusOK, v)
+}
+
+// kitProduct is a piece's own page: /kit/p/<id>.
+func (a *App) kitProduct(w http.ResponseWriter, r *http.Request) {
+	v, ok := a.kitStore(w, r)
+	if !ok {
+		return
+	}
+	id, _ := strconv.Atoi(r.PathValue("id"))
+	i := slices.IndexFunc(v.Items, func(it KitItem) bool { return it.ID == id })
+	if i < 0 {
+		a.site.notFound(w, r)
+		return
+	}
+	v.View, v.Item, v.Added = "product", &v.Items[i], r.URL.Query().Get("added") != ""
+	a.renderKit(w, http.StatusOK, v)
+}
+
+// kitCart is the cart: /kit/cart.
+func (a *App) kitCart(w http.ResponseWriter, r *http.Request) {
+	v, ok := a.kitStore(w, r)
+	if !ok {
+		return
+	}
+	v.View, v.Saved = "cart", r.URL.Query().Get("saved") != ""
+	a.renderKit(w, http.StatusOK, v)
+}
+
+// kitCheckout is the checkout: who it's for, how it's paid and the order's
+// sums; back from Stripe (?session=) it records the payment and shows the
+// order as placed. Nothing to pay goes back to the cart.
+func (a *App) kitCheckout(w http.ResponseWriter, r *http.Request) {
+	if a.site.contentPage("/kit") == nil {
 		http.Redirect(w, r, a.cfg.KitURL, http.StatusFound)
 		return
 	}
@@ -168,11 +337,11 @@ func (a *App) kitPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	v := a.kitView(t)
-	if v.Invalid && r.URL.Query().Get("t") == "" { // a remembered member since deleted
-		a.rememberKit(w, "", -1)
-		v = a.kitView("")
+	v.View = "checkout"
+	if v.Member == nil || v.Order == nil || len(v.Order.Lines) == 0 || (v.Lapsed && !v.Order.Paid()) {
+		http.Redirect(w, r, v.U("/kit/cart"), http.StatusSeeOther)
+		return
 	}
-	v.Saved = r.URL.Query().Get("saved") != ""
 	a.renderKit(w, http.StatusOK, v)
 }
 
@@ -181,13 +350,23 @@ func (a *App) renderKit(w http.ResponseWriter, status int, v kitView) {
 	if v.Page != nil {
 		title = v.Page.Title
 	}
+	switch {
+	case v.View == "product" && v.Item != nil:
+		title = v.Item.Name + " — " + title
+	case v.View == "cart":
+		title = "Your cart — " + title
+	case v.View == "checkout":
+		title = "Checkout — " + title
+	}
 	a.site.render(w, status, "kit", "/kit", title, v)
 }
 
-// kitChange is a member changing their order from their link: adding a
-// piece (/kit/add), taking one out (/kit/remove) or saving their note
-// (/kit/order). change gets the order as it stands, to change in place.
-func (a *App) kitChange(w http.ResponseWriter, r *http.Request, change func(v kitView, want map[int]map[string]int, note *string) bool) {
+// kitChange is a member changing their cart from their link: adding a
+// piece (/kit/add), changing how many (/kit/qty), taking one out
+// (/kit/remove) or saving their note (/kit/order). change gets the order as
+// it stands, to change in place. view is the page a mistake shows on, and
+// next where a change goes.
+func (a *App) kitChange(w http.ResponseWriter, r *http.Request, view string, next func(v kitView) string, change func(v kitView, want map[int]map[string]int, note *string) bool) {
 	r.Body = http.MaxBytesReader(w, r.Body, 32<<10)
 	r.ParseForm()
 	if !sameOrigin(r) {
@@ -196,6 +375,14 @@ func (a *App) kitChange(w http.ResponseWriter, r *http.Request, change func(v ki
 	}
 	t := r.PostFormValue("t")
 	v := a.kitView(t)
+	v.View = view
+	if view == "product" {
+		if it, ok := v.kitItem(r); ok {
+			v.Item = &it
+		} else {
+			v.View = "store"
+		}
+	}
 	if v.Test {
 		a.renderKit(w, http.StatusOK, v)
 		return
@@ -232,8 +419,11 @@ func (a *App) kitChange(w http.ResponseWriter, r *http.Request, change func(v ki
 		a.renderKit(w, http.StatusInternalServerError, v)
 		return
 	}
-	http.Redirect(w, r, "/kit?t="+url.QueryEscape(t)+"&saved=1#order", http.StatusSeeOther)
+	http.Redirect(w, r, next(v), http.StatusSeeOther)
 }
+
+// toCart is where a change in the cart goes: back to the cart.
+func toCart(v kitView) string { return v.U("/kit/cart?saved=1") }
 
 // kitItem is the item a form names, if members can order it.
 func (v kitView) kitItem(r *http.Request) (KitItem, bool) {
@@ -246,9 +436,16 @@ func (v kitView) kitItem(r *http.Request) (KitItem, bool) {
 	return KitItem{}, false
 }
 
-// kitAdd adds a piece: its options (o0, o1…), size and how many.
+// kitAdd adds a piece to the cart: its options (o0, o1…), size and how many,
+// then shows its page again with the cart drawer open.
 func (a *App) kitAdd(w http.ResponseWriter, r *http.Request) {
-	a.kitChange(w, r, func(v kitView, want map[int]map[string]int, _ *string) bool {
+	next := func(v kitView) string {
+		if v.Item == nil {
+			return v.U("/kit?added=1")
+		}
+		return v.U("/kit/p/" + strconv.Itoa(v.Item.ID) + "?added=1")
+	}
+	a.kitChange(w, r, "product", next, func(v kitView, want map[int]map[string]int, _ *string) bool {
 		it, ok := v.kitItem(r)
 		if !ok {
 			return false
@@ -276,9 +473,39 @@ func (a *App) kitAdd(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// kitQty sets how many of a piece in one size and options the cart has
+// (0 takes it out).
+func (a *App) kitQty(w http.ResponseWriter, r *http.Request) {
+	a.kitChange(w, r, "cart", toCart, func(v kitView, want map[int]map[string]int, _ *string) bool {
+		id, _ := strconv.Atoi(r.PostFormValue("item"))
+		k := kitKey(r.PostFormValue("opts"), r.PostFormValue("size"))
+		if _, ok := want[id][k]; !ok {
+			return true // not in the cart (taken out on another device): nothing to change
+		}
+		n := r.PostFormValue("qty") // the − or + pressed
+		if n == "" {
+			n = r.PostFormValue("n") // the box, with Update
+		}
+		qty, _ := strconv.Atoi(strings.TrimSpace(n))
+		if qty <= 0 {
+			delete(want[id], k)
+		} else {
+			want[id][k] = min(qty, maxKitQty)
+		}
+		return true
+	})
+}
+
 // kitRemove takes a piece out: every one of it in that size and options.
+// From the cart drawer it goes back to the page it was on (back).
 func (a *App) kitRemove(w http.ResponseWriter, r *http.Request) {
-	a.kitChange(w, r, func(v kitView, want map[int]map[string]int, _ *string) bool {
+	next := func(v kitView) string {
+		if b := r.PostFormValue("back"); strings.HasPrefix(b, "/kit") && !strings.HasPrefix(b, "//") && !strings.ContainsAny(b, "?#\\") {
+			return v.U(b + "?added=1")
+		}
+		return toCart(v)
+	}
+	a.kitChange(w, r, "cart", next, func(v kitView, want map[int]map[string]int, _ *string) bool {
 		id, _ := strconv.Atoi(r.PostFormValue("item"))
 		delete(want[id], kitKey(r.PostFormValue("opts"), r.PostFormValue("size")))
 		return true
@@ -287,7 +514,7 @@ func (a *App) kitRemove(w http.ResponseWriter, r *http.Request) {
 
 // kitOrder saves the note on a member's order.
 func (a *App) kitOrder(w http.ResponseWriter, r *http.Request) {
-	a.kitChange(w, r, func(_ kitView, _ map[int]map[string]int, note *string) bool {
+	a.kitChange(w, r, "cart", toCart, func(_ kitView, _ map[int]map[string]int, note *string) bool {
 		*note = clip(strings.TrimSpace(r.PostFormValue("note")), 300)
 		return true
 	})

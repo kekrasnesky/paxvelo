@@ -43,7 +43,7 @@ func TestKitCard(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	page := do(t, h, nil, "GET", "/kit?t="+pat.Token, "", nil).Body.String()
+	page := do(t, h, nil, "GET", "/kit/checkout?t="+pat.Token, "", nil).Body.String()
 	if !strings.Contains(page, "Pay $41.51 by card") || !strings.Contains(page, "Card fee") || strings.Contains(page, "PayPal") {
 		t.Errorf("the order should be paid by card, not PayPal: %s", page)
 	}
@@ -62,14 +62,18 @@ func TestKitCard(t *testing.T) {
 	}
 
 	// Back before paying: nothing changes.
-	do(t, h, nil, "GET", "/kit?t="+pat.Token+"&session=cs_test_1", "", nil)
+	do(t, h, nil, "GET", "/kit/checkout?t="+pat.Token+"&session=cs_test_1", "", nil)
 	if o, _ := a.store.KitOrderFor(pat.ID); o.Paid() {
 		t.Fatal("paid before Stripe said so")
 	}
 	// Paid: coming back marks it paid, and the webhook after doesn't again.
 	f.pay("cs_test_1")
-	page = do(t, h, nil, "GET", "/kit?t="+pat.Token+"&session=cs_test_1", "", nil).Body.String()
-	if !strings.Contains(page, "kit-paid") || strings.Contains(page, "by card</button>") {
+	// An older checkout's return to /kit goes on to the checkout page.
+	if w := do(t, h, nil, "GET", "/kit?t="+pat.Token+"&session=cs_test_1", "", nil); w.Code != http.StatusSeeOther || !strings.HasPrefix(w.Header().Get("Location"), "/kit/checkout?session=cs_test_1") {
+		t.Errorf("an older return: %d %s", w.Code, w.Header().Get("Location"))
+	}
+	page = do(t, h, nil, "GET", "/kit/checkout?t="+pat.Token+"&session=cs_test_1", "", nil).Body.String()
+	if !strings.Contains(page, "kit-paid") || !strings.Contains(page, "Thank you, Pat!") || strings.Contains(page, "by card</button>") {
 		t.Errorf("after paying: %s", page)
 	}
 	ev := `{"type":"checkout.session.completed","data":{"object":{"object":"checkout.session","id":"cs_test_1","metadata":{"kind":"kit","member":"` + strconv.Itoa(pat.ID) + `"}}}}`
@@ -138,7 +142,7 @@ func TestKitCardOrderGrewAfterCheckout(t *testing.T) {
 	if o.Paid() || o.CardPaid() != 4000 || o.Due() != o.Total()-4000 {
 		t.Fatalf("part paid: paid %v, by card %d, due %d of %d", o.Paid(), o.CardPaid(), o.Due(), o.Total())
 	}
-	page := do(t, h, nil, "GET", "/kit?t="+pat.Token, "", nil).Body.String()
+	page := do(t, h, nil, "GET", "/kit/checkout?t="+pat.Token, "", nil).Body.String()
 	if !strings.Contains(page, "Paid by card") || !strings.Contains(page, "Pay "+money(o.CardTotal())+" by card") {
 		t.Errorf("the page should ask for what's left: %s", page)
 	}
