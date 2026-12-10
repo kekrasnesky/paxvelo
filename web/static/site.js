@@ -438,27 +438,35 @@
   },{threshold:[0,.15]}).observe(heroVid);
 
   // Switches that save as soon as they're changed (club emails on the
-  // membership page); without scripts, a Save button shows instead.
-  d.querySelectorAll('form[data-autosave]').forEach(function(f){f.addEventListener('change',function(){f.submit()})});
-  // The Dark mode switch turns the page at once, before its form saves it.
-  d.querySelectorAll('input[data-dark]').forEach(function(el){el.addEventListener('change',function(){root.classList.toggle('dark',el.checked)})});
+  // membership page, and on its card); without scripts, a Save button shows
+  // instead. The Dark mode switch turns the page at once, before its form
+  // saves it.
+  d.addEventListener('change',function(e){
+    var f=e.target.form;
+    if(!f||!f.hasAttribute('data-autosave'))return;
+    if(e.target.hasAttribute('data-dark'))root.classList.toggle('dark',e.target.checked);
+    f.submit();
+  });
 
   // My Membership: a To do button (Sign, Add) opens its form, folded away
-  // below, and goes to it; so does opening the page at its #address.
+  // below, and goes to it; so does opening the page at its #address. (On the
+  // home page's card the forms aren't there: the card's script opens the
+  // page at that address.)
   function openAt(id){
     var t=id&&d.getElementById(id);
     if(t&&t.tagName==='DETAILS'){t.open=true;t.scrollIntoView({block:'start'})}
   }
-  d.querySelectorAll('a[data-open]').forEach(function(a){a.addEventListener('click',function(e){
-    var id=a.getAttribute('href').slice(1);if(!d.getElementById(id))return;
+  d.addEventListener('click',function(e){
+    var a=e.target.closest&&e.target.closest('a[data-open]'),id=a&&a.hash.slice(1);
+    if(!id||a.closest('.mm')||!d.getElementById(id))return;
     e.preventDefault();openAt(id);history.replaceState(null,'','#'+id);
-  })});
+  });
   if(location.hash)openAt(location.hash.slice(1));
 
   // My Membership's photo: picking one opens a round crop (drag to move,
   // slider to zoom), and Save sends that square as a JPG. Without scripts
   // the picked file goes as it is, and the server takes its middle square.
-  d.querySelectorAll('form[data-photo]').forEach(function(f){
+  var myPhoto=function(f){ // also for the home page's My Membership card (below)
     var file=f.querySelector('input[type=file]'),send=f.querySelector('.photo-send');
     if(!file||!window.FormData||!HTMLCanvasElement.prototype.toBlob)return;
     if(send)send.hidden=true;
@@ -524,7 +532,8 @@
       });
       dlg.showModal();
     }
-  });
+  };
+  d.querySelectorAll('form[data-photo]').forEach(myPhoto);
 
   // A link to a closed section (like "Update" on the membership page) opens it.
   d.addEventListener('click',function(e){
@@ -921,7 +930,7 @@
   // Comments (ridecomments): Ctrl/Cmd+Enter posts
   d.addEventListener('keydown',function(e){
     if(e.key!=='Enter'||!(e.ctrlKey||e.metaKey))return;
-    var f=e.target.closest&&e.target.closest('.rc-form,.nr-cform');
+    var f=e.target.closest&&e.target.closest('.rc-form,.mr-cform');
     if(!f||e.target.tagName!=='TEXTAREA')return;
     e.preventDefault();
     if(f.requestSubmit)f.requestSubmit();else if(f.reportValidity())f.submit();
@@ -983,116 +992,135 @@
     });
   }
 
-  // Next ride (nextride.html): the home page is the same cached page for
-  // everyone, so a signed-in device asks for its next club ride here and
-  // slides it up from the bottom. × or Esc hides that ride on this device
-  // (pv_nr_closed = its key); I'm in sends without leaving the page and the
-  // card turns green (?after= keeps showing the ride just joined). Anything
-  // unexpected sends the form the old way.
+  // My Membership card (membership.html "mm-card", nextride.go): the home
+  // page is the same cached page for everyone, so a signed-in device asks for
+  // its card here and slides it up from the bottom. × or Esc hides it on this
+  // device until what it shows changes (pv_nr_closed = its data-key). Tapped,
+  // it grows into the whole My Membership page and the address becomes
+  // /membership; Back, Esc, the down arrow or the scrim shrink it again. The
+  // card has none of the page's long forms: their buttons open the page.
+  var mm=null,mmScrim=null,mmPushed=false,mmFrom='',mmTitle=d.title;
+  var mmGet=function(q){
+    return fetch('/calendar/next'+q,{credentials:'same-origin',cache:'no-store'}).then(function(r){
+      if(r.status!==200)return null;
+      return r.text().then(function(h){return new DOMParser().parseFromString(h,'text/html').querySelector('aside.mm')});
+    });
+  };
+  var mmIsOpen=function(){return !!(mm&&mm.classList.contains('is-open'))};
+  // the closed card's height: its top and the ride (site.css animates to and from it)
+  var mmFit=function(){
+    if(!mm||mmIsOpen())return;
+    var b=mm.querySelector('.mm-bar'),r=mm.querySelector('.mm-ride');
+    root.style.setProperty('--mm-h',(b.offsetHeight+(r?r.offsetHeight:0)+2)+'px');
+  };
+  var mmBehind=function(on){[d.querySelector('.skip'),d.querySelector('.hdr'),d.getElementById('main'),d.querySelector('.ftr')].forEach(function(el){if(el)el.inert=on})};
+  var mmOpen=function(to,push){
+    if(!mm)return;
+    if(!mmIsOpen()){
+      mm.classList.add('is-open');root.classList.add('mm-open');
+      mm.setAttribute('role','dialog');mm.setAttribute('aria-modal','true');
+      var t=mm.querySelector('.mm-tap');if(t)t.setAttribute('aria-expanded','true');
+      mmBehind(true);
+      if(push!==false&&location.pathname!=='/membership'){mmFrom=location.href;history.pushState({mm:1},'','/membership');mmPushed=true}
+      d.title='My Membership — PaxVelo';
+      var dn=mm.querySelector('.mm-down');if(dn)dn.focus({preventScroll:true});
+    }
+    var s=to&&mm.querySelector(to);
+    if(s)requestAnimationFrame(function(){s.scrollIntoView({block:'start'})});
+  };
+  var mmClose=function(fromBack){
+    if(!mmIsOpen())return;
+    if(mmPushed&&!fromBack){history.back();return} // popstate shrinks it
+    mmPushed=false;
+    mm.classList.remove('is-open');root.classList.remove('mm-open');
+    mm.removeAttribute('role');mm.removeAttribute('aria-modal');
+    var t=mm.querySelector('.mm-tap');if(t)t.setAttribute('aria-expanded','false');
+    mmBehind(false);
+    mm.querySelector('.mm-scroll').scrollTop=0;
+    d.title=mmTitle;
+    mmFit();
+    if(t)t.focus({preventScroll:true});
+  };
+  var mmDismiss=function(){
+    if(!mm)return;
+    var el=mm,gone=function(){el.remove()};
+    try{localStorage.setItem('pv_nr_closed',el.getAttribute('data-key')||'')}catch(e){}
+    if(mmIsOpen())mmClose(true);
+    mm=null;
+    el.classList.remove('mm-show');
+    el.addEventListener('transitionend',gone);setTimeout(gone,400);
+    if(mmScrim){mmScrim.remove();mmScrim=null}
+    setTimeout(function(){root.style.removeProperty('--mm-h')},400);
+  };
   if(mark&&location.pathname==='/'&&window.fetch&&window.DOMParser&&!d.querySelector('.in-dock')){
-    var nr=null;
-    var nrGet=function(q){
-      return fetch('/calendar/next'+q,{credentials:'same-origin',cache:'no-store'}).then(function(r){
-        if(r.status!==200)return null;
-        return r.text().then(function(h){return new DOMParser().parseFromString(h,'text/html').querySelector('aside.next-ride')});
-      });
-    };
-    var nrClose=function(){
-      if(!nr)return;
-      var el=nr,gone=function(){el.remove()};nr=null;
-      try{localStorage.setItem('pv_nr_closed',el.getAttribute('data-key')||'')}catch(e){}
-      el.classList.remove('nr-show');
-      el.addEventListener('transitionend',gone);setTimeout(gone,400);
-    };
-    nrGet('').then(function(el){
+    mmGet('').then(function(el){
       if(!el)return;
       var closed=null;
       try{closed=localStorage.getItem('pv_nr_closed')}catch(e){}
       if(closed!==null&&closed===el.getAttribute('data-key'))return;
-      nr=d.importNode(el,true);d.body.appendChild(nr);
-      requestAnimationFrame(function(){requestAnimationFrame(function(){if(nr)nr.classList.add('nr-show')})});
+      mmScrim=d.createElement('div');mmScrim.className='mm-scrim';d.body.appendChild(mmScrim);
+      mm=d.importNode(el,true);d.body.appendChild(mm);
+      mm.querySelectorAll('form[data-photo]').forEach(myPhoto);
+      mmFit();
+      requestAnimationFrame(function(){requestAnimationFrame(function(){if(mm)mm.classList.add('mm-show')})});
     }).catch(function(){});
-    // Comment from the card: the button opens the form under the foot. On a
-    // phone the card keeps above the keyboard: --nr-kb lifts it by the
-    // keyboard's height and --nr-vh caps it to what's left (site.css).
-    var vv=window.visualViewport;
-    var nrFit=function(){
-      if(!nr)return;
-      var f=nr.querySelector('.nr-cform');
-      if(!vv||!f||f.hidden){nr.style.removeProperty('--nr-kb');nr.style.removeProperty('--nr-vh');return}
-      nr.style.setProperty('--nr-kb',Math.max(0,Math.round(innerHeight-vv.height-vv.offsetTop))+'px');
-      nr.style.setProperty('--nr-vh',Math.round(vv.height)+'px');
-    };
-    if(vv){vv.addEventListener('resize',nrFit);vv.addEventListener('scroll',nrFit)}
-    var nrComment=function(open){
-      var f=nr&&nr.querySelector('.nr-cform'),b=nr&&nr.querySelector('.nr-cbtn');
-      if(!f)return;
-      f.hidden=!open;
-      if(b)b.setAttribute('aria-expanded',open?'true':'false');
-      nrFit();
-      if(open){var t=f.querySelector('textarea');if(t)t.focus({preventScroll:true})}
-      else if(b)b.focus({preventScroll:true});
-    };
-    // Weather opens the hours under the card; one of weather or comment is open at a time
-    var nrWeather=function(open){
-      var p=nr&&nr.querySelector('.nr-wx'),b=nr&&nr.querySelector('.nr-wbtn');
-      if(!p)return;
-      p.hidden=!open;
-      if(b)b.setAttribute('aria-expanded',open?'true':'false');
-    };
+    addEventListener('resize',mmFit);
+    addEventListener('popstate',function(){
+      if(!mm)return;
+      if(location.pathname==='/membership'){if(!mmIsOpen()){mmOpen(null,false);mmPushed=true}}
+      else mmClose(true);
+    });
     d.addEventListener('click',function(e){
-      if(!nr)return;
-      if(e.target.closest('.next-ride .nr-x'))nrClose();
-      else if(e.target.closest('.next-ride .nr-cbtn')){var f=nr.querySelector('.nr-cform');nrWeather(false);nrComment(!!(f&&f.hidden))}
-      else if(e.target.closest('.next-ride .nr-wbtn')){var p=nr.querySelector('.nr-wx'),c=nr.querySelector('.nr-cform');if(c&&!c.hidden)nrComment(false);nrWeather(!!(p&&p.hidden))}
+      if(!mm)return;
+      if(e.target===mmScrim){mmClose();return}
+      if(!mm.contains(e.target)||e.defaultPrevented)return;
+      var t=e.target;
+      if(t.closest('.mm-x')){mmDismiss();return}
+      if(t.closest('.mm-down')){mmClose();return}
+      if(t.closest('.mm-tap')){if(mmIsOpen())mmClose();else mmOpen();return}
+      var a=t.closest('a[href]');
+      if(a&&/^#mr-/.test(a.getAttribute('href'))){e.preventDefault();mmOpen(a.getAttribute('href'));return} // Weather, Comments
+      if(a&&a.pathname==='/membership'&&a.hash&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){ // a To do button: the page, at its form
+        e.preventDefault();
+        if(mmPushed)history.replaceState(null,'',mmFrom);
+        location.assign(a.href);
+        return;
+      }
+      if(!mmIsOpen()&&!t.closest('a,button,form,label,input,textarea'))mmOpen();
     });
-    // Capture: runs before the menu's Esc, so an Esc that shuts the menu or Info leaves the card alone;
-    // Esc in the comment box shuts only the box
+    // Capture: runs before the menu's Esc, so an Esc that shuts the menu or
+    // Info leaves the card alone, and one in the photo crop only shuts that.
     d.addEventListener('keydown',function(e){
-      if(e.key!=='Escape'||!nr)return;
-      if(e.target.closest&&e.target.closest('.nr-cform')){e.stopPropagation();nrComment(false);return}
-      if(!root.classList.contains('menu-open')&&!(dd&&dd.classList.contains('open')))nrClose();
+      if(e.key!=='Escape'||!mm||(e.target.closest&&e.target.closest('dialog')))return;
+      if(mmIsOpen()){e.stopPropagation();mmClose();return}
+      if(!root.classList.contains('menu-open')&&!(dd&&dd.classList.contains('open')))mmDismiss();
     },true);
-    d.addEventListener('submit',function(e){
-      var f=e.target;
-      if(e.defaultPrevented||!nr||!f.matches('.nr-cform')||!nr.contains(f))return;
-      e.preventDefault();
-      var btn=f.querySelector('button,[type=submit]');
-      if(btn&&btn.disabled)return; // already sending
-      if(btn)btn.disabled=true;
-      var key=nr.getAttribute('data-key')||'',landed='';
-      fetch(f.action,{method:'POST',body:new URLSearchParams(new FormData(f)),credentials:'same-origin'})
-        .then(function(r){if(!r.ok)throw new Error(r.status);landed=r.url;return r.text()})
-        .then(function(html){
-          if(new DOMParser().parseFromString(html,'text/html').querySelector('.cal-err'))throw new Error('err');
-          return nrGet('?after='+encodeURIComponent(key)).then(function(el){
-            if(!el||!nr)throw new Error('gone');
-            var n=d.importNode(el,true);n.classList.add('nr-show');nr.replaceWith(n);nr=n;
-            var b=n.querySelector('.nr-cbtn');if(b)b.focus({preventScroll:true});
-            toast('Comment posted');
-          }).catch(function(){location.assign(landed)}); // posted: don't send it twice, show where it landed
-        })
-        .catch(function(){f.submit()});
-    });
-    d.addEventListener('submit',function(e){
-      var f=e.target;
-      if(e.defaultPrevented||!nr||!f.matches('.nr-form')||!nr.contains(f))return;
-      e.preventDefault();
-      var btn=f.querySelector('button,[type=submit]');if(btn)btn.disabled=true;
-      var key=nr.getAttribute('data-key')||'',landed='';
-      fetch(f.action,{method:'POST',body:new URLSearchParams(new FormData(f)),credentials:'same-origin'})
-        .then(function(r){if(!r.ok)throw new Error(r.status);landed=r.url;return r.text()})
-        .then(function(html){
-          // the ride page with an error on it: send the form the old way, so it shows
-          if(new DOMParser().parseFromString(html,'text/html').querySelector('.cal-err'))throw new Error('err');
-          return nrGet('?after='+encodeURIComponent(key)).then(function(el){
-            if(!el||!nr)throw new Error('gone');
-            var n=d.importNode(el,true);n.classList.add('nr-show');nr.replaceWith(n);nr=n;
-          }).catch(function(){location.assign(landed)}); // they're in: don't send it twice, show where it landed
-        })
-        .catch(function(){f.submit()});
-    });
   }
+  // Join ride and comments on the ride part (the card, and /membership): sent
+  // without leaving the page, then the ride is drawn again (?after=). A
+  // .cal-err answer or a failure sends the form the old way; once it went
+  // through, a failure to redraw shows the page it landed on (never a second post).
+  d.addEventListener('submit',function(e){
+    var f=e.target,ride=f.closest&&f.closest('.mm-ride');
+    if(e.defaultPrevented||!ride||!(f.matches('.mr-join')||f.matches('.mr-cform'))||!window.fetch||!window.DOMParser)return;
+    e.preventDefault();
+    var btn=f.querySelector('button,[type=submit]');
+    if(btn&&btn.disabled)return; // already sending
+    if(btn)btn.disabled=true;
+    var key=ride.getAttribute('data-key')||'',landed='',said=f.matches('.mr-cform');
+    fetch(f.action,{method:'POST',body:new URLSearchParams(new FormData(f)),credentials:'same-origin'})
+      .then(function(r){if(!r.ok)throw new Error(r.status);landed=r.url;return r.text()})
+      .then(function(html){
+        if(new DOMParser().parseFromString(html,'text/html').querySelector('.cal-err'))throw new Error('err');
+        return mmGet('?after='+encodeURIComponent(key)).then(function(el){
+          var n=el&&el.querySelector('.mm-ride');
+          if(!n||!d.contains(ride))throw new Error('gone');
+          n=d.importNode(n,true);ride.replaceWith(n);mmFit();
+          if(said){var c=n.querySelector('#mr-comments');if(c)c.scrollIntoView({block:'nearest'});toast('Comment posted')}
+        }).catch(function(){location.assign(landed)});
+      })
+      .catch(function(){f.submit()});
+  });
 
   // Join ride on ride cards (cardin.go): Next Rides, Coming up and the
   // calendar's pop-up cards are the same page for everyone. A signed-in

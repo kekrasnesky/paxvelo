@@ -875,7 +875,7 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .facts .lvls{display:inline;margin:0}
 .ride-notes{margin:1rem 0 0;padding:.8rem 1rem;border-left:4px solid var(--rule);background:var(--card);white-space:pre-line}
 /* A ride's page: the route across the top, then a date badge, who's going and
-   I'm in, a row of numbers, and Details / About / Route. */
+   Join ride, a row of numbers, and Details / About / Route. */
 .ride-banner{display:block;margin:.3rem 0 1.1rem;aspect-ratio:16/9;overflow:hidden;border:1px solid var(--line);border-radius:var(--radius);background:var(--tint-2)}
 .ride-banner img{display:block;width:100%;height:100%;object-fit:cover}
 .ride-banner-map{position:relative}
@@ -885,7 +885,7 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .ride-banner-shape path{fill:none;stroke:var(--red);stroke-width:3.5px;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
 .ride-banner-shape circle{fill:var(--card);stroke:var(--red);stroke-width:3px;vector-effect:non-scaling-stroke}
 @media (min-width:768px){.ride-banner{aspect-ratio:8/3}}
-@media (min-width:768px) and (hover:hover){.ride-banner{max-height:25svh}} /* a computer screen: the map leaves room for the title, details and I'm in */
+@media (min-width:768px) and (hover:hover){.ride-banner{max-height:25svh}} /* a computer screen: the map leaves room for the title, details and Join ride */
 .ride-chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 .45rem!important}
 .ride-chip{display:inline-flex;align-items:center;padding:.15rem .55rem;border-radius:var(--r-sm);font-size:.8rem;font-weight:600}
 .ride-chip .ic{margin-right:.3em}
@@ -1116,7 +1116,7 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .ride-status.community{border-color:#5e7d3a;background:color-mix(in srgb,#5e7d3a 13%,var(--card));color:color-mix(in srgb,#5e7d3a 60%,var(--ink))}
 .cal-on{display:inline-block;margin-right:.35rem;padding:0 .4rem;border-radius:var(--r-sm);background:var(--ok);color:#fff;font-size:.72rem;font-weight:600;line-height:1.5;text-decoration:none}
 .cal-off-note{text-decoration:none}
-/* Who's going, and "I'm in" (imin.go) */
+/* Who's going, and "Join ride" (imin.go) */
 .going-n{display:inline-block;min-width:1.6em;margin-left:.3rem;padding:0 .45rem;border-radius:var(--pill);background:var(--bar);color:var(--paper);font-size:.8em;text-align:center;vertical-align:.15em}
 .going-list{display:flex;flex-wrap:wrap;gap:.4rem;margin:.6rem 0 0;padding:0;list-style:none}
 .going-list li{padding:.2rem .65rem;border:1px solid var(--edge);border-radius:var(--pill);background:var(--card);font-size:.9rem}
@@ -1142,7 +1142,7 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .toast{position:fixed;left:1rem;right:1rem;top:calc(.8rem + env(safe-area-inset-top,0px));z-index:60;display:flex;align-items:center;gap:.45rem;width:max-content;max-width:calc(100% - 2rem);margin-inline:auto;padding:.55rem 1rem .55rem .65rem;border-radius:var(--pill);background:var(--card);box-shadow:var(--shadow-pop);color:var(--ok-ink);font-size:.92rem;font-weight:600;transform:translateY(-180%);transition:transform .25s ease}
 .toast.show{transform:none}
 .toast .ic{flex:none;width:1.25rem;height:1.25rem;padding:.15rem;border-radius:50%;background:var(--ok-bg);color:var(--ok);stroke-width:3;margin:0}
-/* Phones and tablets: I'm in sits in a bar along the bottom, and its form
+/* Phones and tablets: Join ride sits in a bar along the bottom, and its form
    slides up as a sheet. Computers keep it in the Who's going card under the date. */
 @media (max-width:1099px){
   .in-dock{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.65rem max(var(--pad),1.4rem) calc(1.4rem + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:var(--card);box-shadow:var(--shadow-up)} /* room for an iPhone's rounded screen corners: public pages don't use viewport-fit=cover, so env() is 0 there */
@@ -1172,96 +1172,203 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
   .in-scrim{position:fixed;inset:0;z-index:45;background:color-mix(in srgb,var(--bar) 45%,transparent)}
 }
 @media (prefers-reduced-motion:reduce){.js .in-form,.js.sheet-open .in-form,.toast{transition:none}}
-/* Next ride (nextride.html): a signed-in member's home page fetches it
-   (site.js) and it slides up. Phones: a rounded card floating just above the
-   bottom edge, like an iPhone sheet, two rows; from 768px the same card in
-   the bottom-right corner. Corners from --radius (twice it on phones). */
-.next-ride{position:fixed;left:.75rem;right:.75rem;bottom:calc(.75rem + env(safe-area-inset-bottom,0px) + var(--nr-kb,0px));z-index:40;display:grid;gap:.65rem;box-sizing:border-box;padding:1rem 1.15rem 1.05rem;border:1px solid var(--line);border-radius:calc(var(--radius) * 3.6);background:var(--card);color:var(--text);box-shadow:var(--shadow-pop);transform:translateY(calc(100% + 1.5rem));transition:transform .3s cubic-bezier(.2,.8,.2,1)}
-.next-ride.nr-show{transform:none;transition:transform .5s cubic-bezier(.3,1.35,.5,1) .6s} /* arrives a moment after the page, with a small settle */
-.nr-eyebrow{margin:0 0 -.25rem;color:var(--red);font:700 .72rem/1 var(--display);letter-spacing:.16em;text-transform:uppercase}
-.next-ride.is-in .nr-eyebrow{color:var(--ok-ink)}
-.nr-show .nr-form .btn{animation:nr-pulse 1.3s ease-out 1.2s 2} /* I'm in rings twice once the card lands */
-@keyframes nr-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--red-fill) 55%,transparent)}100%{box-shadow:0 0 0 .75rem color-mix(in srgb,var(--red-fill) 0%,transparent)}}
-.next-ride.is-in{border-color:transparent;background:var(--ok-bg);color:var(--ok-ink)}
-.nr-top{display:flex;align-items:center;gap:.75rem;min-width:0}
-.nr-badge{display:grid;flex:none;justify-items:center;width:2.8rem;overflow:hidden;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);line-height:1.15;text-align:center}
-.nr-badge s{display:block;width:100%;padding:.12rem 0;background:var(--red-fill);color:var(--paper);font-size:.62rem;font-weight:600;letter-spacing:.08em;text-decoration:none}
-.nr-badge b{padding:.05rem 0 .15rem;color:var(--ink);font-family:var(--display);font-size:1.3rem;font-weight:700}
-.nr-who{display:flex;flex:1 1 auto;flex-direction:column;min-width:0;color:var(--muted);font-size:.8rem;line-height:1.3}
-.nr-who>*{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.nr-who b{color:var(--ink);font-family:var(--display);font-size:1.1rem;font-weight:700}
-.nr-who a{color:inherit;text-decoration:none}
-.nr-who a:hover{text-decoration:underline}
-.nr-x{display:grid;flex:none;align-self:flex-start;place-items:center;width:1.75rem;height:1.75rem;margin:-.15rem -.2rem 0 0;padding:0;border:0;border-radius:50%;background:var(--tint-2);color:var(--muted);font:400 1.15rem/1 var(--font);cursor:pointer}
-.nr-x:hover{background:var(--band)}
-.nr-x:focus-visible{outline:0;box-shadow:var(--ring)}
-.nr-foot{display:flex;align-items:center;gap:.55rem;min-width:0;color:var(--muted);font-size:.85rem;white-space:nowrap}
-.nr-foot .in-faces{display:flex;flex:none;margin:0}
-.nr-foot .in-faces img,.nr-foot .in-faces span{width:1.5rem;height:1.5rem;margin-left:-.4rem;border:2px solid var(--card);border-radius:50%}
-.nr-foot .in-faces img{object-fit:cover}
-.nr-foot .in-faces span{background:var(--band);color:var(--ink);font-size:.55rem;font-weight:600;line-height:1.15rem;text-align:center}
-.nr-foot .in-faces>:first-child{margin-left:0}
-.nr-count{flex:none}
-.nr-level{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.nr-form{flex:none;margin:0 0 0 auto}
-.nr-form .btn,.nr-foot .nr-waiver{flex:none;padding:.55rem 1.15rem;border-radius:var(--pill);white-space:nowrap}
-.nr-waiver,.nr-change{flex:none;margin-left:auto}
-.nr-change{color:inherit;font-weight:600}
-.next-ride.is-in .nr-who,.next-ride.is-in .nr-who b,.next-ride.is-in .nr-x,.next-ride.is-in .nr-foot{color:var(--ok-ink)}
-.next-ride.is-in .nr-foot .in-faces img,.next-ride.is-in .nr-foot .in-faces span{border-color:var(--ok-bg)}
-.next-ride.is-in .nr-x{background:color-mix(in srgb,var(--ok-ink) 10%,transparent)}
-.next-ride.is-in .nr-x:hover{background:color-mix(in srgb,var(--ok-ink) 18%,transparent)}
-/* Comment from the card: a round tinted button in the foot (a pill with the
-   count) opens .nr-cform under it. The card then grows upward, stays inside
-   what's visible above an iPhone keyboard (site.js sets --nr-kb and --nr-vh
-   from visualViewport) and scrolls inside if it must. */
-.nr-cbtn{display:inline-flex;flex:none;align-items:center;justify-content:center;gap:.25rem;min-width:2.25rem;height:2.25rem;margin-left:auto;padding:0;border:0;border-radius:var(--pill);background:var(--tint-2);color:var(--muted);font:600 .8rem/1 var(--font);font-variant-numeric:tabular-nums;cursor:pointer;transition:background .15s}
-.nr-cbtn:has(span){padding:0 .7rem 0 .6rem}
-.nr-cbtn svg{flex:none;width:1.1rem;height:1.1rem;margin:0}
-.nr-cbtn:hover,.nr-cbtn[aria-expanded=true]{background:var(--band);color:var(--ink)}
-.nr-cbtn:focus-visible{outline:0;box-shadow:var(--ring)}
-.nr-cbtn~:is(.nr-form,.nr-waiver,.nr-change){margin-left:0}
-/* Weather: the temperature at the start as a pill beside Comment; it opens
-   the ride page's hours (.wx-hours) under the foot. */
-.nr-wbtn{display:inline-flex;flex:none;align-items:center;gap:.25rem;height:2.25rem;margin-left:auto;padding:0 .7rem 0 .55rem;border:0;border-radius:var(--pill);background:var(--tint-2);color:var(--ink);font:600 .85rem/1 var(--font);font-variant-numeric:tabular-nums;cursor:pointer;transition:background .15s}
-.nr-wbtn .rc-ic{flex:none;width:1.2rem;height:1.2rem;margin:0;color:var(--muted)}
-.nr-wbtn.wx-clear:not(.wx-night) .rc-ic,.nr-wbtn.wx-part .rc-ic{color:var(--warn)}
-.nr-wbtn.wx-rain .rc-ic,.nr-wbtn.wx-storm .rc-ic,.nr-wbtn.wx-snow .rc-ic{color:var(--info-ink)}
-.nr-wbtn:hover,.nr-wbtn[aria-expanded=true]{background:var(--band)}
-.nr-wbtn:focus-visible{outline:0;box-shadow:var(--ring)}
-.nr-wbtn~.nr-cbtn{margin-left:0}
-.nr-wx[hidden]{display:none}
-.nr-wx .wx-hours{max-width:none;border-radius:calc(var(--radius) * 1.4);background:var(--tint)}
-.nr-wx .wx-flags{margin:0 0 .5rem}
-.next-ride:has(.nr-wx:not([hidden])){max-height:calc(100dvh - 1.5rem);overflow-y:auto;overscroll-behavior:contain}
-.next-ride.is-in .nr-wbtn{background:color-mix(in srgb,var(--ok-ink) 10%,transparent);color:var(--ok-ink)}
-.next-ride.is-in .nr-wbtn:hover,.next-ride.is-in .nr-wbtn[aria-expanded=true]{background:color-mix(in srgb,var(--ok-ink) 20%,transparent)}
-.next-ride.is-in .nr-wx .wx-hours{background:color-mix(in srgb,var(--card) 55%,transparent)}
-@media (max-width:429px){.nr-foot:has(.nr-wbtn) .nr-level{display:none}} /* phones: the weather pill takes the pace's place; the ride page has it */
-@media (max-width:379px){.nr-foot:has(.nr-wbtn) .nr-count{display:none}}
-.next-ride:has(.nr-cform:not([hidden])){max-height:calc(var(--nr-vh,100dvh) - 1.5rem - env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain}
-.nr-cform{display:flex;align-items:flex-end;gap:.5rem;min-width:0;margin:0}
-.nr-cform[hidden]{display:none}
-.nr-cform textarea{flex:1 1 auto;width:auto;min-width:0;min-height:2.6rem;max-height:9rem;box-sizing:border-box;padding:.55rem .85rem;border:1px solid var(--field);border-radius:calc(var(--radius) * 1.6);background:var(--card);color:var(--ink);font:500 1rem/1.4 var(--font);resize:none;transition:border-color .15s,box-shadow .15s} /* 1rem: smaller and iPhones zoom in */
-.nr-cform textarea:focus{outline:0;border-color:var(--red);box-shadow:var(--ring)}
-.nr-cform .btn{flex:none;padding:.6rem 1.05rem;border-radius:var(--pill)}
-.next-ride.is-in .nr-cbtn{background:color-mix(in srgb,var(--ok-ink) 10%,transparent);color:var(--ok-ink)}
-.next-ride.is-in .nr-cbtn:hover,.next-ride.is-in .nr-cbtn[aria-expanded=true]{background:color-mix(in srgb,var(--ok-ink) 20%,transparent)}
-.next-ride.is-in .nr-cform textarea{border-color:color-mix(in srgb,var(--ok-ink) 30%,transparent)}
-.next-ride.is-in .nr-cform textarea:focus{border-color:var(--ok)}
-.nr-foot:has(.nr-cbtn) .in-faces{flex-shrink:1;min-width:0;overflow:hidden} /* last resort: faces give way before anything runs off */
-@media (max-width:399px){.nr-foot:has(.nr-cbtn):has(.nr-waiver) .nr-count{display:none}} /* the waiver button is long */
-@media (max-width:359px){.nr-foot:has(.nr-cbtn) .in-faces{display:none}}
-.menu-open .next-ride,.sheet-open .next-ride{display:none}
-@media (max-width:767px){body:has(.next-ride){padding-bottom:10.5rem}}
-@media (max-width:429px){.nr-lv{display:none}}
-@media (max-width:339px){.nr-level{display:none}}
-@media (min-width:768px){
-  .next-ride{left:auto;right:1.25rem;bottom:calc(1.25rem + var(--nr-kb,0px));width:23rem;max-width:calc(100% - 2.5rem);padding:.95rem 1rem;border-color:var(--edge);border-radius:calc(var(--radius) * 1.6)}
-  .next-ride.is-in{border-color:transparent}
+/* ---------- My Membership (membership.html "mm", nextride.go, site.js) ----------
+   One layout in two places: /membership full size (.mm-page), and on the home
+   page a card along the bottom (.mm, added by site.js) that is the page's top
+   (.mm-bar: face, title, All set / N to do, ×) over the next ride (.mm-ride).
+   Tapped, it grows into the page (:root.mm-open): phones fill the screen
+   under the bar's top edge, computers get a 34rem panel at the right, both
+   over .mm-scrim. The expanded look is shared: :is(.mm-page,.mm-open .mm). */
+.mm{--mm-ease:cubic-bezier(.2,.8,.2,1);position:fixed;left:.75rem;right:.75rem;bottom:calc(.75rem + env(safe-area-inset-bottom,0px));z-index:40;height:var(--mm-h,auto);box-sizing:border-box;overflow:hidden;border:1px solid var(--line);border-radius:30px;background:var(--card);color:var(--text);box-shadow:var(--shadow-pop);transform:translateY(calc(100% + 2rem + env(safe-area-inset-bottom,0px)));
+  transition:transform .3s var(--mm-ease),height .45s var(--mm-ease),width .45s var(--mm-ease),left .45s var(--mm-ease),right .45s var(--mm-ease),bottom .45s var(--mm-ease),border-radius .45s var(--mm-ease)}
+.mm.mm-show{transform:none;transition:transform .5s cubic-bezier(.3,1.35,.5,1) .6s,height .45s var(--mm-ease),width .45s var(--mm-ease),left .45s var(--mm-ease),right .45s var(--mm-ease),bottom .45s var(--mm-ease),border-radius .45s var(--mm-ease)} /* arrives a moment after the page, with a small settle */
+:root.mm-open .mm{left:0;right:0;bottom:0;height:calc(100dvh - 2.75rem);border-radius:28px 28px 0 0}
+.mm-scrim{position:fixed;inset:0;z-index:39;background:var(--scrim);opacity:0;pointer-events:none;transition:opacity .3s}
+:root.mm-open .mm-scrim{opacity:1;pointer-events:auto}
+:root.mm-open{overflow:hidden}
+.mm-scroll{height:100%;overflow:hidden}
+:root.mm-open .mm-scroll{overflow-y:auto;overscroll-behavior:contain}
+:root:not(.mm-open) .mm .mm-more{visibility:hidden} /* below the fold of the closed card: not tabbable */
+@media (max-width:767px){
+  body:has(>.mm){padding-bottom:calc(var(--mm-h,9rem) + 1.5rem)}
+  /* the card floats over the hero's foot: lift its words and buttons above it, with the card */
+  body:has(>.mm) .hero-in{transition:padding-bottom .5s cubic-bezier(.3,1.35,.5,1) .6s}
+  body:has(>.mm.mm-show) .hero-in{padding-bottom:calc(28px + var(--mm-h,9rem) + .75rem)}
 }
-@media (prefers-reduced-motion:reduce){.next-ride,.next-ride.nr-show,body:has(.next-ride) .hero-in{transition:none}.nr-show .nr-form .btn{animation:none}}
-@media print{.next-ride{display:none}}
+@media (min-width:768px){
+  .mm{left:auto;right:1.5rem;bottom:1.5rem;width:min(24rem,calc(100% - 3rem));border-radius:22px}
+  :root.mm-open .mm{left:auto;right:1.5rem;bottom:1.5rem;width:min(34rem,calc(100% - 3rem));height:calc(100dvh - 3rem);border-radius:22px}
+}
+.menu-open .mm,.sheet-open .mm{display:none}
+@media print{.mm,.mm-scrim{display:none}}
+@media (prefers-reduced-motion:reduce){.mm,.mm.mm-show,.mm-scrim{transition:none}.mm-show .mr-join .btn{animation:none}}
+
+/* The top: face, title, and on the closed card All set / N to do and × */
+.mm .ic,.mm-page .ic{width:1.15rem;height:1.15rem;margin:0}
+.mm-bar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:.65rem;padding:.4rem 1rem .6rem 1.15rem;border-bottom:1px solid var(--line);background:var(--card)}
+.mm-grab{grid-column:1/-1;justify-self:center;width:2.4rem;height:4px;margin:0 0 .4rem;border-radius:2px;background:var(--line)}
+.mm-face{position:relative;display:grid;place-items:center;flex:none;width:2rem;height:2rem;border-radius:50%;background:var(--ink);color:var(--card);font:700 .72rem/1 var(--font);letter-spacing:.02em}
+.mm-face img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.mm-title{display:flex;flex-wrap:wrap;align-items:center;gap:.1rem .55rem;min-width:0}
+.mm-title h1,.mm-title h2{margin:0;font:700 1.05rem/1.1 var(--display);color:var(--ink);white-space:nowrap}
+.mm-tap{display:inline-flex;align-items:center;gap:.2rem;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+.mm-tap .ic{width:1.05rem;height:1.05rem;color:var(--muted);stroke-width:2.6}
+.mm-tap:focus-visible{outline:0;box-shadow:var(--ring);border-radius:var(--r-sm)}
+.mm-plan{display:none;font-size:.88rem;color:var(--muted)}
+.mm-ok{display:inline-flex;align-items:center;gap:.2rem;color:var(--ok);font-size:.8rem;font-weight:700;white-space:nowrap}
+.mm-ok .ic{width:.9rem;height:.9rem;stroke-width:3}
+.mm-due{padding:.15rem .5rem;border-radius:var(--pill);background:var(--red-fill);color:var(--paper);font-size:.75rem;font-weight:700;white-space:nowrap}
+.mm-x,.mm-down{display:grid;place-items:center;width:1.8rem;height:1.8rem;padding:0;border:0;border-radius:50%;background:var(--tint-2);color:var(--muted);cursor:pointer}
+.mm-x .ic{width:.95rem;height:.95rem}
+.mm-x:focus-visible,.mm-down:focus-visible{outline:0;box-shadow:var(--ring)}
+@media (hover:hover){.mm-x:hover,.mm-down:hover{background:var(--band);color:var(--ink)}}
+.mm .mm-down{display:none} /* beats button:has(>.ic) */
+:root.mm-open .mm-bar{position:sticky;top:0;z-index:2;column-gap:.8rem;padding:.55rem 1.15rem .8rem}
+:root.mm-open .mm-x,:root.mm-open .mm-tap .ic,:root.mm-open .mm-ok,:root.mm-open .mm-due{display:none}
+:root.mm-open .mm-down{display:grid;width:2.1rem;height:2.1rem;color:var(--ink)}
+:is(.mm-page,.mm-open .mm) .mm-title{display:grid;gap:.1rem}
+:root.mm-open .mm-title h2{font-size:1.5rem}
+:root.mm-open .mm-face{width:2.8rem;height:2.8rem;font-size:.95rem}
+:is(.mm-page,.mm-open .mm) .mm-plan{display:block}
+.mm-page .mm-bar{grid-template-columns:auto minmax(0,1fr);column-gap:1rem;padding:0 0 1rem;border-bottom:0;background:none}
+.mm-page .mm-title h1{font-size:var(--fs-h1)}
+.mm-page .mm-plan{font-size:1rem}
+.mm-page .mm-face{width:4rem;height:4rem;font-size:1.25rem;cursor:pointer}
+.mm-page label.mm-face:focus-within{outline:2px solid var(--gold);outline-offset:3px}
+.mm-cam{position:absolute;right:-.2rem;bottom:-.2rem;display:grid;place-items:center;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--bar);color:var(--paper);box-shadow:0 0 0 2px var(--page)}
+.mm .mm-cam .ic,.mm-page .mm-cam .ic{width:.85rem;height:.85rem}
+
+/* The next ride: day, label and pace, name, time and start; then faces,
+   going, Weather and Comments pills and Join ride. Open, .mr-more too: the
+   start's map (Directions), the weather hours and the latest comments. */
+.mm-ride{display:grid;grid-template-columns:minmax(0,1fr);gap:.7rem;padding:.8rem 1.15rem 1rem}
+@media (max-width:389px){:root.mm-open .mm .mm-ride{margin:.8rem .75rem 0;padding:.9rem .85rem}.mm-open .mm .mm-more{padding-inline:.75rem}}
+:is(.mm-page,.mm-open .mm) .mm-ride{margin:1rem 1.15rem 0;padding:1rem 1.1rem;border:1px solid var(--line);border-radius:20px;background:var(--card)}
+:root .mm-page .mm-ride{margin:.4rem 0 0} /* beats the :is() above */
+.mr-top{display:flex;align-items:center;gap:.85rem;min-width:0}
+.mr-day{display:grid;flex:none;justify-items:center;width:2.5rem;color:var(--ink);font-family:var(--display);line-height:1}
+.mr-day span{font-size:.85rem;font-weight:600;color:var(--muted)}
+.mr-day b{font-size:1.75rem;font-weight:700}
+.mr-who{display:grid;flex:1;min-width:0;line-height:1.25}
+.mr-label{display:flex;align-items:center;gap:.5rem;min-width:0;color:var(--red);font:600 .85rem/1.2 var(--display);white-space:nowrap}
+.mr-pace{display:inline-flex;align-items:center;gap:.4rem;min-width:0;color:var(--muted);font:600 .8rem/1 var(--font)}
+.mr-bar{display:inline-grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;flex:none;width:2.4rem}
+.mr-bar i{height:5px;border-radius:3px;background:var(--tint-2)}
+.mr-bar .social{background:var(--lv-social)}
+.mr-bar .intermediate{background:var(--lv-int)}
+.mr-bar .elite{background:var(--lv-elite)}
+.mr-name{overflow:hidden;color:var(--ink);font:700 1.2rem/1.15 var(--display);text-decoration:none;white-space:nowrap;text-overflow:ellipsis}
+.mm:not(.is-open) .mr-name{pointer-events:none} /* a tap on the closed card opens it */
+@media (hover:hover){.mr-name:hover{text-decoration:underline}}
+.mr-when{overflow:hidden;color:var(--muted);font-size:.88rem;white-space:nowrap;text-overflow:ellipsis}
+.mr-foot{display:flex;align-items:center;gap:.5rem;min-width:0;color:var(--muted);font-size:.88rem;font-weight:600;white-space:nowrap}
+.mr-faces{display:flex;flex:0 1 auto;min-width:0;overflow:hidden}
+.mr-faces>*{flex:none;width:1.7rem;height:1.7rem;margin-left:-.4rem;box-sizing:border-box;border:2px solid var(--card);border-radius:50%}
+.mr-faces>:first-child{margin-left:0}
+.mr-faces img{object-fit:cover}
+.mr-faces span{display:grid;place-items:center;background:var(--tint-2);color:var(--ink);font-size:.6rem;font-weight:700}
+.mr-faces .mr-plus{background:var(--ink);color:var(--card)}
+.mr-count{flex:none}
+.mr-pill{display:inline-flex;flex:none;align-items:center;justify-content:center;gap:.3rem;min-width:2.25rem;height:2.25rem;box-sizing:border-box;padding:0 .8rem 0 .65rem;border-radius:var(--pill);background:var(--tint-2);color:var(--ink);font:600 .9rem/1 var(--font);font-variant-numeric:tabular-nums;text-decoration:none;transition:background .15s}
+.mr-pill:not(:has(span)){padding:0}
+.mr-pill svg{flex:none;width:1.15rem;height:1.15rem;margin:0}
+.mr-wbtn svg{color:var(--wx)}
+.mr-wbtn.wx-clear:not(.wx-night) svg,.mr-wbtn.wx-part svg{color:var(--warn)}
+@media (hover:hover){.mr-pill:hover{background:var(--band)}}
+.mr-pill:focus-visible{outline:0;box-shadow:var(--ring)}
+.mr-foot>a:first-of-type,.mr-join{margin-left:auto}
+.mr-foot>a~.mr-join{margin-left:0}
+.mr-join{flex:none;margin-block:0}
+.mr-act{flex:none;padding:.6rem 1.05rem;font-size:.95rem;white-space:nowrap}
+.mm-show .mr-join .btn{animation:mm-pulse 1.3s ease-out 1.2s 2} /* Join ride rings twice once the card lands */
+@keyframes mm-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--red-fill) 55%,transparent)}100%{box-shadow:0 0 0 .75rem color-mix(in srgb,var(--red-fill) 0%,transparent)}}
+.mr-going{display:inline-flex;flex:0 1 auto;align-items:center;gap:.3rem;min-width:0;height:2.25rem;box-sizing:border-box;padding:0 .9rem;overflow:hidden;border-radius:var(--pill);background:var(--ok-bg);color:var(--ok-ink);font-weight:700;text-decoration:none;text-overflow:ellipsis}
+.mr-going .ic{stroke-width:3}
+@media (max-width:429px){.mr-count{display:none}}
+@media (max-width:389px){.mr-foot{gap:.4rem}.mr-act{padding:.6rem .9rem}.mr-pill{padding:0 .65rem 0 .5rem}}
+@media (max-width:359px){.mr-faces{display:none}}
+.mr-more{display:none}
+:is(.mm-page,.mm-open .mm) .mr-more{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
+.mr-map{position:relative;display:block;overflow:hidden;aspect-ratio:2.6/1;border-radius:14px;background:var(--ph)}
+.mr-map img{display:block;width:100%;height:100%;object-fit:cover}
+:root.dark .mr-map img{filter:brightness(.82)}
+.mr-map span{position:absolute;right:.5rem;bottom:.5rem;padding:.45rem .85rem;border-radius:var(--pill);background:var(--card);color:var(--ink);font:600 .85rem/1 var(--font);box-shadow:var(--shadow-2)}
+.mr-dir{justify-self:start;padding:0 1rem 0 .8rem}
+.mr-sec{scroll-margin-top:6rem}
+.mr-sec h3{display:flex;align-items:center;gap:.45rem;margin:0 0 .55rem;color:var(--ink);font:700 1.05rem/1.1 var(--display)}
+.mr-sec .wx-hours{max-width:none;border-radius:14px}
+.mr-sec .wx-flags{margin:0 0 .5rem}
+.mr-comments{display:grid;gap:.7rem;margin:0 0 .7rem;padding:0;list-style:none}
+.mr-comments li{display:flex;gap:.6rem;min-width:0}
+.mr-face{display:grid;place-items:center;flex:none;width:1.8rem;height:1.8rem;overflow:hidden;border-radius:50%;background:var(--tint-2);color:var(--ink);font-size:.62rem;font-weight:700}
+.mr-face img{width:100%;height:100%;object-fit:cover}
+.mr-comments div{min-width:0}
+.mr-meta{margin:0;color:var(--muted);font-size:.82rem}
+.mr-meta b{color:var(--ink)}
+.mr-text{margin:.1rem 0 0;font-size:.95rem;line-height:1.4;overflow-wrap:anywhere}
+.mr-cform{display:flex;align-items:flex-end;gap:.5rem;min-width:0;margin:0}
+.mr-cform textarea{flex:1 1 auto;width:auto;min-width:0;min-height:2.6rem;max-height:9rem;box-sizing:border-box;padding:.55rem .85rem;border:1px solid var(--field);border-radius:1.3rem;background:var(--card);color:var(--ink);font:500 1rem/1.4 var(--font);resize:none} /* 1rem: smaller and iPhones zoom in */
+.mr-cform textarea:focus{outline:0;border-color:var(--red);box-shadow:var(--ring)}
+.mr-cform .btn{flex:none}
+
+/* The rest of the page: To do (or All set), Club tiles, Membership and
+   Account, each a heading over a box. A To do row is what's left and its
+   one button (data-todo names it). Long forms fold away (.mm-form) until a
+   button opens them; the card has none (its buttons go to /membership). */
+.mm-more{display:grid;gap:1.4rem;padding:1.2rem 1.15rem calc(2rem + env(safe-area-inset-bottom,0px))}
+.mm-page .mm-more{gap:1.6rem;padding:1.4rem 0 0}
+.mm-sec{min-width:0;scroll-margin-top:4.5rem}
+.mm-h{display:flex;align-items:center;gap:.45rem;margin:0 0 .55rem;color:var(--ink);font:700 1.2rem/1.1 var(--display)}
+.mm-n{display:inline-grid;place-items:center;min-width:1.4rem;height:1.4rem;box-sizing:border-box;padding:0 .35rem;border-radius:var(--pill);background:var(--red-fill);color:var(--paper);font:700 .78rem/1 var(--font)}
+.mm-allset{display:inline-flex;align-items:center;gap:.35rem;justify-self:start;margin:0;padding:.35rem .85rem;border-radius:var(--pill);background:var(--ok-bg);color:var(--ok-ink);font-size:.95rem;font-weight:700}
+.mm-allset .ic{stroke-width:3}
+.mm-box{margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.mm-todo li{display:flex;align-items:center;justify-content:space-between;gap:.5rem 1rem;padding:.85rem 1rem}
+.mm-todo li+li{border-top:1px solid var(--line)}
+.mm-todo li>span{display:grid;min-width:0}
+.mm-todo b{color:var(--ink);font-weight:600}
+.mm-todo small{color:var(--muted);font-size:.85rem}
+.mm-todo .btn,.mm-todo form{flex:none;margin:0}
+.mm-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
+.mm-tiles a{display:grid;align-content:start;gap:.15rem;min-width:0;padding:.85rem .9rem;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);text-decoration:none;transition:box-shadow .15s}
+@media (hover:hover){.mm-tiles a:hover{box-shadow:var(--shadow-2)}}
+.mm-tiles a:focus-visible{outline:0;box-shadow:var(--ring)}
+.mm-tiles svg{width:1.3rem;height:1.3rem;margin:0 0 .25rem;color:var(--red)}
+.mm-tiles b{font:700 1.05rem/1.1 var(--display)}
+.mm-tiles small{color:var(--muted);font-size:.82rem;line-height:1.3}
+.mm-tiles small.ok{color:var(--ok)}
+.mm-facts>div{display:grid;grid-template-columns:minmax(0,6.5rem) minmax(0,1fr);gap:.2rem .75rem;padding:.8rem .95rem;scroll-margin-top:4.5rem}
+.mm-facts>div+div{border-top:1px solid var(--line)}
+.mm-facts dt{color:var(--muted);font-size:.9rem;font-weight:600}
+.mm-facts dd{display:grid;justify-items:start;gap:.15rem;min-width:0;margin:0;color:var(--ink);font-size:.95rem;overflow-wrap:anywhere}
+.mm-facts small{display:block;color:var(--muted);font-size:.84rem}
+.mm-facts form{margin:0}
+.mm-facts dd a{color:var(--red);font-weight:600}
+@media (max-width:379px){.mm-facts>div{grid-template-columns:minmax(0,1fr)}}
+:is(.mm,.mm-page) .ok{color:var(--ok);font-weight:700}
+:root.dark :is(.mm,.mm-page) .ok{color:var(--ok-ink)}
+:is(.mm,.mm-page) small.ok{font-weight:500}
+:is(.mm,.mm-page) .todo{color:var(--red);font-weight:600}
+.mm-people{display:grid;gap:.6rem;width:100%;margin:0 0 .3rem;padding:0;list-style:none}
+.mm-people li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.2rem 1rem}
+.mm-people li>span{min-width:0}
+.mm-photo dd{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem}
+.mm-photo form{display:flex;align-items:center;gap:.6rem}
+.mm-face-sm{width:2.25rem;height:2.25rem;font-size:.8rem}
+.mm-photo label.link-button{color:var(--red);font-weight:600}
+.mm-photo label.link-button:focus-within{outline:2px solid var(--gold);outline-offset:2px}
+.mm-switches .email-prefs{gap:.5rem;margin:0}
+.mm-acts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.6rem 1rem;margin-top:.8rem;font-size:.95rem}
+.mm-acts form{margin:0}
+.mm-acts .my-signout{margin:0}
+.mm-form{margin-top:.8rem;scroll-margin-top:4.5rem}
+.mm-form>summary{display:inline-flex;align-items:center;gap:.4rem;color:var(--red);font-weight:600;list-style:none;cursor:pointer}
+.mm-form>summary::-webkit-details-marker{display:none}
+.mm-form>summary::after{content:"+";font-size:1.2rem;line-height:1}
+.mm-form[open]>summary::after{content:"−"}
+.mm-form[open]>summary{margin-bottom:.6rem}
+.mm-page .confirm-box{margin:0}
+.mm-page .cal-msg{margin:.6rem 0 0!important}
 /* A QR code to scan (signs.go): as big as the screen allows */
 .qr-page{text-align:center}
 .qr-page h1{font-size:var(--fs-display);line-height:1}
@@ -1269,7 +1376,7 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .qr-big .qr{display:block;width:100%;height:auto}
 .qr-addr{margin-top:.8rem!important;font-size:1rem;word-break:break-all}
 /* The forecast at the start (weather.go) */
-.btn.in-toggle[aria-pressed=true]{background:var(--ok);color:#fff} /* I'm in, pressed: tap again for out (ride.html) */
+.btn.in-toggle[aria-pressed=true]{background:var(--ok);color:#fff} /* Join ride, pressed: tap again for out (ride.html) */
 @media (hover:hover){.btn.in-toggle[aria-pressed=true]:hover{background:var(--ok-ink)}}
 .btn.push-btn.is-on{border-color:var(--ok);background:var(--ok-bg);color:var(--ok-ink)}
 .push-wrap{position:relative;display:inline-flex}
@@ -1614,62 +1721,6 @@ html:has(.gal-view[open]){overflow:hidden} /* the page behind stays put */
 .status-act{justify-self:end;white-space:nowrap}
 .my-page .cal-msg{margin-top:1rem!important}
 .my-signout{margin-top:1.4rem}
-/* My Membership (membership.html): the photo and title, then To do, Club,
-   Membership and Account, each a small label over a card of rows. Forms
-   fold away under their card (.my-form) until a button opens them. */
-.my-head{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;margin-bottom:1.4rem}
-.my-head h1{margin:0}
-.my-head .lead{margin:.1rem 0 0;color:var(--muted)}
-.my-face{position:relative;display:grid;place-items:center;flex:none;width:4.5rem;height:4.5rem;border-radius:50%;background:var(--red-fill);color:var(--paper);font-size:1.5rem;font-weight:600;box-shadow:0 0 0 3px var(--card),var(--shadow-1);cursor:pointer}
-.my-face img{width:100%;height:100%;border-radius:50%;object-fit:cover}
-.my-face-cam{position:absolute;right:-.15rem;bottom:-.15rem;display:grid;place-items:center;width:1.7rem;height:1.7rem;border-radius:50%;background:var(--bar);color:var(--paper);box-shadow:0 0 0 2px var(--page)}
-.my-face-cam svg{width:.95rem;height:.95rem;margin:0}
-label.my-face:focus-within{outline:2px solid var(--red);outline-offset:3px}
-.my-face-sm{width:2.5rem;height:2.5rem;font-size:.85rem;box-shadow:none;cursor:default}
-.my-allset{display:inline-flex;align-items:center;gap:.4rem;margin:0 0 0 auto;padding:.35rem .9rem;border-radius:var(--pill);background:var(--ok-bg);color:var(--ok-ink);font-weight:600}
-.my-allset svg{width:1.1rem;height:1.1rem;margin:0}
-.my-sec{margin:0 0 1.6rem;scroll-margin-top:4.5rem}
-.my-label{display:flex;align-items:center;gap:.5rem;margin:0 0 .5rem;font-family:var(--font);font-size:.8rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.my-count{display:grid;place-items:center;min-width:1.3rem;height:1.3rem;padding:0 .35rem;box-sizing:border-box;border-radius:var(--pill);background:var(--red-fill);color:var(--paper);font-size:.75rem;letter-spacing:0}
-.my-card{margin:0;padding:0;list-style:none;border:1px solid var(--edge);border-radius:var(--radius);background:var(--card)}
-#todo .my-card{box-shadow:var(--shadow-1)}
-.my-row{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;padding:.75rem 1rem;border-top:1px solid var(--line)}
-.my-row:first-child{border-top:0}
-.my-row>dt,.my-k{flex:0 0 5.5rem;color:var(--muted)}
-.my-row>dd,.my-v{flex:1 1 8rem;min-width:0;margin:0}
-.my-row small,.my-people small{display:block;font-size:.85rem;color:var(--muted)}
-.my-todo .my-v strong{font-weight:600}
-.my-todo .btn{flex:none}
-.my-card .ok{color:var(--ok);font-weight:600}
-.my-card .todo{color:var(--red);font-weight:600}
-.my-card small.ok{font-weight:500}
-.my-email{overflow-wrap:anywhere}
-.my-people{display:grid;gap:.6rem;margin:0 0 .6rem;padding:0;list-style:none}
-.my-people li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.2rem 1rem}
-.my-people li>span{min-width:0;overflow-wrap:anywhere}
-.my-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7.5rem),1fr));gap:.7rem}
-.my-tile{display:flex;flex-direction:column;gap:.3rem;min-height:6.5rem;padding:.9rem;border:1px solid var(--edge);border-radius:var(--radius);background:var(--card);color:var(--text);text-decoration:none;transition:box-shadow .15s}
-@media (hover:hover){.my-tile:hover{box-shadow:var(--shadow-2)}}
-.my-tile svg{width:1.5rem;height:1.5rem;margin:0;color:var(--red)}
-.my-tile strong{font-weight:600}
-.my-tile small{font-size:.82rem;color:var(--muted);line-height:1.35}
-.my-tile small.ok{color:var(--ok)}
-.my-photo .my-v{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem}
-.my-photo form{display:flex;align-items:center;gap:.6rem;margin:0}
-.my-photo label.link-button{font-weight:600;color:var(--red)}
-.my-photo label.link-button:focus-within{outline:2px solid var(--red);outline-offset:2px}
-.my-switches{display:grid;gap:.4rem}
-.my-switches .email-prefs{margin:0}
-.my-acts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.6rem 1rem;margin-top:.7rem;font-size:.95rem}
-.my-acts form{margin:0}
-.my-form{margin-top:.8rem}
-.my-form>summary{display:inline-flex;align-items:center;gap:.4rem;cursor:pointer;list-style:none;color:var(--red);font-weight:600}
-.my-form>summary::-webkit-details-marker{display:none}
-.my-form>summary::after{content:"+";font-size:1.2rem;line-height:1}
-.my-form[open]>summary::after{content:"−"}
-.my-form[open]>summary{margin-bottom:.6rem}
-.my-form{scroll-margin-top:4.5rem}
-.my-row-form{margin:0;padding:.75rem 1rem;border-top:1px solid var(--line)}
 /* The photo crop (site.js): a sheet from the bottom on a phone */
 .photo-sheet{width:min(100%,24rem);max-width:100%;box-sizing:border-box;margin:auto auto 0;padding:1.1rem 1rem 1.6rem;border:0;border-radius:var(--radius) var(--radius) 0 0;background:var(--page);color:var(--text);box-shadow:var(--shadow-up)}
 .photo-sheet::backdrop{background:rgba(45,45,45,.55)}
@@ -1755,7 +1806,7 @@ label.my-face:focus-within{outline:2px solid var(--red);outline-offset:3px}
   .ride-page .facts div{grid-template-columns:4.6rem 1fr;align-items:baseline;gap:.7rem;padding:.45rem 0}
   .ride-page .facts dt{font-size:.8rem;color:var(--muted)}
   /* Phones: use the width. Levels side by side, the buttons in one row,
-     the I'm in form in two columns, leader spots side by side */
+     the Join ride form in two columns, leader spots side by side */
   .ride-page .facts .lvl-row{grid-template-columns:1fr}
   .ride-page .facts .lvl-row dt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .ride-tools{flex-wrap:nowrap;gap:.45rem}
@@ -1969,7 +2020,7 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
 
 /* ---------- Computers: page layouts. Phones keep the one column. ---------- */
 /* A ride or event: one column. Who's going (or the RSVP) comes right under
-   the date, as a wide card with I'm in on its right, so it shows without
+   the date, as a wide card with Join ride on its right, so it shows without
    scrolling; then levels, details, about and route; Hosted by and loaner
    bikes last. ride-a, ride-side and ride-b step aside (display:contents) so
    their parts can be ordered; phones keep the template's order. */
@@ -1981,7 +2032,7 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
   .ride-cols :is(.ride-stats-row,.ride-sec,.ride-comments){order:2}
   .ride-cols :is(.lead-act,.loaner-act){order:3}
   .ride-page .ride-banner{aspect-ratio:auto;height:clamp(10rem,25svh,20rem)} /* the column's full width */
-  /* Who's going: the names, then I'm in in a row across the card */
+  /* Who's going: the names, then Join ride in a row across the card */
   .going-act .in-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.75rem 1rem;margin-top:1rem}
   .going-act .in-form>label,.going-act .in-form>.ride-manage-who{flex:1 1 12rem;min-width:0;margin:0}
   .going-act .in-form>.btn{flex:1 1 10rem}

@@ -20,7 +20,7 @@ func TestMembershipPage(t *testing.T) {
 		Phone: "301-555-0177", EmergencyName: "Sam Rider", EmergencyPhone: "240-555-0199", Level: "some"}, a.cfg.ThisYear())
 
 	page := do(t, h, nil, "GET", "/membership?t="+m.Token, "", nil).Body.String()
-	for _, want := range []string{"Pat Rider · Individual plan", "pat@example.com", "Not paid", "https://paypal.example/one", "···0177", "Sam R., ···0199", "Update my details", `value="some" required checked`} {
+	for _, want := range []string{"Pat R., Individual plan", "pat@example.com", "Not paid", "https://paypal.example/one", "···0177", "Sam R., ···0199", "Update my details", `value="some" required checked`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("membership page should show %q", want)
 		}
@@ -264,7 +264,7 @@ func TestMembershipSummary(t *testing.T) {
 	year := a.cfg.ThisYear()
 	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual", Phone: "301-555-0177"}, year)
 	page := do(t, h, nil, "GET", "/membership?t="+m.Token, "", nil).Body.String()
-	if !strings.Contains(page, `To do <span class="my-count">3</span>`) || !strings.Contains(page, "Not paid") || !strings.Contains(page, "not signed") ||
+	if !strings.Contains(page, `To do <span class="mm-n">3</span>`) || !strings.Contains(page, "Not paid") || !strings.Contains(page, "not signed") ||
 		!strings.Contains(page, "Add your details") || !strings.Contains(page, "···0177") || !strings.Contains(page, `href="#details" data-open`) {
 		t.Error("an unpaid, unsigned member with no emergency contact has three things to do, one opening the details form")
 	}
@@ -275,7 +275,7 @@ func TestMembershipSummary(t *testing.T) {
 		t.Fatalf("marking paid should record when: %v", got.PaidOn)
 	}
 	page = do(t, h, nil, "GET", "/membership?t="+m.Token, "", nil).Body.String()
-	if !strings.Contains(page, `To do <span class="my-count">2</span>`) || !strings.Contains(page, `<span class="ok">Paid</span>`) || !strings.Contains(page, "Confirmed by the club on "+got.PaidOn[year].In(a.cfg.Location).Format("Jan 2, 2006")) {
+	if !strings.Contains(page, `To do <span class="mm-n">2</span>`) || !strings.Contains(page, `<span class="ok">Paid</span>`) || !strings.Contains(page, "Confirmed by the club on "+got.PaidOn[year].In(a.cfg.Location).Format("Jan 2, 2006")) {
 		t.Error("paid dues should show done, with the date")
 	}
 	ct, body = form(url.Values{"paid": {"0"}})
