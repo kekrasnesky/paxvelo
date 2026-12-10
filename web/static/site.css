@@ -1,3 +1,9 @@
+/* The newsletter's serif: Bitstream Charter (CHARTER.txt), the same on every
+   device; Apple's own Charter first where it has it. */
+@font-face{font-family:Charter;font-style:normal;font-weight:400;font-display:swap;src:local("Charter-Roman"),url(/static/fonts/charter-regular.woff2?v=__V__) format("woff2")}
+@font-face{font-family:Charter;font-style:italic;font-weight:400;font-display:swap;src:local("Charter-Italic"),url(/static/fonts/charter-italic.woff2?v=__V__) format("woff2")}
+@font-face{font-family:Charter;font-style:normal;font-weight:700;font-display:swap;src:local("Charter-Bold"),url(/static/fonts/charter-bold.woff2?v=__V__) format("woff2")}
+@font-face{font-family:Charter;font-style:italic;font-weight:700;font-display:swap;src:local("Charter-BoldItalic"),url(/static/fonts/charter-bold-italic.woff2?v=__V__) format("woff2")}
 @font-face{font-family:Poppins;font-style:normal;font-weight:300;font-display:swap;src:url(/static/fonts/poppins-300.woff2?v=__V__) format("woff2")}
 @font-face{font-family:Poppins;font-style:normal;font-weight:500;font-display:swap;src:url(/static/fonts/poppins-500.woff2?v=__V__) format("woff2")}
 /* Body text: Barlow; headings: Barlow Semi Condensed, tall and narrow (latin only, OFL) */
@@ -110,6 +116,11 @@ strong{font-weight:600}
 .sponsors img{display:block;height:42px;width:auto;max-width:120px;opacity:.85} /* already white silhouettes */
 .ftr-end{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem;margin-top:.5rem;padding-top:1.3rem;border-top:1px solid var(--bar-line)}
 .ftr-copy{margin:0}
+.ftr-copy p{margin:0}
+.ftr-copy address{margin-top:.2rem;font-style:normal;color:var(--bar-muted);font-size:.9em}
+.ftr-copy address a{color:inherit;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+@media (hover:hover){.ftr-copy address a:hover{color:var(--paper)}}
+@media (max-width:600px){.ftr-sep{display:none}.ftr-copy address a{display:table}}
 /* Admin: a small quiet link at the very end, not in the top bar */
 .ftr-admin{font-size:.85rem}
 .ftr .social a{width:2.3rem;height:2.3rem}
