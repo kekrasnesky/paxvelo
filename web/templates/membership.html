@@ -71,6 +71,7 @@ page's messages. */}}
   {{end}}
 
   {{if .NewsOnly}}<p><a class="btn" href="/join">{{icon "bike"}}Join the club</a></p>
+  <div class="mm-side">
   {{else}}
   {{if .TodoCount}}<section class="mm-sec" id="todo">
     <h2 class="mm-h">To do <span class="mm-n">{{.TodoCount}}</span></h2>
@@ -86,6 +87,7 @@ page's messages. */}}
     </ul>
   </section>{{else}}<p class="mm-allset">{{icon "check"}}All set for {{.Year}}</p>{{end}}
 
+  {{/* the right-hand column of the wide page; nothing on the card or phones */}}<div class="mm-side">
   <section class="mm-sec" id="club">
     <h2 class="mm-h">Club</h2>
     <div class="mm-tiles">
@@ -247,6 +249,7 @@ page's messages. */}}
       <form class="my-signout" method="post" action="/membership/forget"><button class="link-button" type="submit">Sign out of this device</button></form>
     </div>
   </section>
+  </div>
 </div>{{end}}
 
 {{/* Their next ride, on the card and the page (nextride.go nextRideView).
