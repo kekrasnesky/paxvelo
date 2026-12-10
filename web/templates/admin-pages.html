@@ -5,7 +5,7 @@
 <div class="table-wrap"><table class="stack">
   <thead><tr><th>Page</th><th>Address</th><th>Status</th></tr></thead>
   <tbody>{{range .Pages}}<tr>
-    <td class="lead"><a href="/admin/pages/{{.File}}">{{.Title}}</a>{{if .InMenu}} <span class="tag">In the Info menu</span>{{end}}</td><td><a href="{{.Path}}" target="_blank" rel="noopener">{{.Path}}</a></td>
+    <td class="lead"><a href="/admin/pages/{{.File}}">{{.Title}}</a>{{if .InMenu}} <span class="tag">In the Club menu</span>{{end}}</td><td><a href="{{.Path}}" target="_blank" rel="noopener">{{.Path}}</a></td>
     <td>{{if .New}}Added here{{with .Edit}} {{date .Edited}}{{with .EditedBy}} by {{.}}{{end}}{{end}}{{else}}{{with .Edit}}Edited here {{date .Edited}}{{with .EditedBy}} by {{.}}{{end}}{{else}}GitHub version{{end}}{{end}}</td>
   </tr>{{end}}</tbody>
 </table></div>
@@ -13,7 +13,7 @@
   <h2>Add a page</h2>
   <label>Page title <input name="title" id="new-title" required maxlength="80" placeholder="Group Ride Etiquette"></label>
   <label>Address <span class="addr"><span class="muted">{{.SiteURL}}/</span><input name="address" id="new-address" maxlength="60" placeholder="group-ride-etiquette" pattern="[a-z0-9]+(-[a-z0-9]+)*"></span></label>
-  <label class="check"><input type="checkbox" name="menu" checked> Add it to the Info menu</label>
+  <label class="check"><input type="checkbox" name="menu" checked> Add it to the Club menu</label>
   <button>{{icon "plus"}}Add page</button>
 </form>
 <script>
@@ -524,14 +524,14 @@ function setS(k,v){v=String(v).replace(/\s+/g,' ').trim();var L=doc.fm.lines,i=L
   if(!v){if(i>=0)L.splice(i,1)}else if(i>=0){L[i].value=v;L[i].raw=null}else L.push({key:k,value:v});update()}
 function settingsCard(){var d=el('details',{'class':'ed-card ed-settings',open:settingsOpen,ontoggle:function(){settingsOpen=d.open;d.querySelectorAll('textarea').forEach(function(x){x._grow()})}}),
     sum=el('span',{'class':'muted small'}),menuLabel=getS('menu')||titleText();
-  function says(){var m=getS('menu');sum.textContent=m?'In the Info menu as “'+m+'”':'Not in the Info menu'}says();
+  function says(){var m=getS('menu');sum.textContent=m?'In the Club menu as “'+m+'”':'Not in the Club menu'}says();
   var label=inp(getS('menu'),function(v){menuLabel=v;setS('menu',v||titleText());says()},{placeholder:titleText()}),
     order=inp(getS('order'),function(v){setS('order',v.replace(/[^0-9]/g,''))},{type:'number',min:0,step:1,inputmode:'numeric'}),
     menuRows=el('div',{'class':'ed-sub',hidden:!getS('menu')},[field('Label in the menu',label),field('Place in the menu',order)]),
     inMenu=el('input',{type:'checkbox',checked:!!getS('menu'),onchange:function(){setS('menu',this.checked?menuLabel||titleText():'');label.value=getS('menu');menuRows.hidden=!this.checked;says()}});
   function check(k,text){return el('label',{'class':'check'},[el('input',{type:'checkbox',checked:isYes(getS(k)),onchange:function(){setS(k,this.checked?'yes':'')}}),' '+text])}
   d.appendChild(el('summary',{},[el('strong',{text:'Page settings '}),sum]));
-  d.appendChild(el('div',{'class':'ed-fields'},[el('label',{'class':'check'},[inMenu,' Show this page in the Info menu']),menuRows,
+  d.appendChild(el('div',{'class':'ed-fields'},[el('label',{'class':'check'},[inMenu,' Show this page in the Club menu']),menuRows,
     field('Name in the browser tab',inp(getS('title'),function(v){setS('title',v)},{placeholder:titleText()}),'Leave it empty to use the page title.'),
     field('Summary for Google and link previews',grow(inp(getS('description'),function(v){setS('description',v)},{rows:2})),'A sentence or two about the page.'),
     check('wide','Wider layout'),check('people','People cards'),check('fold','Sections open with a tap on phones'),

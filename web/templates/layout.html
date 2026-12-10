@@ -66,17 +66,17 @@
 <header class="hdr">
   <a class="logo" href="/" aria-label="PaxVelo home"><img src="/static/img/logo-light.svg?v={{.V}}" width="56" height="30" alt=""><span class="wordmark">PaxVelo</span></a>
   <nav class="nav" id="nav" aria-label="Main">
-    <a href="/"{{if eq .Path "/"}} aria-current="page"{{end}}>Home</a>
+    <a href="/rides"{{if eq .Path "/rides"}} aria-current="page"{{end}}>Rides</a>
+    <a href="/calendar"{{if hasPrefix .Path "/calendar"}} aria-current="page"{{end}}>Calendar</a>
     <div class="dd">
-      <button class="dd-btn" type="button" aria-expanded="false" aria-controls="info-menu"{{if isInfo .Path}} data-current{{end}}>Info<svg viewBox="0 0 12 7" aria-hidden="true"><path d="M1 1l5 5 5-5"/></svg></button>
+      <button class="dd-btn" type="button" aria-expanded="false" aria-controls="info-menu"{{if and (isInfo .Path) (ne .Path "/rides")}} data-current{{end}}>Club<svg viewBox="0 0 12 7" aria-hidden="true"><path d="M1 1l5 5 5-5"/></svg></button>
       <div class="dd-menu" id="info-menu">
-        {{range infoLinks}}<a href="{{.Path}}"{{if eq $.Path .Path}} aria-current="page"{{end}}>{{.Label}}</a>
-        {{end}}
+        {{range infoLinks}}{{if ne .Path "/rides"}}<a href="{{.Path}}"{{if eq $.Path .Path}} aria-current="page"{{end}}>{{.Label}}</a>
+        {{end}}{{end}}
       </div>
     </div>
-    <a href="/calendar"{{if hasPrefix .Path "/calendar"}} aria-current="page"{{end}}>Calendar</a>
-    <a href="/newsletter"{{if hasPrefix .Path "/newsletter"}} aria-current="page"{{end}}>Newsletter</a>
     <a href="/gallery"{{if hasPrefix .Path "/gallery"}} aria-current="page"{{end}}>Photos</a>
+    <a href="/newsletter"{{if hasPrefix .Path "/newsletter"}} aria-current="page"{{end}}>Newsletter</a>
     <a href="/membership"{{if eq .Path "/membership"}} aria-current="page"{{end}}>My Membership</a>
     <a class="nav-join join-link" href="/join"{{if eq .Path "/join"}} aria-current="page"{{end}}>Join</a>
   </nav>

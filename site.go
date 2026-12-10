@@ -24,7 +24,7 @@ import (
 type navLink struct{ Path, Label string }
 
 // menuLast is the order from which a content page goes after the site's own
-// pages at the end of the Info menu, like Contact Us.
+// pages at the end of the Club menu, like Contact Us.
 const menuLast = 10
 
 const siteDescription = "Southern Maryland’s Premier Cycling Club"
@@ -53,7 +53,7 @@ type Site struct {
 	admin       *template.Template
 	static      fs.FS
 	photos      fs.FS
-	infoLinks   atomic.Pointer[[]navLink]   // the Info menu, rebuilt with the pages
+	infoLinks   atomic.Pointer[[]navLink]   // the Club menu, rebuilt with the pages
 	instaFeed   atomic.Pointer[[]InstaPost] // the club's latest Instagram posts, for newsletters
 	md          *mdRenderer
 	newsMu      sync.RWMutex
@@ -361,7 +361,7 @@ func (s *Site) renderContent(d contentData) error {
 	if err != nil {
 		return err
 	}
-	// The Info menu first, since every page shows it: the content pages, then
+	// The Club menu first, since every page shows it: the content pages, then
 	// the site's own pages, then pages ordered menuLast or later (Contact Us).
 	var links, last []navLink
 	for _, p := range list {

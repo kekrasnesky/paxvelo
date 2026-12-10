@@ -31,7 +31,6 @@ Move this list somewhere that stays (an issue, or docs/) before `redesign/` is d
 
 - **Admin portal redesign** (its own task): layout and look to match the new site. Already done here: tokens (colours) and the Barlow font. Still old: the admin app's top bar and dark home screen use `img/tarmac.jpg`; admin page titles are red.
 - **Email banner** `web/static/img/email-header.png` was drawn with Poppins; redraw with Barlow (Semi Condensed) to match.
-- **Header names**: Home / Info today; the mock-up had Rides / Club (Karl to decide).
 - **Home photos tab**: the home mosaic shows only the first three; drop the tab to 3, change its "Photo row" preview to the mosaic shapes, and put shop-ride first on the live site?
 - **Waivers and to-dos one-tap** (see Later): the My Membership To do rows carry `data-todo` for it.
 - **Push alert to admins** still reads "Name is in: Ride".

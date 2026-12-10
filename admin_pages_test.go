@@ -39,7 +39,7 @@ func TestPagesAndBoardAdmin(t *testing.T) {
 		t.Errorf("preview without logging in: %d", w.Code)
 	}
 	// Adding a page: it's live at its address straight away (no restart), last
-	// in the Info menu, and can be deleted again.
+	// in the Club menu, and can be deleted again.
 	ct, body = form(url.Values{"title": {"Group Ride Etiquette"}, "menu": {"on"}})
 	if w := do(t, h, admin, "POST", "/admin/pages", ct, body); !strings.Contains(w.Header().Get("Location"), "/admin/pages/group-ride-etiquette.md?ok=page-created") {
 		t.Fatalf("add page: %d %s", w.Code, w.Header().Get("Location"))
@@ -60,7 +60,7 @@ func TestPagesAndBoardAdmin(t *testing.T) {
 	menu := home[strings.Index(home, `id="info-menu"`):]
 	menu = menu[:strings.Index(menu, "</div>")]
 	if i, j := strings.Index(menu, "/group-ride-etiquette"), strings.Index(menu, "/share-photos"); i < 0 || j < i || strings.Count(menu[:i], "<a ") < 3 {
-		t.Errorf("the new page should be at the end of the Info menu (before Submit Photos): %s", menu)
+		t.Errorf("the new page should be at the end of the Club menu (before Submit Photos): %s", menu)
 	}
 	for _, taken := range []string{"Group Ride Etiquette", "Calendar", "Our Rides"} {
 		addr := map[string]string{"Our Rides": "rides"}[taken]
@@ -90,7 +90,7 @@ func TestPagesAndBoardAdmin(t *testing.T) {
 }
 
 // paxvelo.club/kit, on flyers and in the welcome email, shows the kit page,
-// whose link goes on to the team store. The Info menu's Club Kit link goes there too.
+// whose link goes on to the team store. The Club menu's Club Kit link goes there too.
 func TestKitPage(t *testing.T) {
 	_, h, _ := testApp(t)
 	w := do(t, h, nil, "GET", "/kit", "", nil)

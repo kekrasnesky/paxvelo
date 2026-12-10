@@ -34,7 +34,7 @@ func TestAllPagesBuild(t *testing.T) {
 		}
 	}
 	if len(*s.infoLinks.Load()) == 0 {
-		t.Error("the Info menu is empty")
+		t.Error("the Club menu is empty")
 	}
 }
 

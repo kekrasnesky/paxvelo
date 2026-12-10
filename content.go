@@ -27,7 +27,7 @@ type contentPage struct {
 	Path, File string
 	Title      string // the browser tab title
 	Desc       string
-	Menu       string // label in the Info menu; empty means not in the menu
+	Menu       string // label in the Club menu; empty means not in the menu
 	Order      int
 	Wide       bool
 	Fold       bool          // on phones each ## section shows its heading only, tap to open

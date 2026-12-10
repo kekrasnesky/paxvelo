@@ -166,7 +166,7 @@ func slugFor(title string) string {
 }
 
 // newPageText is what a new page starts with: its title and a sample section
-// showing the formatting, ready to replace. order is its place in the Info menu.
+// showing the formatting, ready to replace. order is its place in the Club menu.
 func newPageText(title string, inMenu bool, order int) string {
 	var b strings.Builder
 	if inMenu {
@@ -199,7 +199,7 @@ func (a *App) createPage(w http.ResponseWriter, r *http.Request) {
 		back(w, r, "/admin/pages?err=page-taken")
 		return
 	}
-	// In the Info menu, it goes after the pages already there, but before the
+	// In the Club menu, it goes after the pages already there, but before the
 	// site's own pages and Contact Us.
 	order := 1
 	for _, p := range *a.site.pageList.Load() {
