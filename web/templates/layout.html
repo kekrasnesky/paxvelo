@@ -42,13 +42,13 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">{{end}}
 <meta property="og:type" content="website">
-<meta name="theme-color" content="#2d2d2d">
+<meta name="theme-color" content="#161616">
 <link rel="icon" href="/static/img/favicon.svg?v={{.V}}" type="image/svg+xml">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="PaxVelo">
-<link rel="preload" href="/static/fonts/poppins-300.woff2?v={{.V}}" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/static/fonts/poppins-500.woff2?v={{.V}}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/barlow-500.woff2?v={{.V}}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/barlow-semi-condensed-700.woff2?v={{.V}}" as="font" type="font/woff2" crossorigin>
 {{with .LD}}<script type="application/ld+json">{{.}}</script>
 {{end}}{{block "head" .}}{{end}}
 <style>{{.CSS}}</style>
@@ -64,7 +64,7 @@
 </svg>
 
 <header class="hdr">
-  <a class="logo" href="/" aria-label="PaxVelo home"><img src="/static/img/logo-light.svg?v={{.V}}" width="150" height="81" alt=""><span class="wordmark">PaxVelo</span></a>
+  <a class="logo" href="/" aria-label="PaxVelo home"><img src="/static/img/logo-light.svg?v={{.V}}" width="56" height="30" alt=""><span class="wordmark">PaxVelo</span></a>
   <nav class="nav" id="nav" aria-label="Main">
     <a href="/"{{if eq .Path "/"}} aria-current="page"{{end}}>Home</a>
     <div class="dd">
@@ -89,14 +89,6 @@
 </main>
 
 <footer class="ftr">
-  <div class="sponsors">
-    <ul>
-      <li><img src="/static/img/sponsors/patuxent.png?v={{.V}}" alt="Patuxent Adventure Center" width="240" height="240" loading="lazy"></li>
-      <li><img src="/static/img/sponsors/richardson.png?v={{.V}}" alt="Richardson Bike Fit" width="260" height="163" loading="lazy"></li>
-      <li><img src="/static/img/sponsors/sopro.svg?v={{.V}}" alt="Sopro" width="126" height="81" loading="lazy"></li>
-      <li><img src="/static/img/sponsors/oldline.svg?v={{.V}}" alt="Old Line" width="433" height="328" loading="lazy"></li>
-    </ul>
-  </div>
   <nav class="ftr-links" aria-label="Site">
     <div><p class="ftr-head">Rides</p><ul>
       <li><a href="/calendar">Club calendar</a></li>
@@ -115,10 +107,19 @@
       <li><a href="/share-photos">Share photos</a></li>
     </ul></div>
   </nav>
-  <p class="ftr-copy"><picture><source srcset="/static/img/rider-light-still.svg?v={{.V}}" media="(prefers-reduced-motion: reduce)"><img src="/static/img/rider-light.svg?v={{.V}}" alt="" width="44" height="42" loading="lazy"></picture>© PaxVelo, a 501(c)(3) nonprofit</p>
-  {{template "social" .}}
-  <div class="ftr-end"><a class="ftr-member" href="/membership">My Membership</a><a class="ftr-member" href="/ride-waiver">Ride Waiver</a><a class="ftr-mail" href="mailto:PaxVeloClub@gmail.com">PaxVeloClub@gmail.com</a></div>
-  <a class="ftr-admin" href="/admin" rel="nofollow">Admin</a>
+  <div class="sponsors">
+    <ul>
+      <li><img src="/static/img/sponsors/patuxent.png?v={{.V}}" alt="Patuxent Adventure Center" width="240" height="240" loading="lazy"></li>
+      <li><img src="/static/img/sponsors/richardson.png?v={{.V}}" alt="Richardson Bike Fit" width="260" height="163" loading="lazy"></li>
+      <li><img src="/static/img/sponsors/sopro.svg?v={{.V}}" alt="Sopro" width="126" height="81" loading="lazy"></li>
+      <li><img src="/static/img/sponsors/oldline.svg?v={{.V}}" alt="Old Line" width="433" height="328" loading="lazy"></li>
+    </ul>
+  </div>
+  <div class="ftr-end">
+    <p class="ftr-copy">PaxVelo, a 501(c)(3) nonprofit</p>
+    {{template "social" .}}
+    <a class="ftr-admin" href="/admin" rel="nofollow">Admin</a>
+  </div>
 </footer>
 <script>{{.JS}}</script>
 </body>

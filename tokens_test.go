@@ -38,7 +38,7 @@ func TestTokensShared(t *testing.T) {
 	if shared["--r"] {
 		t.Error("tokens.css sets --r, which focus.go uses on rounded photos")
 	}
-	for _, k := range []string{"--red", "--ink", "--ok", "--r-sm", "--shadow-1", "--ring"} {
+	for _, k := range []string{"--red", "--ink", "--ok", "--r-sm", "--shadow-1", "--ring", "--gold", "--foot", "--dawn-1", "--lv-social", "--wx", "--bar-line"} {
 		if !shared[k] {
 			t.Errorf("tokens.css lost %s", k)
 		}
@@ -64,7 +64,7 @@ func TestTokensShared(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(s.css), "--red-dark:#7e211f") || !strings.Contains(string(s.adminCSS), "--red-dark:#7e211f") {
+	if !strings.Contains(string(s.css), "--red-dark:#b0211a") || !strings.Contains(string(s.adminCSS), "--red-dark:#b0211a") {
 		t.Error("tokens.css isn't in front of site.css and admin.css")
 	}
 }

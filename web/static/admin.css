@@ -2,7 +2,7 @@
 @font-face{font-family:Poppins;font-weight:500;font-display:swap;src:url(/static/fonts/poppins-500.woff2?v=__V__) format("woff2")}
 /* One look for every admin screen: the same corners, borders, shadows and
    focus ring on buttons, boxes, cards and tables. */
-:root{--font:Poppins,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;/* the rest in tokens.css; these few the admin draws its own way */--field:#c4b9ae;--muted:#6f6863;--tint:#faf8f5;--ok:#2f7a3b;--ok-bg:#e9f6eb;--ok-ink:#1f5128;--err-bg:#fdf1f0;--err-ink:#5e1a18;--warn:#b7791f;--warn-bg:#fdf7ea;--warn-ink:#5a3d0c;--radius:var(--r-sm);--ring:0 0 0 3px rgba(154,43,41,.3);--shadow-1:0 1px 2px rgba(45,45,45,.08),0 1px 3px rgba(45,45,45,.04);--shadow-2:0 3px 8px rgba(45,45,45,.1);--shadow-pop:0 6px 18px rgba(0,0,0,.12)}
+:root{--font:Poppins,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;/* the rest in tokens.css; these few the admin draws its own way */--field:#c2c2be;--muted:#5f5f5c;--tint:#f8f8f6;--ok:#2f7a3b;--ok-bg:#e9f6eb;--ok-ink:#1f5128;--err-bg:#fdf1f0;--err-ink:#5e1a18;--warn:#b7791f;--warn-bg:#fdf7ea;--warn-ink:#5a3d0c;--radius:var(--r-sm);--ring:0 0 0 3px rgba(212,42,32,.3);--shadow-1:0 1px 2px rgba(45,45,45,.08),0 1px 3px rgba(45,45,45,.04);--shadow-2:0 3px 8px rgba(45,45,45,.1);--shadow-pop:0 6px 18px rgba(0,0,0,.12)}
 *,*::before,*::after{box-sizing:border-box}
 html{scrollbar-gutter:stable} /* pages that scroll and pages that don't keep the same margins */
 [hidden]{display:none!important} /* hidden means hidden, whatever else styles the element */
@@ -100,7 +100,7 @@ textarea{resize:vertical}
    outlined) and small actions in lists (underlined words, tinted on hover).
    Each lifts on hover, shrinks a little when pressed, and rings when tabbed to. */
 button,.btn{display:inline-block;padding:.72rem 1.1rem;border:1px solid var(--red);border-radius:var(--radius);background:var(--red);color:#fff;font:500 .9rem/1 var(--font);text-decoration:none;cursor:pointer;justify-self:start;box-shadow:var(--shadow-1);transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,transform .08s}
-button:hover,.btn:hover{background:var(--red-dark);border-color:var(--red-dark);box-shadow:0 4px 12px rgba(154,43,41,.28)}
+button:hover,.btn:hover{background:var(--red-dark);border-color:var(--red-dark);box-shadow:0 4px 12px rgba(212,42,32,.28)}
 button:active,.btn:active{transform:scale(.96);box-shadow:none} /* admin.html listens for touches so iPhones show it */
 button:focus-visible,.btn:focus-visible{outline:none;box-shadow:var(--ring)}
 button:disabled,button[aria-disabled=true]{opacity:.45;cursor:not-allowed;box-shadow:none;transform:none}
@@ -111,7 +111,7 @@ button:disabled,button[aria-disabled=true]{opacity:.45;cursor:not-allowed;box-sh
 .link.light{color:var(--paper);text-decoration-color:rgba(245,242,236,.5)}
 .link.light:hover{background:rgba(255,255,255,.14);color:#fff}
 .danger{color:var(--red)}
-.link.danger{color:var(--red);text-decoration-color:rgba(154,43,41,.4)}
+.link.danger{color:var(--red);text-decoration-color:rgba(212,42,32,.4)}
 .link.danger:hover{background:#fbe9e8;color:var(--red-dark)}
 .ghost.danger{color:var(--red)}
 .ghost.danger:hover{border-color:var(--red);background:#fbe9e8;color:var(--red-dark)}

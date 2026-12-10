@@ -167,7 +167,7 @@ func (a *App) adminManifest(w http.ResponseWriter, r *http.Request) {
 		Shortcuts  []shortcut `json:"shortcuts"`
 	}{
 		ID: adminAppPath, Name: siteName + " Admin", ShortName: "PV Admin",
-		StartURL: adminAppPath + "?app=1", Scope: "/admin", Display: "standalone", Background: "#f5f2ec", Theme: "#2d2d2d",
+		StartURL: adminAppPath + "?app=1", Scope: "/admin", Display: "standalone", Background: "#f3f3f1", Theme: "#161616",
 		Icons: []icon{
 			{"/static/img/admin-192.png", "192x192", "image/png", "any"},
 			{"/static/img/admin-512.png", "512x512", "image/png", "any"},
