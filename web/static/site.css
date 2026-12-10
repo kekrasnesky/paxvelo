@@ -320,6 +320,27 @@ strong{font-weight:600}
   .band:has(>.dues)>.dues{grid-column:2;grid-row:1/span 2;align-self:end;margin:0}
   .dues-col:first-child{padding-left:clamp(1rem,2.5vw,2rem);border-left:1px solid var(--bar-line)}
 }
+/* Home on a computer: a shorter photo, tighter bands, a wider mosaic, and
+   the two stories side by side (photo on top, then the words) */
+@media (min-width:1100px){
+  .hero{min-height:clamp(440px,62vh,600px);min-height:clamp(440px,62svh,600px)}
+  .hero-in{padding-top:4rem}
+  .band{--band-pad:3.5rem}
+  .band>p{margin-top:.75rem}
+  .band>:is(.cols,.photos,.next-rides,.insta){margin-top:var(--space-md)}
+  .band:has(>.mosaic){grid-template-columns:minmax(0,5fr) minmax(0,8fr)}
+  .band:has(>.mosaic)>.intro{max-width:44ch}
+  .mosaic{aspect-ratio:2/1}
+  .band .cols{grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(2rem,3.5vw,3.5rem)}
+  .band .cols article,.band .cols article:nth-child(even){display:flex;flex-direction:column}
+  .band .cols article::before,.band .cols article::after{content:none}
+  .band .cols article>img{align-self:stretch;aspect-ratio:16/10;margin:0 0 1.25rem}
+  .band .cols p{max-width:none;margin-top:.75rem}
+  .band .cols .more{margin-top:1rem}
+  .coming{margin-top:1.2rem}
+  .band:has(>.mosaic)+.band:has(>.coming){padding-top:calc(var(--band-pad) * .6)} /* on the same page colour as the stories above it */
+  .cu-ride{padding-block:.85rem}
+}
 
 /* ---------- Inner pages ---------- */
 .page{max-width:calc(840px + 2 * var(--pad));margin:0 auto;padding:clamp(1.75rem,4vw,3rem) var(--pad) clamp(2.75rem,5vw,4rem)}
@@ -420,8 +441,8 @@ strong{font-weight:600}
   .prose .facts div{grid-template-columns:minmax(0,1fr);gap:.1rem}
 }
 /* Contents list (computers): the title and words beside it, text width kept */
-@media (min-width:1200px){
-  .page.prose.has-toc{max-width:calc(44rem + 13rem + 4rem + 2 * var(--pad));grid-template-columns:13rem minmax(0,1fr);column-gap:4rem}
+@media (min-width:1100px){
+  .page.prose.has-toc{max-width:calc(76rem + 2 * var(--pad));grid-template-columns:13rem minmax(0,1fr);column-gap:3.5rem}
   .prose .toc{top:96px;margin-top:1.1rem}
   .prose .toc-list a{font-size:.95rem}
   .prose.has-toc .section{scroll-margin-top:96px}
@@ -435,6 +456,31 @@ strong{font-weight:600}
 .prose .board strong{font:700 var(--fs-h3)/1.1 var(--display);color:var(--ink)}
 .prose .board span:not(.avatar){color:var(--muted);font-size:.95rem}
 @media (max-width:480px){.prose .board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}.prose .board li{padding:1rem .75rem 1.1rem}.prose .board strong{font-size:1.15rem}}
+/* Questions: two a row on tablets, three on computers */
+@media (min-width:768px){.page-content .section .cols:not(:has(img)){grid-template-columns:repeat(2,minmax(0,1fr));max-width:none}}
+/* Club pages on a computer (page.html, .page-content): a wider column,
+   closer sections, and a section with a fact table as two columns: the
+   words left, the card right. The rows: the heading (and label, levels)
+   across, the words one to a row, then a 1fr row that takes up the card's
+   extra height. */
+@media (min-width:1100px){
+  .page.prose.page-content{padding-top:clamp(2rem,3vw,3rem);padding-bottom:4rem}
+  .page.prose.page-content:not(.has-toc){max-width:calc(60rem + 2 * var(--pad))}
+  .page.prose.page-content.page-wide{max-width:calc(1100px + 2 * var(--pad))}
+  .page.prose.page-people{padding-top:2rem}
+  .page-content .lead,.page-content>p,.page-content .page-body>p,.page-content .section>p,.page-content .section>ul:not([class]){max-width:46rem}
+  .page-content .section{margin-top:3rem}
+  .page-content .section:has(>.facts):has(>p:not(.label,.lvls)){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:repeat(14,auto) 1fr;column-gap:clamp(2rem,3vw,3rem);align-items:start}
+  .page-content .section:has(>.facts):has(>p:not(.label,.lvls))>*{grid-column:1;max-width:none}
+  .page-content .section:has(>.facts):has(>p:not(.label,.lvls))>:is(h2,.label,.page-lvls){grid-column:1/-1}
+  .page-content .section:has(>.facts):has(>p:not(.label,.lvls))>.facts{grid-column:2;grid-row:2/-1;margin:.2rem 0 0}
+  .page-content .section:has(>.facts):has(>p:not(.label,.lvls)) .facts div{grid-template-columns:6.5rem minmax(0,1fr);gap:1rem}
+  .page-content .section:is(:has(>.label),:has(>.page-lvls)):has(>.facts):has(>p:not(.label,.lvls))>.facts{grid-row:3/-1}
+  .page-content .section:has(>.label):has(>.page-lvls):has(>.facts):has(>p:not(.label,.lvls))>.facts{grid-row:4/-1}
+  .page-content .section .cols:not(:has(img)){grid-template-columns:repeat(3,minmax(0,1fr))}
+  .page-content .rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(2rem,3vw,3rem);max-width:none;border-bottom:1px solid var(--line)}
+  .page-content .rules li:last-child{border-bottom:0}
+}
 
 /* ---------- The Newsletter ----------
    Laid out like a printed club newsletter: a page with a nameplate between
@@ -1985,6 +2031,21 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
 .kit-note-form{margin-top:1rem}
 .kit-store{margin-top:2.5rem;font-size:1rem;color:var(--muted)}
 .kit-small{margin:0;font-size:.88rem;color:var(--muted)}
+/* Computers: a wider page, four pieces a row, and the sections after the
+   order two a row (the steps two by two, Finding your size beside them) */
+@media (min-width:1100px){
+  .page.prose.kit{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);column-gap:clamp(2.5rem,4vw,4rem);align-content:start;max-width:calc(72rem + 2 * var(--pad));padding-top:clamp(2rem,3vw,3rem);padding-bottom:4rem}
+  .kit>*{grid-column:1/-1}
+  .kit>.kit-shop~.section:nth-of-type(even){grid-column:1}
+  .kit>.kit-shop~.section:nth-of-type(odd){grid-column:2}
+  .kit>.kit-shop{margin-top:1rem}
+  .kit>.section:not(.kit-shop){margin-top:3rem}
+  .kit .lead{max-width:46rem}
+  .kit :is(.kit-note,.kit-hi,.kit-survey,.kit-msg,.kit-order){max-width:46rem}
+  .kit-items{grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr));margin-top:1.4rem}
+  .kit .rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(1.5rem,2.5vw,2.5rem);margin-top:1.2rem;border-bottom:1px solid var(--line)}
+  .kit .rules li:last-child{border-bottom:0}
+}
 
 /* The RSVP page (rsvp.html): the place and details, then the answer. The
    guest and bring boxes show once an answer is picked (:has; older browsers
@@ -2061,7 +2122,7 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
 /* A folding page (Our Rides): its sections listed down the left, the one on
    screen marked (site.js) */
 .toc{display:none}
-@media (min-width:1200px){
+@media (min-width:1100px){
   .page.has-toc{max-width:calc(840px + 14rem + 3.5rem + 2 * var(--pad));display:grid;grid-template-columns:14rem minmax(0,1fr);column-gap:3.5rem;align-items:start}
   .toc{display:block;position:sticky;top:84px;margin-top:.5rem}
   .toc-list{margin:0;padding:0;list-style:none;border-left:2px solid var(--line)}
@@ -2069,7 +2130,7 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
   .toc-list a[aria-current]{border-left-color:var(--red);color:var(--red);font-weight:600}
   .has-toc .section{scroll-margin-top:84px}
 }
-@media (min-width:1200px) and (hover:hover){.toc-list a:hover{color:var(--red)}}
+@media (min-width:1100px) and (hover:hover){.toc-list a:hover{color:var(--red)}}
 
 /* The calendar: one row of title, month and Add a ride; below it the month
    and Coming up down the right (cal-top and cal-main step aside so their
