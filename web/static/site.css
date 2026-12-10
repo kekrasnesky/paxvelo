@@ -1,3 +1,5 @@
+@font-face{font-family:Poppins;font-style:normal;font-weight:300;font-display:swap;src:url(/static/fonts/poppins-300.woff2?v=__V__) format("woff2")}
+@font-face{font-family:Poppins;font-style:normal;font-weight:500;font-display:swap;src:url(/static/fonts/poppins-500.woff2?v=__V__) format("woff2")}
 /* Body text: Barlow; headings: Barlow Semi Condensed, tall and narrow (latin only, OFL) */
 @font-face{font-family:Barlow;font-style:normal;font-weight:400;font-display:swap;src:url(/static/fonts/barlow-400.woff2?v=__V__) format("woff2")}
 @font-face{font-family:Barlow;font-style:normal;font-weight:500;font-display:swap;src:url(/static/fonts/barlow-500.woff2?v=__V__) format("woff2")}
@@ -480,37 +482,39 @@ strong{font-weight:600}
 /* ---------- The Newsletter ----------
    Laid out like a printed club newsletter: a page with a nameplate between
    rules, serif type, and columns divided by hairlines. */
-.nl-preview{margin:0;padding:.7rem var(--pad);background:var(--warn-bg);color:var(--warn-ink);font-weight:600;text-align:center}
+.nl-preview{margin:0;padding:.7rem var(--pad);background:var(--warn-bg);color:var(--warn-ink);font-weight:500;text-align:center}
 .nl-preview a{color:inherit}
-.nl{--serif:Charter,"Bitstream Charter","Iowan Old Style","Palatino Linotype",Georgia,"Times New Roman",serif;--np:clamp(20px,4vw,56px);
+/* The newsletter keeps the letter's own fonts: Charter (serif) and Poppins
+   300/500 (the club's fonts before the redesign), not the site's Barlow. */
+.nl{--font:Poppins,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-family:var(--font);font-weight:300;line-height:1.65;--serif:Charter,"Bitstream Charter","Iowan Old Style","Palatino Linotype",Georgia,"Times New Roman",serif;--np:clamp(20px,4vw,56px);
   max-width:1100px;margin:clamp(20px,4vw,56px) auto;padding:clamp(20px,3vw,40px) var(--np) clamp(28px,4vw,48px);
   background:#fffdf8;border:1px solid #e3d9cc;box-shadow:0 2px 24px rgba(45,45,45,.07);color:#2c2624}
 .nl p{margin:0 0 1rem}
 .nl-h{margin:0;font-family:var(--serif);font-size:clamp(1.35rem,2vw,1.7rem);font-weight:700;line-height:1.15;color:#1f1a18}
 .nl-h-big{font-size:clamp(1.9rem,3.4vw,2.7rem)}
-.nl-kicker{margin:0 0 .5rem!important;font-size:.74rem;font-weight:600;letter-spacing:.18em;line-height:1.4;text-transform:uppercase;color:var(--red)}
+.nl-kicker{margin:0 0 .5rem!important;font-size:.74rem;font-weight:500;letter-spacing:.18em;line-height:1.4;text-transform:uppercase;color:var(--red)}
 .nl-sub{margin:.6rem 0 1rem!important;font-family:var(--serif);font-size:1.15rem;font-style:italic;color:#4a423f}
 .nl-body{font-family:var(--serif);font-size:1.06rem;line-height:1.62}
 .nl-body a{color:var(--red)}
 .nl-more{margin-top:1rem!important}
-.nl-more a{display:inline-block;padding-bottom:2px;border-bottom:2px solid var(--red);font-size:.78rem;font-weight:600;letter-spacing:.1em;text-decoration:none;text-transform:uppercase;color:var(--red)}
+.nl-more a{display:inline-block;padding-bottom:2px;border-bottom:2px solid var(--red);font-size:.78rem;font-weight:500;letter-spacing:.1em;text-decoration:none;text-transform:uppercase;color:var(--red)}
 .nl-more a::after{content:" →"}
 /* Buttons in the newsletter look printed, not like the website's: the same
    underlined red capitals and arrow as "Read more →". */
-.nl .btn{padding:0 0 2px;border:0;border-bottom:2px solid var(--red);border-radius:0;background:none;color:var(--red);font:600 .78rem/1.4 var(--font);letter-spacing:.1em;text-transform:uppercase}
+.nl .btn{padding:0 0 2px;border:0;border-bottom:2px solid var(--red);border-radius:0;background:none;color:var(--red);font:500 .78rem/1.4 var(--font);letter-spacing:.1em;text-transform:uppercase}
 .nl .btn::after{content:" →"}
 @media (hover:hover){.nl .btn:hover{background:none;color:#1f1a18;border-color:#1f1a18}}
 
 /* The nameplate */
 .nl-mast{padding-bottom:.9rem;border-bottom:4px double #1f1a18;text-align:center}
-.nl-dateline{display:flex;justify-content:space-between;gap:1rem;margin:0!important;padding-bottom:.55rem;border-bottom:3px solid #1f1a18;font-size:.72rem;font-weight:600;letter-spacing:.2em;text-transform:uppercase}
+.nl-dateline{display:flex;justify-content:space-between;gap:1rem;margin:0!important;padding-bottom:.55rem;border-bottom:3px solid #1f1a18;font-size:.72rem;font-weight:500;letter-spacing:.2em;text-transform:uppercase}
 .nl-name{margin:.6rem 0 0;font-family:var(--serif);font-size:clamp(2.3rem,7.2vw,5.4rem);font-weight:700;line-height:1;letter-spacing:-.01em;color:#1f1a18}
 .nl-name span{font-size:.42em;font-style:italic;font-weight:400;vertical-align:.55em;margin-right:.1em}
 .nl-tagline{margin:.55rem 0 0!important;font-family:var(--serif);font-size:clamp(1rem,1.6vw,1.2rem);font-style:italic;color:#4a423f}
 
 /* In this issue */
 .nl-toc{display:flex;flex-wrap:wrap;align-items:baseline;gap:.3rem 1rem;padding:.7rem 0;border-bottom:1px solid #1f1a18;font-size:.88rem}
-.nl-toc-label{font-size:.72rem;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--red)}
+.nl-toc-label{font-size:.72rem;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--red)}
 .nl-toc ul{display:flex;flex-wrap:wrap;gap:.2rem 0;margin:0;padding:0;list-style:none}
 .nl-toc li:not(:last-child)::after{content:"·";margin:0 .6rem;color:#9a8f88}
 .nl-toc a{font-family:var(--serif);color:#1f1a18;text-decoration:none}
@@ -524,7 +528,7 @@ strong{font-weight:600}
   .nl-toc li+li{border-top:1px solid var(--line)}
   .nl-toc li:not(:last-child)::after{content:none}
   .nl-toc a{display:flex;align-items:baseline;gap:.7rem;min-height:44px;padding:.55rem 0;box-sizing:border-box;font-size:1.02rem;line-height:1.3}
-  .nl-toc a::before{content:counter(toc);flex:none;min-width:1.1rem;font-family:var(--font);font-size:.75rem;font-weight:600;font-variant-numeric:tabular-nums;color:var(--red)}
+  .nl-toc a::before{content:counter(toc);flex:none;min-width:1.1rem;font-family:var(--font);font-size:.75rem;font-weight:500;font-variant-numeric:tabular-nums;color:var(--red)}
   .nl [id^="s-"]{scroll-margin-top:.9rem} /* where a tap lands: not flush against the screen's edge */
   .nl-toc a::after{content:"›";align-self:center;margin-left:auto;padding-left:.5rem;font-family:var(--font);font-size:1.2rem;line-height:1;color:var(--red)}
 }
@@ -542,7 +546,7 @@ strong{font-weight:600}
 .nl-play{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border:3px solid #fff;border-radius:50%;background:rgba(0,0,0,.28);transition:background .15s}
 .nl-play::after{content:"";position:absolute;left:24px;top:18px;border-style:solid;border-width:11px 0 11px 18px;border-color:transparent transparent transparent #fff}
 @media (hover:hover){.nl-video:hover .nl-play{background:var(--red-fill)}}
-.nl-len{position:absolute;left:10px;bottom:10px;padding:.05rem .5rem;background:rgba(0,0,0,.72);font-size:.78rem;font-weight:600}
+.nl-len{position:absolute;left:10px;bottom:10px;padding:.05rem .5rem;background:rgba(0,0,0,.72);font-size:.78rem;font-weight:500}
 
 /* The lead story, with a drop cap */
 .nl-feature{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(24px,3vw,44px);align-items:start;padding:clamp(26px,3vw,40px) 0;border-bottom:1px solid #1f1a18}
@@ -566,11 +570,11 @@ strong{font-weight:600}
 .nl-cal>li{display:grid;grid-template-columns:3rem minmax(0,1fr) auto;gap:.8rem;align-items:center;padding:.75rem 0;border-bottom:1px dotted #b9ab9d}
 .nl-cal>li.past{opacity:.75}
 .nl-date{font-family:var(--serif);font-size:1.6rem;font-weight:700;line-height:1;text-align:center;color:#1f1a18}
-.nl-date span{display:block;margin-bottom:.1rem;font-family:var(--font);font-size:.72rem;font-weight:600;letter-spacing:.12em}
+.nl-date span{display:block;margin-bottom:.1rem;font-family:var(--font);font-size:.72rem;font-weight:500;letter-spacing:.12em}
 .nl-ride strong{display:block;font-family:var(--serif);font-size:1.02rem;font-weight:700;color:#1f1a18}
 .nl-ride span{display:block;font-size:.8rem;line-height:1.5}
 .nl-leaders{margin:.2rem 0 0;padding:0;list-style:none;font-size:.8rem}
-.nl-leaders strong{display:inline;font-family:var(--font);font-size:inherit;font-weight:600}
+.nl-leaders strong{display:inline;font-family:var(--font);font-size:inherit;font-weight:500}
 .nl-go{font-size:1.5rem;line-height:1;color:var(--red);text-decoration:none}
 @media (max-width:600px){.nl-cal>li{grid-template-columns:2.6rem minmax(0,1fr)}.nl-cal>li>.nl-go{grid-column:2;justify-self:start}}
 
@@ -634,11 +638,11 @@ strong{font-weight:600}
 
 /* Get it by email (newssignup.go): name, email, button, Join */
 .nl-get{margin:clamp(22px,2.6vw,34px) 0 0;padding-top:1.2rem;border-top:1px solid var(--line)}
-.nl-get h2{margin:0 0 .8rem;font-size:.72rem;font-weight:600;letter-spacing:.2em;text-transform:uppercase;text-align:center}
+.nl-get h2{margin:0 0 .8rem;font-size:.72rem;font-weight:500;letter-spacing:.2em;text-transform:uppercase;text-align:center}
 .nl-signup{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.8rem;align-items:end;max-width:40rem;margin:1rem auto 0}
 .nl-get .nl-signup{margin-top:0}
 .prose>.nl-signup{margin-inline:0} /* the newsletter page before the first issue: under the title, on its left edge */
-.nl-signup label{display:grid;gap:.25rem;font-size:.9rem;font-weight:600}
+.nl-signup label{display:grid;gap:.25rem;font-size:.9rem;font-weight:500}
 .nl-signup .msg{grid-column:1/-1}
 .nl-signup .btn{justify-content:center}
 
@@ -647,7 +651,7 @@ strong{font-weight:600}
 .nl-colophon{margin:0!important;font-size:.74rem;letter-spacing:.14em;text-transform:uppercase;color:#625955}
 .nl-colophon a{color:inherit}
 .nl-archive{margin-top:1.4rem;padding-top:1rem;border-top:1px solid #cfc3b6;text-align:center}
-.nl-archive h2{margin:0;font-size:.72rem;font-weight:600;letter-spacing:.2em;text-transform:uppercase}
+.nl-archive h2{margin:0;font-size:.72rem;font-weight:500;letter-spacing:.2em;text-transform:uppercase}
 .nl-archive ul{display:flex;flex-wrap:wrap;justify-content:center;gap:.3rem 1.4rem;margin:.6rem 0 0;padding:0;list-style:none;font-family:var(--serif)}
 .nl-archive a[aria-current]{font-weight:700;text-decoration:none}
 
