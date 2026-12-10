@@ -30,10 +30,15 @@ func joinForm(a *App, vals url.Values) (string, *strings.Reader) {
 
 // freshToken is a form token from the page loaded a little while ago, a
 // different one each call, since a join or newsletter signup spends its token.
-var tokensMade atomic.Int64
+// Counted back from one fixed moment, not from now: from now, a call a second
+// later with the next count gave the same timestamp, so the same token.
+var (
+	tokensMade atomic.Int64
+	tokensFrom = time.Now()
+)
 
 func freshToken(a *App) string {
-	ts := strconv.FormatInt(time.Now().Add(-10*time.Second-time.Duration(tokensMade.Add(1))*time.Second).Unix(), 10)
+	ts := strconv.FormatInt(tokensFrom.Add(-10*time.Second-time.Duration(tokensMade.Add(1))*time.Second).Unix(), 10)
 	return ts + "." + sign(a.formKey(), ts)[:24]
 }
 
