@@ -1,5 +1,5 @@
 {{define "content"}}
-<article class="page{{if .Data.Wide}} page-wide{{end}}{{if .Data.People}} page-people{{end}}{{if .Data.Fold}} page-fold{{end}}{{if gt (len .Data.Sections) 2}} has-toc{{end}}">
+<article class="page prose{{if .Data.Wide}} page-wide{{end}}{{if .Data.People}} page-people{{end}}{{if .Data.Fold}} page-fold{{end}}{{if gt (len .Data.Sections) 2}} has-toc{{end}}">
 {{if gt (len .Data.Sections) 2}}<nav class="toc" aria-label="On this page"><ul class="toc-list">
 {{range .Data.Sections}}<li><a href="#{{.ID}}">{{.Text}}</a></li>
 {{end}}</ul></nav>

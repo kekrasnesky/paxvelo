@@ -3,7 +3,7 @@
 {{define "content"}}{{with .Data}}
 {{if and .Preview (not .Beside)}}<p class="nl-preview">Preview{{if not .Published}}: not published yet{{end}}. <a href="/admin/newsletter/{{.ID}}">Back to editing</a></p>{{end}}
 {{if or .Signup .SignupError}}
-<article class="page page-narrow">
+<article class="page page-narrow prose">
 {{if .Signup}}
   <h1>Check your email</h1>
   <p class="lead">Press Confirm in the email we sent{{with .SignupEmail}} to <strong>{{.}}</strong>{{end}}.</p>
@@ -14,7 +14,7 @@
 {{end}}
 </article>
 {{else if .Empty}}
-<article class="page">
+<article class="page prose">
   <h1>Newsletter</h1>
   <p class="lead">PaxVelo’s monthly newsletter is on its way: stories from the road, upcoming rides, and club news.</p>
   {{template "nl-signup" .}}
