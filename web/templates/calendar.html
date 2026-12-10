@@ -44,7 +44,8 @@
             {{with .Levels}}<span class="cal-pop-lvls">{{range .}}<span><span class="lvl lvl-{{.Key}}">{{.Name}}</span> {{.MPH}}</span>{{end}}</span>{{end}}
             {{if .Cancelled}}<span class="cal-pop-off">This {{.Noun}} is cancelled.{{with .StatusNote}} {{.}}{{end}}</span>{{else if .RSVP}}{{template "cal-pop-rsvp" .RSVP}}{{else if not .IsRide}}<span class="cal-pop-off">{{.LeaderSummary}}</span>{{else if .LedBy}}<ul class="cal-pop-slots">{{range .Slots}}{{$g := .Group}}{{with .Leader}}<li>{{with $g}}<span class="cal-pop-group">{{.}}</span> {{end}}{{.Name}}</li>{{end}}{{end}}</ul>{{end}}
             {{with .Meta}}<span class="cal-meta">{{.}}</span>{{end}}
-            <a class="cal-pop-go" href="/calendar/ride/{{.Key}}{{if .RSVP}}#rsvp{{end}}">{{if and .RSVP .RSVP.Open}}View event or RSVP{{else if not .IsRide}}View event{{else if or (eq .Status "open") (eq .Status "partial")}}View ride or sign up to lead{{else}}View ride{{end}} →</a>
+            <div class="cal-pop-foot">{{if .Joinable}}<a class="rc-in" href="/calendar/ride/{{.Key}}#going" data-key="{{.Key}}">{{icon "check"}}<span>I’m in</span></a>{{end}}
+            <a class="cal-pop-go" href="/calendar/ride/{{.Key}}{{if .RSVP}}#rsvp{{end}}">{{if and .RSVP .RSVP.Open}}View event or RSVP{{else if not .IsRide}}View event{{else if or (eq .Status "open") (eq .Status "partial")}}View ride or sign up to lead{{else}}View ride{{end}} →</a></div>
           </div>
         </div>{{end}}
       </td>{{end}}

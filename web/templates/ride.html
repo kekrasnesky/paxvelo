@@ -18,7 +18,7 @@
     {{with $r.Badge}}<span class="date-badge" aria-hidden="true"><b>{{.Mon}}</b><strong>{{.Day}}</strong><span>{{.Wday}}</span></span>{{end}}
     <div class="ride-when-text">
       <p class="ride-when-day"><span class="d-long">{{$r.DateLabel}}{{with $r.Time}} at {{timeLabel .}}{{end}}</span><span class="d-short">{{$r.ShortDate}}{{with $r.Time}} · {{timeLabel .}}{{end}}</span></p>
-      {{if $r.IsRide}}<p class="ride-going">{{with $r.AllGoing}}{{with $r.Riders}}<span class="in-faces" aria-hidden="true">{{range $i, $x := .}}{{if lt $i 4}}{{if $x.Photo}}<img src="{{$x.Photo}}" alt="">{{else}}<span>{{$x.Initials}}</span>{{end}}{{end}}{{end}}</span>{{end}}{{.}} {{if eq . 1}}person is{{else}}people are{{end}} going{{end}}</p>{{end}}
+      <p class="ride-going">{{with $r.AllGoing}}{{with $r.Riders}}<span class="in-faces" aria-hidden="true">{{range $i, $x := .}}{{if lt $i 4}}{{if $x.Photo}}<img src="{{$x.Photo}}" alt="">{{else}}<span>{{$x.Initials}}</span>{{end}}{{end}}{{end}}</span>{{end}}{{.}} {{if eq . 1}}person is{{else}}people are{{end}} going{{end}}</p>
     </div>
     <div class="ride-cta">
       {{if not .Past}}<button class="btn btn-quiet ride-share" type="button" hidden>{{icon "share"}}<span class="share-label">Share</span></button>{{end}}
@@ -66,8 +66,7 @@
         {{with .Flags}}<p class="wx-flags">{{range .}}<span class="wx-flag flag-{{.Level}}" title="{{.Title}}">{{icon .Icon}}{{.Text}}</span>{{end}}</p>{{end}}
         <ol class="wx-hours" title="National Weather Service forecast">{{range .Hours}}<li class="wx-{{.Kind}}" title="{{.Hour}}: {{.Line}}"><span class="wx-at">{{.Hour}}</span>{{.Icon}}<strong>{{.Temp}}°</strong><span class="wx-bar{{if .Rainy}} wet{{end}}"><span style="height:{{.Rain}}%"></span></span><span class="wx-pct">{{if .Rain}}{{.Rain}}%{{end}}</span><span class="wx-wind">{{if ge .WindTo 0}}<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate({{.WindTo}}deg)"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>{{end}}{{with .WindTop}}{{.}}{{end}}</span></li>{{end}}</ol>
       </div></li>{{end}}
-      {{if not $r.IsRide}}{{with $r.Leaders}}<li>{{icon "users"}}<span>{{$r.HostLabel}}: {{(index . 0).Name}}</span></li>{{end}}{{end}}
-      {{with $r.HostedBy}}<li>{{icon "users"}}<span>Hosted by {{.}}</span></li>{{end}}
+      {{if $r.IsRide}}{{with $r.HostedBy}}<li>{{icon "users"}}<span>Hosted by {{.}}</span></li>{{end}}{{end}}
       {{with $r.EventURL}}<li>{{icon "external"}}<span><a href="{{.}}" target="_blank" rel="noopener">Event website</a>{{with $r.EventSite}} <span class="muted">· {{.}}</span>{{end}}</span></li>{{end}}
       {{with $r.StravaURL}}<li>{{icon "external"}}<span><a href="{{.}}" target="_blank" rel="noopener">Strava event</a>{{with $r.Strava}}{{if .Going}} · {{.Going}} going on Strava{{end}}{{end}}</span></li>{{end}}
     </ul>
@@ -86,8 +85,29 @@
     {{with $r.RouteGPX}}<p><a class="btn btn-sm btn-quiet" href="{{.}}" download title="For a bike computer">{{icon "download"}}GPX</a></p>{{end}}
     {{with $r.RouteOnStrava}}<p><a href="{{.}}" target="_blank" rel="noopener">The route on {{$r.RouteSite}}</a></p>{{end}}
   </section>{{end}}
+
+  {{if or .Comments .CanComment}}<section class="ride-comments" id="comments">
+    <h2>Comments{{with len .Comments}} <span class="rc-n">{{.}}</span>{{end}}</h2>
+    {{with .CommentMsg}}<p class="cal-msg" role="status">{{.}}</p>{{end}}{{with .CommentErr}}<p class="cal-msg cal-err" role="alert">{{.}}</p>{{end}}
+    {{with .Comments}}<ol class="rc-list">{{range .}}
+      <li class="rc-item" id="c-{{.ID}}">
+        <span class="rc-face">{{with .Photo}}<img src="{{.}}" alt="">{{else}}<span>{{.Initials}}</span>{{end}}</span>
+        <div class="rc-body">
+          <div class="rc-meta"><b>{{.Name}}</b> <time datetime="{{.ISO}}" title="{{.Full}}">{{.When}}</time>{{if .Mine}}
+            <form class="rc-del" method="post" action="/calendar/ride/{{$r.Key}}/comment/{{.ID}}/delete"><button class="link-button" data-confirm="Delete this comment?">Delete</button></form>{{end}}</div>
+          <p class="rc-text">{{.Text}}</p>
+        </div>
+      </li>{{end}}
+    </ol>{{end}}
+    {{if .CanComment}}{{if .SignedName}}<form class="rc-form" method="post" action="/calendar/ride/{{$r.Key}}/comment">
+      <textarea name="text" maxlength="500" rows="2" required placeholder="Add a comment" aria-label="Comment"></textarea>
+      <input type="hidden" name="ft" value="{{.Token}}">
+      <span class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></span>
+      <button class="btn btn-sm">Post</button>
+    </form>{{else}}<a class="btn btn-quiet btn-sm rc-signin" href="/signin?next=/calendar/ride/{{$r.Key}}%23comments">Sign in to comment</a>{{end}}{{end}}
+  </section>{{end}}
   </div>
-  {{if or .RSVP (and $r.IsRide (or .CanJoin $r.Riders))}}<aside class="ride-side">
+  {{if or .RSVP .CanJoin $r.Riders}}<aside class="ride-side">
   {{if .RSVP}}
   <section class="cal-act rsvp-cal" id="rsvp">
     <h2>RSVP{{with .RSVP.Event.ClosesLabel}}{{if and $d.RSVP.Open (not $d.RSVP.Private)}} <span class="rsvp-by">by {{.}}</span>{{end}}{{end}}</h2>
@@ -95,7 +115,7 @@
     {{template "rsvp-guests" .RSVP}}
   </section>
   {{end}}
-  {{if and $r.IsRide (or .CanJoin $r.Riders)}}<section class="cal-act going-act" id="going">
+  {{if or .CanJoin $r.Riders}}<section class="cal-act going-act" id="going">
     <h2>Who’s going{{with $r.Riders}} <span class="going-n">{{len .}}</span>{{end}}</h2>
     {{with $r.Riders}}<ul class="going-list">{{range .}}<li{{if .Photo}} class="has-face"{{end}}>{{with .Photo}}<img class="face" src="{{.}}" alt="">{{end}}{{.ShortName}}{{with .Group}} <span class="spot-group">{{.}}</span>{{end}}</li>{{end}}</ul>{{end}}
     {{with .Me}}<div class="going-me">
@@ -125,10 +145,10 @@
     </li>{{end}}</ul>
   </section>{{end}}
 
-  {{if not (or .RSVP (and .Ride.IsRide (or .CanJoin .Ride.Riders)))}}{{template "ride-host" .}}{{end}}
+  {{if not (or .RSVP .CanJoin .Ride.Riders)}}{{template "ride-host" .}}{{end}}
   </div>
   </div>
-  {{if and $r.IsRide .CanJoin}}<div class="in-dock{{if .Me}} is-in{{end}}">
+  {{if .CanJoin}}<div class="in-dock{{if .Me}} is-in{{end}}">
     {{with .Me}}{{if and .First $r.AsksWaiver}}<a class="btn btn-sm btn-quiet" href="/ride-waiver">Sign the ride waiver</a>{{else}}<div class="in-dock-who"><b>You’re in{{with .Group}} · {{.}}{{end}}</b><span>{{$r.AllGoing}} going</span></div>{{end}}
     {{template "in-toggle" $r}}
     {{else}}<div class="in-dock-who">{{with $r.AllGoing}}<b>{{.}} going</b>{{with $r.Riders}}<span class="in-faces" aria-hidden="true">{{range $i, $x := .}}{{if lt $i 4}}{{if $x.Photo}}<img src="{{$x.Photo}}" alt="">{{else}}<span>{{$x.Initials}}</span>{{end}}{{end}}{{end}}</span>{{end}}{{else}}<b>{{$r.ShortDate}}{{with $r.Time}} · {{timeLabel .}}{{end}}</b>{{end}}</div>
@@ -137,8 +157,8 @@
 </article>
 {{end}}{{end}}
 
-{{/* Hosted by: the club and the ride leaders, with I’ll lead and the leader’s tools. */}}
-{{define "ride-host"}}{{if and $.Ride.IsRide (or (not $.Ride.Unofficial) .Past (and .CanManage (or .PINOn .LeadAs)))}}<section class="cal-act lead-act">
+{{/* Hosted by: the club and the ride leaders, with I’ll lead and the leader’s tools; an event's is event-host. */}}
+{{define "ride-host"}}{{if not $.Ride.IsRide}}{{template "event-host" .}}{{else if (or (not $.Ride.Unofficial) .Past (and .CanManage (or .PINOn .LeadAs)))}}<section class="cal-act lead-act">
     {{if not $.Ride.Unofficial}}<h2>Hosted by</h2>
     <p class="host-club"><img src="/static/img/app-192.png" width="40" height="40" alt=""><strong>PaxVelo</strong></p>
     <ul class="spots">
@@ -193,6 +213,14 @@
         </div>
       </form>
     </details>{{end}}
+  </section>{{end}}{{end}}
+{{/* An event's Hosted by: the club for a PaxVelo event, the community host (HostedBy), and its host, instructor or leader. */}}
+{{define "event-host"}}{{$r := .Ride}}{{$who := or (not $r.Unofficial) $r.HostedBy $r.Leaders}}{{if or $who .Past}}<section class="cal-act lead-act">
+    {{if $who}}<h2>Hosted by</h2>
+    {{if not $r.Unofficial}}<p class="host-club"><img src="/static/img/app-192.png" width="40" height="40" alt=""><strong>PaxVelo</strong></p>{{end}}
+    {{with $r.HostedBy}}<p class="host-club"><strong>{{.}}</strong></p>{{end}}
+    {{with $r.Leaders}}<ul class="spots"><li class="spot led"><div class="spot-who"><strong>{{(index . 0).Name}}</strong><span class="spot-role">{{$r.HostLabel}}</span></div></li></ul>{{end}}{{end}}
+    {{if .Past}}<p class="cal-note">This event has already happened.</p>{{end}}
   </section>{{end}}{{end}}
 {{/* "I'm in", pressed: tapping it again takes this browser's rider off the ride (imin.go). */}}
 {{define "in-toggle"}}<form class="out-form" method="post" action="/calendar/ride/{{.Key}}/out"><button type="submit" class="btn in-toggle" aria-pressed="true" aria-label="I’m in" title="Can’t make it">{{icon "check"}}I’m in</button></form>{{end}}

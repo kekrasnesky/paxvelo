@@ -395,6 +395,13 @@
     <td class="right row-acts"><form method="post" action="/admin/rides/{{$f.Key}}/riders/{{.ID}}/remove" class="inline"><button class="link danger">{{icon "x"}}Remove</button></form></td></tr>{{end}}
   </tbody></table>
 </section>{{end}}{{end}}
+{{if not $f.New}}{{with $f.Comments}}<section class="card" id="comments">
+  <h2>Comments <span class="tag">{{len .}}</span></h2>
+  <table class="tight cards"><thead><tr><th>Name</th><th>Comment</th><th>Written</th><th><span class="sr">Remove</span></th></tr></thead><tbody>
+  {{range .}}<tr><td data-label="Name">{{.Name}}</td><td data-label="Comment">{{.Text}}</td><td data-label="Written">{{.Added.Format "Jan 2, 3:04 PM"}}</td>
+    <td class="right row-acts"><form method="post" action="/admin/rides/{{$f.Key}}/comments/{{.ID}}/remove" class="inline"><button class="link danger" onclick="return confirm('Remove this comment?')">{{icon "x"}}Remove</button></form></td></tr>{{end}}
+  </tbody></table>
+</section>{{end}}{{end}}
 {{if not $f.New}}<div class="wrap-row footnote">
   <form method="post" action="/admin/rides/{{$f.Key}}/cancel" class="inline ride-status-form"><input name="note" maxlength="120" value="{{$f.StatusNote}}" placeholder="Note" aria-label="Note" title="Shown with On or Cancelled">{{if $f.Cancelled}}<button class="ghost" name="status" value="open">{{icon "undo"}}Put it back on the calendar</button>{{else}}<button class="ghost" name="status" value="on">{{icon "check"}}{{if $f.On}}On{{else}}Mark as on{{end}}</button><button class="ghost" name="status" value="cancel" onclick="return confirm('Cancel {{$f.Name}} on {{$f.DateLabel}}? The club will be emailed.')">{{icon "ban"}}Cancel this {{$f.Noun}}</button>{{end}}</form>
   {{if $f.Custom}}<form method="post" action="/admin/rides/{{$f.Key}}/delete" class="inline" onsubmit="return confirm('Delete {{$f.Name}} for good? To keep it on the calendar as cancelled, use Cancel instead.')"><button class="link danger">{{icon "trash"}}Delete this {{$f.Noun}}</button></form>{{end}}

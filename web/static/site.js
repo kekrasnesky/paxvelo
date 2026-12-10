@@ -213,6 +213,7 @@
           var nm=new DOMParser().parseFromString(html,'text/html').querySelector('.cal-main');
           if(!nm)throw new Error('no month');
           calMain.innerHTML=nm.innerHTML;
+          rcPaint(); // the month's pop-up cards (I'm in on ride cards, below)
           if(push)history.pushState({cal:1},'',url);
         })
         .catch(function(){location.href=url});
@@ -970,6 +971,31 @@
   // leaving the page: the answer is the ride page itself, so Who's going and
   // the bar are swapped for the new ones and its message shows as a toast.
   // Anything unexpected sends the form the old way.
+  // A short message at the top that slides away (I'm in, comments)
+  var toast=function(text){
+    var t=d.createElement('div');
+    t.className='toast';t.setAttribute('role','status');
+    t.innerHTML='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+    t.appendChild(d.createTextNode(text));
+    d.body.appendChild(t);
+    requestAnimationFrame(function(){requestAnimationFrame(function(){t.classList.add('show')})});
+    setTimeout(function(){t.classList.remove('show');setTimeout(function(){t.remove()},400)},3500);
+  };
+  // Comments (ridecomments): Ctrl/Cmd+Enter posts
+  d.addEventListener('keydown',function(e){
+    if(e.key!=='Enter'||!(e.ctrlKey||e.metaKey))return;
+    var f=e.target.closest&&e.target.closest('.rc-form,.nr-cform');
+    if(!f||e.target.tagName!=='TEXTAREA')return;
+    e.preventDefault();
+    if(f.requestSubmit)f.requestSubmit();else if(f.reportValidity())f.submit();
+  });
+  // the ride page's form posts the old way: once
+  d.addEventListener('submit',function(e){
+    var f=e.target;
+    if(e.defaultPrevented||!f.matches('.rc-form'))return;
+    if(f.dataset.sent)e.preventDefault();else f.dataset.sent='1';
+  });
+  addEventListener('pageshow',function(){d.querySelectorAll('.rc-form[data-sent]').forEach(function(f){delete f.dataset.sent})});
   if(d.querySelector('.going-act')&&window.fetch&&window.DOMParser){
     var phone=matchMedia('(max-width:1099px)'),scrim=null,opener=null;
     var setSheet=function(open){
@@ -992,15 +1018,6 @@
     d.addEventListener('keydown',function(e){if(e.key==='Escape'&&root.classList.contains('sheet-open'))setSheet(false)});
     phone.addEventListener('change',function(m){if(!m.matches)setSheet(false)});
 
-    var toast=function(text){
-      var t=d.createElement('div');
-      t.className='toast';t.setAttribute('role','status');
-      t.innerHTML='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
-      t.appendChild(d.createTextNode(text));
-      d.body.appendChild(t);
-      requestAnimationFrame(function(){requestAnimationFrame(function(){t.classList.add('show')})});
-      setTimeout(function(){t.classList.remove('show');setTimeout(function(){t.remove()},400)},3500);
-    };
     d.addEventListener('submit',function(e){
       var f=e.target;
       if(e.defaultPrevented||!(f.matches('.in-form')||f.matches('.out-form')))return;
@@ -1058,11 +1075,68 @@
       nr=d.importNode(el,true);d.body.appendChild(nr);
       requestAnimationFrame(function(){requestAnimationFrame(function(){if(nr)nr.classList.add('nr-show')})});
     }).catch(function(){});
-    d.addEventListener('click',function(e){if(nr&&e.target.closest('.next-ride .nr-x'))nrClose()});
-    // Capture: runs before the menu's Esc, so an Esc that shuts the menu or Info leaves the card alone
+    // Comment from the card: the button opens the form under the foot. On a
+    // phone the card keeps above the keyboard: --nr-kb lifts it by the
+    // keyboard's height and --nr-vh caps it to what's left (site.css).
+    var vv=window.visualViewport;
+    var nrFit=function(){
+      if(!nr)return;
+      var f=nr.querySelector('.nr-cform');
+      if(!vv||!f||f.hidden){nr.style.removeProperty('--nr-kb');nr.style.removeProperty('--nr-vh');return}
+      nr.style.setProperty('--nr-kb',Math.max(0,Math.round(innerHeight-vv.height-vv.offsetTop))+'px');
+      nr.style.setProperty('--nr-vh',Math.round(vv.height)+'px');
+    };
+    if(vv){vv.addEventListener('resize',nrFit);vv.addEventListener('scroll',nrFit)}
+    var nrComment=function(open){
+      var f=nr&&nr.querySelector('.nr-cform'),b=nr&&nr.querySelector('.nr-cbtn');
+      if(!f)return;
+      f.hidden=!open;
+      if(b)b.setAttribute('aria-expanded',open?'true':'false');
+      nrFit();
+      if(open){var t=f.querySelector('textarea');if(t)t.focus({preventScroll:true})}
+      else if(b)b.focus({preventScroll:true});
+    };
+    // Weather opens the hours under the card; one of weather or comment is open at a time
+    var nrWeather=function(open){
+      var p=nr&&nr.querySelector('.nr-wx'),b=nr&&nr.querySelector('.nr-wbtn');
+      if(!p)return;
+      p.hidden=!open;
+      if(b)b.setAttribute('aria-expanded',open?'true':'false');
+    };
+    d.addEventListener('click',function(e){
+      if(!nr)return;
+      if(e.target.closest('.next-ride .nr-x'))nrClose();
+      else if(e.target.closest('.next-ride .nr-cbtn')){var f=nr.querySelector('.nr-cform');nrWeather(false);nrComment(!!(f&&f.hidden))}
+      else if(e.target.closest('.next-ride .nr-wbtn')){var p=nr.querySelector('.nr-wx'),c=nr.querySelector('.nr-cform');if(c&&!c.hidden)nrComment(false);nrWeather(!!(p&&p.hidden))}
+    });
+    // Capture: runs before the menu's Esc, so an Esc that shuts the menu or Info leaves the card alone;
+    // Esc in the comment box shuts only the box
     d.addEventListener('keydown',function(e){
-      if(e.key==='Escape'&&nr&&!root.classList.contains('menu-open')&&!(dd&&dd.classList.contains('open')))nrClose();
+      if(e.key!=='Escape'||!nr)return;
+      if(e.target.closest&&e.target.closest('.nr-cform')){e.stopPropagation();nrComment(false);return}
+      if(!root.classList.contains('menu-open')&&!(dd&&dd.classList.contains('open')))nrClose();
     },true);
+    d.addEventListener('submit',function(e){
+      var f=e.target;
+      if(e.defaultPrevented||!nr||!f.matches('.nr-cform')||!nr.contains(f))return;
+      e.preventDefault();
+      var btn=f.querySelector('button,[type=submit]');
+      if(btn&&btn.disabled)return; // already sending
+      if(btn)btn.disabled=true;
+      var key=nr.getAttribute('data-key')||'',landed='';
+      fetch(f.action,{method:'POST',body:new URLSearchParams(new FormData(f)),credentials:'same-origin'})
+        .then(function(r){if(!r.ok)throw new Error(r.status);landed=r.url;return r.text()})
+        .then(function(html){
+          if(new DOMParser().parseFromString(html,'text/html').querySelector('.cal-err'))throw new Error('err');
+          return nrGet('?after='+encodeURIComponent(key)).then(function(el){
+            if(!el||!nr)throw new Error('gone');
+            var n=d.importNode(el,true);n.classList.add('nr-show');nr.replaceWith(n);nr=n;
+            var b=n.querySelector('.nr-cbtn');if(b)b.focus({preventScroll:true});
+            toast('Comment posted');
+          }).catch(function(){location.assign(landed)}); // posted: don't send it twice, show where it landed
+        })
+        .catch(function(){f.submit()});
+    });
     d.addEventListener('submit',function(e){
       var f=e.target;
       if(e.defaultPrevented||!nr||!f.matches('.nr-form')||!nr.contains(f))return;
@@ -1082,4 +1156,77 @@
         .catch(function(){f.submit()});
     });
   }
+
+  // I'm in on ride cards (cardin.go): Next Rides, Coming up and the
+  // calendar's pop-up cards are the same page for everyone. A signed-in
+  // device, or one that has said I'm in before (its pv_rider cookie can't be
+  // read here, so pv_rode remembers it), asks /calendar/mine once which rides
+  // it's on and those buttons turn green. Signed in, a tap sends I'm in or
+  // Can't make it without leaving the page; any other tap (signed out, a
+  // ride asking for the waiver, before the answer) opens the ride's form.
+  var mine=null;
+  function rcWaiver(b){return !!(mine&&mine.waiver&&mine.waiver.indexOf(b.getAttribute('data-key'))>=0)}
+  function rcSet(b,on){
+    b.classList.toggle('is-in',on);
+    var t=b.querySelector('span');if(t)t.textContent=on?'You\u2019re in':'I\u2019m in';
+    if(mine&&mine.signed&&!rcWaiver(b)){
+      b.setAttribute('role','button');b.setAttribute('aria-pressed',on?'true':'false');
+      if(on)b.title='Can\u2019t make it';else b.removeAttribute('title');
+    }
+  }
+  function rcPaint(){
+    if(!mine)return;
+    d.querySelectorAll('.rc-in').forEach(function(b){rcSet(b,mine.in.indexOf(b.getAttribute('data-key'))>=0)});
+  }
+  // the card's "N going", when it counts I'm ins (not an event's RSVP)
+  function rcCount(card,by){
+    var g=card&&card.querySelector('.rc-going[data-in]'),t=g&&g.lastChild;
+    if(!t||t.nodeType!==3)return;
+    var n=Math.max(0,(parseInt(t.nodeValue,10)||0)+by);
+    t.nodeValue=n+' going';g.hidden=!n;
+  }
+  var rode=function(v){try{if(v===undefined)return localStorage.getItem('pv_rode')==='1';if(v)localStorage.setItem('pv_rode','1');else localStorage.removeItem('pv_rode')}catch(e){}return false};
+  if(d.querySelector('.out-form'))rode(true); // the ride page with this device on it
+  if(d.querySelector('.rc-in')&&window.fetch&&(mark||rode())){
+    fetch('/calendar/mine',{credentials:'same-origin',cache:'no-store'})
+      .then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})
+      .then(function(j){
+        if(!j||!Array.isArray(j.in))return;
+        mine=j;rode(j.in.length>0);
+        rcPaint();
+      }).catch(function(){});
+    d.addEventListener('click',function(e){
+      var b=e.target.closest&&e.target.closest('.rc-in');
+      if(!b||e.defaultPrevented||!mine||!mine.signed||!mine.ft||rcWaiver(b)||e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+      e.preventDefault();
+      if(b.getAttribute('aria-busy'))return; // already sending
+      var key=b.getAttribute('data-key')||'',on=b.classList.contains('is-in');
+      b.setAttribute('aria-busy','true');
+      fetch('/calendar/ride/'+encodeURIComponent(key)+(on?'/out':'/in'),{method:'POST',body:new URLSearchParams({ft:mine.ft,website:''}),credentials:'same-origin'})
+        .then(function(r){
+          if(!r.ok||!(on?/[?&]ok=out(&|$)/:/[?&]ok=in(first)?(&|$)/).test(r.url))throw new Error('no');
+          var i=mine.in.indexOf(key);
+          if(on){if(i>=0)mine.in.splice(i,1)}else if(i<0)mine.in.push(key);
+          d.querySelectorAll('.rc-in').forEach(function(x){
+            if(x.getAttribute('data-key')!==key)return;
+            rcSet(x,!on);rcCount(x.closest('.ride-card'),on?-1:1);
+          });
+          b.removeAttribute('aria-busy');
+          toast(on?'Got it. You\u2019re off the list.':'You\u2019re in. See you there!');
+        })
+        .catch(function(){location.assign(b.href)});
+    });
+    // a link acting as a button: Space presses it too
+    d.addEventListener('keydown',function(e){
+      if(e.key===' '&&e.target.matches&&e.target.matches('.rc-in[role=button]')){e.preventDefault();e.target.click()}
+    });
+  }
+  // The card is one link (its name, stretched over it: site.css); a tap on a
+  // part that keeps its own tooltip (weather, comments) goes there too.
+  d.addEventListener('click',function(e){
+    var c=e.target.closest&&e.target.closest('.ride-card');
+    if(!c||e.defaultPrevented||e.target.closest('a,button'))return;
+    var l=c.querySelector('.rc-link'),sel=window.getSelection&&getSelection();
+    if(l&&!(sel&&String(sel)))l.click();
+  });
 })();

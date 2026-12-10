@@ -232,6 +232,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /calendar/feed.ics", a.calendarFeed)
 	mux.HandleFunc("GET /calendar/subscribe", a.subscribePage)
 	mux.HandleFunc("GET /calendar/next", a.nextRide) // nextride.go
+	mux.HandleFunc("GET /calendar/mine", a.myRides)  // cardin.go
 	mux.HandleFunc("GET /calendar/new", a.newRidePage)
 	mux.HandleFunc("POST /calendar/new", a.addRide)
 	mux.HandleFunc("GET /calendar/ride/{key}", a.ridePage)
@@ -252,6 +253,10 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /calendar/ride/{key}/mail/stop", a.stopRideMail)
 	mux.HandleFunc("GET /calendar/ride/{key}/mail/preview", a.previewRideMail)
 	mux.HandleFunc("POST /calendar/ride/{key}/rsvp", a.rsvpPublicAnswer) // rsvpcal.go
+	mux.HandleFunc("POST /calendar/ride/{key}/comment", a.postComment)   // ridecomments.go
+	mux.HandleFunc("POST /calendar/ride/{key}/comment/{id}/delete", a.deleteComment)
+	mux.HandleFunc("GET /calendar/ride/{key}/comments/stop", a.commentStopPage)
+	mux.HandleFunc("POST /calendar/ride/{key}/comments/stop", a.commentStopPost)
 
 	// Joining and leaving.
 	mux.HandleFunc("GET /join", a.joinPage)
@@ -485,6 +490,7 @@ func (a *App) routes() http.Handler {
 	mux.Handle("POST /admin/rides/{key}/mail/stop", a.auth(a.adminStopRideMail)) // ridemail.go
 	mux.Handle("POST /admin/rides/{key}/mail/now", a.auth(a.adminSendRideMail))
 	mux.Handle("POST /admin/rides/{key}/riders/{id}/remove", a.auth(a.removeRiderAdmin))
+	mux.Handle("POST /admin/rides/{key}/comments/{id}/remove", a.auth(a.removeCommentAdmin)) // ridecomments.go
 	mux.Handle("POST /admin/rides/{key}/approve", a.auth(a.approveRide))
 	mux.Handle("POST /admin/rides/{key}/delete", a.auth(a.deleteRideAdmin))
 	mux.Handle("POST /admin/rides/{key}/newsletter", a.boardOnly(a.eventToNewsletter))

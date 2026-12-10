@@ -62,19 +62,21 @@ func (a *App) nextRideFor(m Member) bool {
 
 // nextRideView is what the next-ride template draws.
 type nextRideView struct {
-	Ride   RideOcc
-	Badge  dateBadge
-	When   string // "Sat 8:00 AM · Start place"
-	Faces  []RideRider
-	Going  int
-	Level  string // "B · 18–20 mph"
-	LvName string // "B", shown from 430px (the pace alone on narrower phones)
-	LvMPH  string // "18–20 mph"
-	Group  string // the pace group the I'm in form sends
-	Token  string
-	In     bool   // the member is on it
-	InAs   string // their group, once in
-	Waiver bool   // asks for the ride waiver, and they haven't one for the year
+	Ride     RideOcc
+	Badge    dateBadge
+	When     string // "Sat 8:00 AM · Start place"
+	Faces    []RideRider
+	Going    int
+	Level    string // "B · 18–20 mph"
+	LvName   string // "B", shown from 430px (the pace alone on narrower phones)
+	LvMPH    string // "18–20 mph"
+	Group    string // the pace group the I'm in form sends
+	Token    string
+	In       bool         // the member is on it
+	InAs     string       // their group, once in
+	Waiver   bool         // asks for the ride waiver, and they haven't one for the year
+	Comments int          // the ride's comments, on the Comment button (ridecomments.go)
+	Weather  *RideWeather // the forecast over the ride, when there is one (the Weather button)
 }
 
 // nextRide is GET /calendar/next: the card for this signed-in member's next
@@ -93,7 +95,7 @@ func (a *App) nextRide(w http.ResponseWriter, r *http.Request) {
 	var ok bool
 	if key := r.URL.Query().Get("after"); key != "" {
 		o, ok = a.store.Ride(key)
-		ok = ok && a.canJoin(o.CalRide)
+		ok = ok && a.takesImIn(o)
 	} else {
 		o, ok = a.pickNextRide(device, m.ID, want)
 	}
@@ -101,7 +103,7 @@ func (a *App) nextRide(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	v := nextRideView{Ride: o, Badge: o.Badge(), Going: o.AllGoing(), Token: a.formToken()}
+	v := nextRideView{Ride: o, Badge: o.Badge(), Going: o.AllGoing(), Token: a.formToken(), Comments: o.CommentCount()}
 	var when []string
 	if s := strings.TrimSpace(v.Badge.Wday + " " + timeLabel(o.Time)); s != "" {
 		when = append(when, s)
@@ -110,6 +112,9 @@ func (a *App) nextRide(w http.ResponseWriter, r *http.Request) {
 		when = append(when, o.Place)
 	}
 	v.When = strings.Join(when, " · ")
+	if f, ok := a.forecastFor(o); ok {
+		v.Weather = &f
+	}
 	v.Faces = a.ridersWithPhotos(r, o.Riders)
 	v.Faces = v.Faces[:min(len(v.Faces), 4)]
 	if me := riderOf(o.CalRide, device, m.ID); me != nil {
@@ -137,7 +142,7 @@ func (a *App) nextRide(w http.ResponseWriter, r *http.Request) {
 }
 
 // pickNextRide is the soonest ride in the coming week the member can still
-// join and isn't on: not a community ride, not one that has rolled out.
+// join and isn't on (community rides too), not one that has rolled out.
 // When several fall on that day, one at a level that suits their answer on
 // the join form comes first.
 func (a *App) pickNextRide(device string, member int, want []string) (RideOcc, bool) {
@@ -148,7 +153,7 @@ func (a *App) pickNextRide(device string, member int, want []string) (RideOcc, b
 		if len(day) > 0 && o.Date != day[0].Date {
 			break
 		}
-		if !a.canJoin(o.CalRide) || o.Unofficial || rolledOut(o.Date, o.Time, todayS, clock) || riderOf(o.CalRide, device, member) != nil {
+		if !a.takesImIn(o) || rolledOut(o.Date, o.Time, todayS, clock) || riderOf(o.CalRide, device, member) != nil {
 			continue
 		}
 		day = append(day, o)

@@ -172,17 +172,25 @@ type CalRide struct {
 	Strava *StravaInfo `json:"strava,omitempty"`
 	// ClubMail is its leader's email to the club, waiting or sent (ridemail.go).
 	ClubMail *RideMail `json:"club_mail,omitempty"`
+	// Comments are signed-in members' comments on it, oldest first;
+	// CommentsMailed is when the newest one emailed was written, and
+	// CommentStops the codes of addresses that stopped those emails
+	// (ridecomments.go). All dropped 30 days after the ride.
+	Comments       []RideComment `json:"comments,omitempty"`
+	CommentsMailed time.Time     `json:"comments_mailed,omitzero"`
+	CommentStops   []string      `json:"comment_stops,omitempty"`
 }
 
 // RideOcc is one ride on the calendar.
 type RideOcc struct {
 	Key string // s3-2026-11-04 for a weekly ride's date, r12 for a one-off ride
 	CalRide
-	Custom  bool         // a one-off ride, not a weekly one
-	Route   *Route       // the Strava route, when the event has one
-	RSVP    *rsvpOnCal   `json:"-"` // its invitation's answers, on the calendar pages (rsvpcal.go)
-	Weather *RideWeather `json:"-"` // the forecast over it, on ride cards (ridecard.go, rideweather.go)
-	Pin     *StartPin    `json:"-"` // its start place's map pin (startpin.go)
+	Custom   bool         // a one-off ride, not a weekly one
+	Route    *Route       // the Strava route, when the event has one
+	RSVP     *rsvpOnCal   `json:"-"` // its invitation's answers, on the calendar pages (rsvpcal.go)
+	Weather  *RideWeather `json:"-"` // the forecast over it, on ride cards (ridecard.go, rideweather.go)
+	Pin      *StartPin    `json:"-"` // its start place's map pin (startpin.go)
+	Joinable bool         `json:"-"` // takes I'm in, for the I'm in button on ride cards (cardin.go)
 }
 
 func (o RideOcc) TimeLabel() string { return timeLabel(o.Time) }
@@ -309,9 +317,9 @@ func isVirtual(setting string, texts ...string) bool {
 func (c CalRide) IsVirtual() bool { return isVirtual(c.Virtual, c.texts()...) }
 
 // AsksWaiver reports whether the ride page asks new riders for the club
-// waiver: not for a virtual ride (no one is on the road) or a community one
-// (the club waiver doesn't cover it).
-func (c CalRide) AsksWaiver() bool { return !c.Unofficial && !c.IsVirtual() }
+// waiver: not for an event (nobody rides), a virtual ride (no one is on the
+// road) or a community one (the club waiver doesn't cover it).
+func (c CalRide) AsksWaiver() bool { return c.IsRide() && !c.Unofficial && !c.IsVirtual() }
 
 // texts are the words it's guessed from.
 func (c CalRide) texts() []string {
@@ -658,6 +666,8 @@ func occOf(r *CalRide) RideOcc {
 	c.Leaders = append([]Leader(nil), r.Leaders...)
 	c.Riders = append([]RideRider(nil), r.Riders...)
 	c.Told = append([]string(nil), r.Told...)
+	c.Comments = append([]RideComment(nil), r.Comments...)
+	c.CommentStops = append([]string(nil), r.CommentStops...)
 	c.Groups = append([]string(nil), r.Groups...)
 	if r.Strava != nil {
 		st := *r.Strava

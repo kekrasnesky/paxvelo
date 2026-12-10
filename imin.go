@@ -151,10 +151,23 @@ func (s *Store) RiderByDevice(device string) (RideRider, bool) {
 	return best, best.Name != ""
 }
 
-// canJoin says the ride takes "I'm in": a group ride on the calendar, not
-// cancelled, not over.
+// canJoin says the ride takes "I'm in": anything on the calendar, a ride or
+// an event (Karl's choice, 2026-12-10), not cancelled, waiting or over. It
+// never touches the store's lock, so it's safe inside UpdateRide; an event
+// with an invitation takes RSVPs instead (takesImIn).
 func (a *App) canJoin(c CalRide) bool {
-	return c.IsRide() && !c.Cancelled && !c.Held && c.Date >= a.today().Format("2006-01-02")
+	return !c.Cancelled && !c.Held && c.Date >= a.today().Format("2006-01-02")
+}
+
+// takesImIn is canJoin, less an event tied to an invitation (rsvpcal.go),
+// whose page has the RSVP instead. It reads the store: never call it inside
+// UpdateRide.
+func (a *App) takesImIn(o RideOcc) bool {
+	if !a.canJoin(o.CalRide) {
+		return false
+	}
+	_, rsvp := a.rsvpForRide(o.Key)
+	return !rsvp
 }
 
 // riderToken checks I'm in's form token. A signed-in member's genuine token
@@ -202,8 +215,14 @@ func (a *App) imIn(w http.ResponseWriter, r *http.Request) {
 	}
 	device := a.ensureRiderCookie(w, r)
 	group, first := strings.TrimSpace(r.FormValue("group")), r.FormValue("first") == "1"
-	if o, ok := a.store.Ride(key); ok && !o.AsksWaiver() {
-		first = false // no club waiver to sign for a virtual or community ride
+	if o, ok := a.store.Ride(key); ok {
+		if !o.AsksWaiver() {
+			first = false // no club waiver to sign for an event, a virtual or a community ride
+		}
+		if !a.takesImIn(o) {
+			rideBack(w, r, key, "err=noride#going")
+			return
+		}
 	}
 	tell, added := false, false
 	o, err := a.store.UpdateRide(key, func(c *CalRide) error {
@@ -314,9 +333,9 @@ func (a *App) mailRiders(o RideOcc, status string, wasCancelled bool) {
 		if o.StatusNote != "" {
 			intro += "\n\n" + o.StatusNote
 		}
-		intro += fmt.Sprintf("\n\n[Find another ride](%s/calendar)", a.cfg.SiteURL)
+		intro += fmt.Sprintf("\n\n[Find another %s](%s/calendar)", o.Noun(), a.cfg.SiteURL)
 	case status != statusCancel && wasCancelled:
-		subject, intro = "Back on: "+o.Name+", "+shortDate(o.Date), fmt.Sprintf("**%s** on %s is back on.\n\n[Ride details](%s)", o.Name, rideWhen(o), a.rideLink(o.Key))
+		subject, intro = "Back on: "+o.Name+", "+shortDate(o.Date), fmt.Sprintf("**%s** on %s is back on.\n\n[Details](%s)", o.Name, rideWhen(o), a.rideLink(o.Key))
 	default:
 		return
 	}
@@ -335,7 +354,7 @@ func (a *App) mailRiders(o RideOcc, status string, wasCancelled bool) {
 }
 
 // tidyRiders drops riders' emails and device codes from rides more than
-// riderKeepDays ago; names and counts stay. At startup.
+// riderKeepDays ago, and their comments; names and counts stay. At startup.
 func (s *Store) tidyRiders(now time.Time) {
 	cut := now.AddDate(0, 0, -riderKeepDays).Format("2006-01-02")
 	for _, c := range s.d.CalRides {
@@ -347,4 +366,5 @@ func (s *Store) tidyRiders(now time.Time) {
 		}
 		c.Told = nil
 	}
+	s.tidyComments(now) // ridecomments.go
 }

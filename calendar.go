@@ -46,19 +46,23 @@ type calView struct {
 	Spots      []spotView
 	Series     bool
 	Past       bool
-	CanManage  bool         // open, with a leader, so a leader can step down or cancel with the club PIN
-	Loaners    []bikeChoice // ready loaner bikes, while the ride takes requests (loaners.go)
-	RSVP       *rsvpView    // the event's invitation, when it has one (rsvpcal.go)
-	Directions string       // the event's Directions button, with an invitation
-	CanJoin    bool         // the ride takes "I'm in" (imin.go)
-	Me         *RideRider   // this browser's "I'm in", if any
-	RiderName  string       // the name it used last time, for the form
-	ClubRoutes []Route      // the Route box's list (rideroute.go)
-	Starts     string       // Add to the Calendar's starting values by weekday (ridestarts.go)
-	Fresh      bool         // that form not typed in yet
-	Forecast   *RideWeather // the weather over the ride (rideweather.go)
-	StartMap   string       // a map of the start, for a ride with no route picture (startpin.go)
-	Mail       *mailView    // the leader's club email (ridemail.go)
+	CanManage  bool          // open, with a leader, so a leader can step down or cancel with the club PIN
+	Loaners    []bikeChoice  // ready loaner bikes, while the ride takes requests (loaners.go)
+	RSVP       *rsvpView     // the event's invitation, when it has one (rsvpcal.go)
+	Directions string        // the event's Directions button, with an invitation
+	CanJoin    bool          // the ride takes "I'm in" (imin.go)
+	Me         *RideRider    // this browser's "I'm in", if any
+	RiderName  string        // the name it used last time, for the form
+	ClubRoutes []Route       // the Route box's list (rideroute.go)
+	Starts     string        // Add to the Calendar's starting values by weekday (ridestarts.go)
+	Fresh      bool          // that form not typed in yet
+	Forecast   *RideWeather  // the weather over the ride (rideweather.go)
+	StartMap   string        // a map of the start, for a ride with no route picture (startpin.go)
+	Mail       *mailView     // the leader's club email (ridemail.go)
+	Comments   []commentView // ridecomments.go
+	CanComment bool          // the ride takes comments (signed in or not)
+	CommentMsg string        // a comment's ok or error, shown by the comments
+	CommentErr string
 
 	Sub *subView // the Subscribe page (calfeed.go)
 
@@ -88,6 +92,8 @@ var calFlash = map[string]string{
 	"mailstopped": "Not sent.",
 	"mailgone":    "That club email isn’t waiting anymore.",
 	"rsvplink":    "If that email is on our list, your RSVP link is on its way.",
+	"commented":   "Comment posted.",
+	"uncommented": "Comment deleted.",
 }
 
 var calError = map[string]string{
@@ -121,6 +127,14 @@ var calError = map[string]string{
 	"rsvpbusy":    "Too many answers from your connection. Wait a bit and try again.",
 	"rsvpclosed":  "RSVPs are closed.",
 	"rsvpfull":    "This RSVP is full on the website. Email the club.",
+	// Ride comments (ridecomments.go).
+	"commentsignin":  "Sign in to comment.",
+	"commentexpired": "This page was open a long time. Try again.",
+	"commenttext":    "Type a comment.",
+	"commentlimit":   "Too many comments. Wait a bit and try again.",
+	"commentclosed":  "Comments are closed on this ride.",
+	"commentfull":    "This ride has too many comments.",
+	"commentgone":    "That comment isn’t there anymore.",
 }
 
 func (a *App) calBase(r *http.Request) calView {
@@ -237,6 +251,7 @@ func (a *App) calendarPage(w http.ResponseWriter, r *http.Request) {
 	v := a.calBase(r)
 	m := a.month(r.URL.Query().Get("m"))
 	a.withRSVPsMonth(&m)
+	a.withJoinMonth(&m)
 	v.MonthLabel, v.Prev, v.Next, v.Weeks, v.Days, v.NoDays = m.MonthLabel, m.Prev, m.Next, m.Weeks, m.Days, m.NoDays
 	v.Upcoming, v.UpcomingNote = a.upcomingRides()
 	for i := range v.Upcoming { // their photos, for a signed-in viewer (memberphoto.go)
@@ -305,6 +320,7 @@ func (a *App) upcomingRides() ([]RideOcc, string) {
 	if len(out) > 0 {
 		a.withRSVPs(out)
 		a.withWeather(out)
+		a.withJoin(out)
 		return out, ""
 	}
 	for _, o := range a.store.Rides(today.AddDate(0, 0, 121), today.AddDate(0, 0, 400)) {
@@ -383,13 +399,17 @@ func (a *App) ridePage(w http.ResponseWriter, r *http.Request) {
 		v.Forecast = &f
 	}
 	v.StartMap = a.startMapFor(o)
-	if v.CanJoin = a.canJoin(o.CalRide); v.CanJoin || len(o.Riders) > 0 { // imin.go
+	if v.CanJoin = a.takesImIn(o); v.CanJoin || len(o.Riders) > 0 { // imin.go
 		device := a.riderDevice(r)
 		m, _ := a.signedIn(r)
 		v.Me = riderOf(o.CalRide, device, m.ID)
 		if prev, ok := a.store.RiderByDevice(device); ok {
 			v.RiderName = prev.Name
 		}
+	}
+	v.Comments, v.CanComment = a.commentViews(r, o), a.commentsOpen(o.CalRide) // ridecomments.go
+	if q := r.URL.Query(); strings.Contains(q.Get("ok"), "commented") || strings.HasPrefix(q.Get("err"), "comment") {
+		v.CommentMsg, v.CommentErr, v.Flash, v.Error = v.Flash, v.Error, "", ""
 	}
 	if v.RSVP = a.calRSVP(r, o); v.RSVP != nil {
 		if v.RSVP.LinkSent = r.URL.Query().Get("ok") == "rsvplink"; v.RSVP.LinkSent {

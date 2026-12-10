@@ -444,8 +444,15 @@ strong{font-weight:500}
    Start · Distance · Weather in a row, then levels and how many are going. */
 .ride-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr));gap:12px;margin:0;padding:0;list-style:none}
 .ride-cards>li{min-width:0}
-.ride-card{display:flex;flex-direction:column;height:100%;border:1px solid var(--edge);border-radius:var(--radius);background:var(--card);box-shadow:var(--shadow-1);color:var(--ink);text-decoration:none;overflow:hidden}
+.ride-card{position:relative;display:flex;flex-direction:column;height:100%;border:1px solid var(--edge);border-radius:var(--radius);background:var(--card);box-shadow:var(--shadow-1);color:var(--ink);text-decoration:none;overflow:hidden}
 .ride-card:hover{color:var(--ink)}
+/* the name is the card's link, stretched over all of it; parts with a tooltip and I'm in sit above */
+.rc-link{color:inherit;text-decoration:none}
+.rc-link:hover{color:inherit}
+.rc-link::after{content:"";position:absolute;inset:0}
+.rc-link:focus-visible{outline:0}
+.ride-card:has(.rc-link:focus-visible){box-shadow:var(--ring),var(--shadow-1)}
+.ride-card [title]{position:relative;z-index:1;cursor:pointer}
 .rc-top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.7rem;align-items:start;padding:.8rem .95rem 0}
 .rc-head{display:flex;flex-direction:column;min-width:0}
 .rc-when{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .45rem;font-family:var(--display);font-size:.8rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--red);line-height:1.3}
@@ -490,13 +497,28 @@ strong{font-weight:500}
 .wx-storm .rc-v .rc-ic{animation:wx-flash 5s linear infinite}
 @media (prefers-reduced-motion:reduce){.rc-wx .rc-v .rc-ic{animation:none}}
 .rc-sub .rc-ic{flex:none;width:.85rem;height:.85rem;margin-top:.03rem}
-.rc-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem;margin-top:auto;padding:.6rem .95rem .7rem}
+.rc-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.4rem;margin-top:auto;padding:.6rem .95rem .7rem}
 .rc-foot .lvl{margin-right:.2rem}
-.rc-going{display:inline-flex;align-items:center;gap:.3rem;margin-left:auto;color:var(--muted);font-size:.78rem}
+.rc-foot>.lvls{margin-right:auto}
+.rc-going{display:inline-flex;align-items:center;gap:.3rem;color:var(--muted);font-size:.78rem}
 .rc-going .rc-ic{width:1rem;height:1rem}
 .rc-faces{display:flex;margin-right:.15rem}
 .rc-faces>*{width:1.4rem;height:1.4rem;margin-left:-.35rem;border:2px solid var(--card);border-radius:50%;object-fit:cover;background:var(--band);color:var(--ink);font-size:.5rem;font-weight:600;line-height:1.05rem;text-align:center}
 .rc-faces>:first-child{margin-left:0}
+/* Comments on the ride (ridecomments), beside Who's going */
+.ride-card .rc-count{display:inline-flex;align-items:center;gap:.25rem;color:var(--muted);font-size:.78rem;font-variant-numeric:tabular-nums}
+.ride-card .rc-count svg{flex:none;width:1rem;height:1rem;margin:0}
+.rc-in{position:relative;z-index:1;display:inline-flex;align-items:center;gap:.25rem;min-height:1.6rem;padding:.15rem .65rem .15rem .5rem;border:1px solid var(--red);border-radius:var(--pill);background:var(--card);color:var(--red);font-size:.78rem;font-weight:600;line-height:1.2;text-decoration:none;white-space:nowrap;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background .15s,color .15s,border-color .15s}
+.rc-in::before{content:"";position:absolute;inset:-.45rem -.25rem} /* a finger-sized target */
+.rc-in .ic{width:.9rem;height:.9rem;margin:0;stroke-width:2.6}
+.rc-in:hover{color:var(--red)}
+@media (hover:hover){.rc-in:hover{background:var(--tint-2)}}
+.rc-in:active{background:var(--tint-2)}
+.rc-in.is-in{border-color:var(--ok-bg);background:var(--ok-bg);color:var(--ok-ink)}
+@media (hover:hover){.rc-in.is-in:hover{border-color:var(--ok);background:var(--ok-bg);color:var(--ok-ink)}}
+.rc-in:focus-visible{outline:0;box-shadow:var(--ring)}
+.rc-in[aria-busy=true]{opacity:.6;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.rc-in{transition:none}}
 .ride-card.cancelled .rc-when{color:var(--muted)}
 .ride-card.cancelled .rc-name{color:var(--muted);text-decoration:line-through}
 .ride-card.cancelled .rc-mark,.ride-card.cancelled .lvl,.ride-card.cancelled .community-tag{filter:grayscale(1);opacity:.6}
@@ -601,6 +623,8 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .cal-pop-group{display:inline-block;min-width:4.6rem;color:var(--muted)}
 .cal-pop-off{margin:.4rem 0;color:var(--muted);font-style:italic}
 .cal-pop-go{display:inline-block;margin-top:.45rem;color:var(--red);font-weight:500}
+.cal-pop-foot{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .7rem;margin-top:.55rem}
+.cal-pop-foot .cal-pop-go{margin:0}
 /* An event with an invitation: its head count, and in the hover card who's
    coming and what they're bringing (rsvpcal.go) */
 .cal-rsvp{color:var(--ok)}
@@ -728,6 +752,29 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .host-club{display:flex;align-items:center;gap:.7rem;margin:.5rem 0 .7rem!important;padding-bottom:.7rem;border-bottom:1px solid var(--line)}
 .host-club img{border-radius:var(--r-md)}
 .host-club strong{font-size:1.05rem}
+/* Comments (ridecomments): a face, then name, time and Delete over the text
+   in a soft bubble. Anyone reads them; signed-in members write. */
+.ride-comments{margin-top:1.7rem;scroll-margin-top:4.5rem}
+.ride-comments h2{display:flex;align-items:center;gap:.5rem;margin:0 0 .75rem;font-size:1.3rem}
+.ride-comments .rc-n{padding:.1rem .55rem;border-radius:var(--pill);background:var(--tint-2);color:var(--muted);font:600 .78rem/1.3 var(--font);font-variant-numeric:tabular-nums}
+.ride-comments .rc-list{display:grid;gap:.9rem;margin:0 0 1rem;padding:0;list-style:none}
+.ride-comments .rc-item{display:flex;align-items:flex-start;gap:.6rem;min-width:0;margin:0;scroll-margin-top:4.5rem}
+.ride-comments .rc-face{flex:none;width:2rem;height:2rem;margin-top:.1rem}
+.ride-comments .rc-face>*{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;object-fit:cover;background:var(--band);color:var(--ink);font-size:.7rem;font-weight:600}
+.ride-comments .rc-body{flex:1 1 auto;min-width:0}
+.ride-comments .rc-meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:.1rem .5rem;margin:0 0 .3rem;color:var(--muted);font-size:.85rem;line-height:1.3}
+.ride-comments .rc-meta b{min-width:0;color:var(--ink);font-weight:600;overflow-wrap:anywhere}
+.ride-comments .rc-meta time{font-size:.78rem;white-space:nowrap}
+.ride-comments .rc-del{margin:0 0 0 auto}
+.ride-comments .rc-del .link-button{color:var(--muted);font-size:.78rem;text-decoration:none}
+.ride-comments .rc-del .link-button:hover{color:var(--err);text-decoration:underline}
+.ride-comments .rc-text{width:fit-content;max-width:100%;margin:0;padding:.55rem .85rem;border:1px solid var(--line);border-radius:calc(var(--radius) * 1.6);border-top-left-radius:var(--r-sm);background:var(--card);color:var(--text);line-height:1.45;overflow-wrap:anywhere}
+.ride-comments .rc-item:target .rc-text{border-color:var(--warn-line);background:var(--warn-bg)}
+.ride-comments .rc-form{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:flex-end;gap:.6rem}
+.ride-comments .rc-form textarea{flex:1 1 16rem;min-height:2.9rem;border-radius:calc(var(--radius) * 1.6)}
+.ride-comments .rc-form .btn{flex:none;border-radius:var(--pill)}
+.ride-comments .rc-signin{border-radius:var(--pill)}
+@media (max-width:767px){.ride-comments{margin-top:1.4rem}}
 .spot-role{display:block;color:var(--muted);font-size:.8rem;font-weight:400}
 /* Meeting minutes (/minutes) */
 .page .minutes{margin:1.2rem 0 0;padding:0;list-style:none}
@@ -902,8 +949,12 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
    (site.js) and it slides up. Phones: a rounded card floating just above the
    bottom edge, like an iPhone sheet, two rows; from 768px the same card in
    the bottom-right corner. Corners from --radius (twice it on phones). */
-.next-ride{position:fixed;left:.6rem;right:.6rem;bottom:calc(.6rem + env(safe-area-inset-bottom,0px));z-index:40;display:grid;gap:.65rem;box-sizing:border-box;padding:.85rem .95rem .9rem;border:1px solid var(--line);border-radius:calc(var(--radius) * 2);background:var(--card);color:var(--text);box-shadow:var(--shadow-pop);transform:translateY(calc(100% + 1.5rem));transition:transform .3s cubic-bezier(.2,.8,.2,1)}
-.next-ride.nr-show{transform:none}
+.next-ride{position:fixed;left:.75rem;right:.75rem;bottom:calc(.75rem + env(safe-area-inset-bottom,0px) + var(--nr-kb,0px));z-index:40;display:grid;gap:.65rem;box-sizing:border-box;padding:1rem 1.15rem 1.05rem;border:1px solid var(--line);border-radius:calc(var(--radius) * 3.6);background:var(--card);color:var(--text);box-shadow:var(--shadow-pop);transform:translateY(calc(100% + 1.5rem));transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.next-ride.nr-show{transform:none;transition:transform .5s cubic-bezier(.3,1.35,.5,1) .6s} /* arrives a moment after the page, with a small settle */
+.nr-eyebrow{margin:0 0 -.25rem;color:var(--red);font:700 .72rem/1 var(--display);letter-spacing:.16em;text-transform:uppercase}
+.next-ride.is-in .nr-eyebrow{color:var(--ok-ink)}
+.nr-show .nr-form .btn{animation:nr-pulse 1.3s ease-out 1.2s 2} /* I'm in rings twice once the card lands */
+@keyframes nr-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--red-fill) 55%,transparent)}100%{box-shadow:0 0 0 .75rem color-mix(in srgb,var(--red-fill) 0%,transparent)}}
 .next-ride.is-in{border-color:transparent;background:var(--ok-bg);color:var(--ok-ink)}
 .nr-top{display:flex;align-items:center;gap:.75rem;min-width:0}
 .nr-badge{display:grid;flex:none;justify-items:center;width:2.8rem;overflow:hidden;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);line-height:1.15;text-align:center}
@@ -933,15 +984,56 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .next-ride.is-in .nr-foot .in-faces img,.next-ride.is-in .nr-foot .in-faces span{border-color:var(--ok-bg)}
 .next-ride.is-in .nr-x{background:color-mix(in srgb,var(--ok-ink) 10%,transparent)}
 .next-ride.is-in .nr-x:hover{background:color-mix(in srgb,var(--ok-ink) 18%,transparent)}
+/* Comment from the card: a round tinted button in the foot (a pill with the
+   count) opens .nr-cform under it. The card then grows upward, stays inside
+   what's visible above an iPhone keyboard (site.js sets --nr-kb and --nr-vh
+   from visualViewport) and scrolls inside if it must. */
+.nr-cbtn{display:inline-flex;flex:none;align-items:center;justify-content:center;gap:.25rem;min-width:2.25rem;height:2.25rem;margin-left:auto;padding:0;border:0;border-radius:var(--pill);background:var(--tint-2);color:var(--muted);font:600 .8rem/1 var(--font);font-variant-numeric:tabular-nums;cursor:pointer;transition:background .15s}
+.nr-cbtn:has(span){padding:0 .7rem 0 .6rem}
+.nr-cbtn svg{flex:none;width:1.1rem;height:1.1rem;margin:0}
+.nr-cbtn:hover,.nr-cbtn[aria-expanded=true]{background:var(--band);color:var(--ink)}
+.nr-cbtn:focus-visible{outline:0;box-shadow:var(--ring)}
+.nr-cbtn~:is(.nr-form,.nr-waiver,.nr-change){margin-left:0}
+/* Weather: the temperature at the start as a pill beside Comment; it opens
+   the ride page's hours (.wx-hours) under the foot. */
+.nr-wbtn{display:inline-flex;flex:none;align-items:center;gap:.25rem;height:2.25rem;margin-left:auto;padding:0 .7rem 0 .55rem;border:0;border-radius:var(--pill);background:var(--tint-2);color:var(--ink);font:600 .85rem/1 var(--font);font-variant-numeric:tabular-nums;cursor:pointer;transition:background .15s}
+.nr-wbtn .rc-ic{flex:none;width:1.2rem;height:1.2rem;margin:0;color:var(--muted)}
+.nr-wbtn.wx-clear:not(.wx-night) .rc-ic,.nr-wbtn.wx-part .rc-ic{color:var(--warn)}
+.nr-wbtn.wx-rain .rc-ic,.nr-wbtn.wx-storm .rc-ic,.nr-wbtn.wx-snow .rc-ic{color:var(--info-ink)}
+.nr-wbtn:hover,.nr-wbtn[aria-expanded=true]{background:var(--band)}
+.nr-wbtn:focus-visible{outline:0;box-shadow:var(--ring)}
+.nr-wbtn~.nr-cbtn{margin-left:0}
+.nr-wx[hidden]{display:none}
+.nr-wx .wx-hours{max-width:none;border-radius:calc(var(--radius) * 1.4);background:var(--tint)}
+.nr-wx .wx-flags{margin:0 0 .5rem}
+.next-ride:has(.nr-wx:not([hidden])){max-height:calc(100dvh - 1.5rem);overflow-y:auto;overscroll-behavior:contain}
+.next-ride.is-in .nr-wbtn{background:color-mix(in srgb,var(--ok-ink) 10%,transparent);color:var(--ok-ink)}
+.next-ride.is-in .nr-wbtn:hover,.next-ride.is-in .nr-wbtn[aria-expanded=true]{background:color-mix(in srgb,var(--ok-ink) 20%,transparent)}
+.next-ride.is-in .nr-wx .wx-hours{background:color-mix(in srgb,var(--card) 55%,transparent)}
+@media (max-width:429px){.nr-foot:has(.nr-wbtn) .nr-level{display:none}} /* phones: the weather pill takes the pace's place; the ride page has it */
+@media (max-width:379px){.nr-foot:has(.nr-wbtn) .nr-count{display:none}}
+.next-ride:has(.nr-cform:not([hidden])){max-height:calc(var(--nr-vh,100dvh) - 1.5rem - env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain}
+.nr-cform{display:flex;align-items:flex-end;gap:.5rem;min-width:0;margin:0}
+.nr-cform[hidden]{display:none}
+.nr-cform textarea{flex:1 1 auto;width:auto;min-width:0;min-height:2.6rem;max-height:9rem;box-sizing:border-box;padding:.55rem .85rem;border:1px solid var(--field);border-radius:calc(var(--radius) * 1.6);background:var(--card);color:var(--ink);font:300 1rem/1.4 var(--font);resize:none;transition:border-color .15s,box-shadow .15s} /* 1rem: smaller and iPhones zoom in */
+.nr-cform textarea:focus{outline:0;border-color:var(--red);box-shadow:var(--ring)}
+.nr-cform .btn{flex:none;padding:.6rem 1.05rem;border-radius:var(--pill)}
+.next-ride.is-in .nr-cbtn{background:color-mix(in srgb,var(--ok-ink) 10%,transparent);color:var(--ok-ink)}
+.next-ride.is-in .nr-cbtn:hover,.next-ride.is-in .nr-cbtn[aria-expanded=true]{background:color-mix(in srgb,var(--ok-ink) 20%,transparent)}
+.next-ride.is-in .nr-cform textarea{border-color:color-mix(in srgb,var(--ok-ink) 30%,transparent)}
+.next-ride.is-in .nr-cform textarea:focus{border-color:var(--ok)}
+.nr-foot:has(.nr-cbtn) .in-faces{flex-shrink:1;min-width:0;overflow:hidden} /* last resort: faces give way before anything runs off */
+@media (max-width:399px){.nr-foot:has(.nr-cbtn):has(.nr-waiver) .nr-count{display:none}} /* the waiver button is long */
+@media (max-width:359px){.nr-foot:has(.nr-cbtn) .in-faces{display:none}}
 .menu-open .next-ride,.sheet-open .next-ride{display:none}
-@media (max-width:767px){body:has(.next-ride){padding-bottom:8.5rem}}
+@media (max-width:767px){body:has(.next-ride){padding-bottom:10.5rem}}
 @media (max-width:429px){.nr-lv{display:none}}
 @media (max-width:339px){.nr-level{display:none}}
 @media (min-width:768px){
-  .next-ride{left:auto;right:1.25rem;bottom:1.25rem;width:23rem;max-width:calc(100% - 2.5rem);padding:.95rem 1rem;border-color:var(--edge);border-radius:calc(var(--radius) * 1.6)}
+  .next-ride{left:auto;right:1.25rem;bottom:calc(1.25rem + var(--nr-kb,0px));width:23rem;max-width:calc(100% - 2.5rem);padding:.95rem 1rem;border-color:var(--edge);border-radius:calc(var(--radius) * 1.6)}
   .next-ride.is-in{border-color:transparent}
 }
-@media (prefers-reduced-motion:reduce){.next-ride{transition:none}}
+@media (prefers-reduced-motion:reduce){.next-ride,.next-ride.nr-show,body:has(.next-ride) .hero-in{transition:none}.nr-show .nr-form .btn{animation:none}}
 @media print{.next-ride{display:none}}
 /* A QR code to scan (signs.go): as big as the screen allows */
 .qr-page{text-align:center}
@@ -1594,6 +1686,9 @@ h1,h2{font-family:var(--display);font-weight:700;letter-spacing:-.01em;line-heig
 @media (max-width:767px){
   .hero{min-height:calc(100vh - 60px);min-height:calc(100svh - 60px)}
   .hero-in{padding:72px var(--pad) 28px}
+  /* the next ride card floats over the hero's foot: lift the words and button above it, with the card */
+  body:has(.next-ride) .hero-in{transition:padding-bottom .5s cubic-bezier(.3,1.35,.5,1) .6s}
+  body:has(.next-ride.nr-show) .hero-in{padding-bottom:calc(28px + 10.25rem)}
   .hero h1{font-size:clamp(2.6rem,13vw,3.6rem)}
   .hero-in>p:has(>.btn){flex:1 1 100%}
   .hero .btn{display:block;width:100%;max-width:20rem;text-align:center;padding:.9rem 1.3rem}
@@ -1694,7 +1789,7 @@ h1,h2{font-family:var(--display);font-weight:700;letter-spacing:-.01em;line-heig
   .ride-cols{display:grid;grid-template-columns:minmax(0,1fr)}
   .ride-cols>:is(.ride-a,.ride-side,.ride-b){display:contents}
   .ride-cols :is(.going-act,.rsvp-cal){order:1;margin-top:0}
-  .ride-cols :is(.ride-stats-row,.ride-sec){order:2}
+  .ride-cols :is(.ride-stats-row,.ride-sec,.ride-comments){order:2}
   .ride-cols :is(.lead-act,.loaner-act){order:3}
   .ride-page .ride-banner{aspect-ratio:auto;height:clamp(10rem,25svh,20rem)} /* the column's full width */
   /* Who's going: the names, then I'm in in a row across the card */

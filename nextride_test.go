@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -51,11 +52,10 @@ func TestNextRideCard(t *testing.T) {
 		t.Errorf("no rides: %d", code)
 	}
 
-	// A community ride, and one beyond the week, are skipped.
-	a.store.AddRide(CalRide{Date: day(1), Time: "08:00", Name: "Trail Night", Unofficial: true})
+	// One beyond the week is skipped.
 	a.store.AddRide(CalRide{Date: day(9), Time: "08:00", Name: "Far Away"})
 	if code, _ := get(in, ""); code != http.StatusNoContent {
-		t.Errorf("community or too far: %d", code)
+		t.Errorf("too far: %d", code)
 	}
 
 	o, _ := a.store.AddRide(CalRide{Date: day(3), Time: "08:00", Name: "Coffee Spin", Place: "Leonardtown Square", Level: "social"})
@@ -65,7 +65,8 @@ func TestNextRideCard(t *testing.T) {
 		t.Fatalf("a ride in the week: %d", code)
 	}
 	for _, want := range []string{`class="next-ride"`, `data-key="` + o.Key + `"`, `class="nr-form"`, `action="/calendar/ride/` + o.Key + `/in"`,
-		`name="from" value="card"`, `name="website"`, "Coffee Spin", "Leonardtown Square", `title="Social · 16–18 mph"`, `class="nr-x"`} {
+		`name="from" value="card"`, `name="website"`, "Coffee Spin", "Leonardtown Square", `title="Social · 16–18 mph"`, `class="nr-x"`,
+		`class="nr-cbtn"`, `<form class="nr-cform" method="post" action="/calendar/ride/` + o.Key + `/comment" hidden>`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("card is missing %q:\n%s", want, body)
 		}
@@ -92,7 +93,7 @@ func TestNextRideCard(t *testing.T) {
 	}
 	code, body = get(in, "?after="+o.Key)
 	if code != http.StatusOK || !strings.Contains(body, `class="next-ride is-in"`) || !strings.Contains(body, "You’re in") ||
-		!strings.Contains(body, `class="nr-change"`) || strings.Contains(body, "nr-form") || !strings.Contains(body, "1 going") {
+		!strings.Contains(body, `class="nr-change"`) || strings.Contains(body, "nr-form") || !strings.Contains(body, "1 going") || !strings.Contains(body, `class="nr-cform"`) {
 		t.Errorf("after I'm in: %d\n%s", code, body)
 	}
 
@@ -124,7 +125,7 @@ func TestNextRideWaiver(t *testing.T) {
 	a, h, m, in, day := nextRideApp(t)
 	o, _ := a.store.AddRide(CalRide{Date: day(2), Time: "09:00", Name: "Hills"})
 	body := do(t, h, in, "GET", "/calendar/next", "", nil).Body.String()
-	if !strings.Contains(body, "Sign the ride waiver") || !strings.Contains(body, `href="/ride-waiver"`) || strings.Contains(body, "nr-form") {
+	if !strings.Contains(body, "Sign the ride waiver") || !strings.Contains(body, `href="/ride-waiver"`) || strings.Contains(body, "nr-form") || !strings.Contains(body, `class="nr-cbtn"`) || !strings.Contains(body, `class="nr-cform"`) {
 		t.Errorf("no waiver yet:\n%s", body)
 	}
 	signedWaiver(a, m, o.Date)
@@ -159,5 +160,57 @@ func TestNextRideLevelPreference(t *testing.T) {
 	body := do(t, h2, signIn(t, a2, h2, pro, ""), "GET", "/calendar/next", "", nil).Body.String()
 	if !strings.Contains(body, `name="group" value="B group"`) || !strings.Contains(body, `title="B · 18–20 mph"`) {
 		t.Errorf("pace group:\n%s", body)
+	}
+}
+
+// A community ride is offered like a club ride, labelled Community ride, and
+// never asks for the club's waiver.
+func TestNextRideCommunity(t *testing.T) {
+	a, h, _, in, day := nextRideApp(t)
+	trail, _ := a.store.AddRide(CalRide{Date: day(1), Time: "18:30", Name: "Trail Night", Unofficial: true})
+	w := do(t, h, in, "GET", "/calendar/next", "", nil)
+	body := w.Body.String()
+	if w.Code != http.StatusOK || !strings.Contains(body, "Trail Night") || !strings.Contains(body, `class="nr-eyebrow">Community ride<`) || !strings.Contains(body, `class="nr-form"`) || strings.Contains(body, "Sign the ride waiver") {
+		t.Errorf("community ride card: %d %s", w.Code, body)
+	}
+	a.store.AddRide(CalRide{Date: day(2), Time: "08:00", Name: "Club Spin"})
+	a.store.UpdateRide(trail.Key, func(c *CalRide) error { c.Date = day(3); return nil })
+	if body := do(t, h, in, "GET", "/calendar/next", "", nil).Body.String(); !strings.Contains(body, `class="nr-eyebrow">Next ride<`) {
+		t.Errorf("a club ride's label: %s", body)
+	}
+}
+
+// With a forecast, the card has a Weather button (the start's temperature)
+// and the ride page's hours, hidden until it's pressed; without one, neither.
+func TestNextRideWeather(t *testing.T) {
+	a, h, m, in, day := nextRideApp(t)
+	o, _ := a.store.AddRide(CalRide{Date: day(2), Time: "08:00", Name: "Coffee Spin"})
+	signedWaiver(a, m, o.Date)
+	card := func() string { return do(t, h, in, "GET", "/calendar/next", "", nil).Body.String() }
+	if c := card(); strings.Contains(c, "nr-wbtn") || strings.Contains(c, "nr-wx") {
+		t.Errorf("no forecast, no weather: %s", c)
+	}
+	srv, _ := fakeNWS(t)
+	a.weather = newWeather(a.cfg.SiteURL)
+	a.weather.Base = srv.URL
+	a.readWeather(context.Background())
+	c := card()
+	if !strings.Contains(c, `class="nr-wbtn`) || !strings.Contains(c, `<span>61°</span>`) || !strings.Contains(c, `<div class="nr-wx" hidden>`) || !strings.Contains(c, `<span class="wx-at">8 AM</span>`) {
+		t.Errorf("weather button and hours: %s", c)
+	}
+}
+
+// An event can be the next ride card too, labelled Next event (or Community
+// event), and never asks for the waiver.
+func TestNextRideEvent(t *testing.T) {
+	a, h, _, in, day := nextRideApp(t)
+	party, _ := a.store.AddRide(CalRide{Date: day(1), Time: "18:00", Name: "Holiday Party", Kind: "social"})
+	body := do(t, h, in, "GET", "/calendar/next", "", nil).Body.String()
+	if !strings.Contains(body, "Holiday Party") || !strings.Contains(body, `class="nr-eyebrow">Next event<`) || !strings.Contains(body, `class="nr-form"`) || strings.Contains(body, "Sign the ride waiver") {
+		t.Errorf("event card:\n%s", body)
+	}
+	a.store.UpdateRide(party.Key, func(c *CalRide) error { c.Unofficial = true; return nil })
+	if body := do(t, h, in, "GET", "/calendar/next", "", nil).Body.String(); !strings.Contains(body, `class="nr-eyebrow">Community event<`) || strings.Contains(body, "Sign the ride waiver") {
+		t.Errorf("community event card:\n%s", body)
 	}
 }

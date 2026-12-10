@@ -200,10 +200,10 @@ func (f Forecast) Note() string {
 	return strings.TrimSpace(f.WindDir + " " + strings.ReplaceAll(f.Wind, " to ", "–"))
 }
 
-var rideCardTpl = template.Must(template.New("card").Funcs(template.FuncMap{"cardIcon": cardIcon}).Parse(`<a class="ride-card {{.Status}}" href="/calendar/ride/{{.Key}}">
+var rideCardTpl = template.Must(template.New("card").Funcs(template.FuncMap{"cardIcon": cardIcon, "icon": icon}).Parse(`<div class="ride-card {{.Status}}">
 <span class="rc-top"><span class="rc-head">
 <span class="rc-when">{{.ShortDate}}{{if .Cancelled}} <span class="rc-off">{{.LeaderSummary}}</span>{{else if .IsOn}} <span class="rc-on">On</span>{{end}}</span>
-<span class="rc-name">{{.Name}}{{if .Unofficial}} <span class="community-tag" title="Not a PaxVelo event: no club waiver or insurance">Community</span>{{end}}</span>
+<span class="rc-name"><a class="rc-link" href="/calendar/ride/{{.Key}}">{{.Name}}</a>{{if .Unofficial}} <span class="community-tag" title="Not a PaxVelo event: no club waiver or insurance">Community</span>{{end}}</span>
 {{with .Place}}<span class="rc-place">{{.}}</span>{{else}}{{if .IsVirtual}}<span class="rc-place">Virtual</span>{{end}}{{end}}
 {{if .IsOn}}{{with .StatusNote}}<span class="rc-status">{{.}}</span>{{end}}{{end}}
 </span>{{.Mark}}</span>
@@ -212,10 +212,14 @@ var rideCardTpl = template.Must(template.New("card").Funcs(template.FuncMap{"car
 {{with .MilesRounded}}<span class="rc-num"><span class="rc-k">Distance</span><span class="rc-v">{{.}}<small>mi</small></span></span>{{end}}
 {{with .Weather}}<span class="rc-num rc-wx wx-{{.Kind}}{{if .Night}} wx-night{{end}}{{if .Rainy}} wx-wet{{end}}" title="{{.Line}}"><span class="rc-k">Weather</span><span class="rc-v">{{.Icon}}{{.Temp}}°</span>{{with .CardFlag}}<span class="rc-sub rc-flag flag-{{.Level}}">{{.Text}}</span>{{else}}{{with .Note}}<span class="rc-sub">{{if not $.Weather.Rainy}}{{cardIcon "wind"}}{{end}}{{.}}</span>{{end}}{{end}}</span>{{end}}
 </span>{{end}}
-<span class="rc-foot"><span class="lvls">{{range .Levels}}<span class="lvl lvl-{{.Key}}">{{.Name}}</span>{{end}}</span>{{with .GoingCount}}<span class="rc-going">{{with $.Faces}}<span class="rc-faces" aria-hidden="true">{{range .}}{{if .Photo}}<img src="{{.Photo}}" alt="">{{else}}<span>{{.Initials}}</span>{{end}}{{end}}</span>{{else}}{{cardIcon "users"}}{{end}}{{.}} going</span>{{end}}</span>
-</a>`))
+<span class="rc-foot"><span class="lvls">{{range .Levels}}<span class="lvl lvl-{{.Key}}">{{.Name}}</span>{{end}}</span>{{if and .Joinable (not .RSVP)}}<span class="rc-going" data-in{{if not .GoingCount}} hidden{{end}}>{{template "who" .}}{{.GoingCount}} going</span>{{else}}{{with .GoingCount}}<span class="rc-going">{{template "who" $}}{{.}} going</span>{{end}}{{end}}{{with .CommentCount}}<span class="rc-count" title="{{.}} {{if eq . 1}}comment{{else}}comments{{end}}">{{icon "message"}}{{.}}</span>{{end}}{{if .Joinable}}{{template "rc-in" .}}{{end}}</span>
+</div>
+{{- define "who"}}{{with .Faces}}<span class="rc-faces" aria-hidden="true">{{range .}}{{if .Photo}}<img src="{{.Photo}}" alt="">{{else}}<span>{{.Initials}}</span>{{end}}{{end}}</span>{{else}}{{cardIcon "users"}}{{end}}{{end}}
+{{- define "rc-in"}}<a class="rc-in" href="/calendar/ride/{{.Key}}#going" data-key="{{.Key}}">{{icon "check"}}<span>I’m in</span></a>{{end}}`))
 
-// rideCard is the {{rideCard .}} template function.
+// rideCard is the {{rideCard .}} template function. The card isn't one
+// link: its name is (stretched over the card by site.css), so the I'm in
+// button beside it can be a link of its own (cardin.go).
 func rideCard(o RideOcc) template.HTML {
 	var b bytes.Buffer
 	if err := rideCardTpl.Execute(&b, o); err != nil {

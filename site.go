@@ -306,7 +306,7 @@ func newSite(cfg Config) (*Site, error) {
 	if err := s.renderContent(contentData{}); err != nil {
 		return nil, err
 	}
-	for _, name := range []string{"join", "unsubscribe", "membership", "notfound", "newsletter", "calendar", "subscribe", "offline", "qr", "ride", "ride-new", "share-photos", "gallery", "album", "photo", "minutes", "kit", "ride-waiver", "rsvp", "alerts", "pay", "signin", "myroutes", "survey", "nextride"} {
+	for _, name := range []string{"join", "unsubscribe", "membership", "notfound", "newsletter", "calendar", "subscribe", "offline", "qr", "ride", "ride-new", "share-photos", "gallery", "album", "photo", "minutes", "kit", "ride-waiver", "rsvp", "alerts", "pay", "signin", "myroutes", "survey", "nextride", "comment-stop"} {
 		if s.dynamic[name], err = parse(name + ".html"); err != nil {
 			return nil, err
 		}

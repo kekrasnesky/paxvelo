@@ -286,3 +286,60 @@ func TestImInBar(t *testing.T) {
 		t.Error("initials")
 	}
 }
+
+// Every calendar item gets a ride's layout and I'm in (Karl, 2026-12-10): a
+// community party has the side column with Who's going and Hosted by (its
+// host there, not in Details), the phone bar, and no waiver: no First club
+// ride tick, and a "first" posted anyway is dropped. An event with an
+// invitation keeps its RSVP instead.
+func TestEventImIn(t *testing.T) {
+	a, h, notices := rideApp(t)
+	day := a.today().AddDate(0, 0, 3).Format("2006-01-02")
+	o, err := a.store.AddRide(CalRide{Date: day, Time: "18:00", Name: "Ugly Sweater Ride", Kind: "social", Unofficial: true,
+		HostedBy: "SMMB", Leaders: []Leader{{Name: "Andrew Gardner"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := do(t, h, nil, "GET", "/calendar/ride/"+o.Key, "", nil).Body.String()
+	for _, want := range []string{`class="ride-side"`, `class="cal-act going-act" id="going"`, `action="/calendar/ride/` + o.Key + `/in"`, `class="in-dock`, `class="ride-going"`, "<h2>Hosted by</h2>", "<strong>SMMB</strong>", "<strong>Andrew Gardner</strong>", "Social or party"} {
+		if !strings.Contains(p, want) {
+			t.Errorf("the event page is missing %q", want)
+		}
+	}
+	for _, not := range []string{`name="first"`, "Sign the ride waiver", "/qr/ride-waiver", "Host: Andrew Gardner", "Hosted by SMMB", "I’ll lead", "Leading this ride?", "<strong>PaxVelo</strong>"} {
+		if strings.Contains(p, not) {
+			t.Errorf("the event page shouldn't have %q", not)
+		}
+	}
+	ct, body := form(url.Values{"rider_name": {"Sam Rider"}, "first": {"1"}, "ft": {oldToken(a)}})
+	w := do(t, h, nil, "POST", "/calendar/ride/"+o.Key+"/in", ct, body)
+	if loc := w.Header().Get("Location"); !strings.Contains(loc, "ok=in#") {
+		t.Errorf("I'm in: %q", loc)
+	}
+	if got, _ := a.store.Ride(o.Key); len(got.Riders) != 1 || got.Riders[0].First || got.AllGoing() != 1 {
+		t.Errorf("riders: %+v", got.Riders)
+	}
+	if len(clubNotices(a, notices)) != 0 {
+		t.Errorf("no first-ride notice for an event: %+v", *notices)
+	}
+
+	// A club meeting: PaxVelo hosts it, with its host's name.
+	m, _ := a.store.AddRide(CalRide{Date: day, Time: "19:00", Name: "Board Meeting", Kind: "meeting", Leaders: []Leader{{Name: "Karl K."}}})
+	p = do(t, h, nil, "GET", "/calendar/ride/"+m.Key, "", nil).Body.String()
+	if !strings.Contains(p, "<strong>PaxVelo</strong>") || !strings.Contains(p, `<strong>Karl K.</strong><span class="spot-role">Host</span>`) || strings.Contains(p, "Host: Karl K.") || strings.Contains(p, `name="first"`) {
+		t.Error("a club meeting's Hosted by: PaxVelo and its host, no waiver")
+	}
+
+	// With an invitation, the RSVP takes the place of I'm in.
+	if _, err := a.store.SaveRSVPEvent(RSVPEvent{Title: "Board Meeting", Date: day, Ride: m.Key, Public: true}); err != nil {
+		t.Fatal(err)
+	}
+	p = do(t, h, nil, "GET", "/calendar/ride/"+m.Key, "", nil).Body.String()
+	if strings.Contains(p, `/in"`) || strings.Contains(p, `class="in-dock`) || !strings.Contains(p, `id="rsvp"`) {
+		t.Error("an event with an invitation has the RSVP, not I'm in")
+	}
+	ct, body = form(url.Values{"rider_name": {"Sam Rider"}, "ft": {oldToken(a)}})
+	if loc := do(t, h, nil, "POST", "/calendar/ride/"+m.Key+"/in", ct, body).Header().Get("Location"); !strings.Contains(loc, "err=noride") {
+		t.Errorf("I'm in on an event with an invitation: %q", loc)
+	}
+}

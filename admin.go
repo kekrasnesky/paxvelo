@@ -384,6 +384,7 @@ var flashText = map[string]string{
 	"restored":             "Ride is back on the calendar.",
 	"on":                   "Marked as on.",
 	"rider-removed":        "Removed from the ride.",
+	"comment-removed":      "Comment removed.",
 	"next-ride-saved":      "Saved.",
 	"setup":                "You’re logged in with the setup password. Add yourself and the other admins below: each gets an email to choose their own password, and from then on everyone logs in with their email.",
 	"invited":              "Added. They’ve been emailed a link to choose their password.",

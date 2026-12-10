@@ -41,6 +41,7 @@ const (
 	mailRequest      = "Spending request"
 	mailLoaner       = "Loaner bike"
 	mailRider        = "Ride change"
+	mailComment      = "Ride comment"
 	mailAlert        = "Ride alert"
 	mailAlertConfirm = "Ride alert confirm"
 	mailRSVPReminder = "RSVP reminder"

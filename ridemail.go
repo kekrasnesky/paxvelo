@@ -326,10 +326,20 @@ func (a *App) dropRideMail(key string) {
 }
 
 // rideMailLoop sends club emails whose time has come.
+// It also sends ride comments' emails once due, and drops old comments
+// once a day (ridecomments.go).
 func (a *App) rideMailLoop(ctx context.Context) {
+	tidied := ""
 	for {
 		for _, key := range a.store.DueRideMails(time.Now()) {
 			a.sendRideMail(key)
+		}
+		a.mailComments(time.Now())
+		if day := a.today().Format(time.DateOnly); day != tidied {
+			tidied = day
+			if err := a.store.TidyComments(time.Now()); err != nil {
+				log.Printf("dropping old ride comments: %v", err)
+			}
 		}
 		select {
 		case <-time.After(20 * time.Second):

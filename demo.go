@@ -201,6 +201,28 @@ func seedDemo(s *Store, loc *time.Location) error {
 		return err
 	}
 
+	// Comments (ridecomments.go), already emailed, on two coming rides.
+	said := func(email, text string, ago time.Duration) RideComment {
+		m, _ := s.MemberByEmail(mail(email))
+		return RideComment{ID: randHex(6), Member: m.ID, Name: shortName(m.Name), Text: text, Added: now.Add(-ago).UTC()}
+	}
+	comments := map[string][]RideComment{
+		"Point Lookout Century": {
+			said("avery", "Social group regroups at every turn. Bring two bottles, the rest stop is at mile 50.", 26*time.Hour),
+			said("sam", "Anyone driving down from Lexington Park? I have room for one bike.", 5*time.Hour),
+			said("priya", "Count me in for the ride over.\nI'll be at the Park & Ride by 8:15.", 3*time.Hour),
+		},
+		"Early Coffee Spin": {said("jordan.okafor", "Coffee shop opens at 7, so we can grab one before rolling out.", 2*time.Hour)},
+	}
+	for name, cs := range comments {
+		if _, err := s.UpdateRide(keys[name], func(c *CalRide) error {
+			c.Comments, c.CommentsMailed = cs, cs[len(cs)-1].Added
+			return nil
+		}); err != nil {
+			return err
+		}
+	}
+
 	// I'm ins on the weekly rides of the last 12 weeks, for Stats.
 	names := []string{"Sam Ritter", "Priya Natarajan", "Avery Lindqvist", "Jordan Okafor", "Gabe Murphy-Ellis", "Noor Haddad", "Eli Brandt", "Ana Ruiz", "Kim Alvarez", "Lee Tran"}
 	s.mu.Lock()
@@ -592,6 +614,9 @@ func seedDemoStats(st *Stats, s *Store, now time.Time) {
 		}
 		if i < 12 { // I'm ins from the next ride card, since it came in
 			w.CardIns = (i*7)%5 + 1
+		}
+		if i < 6 { // ride comments, since they came in
+			w.Comments = (i*5)%7 + 2
 		}
 		st.d.Weeks[id] = w
 	}
