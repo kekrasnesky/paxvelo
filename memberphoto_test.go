@@ -115,7 +115,7 @@ func TestMemberPhoto(t *testing.T) {
 		t.Errorf("pv_in %q", v)
 	}
 
-	// The ride page: Pat said I'm in signed in.
+	// The ride page: Pat joined signed in.
 	o, _ := a.store.AddRide(CalRide{Date: a.today().AddDate(0, 0, 2).Format("2006-01-02"), Time: "08:00", Name: "Coffee Spin"})
 	a.store.UpdateRide(o.Key, func(c *CalRide) error {
 		c.Riders = append(c.Riders, RideRider{ID: "1", Name: "Pat Rider", Member: pat.ID, Added: time.Now()}, RideRider{ID: "2", Name: "Lee Guest", Added: time.Now()})

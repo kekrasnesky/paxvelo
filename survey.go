@@ -19,7 +19,7 @@ import (
 //
 // Everyone can change their answers until the survey closes: a member's are
 // theirs on any device; anyone else's belong to the browser (a hashed
-// pv_survey code, like I'm in's pv_rider).
+// pv_survey code, like Join ride's pv_rider).
 
 type SurveyBook struct {
 	Next    int         `json:"next,omitempty"`

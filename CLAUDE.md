@@ -24,7 +24,7 @@ Single Go program (stdlib only, no DB, no third-party code). Pages, templates, C
 ## docs/
 - **look.md**: site.css look (fonts, spacing, home page bands, page widths, computer layouts), templates and static files, admin.css look (bar, buttons, feedback, phones, `stack`/`cards` tables), drag bars, CSP hashes.
 - **website.md**: content pages, card editor and page editor, uploads, photo framing, home video and photos, member photos and gallery/albums, minutes, Instagram, the public home screen app and service worker, the admin app and admin alerts, stats.
-- **rides.md**: rides/events/virtual/community rides, calendar feed, ride status, routes, forecast, QR codes, I'm in, ride alerts (push and email), ride waivers, loaner bikes, Strava import.
+- **rides.md**: rides/events/virtual/community rides, calendar feed, ride status, routes, forecast, QR codes, Join ride, ride alerts (push and email), ride waivers, loaner bikes, Strava import.
 - **members.md**: admins and board roles, member page, family riders, email choices, renewing, dues and standing, site-move email, club kit, RSVPs, surveys.
 - **email.md**: Brevo SMTP and banner, emailing an issue, automations, sent log.
 - **money.md**: treasurer books and reports, spending requests.

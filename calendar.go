@@ -50,8 +50,8 @@ type calView struct {
 	Loaners    []bikeChoice  // ready loaner bikes, while the ride takes requests (loaners.go)
 	RSVP       *rsvpView     // the event's invitation, when it has one (rsvpcal.go)
 	Directions string        // the event's Directions button, with an invitation
-	CanJoin    bool          // the ride takes "I'm in" (imin.go)
-	Me         *RideRider    // this browser's "I'm in", if any
+	CanJoin    bool          // the ride takes "Join ride" (imin.go)
+	Me         *RideRider    // this browser's "Join ride", if any
 	RiderName  string        // the name it used last time, for the form
 	ClubRoutes []Route       // the Route box's list (rideroute.go)
 	Starts     string        // Add to the Calendar's starting values by weekday (ridestarts.go)
