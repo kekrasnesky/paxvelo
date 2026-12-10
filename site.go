@@ -84,7 +84,6 @@ type view struct {
 	Data                          any
 	Hero                          HeroPhoto      // the home page's top photo (hero.go)
 	HeroVideo                     *heroVideoView // the video that plays over it (herovideo.go)
-	NextRide                      *RideOcc       // the home page's ride later today, in the corner of the top photo on computers
 }
 
 // clubInfo holds the settings pages show: dues and outside links.
@@ -289,6 +288,7 @@ func newSite(cfg Config) (*Site, error) {
 	md.widgets["board"] = boardWidget(nil)
 	md.widgets["home-photos"] = homePhotosWidget(defaultHomePhotos())
 	md.widgets["upcoming-rides"] = upcomingWidget(nil, "No rides are scheduled yet.")
+	md.widgets["coming-up"] = comingUpWidget(nil, "No rides are scheduled yet.")
 	s.md, s.content = md, content
 	pages, err := loadContent(content, nil, md)
 	if err != nil {
@@ -340,6 +340,7 @@ func (s *Site) renderer(d contentData) *mdRenderer {
 	md.widgets["home-photos"] = homePhotosWidget(d.HomePhotos)
 	if d.Upcoming != nil || d.UpcomingNote != "" {
 		md.widgets["upcoming-rides"] = upcomingWidget(d.Upcoming, d.UpcomingNote)
+		md.widgets["coming-up"] = comingUpWidget(d.Upcoming, d.UpcomingNote)
 	}
 	return &md
 }
@@ -405,14 +406,6 @@ func (s *Site) pageHTML(p *contentPage, d contentData) ([]byte, error) {
 	if p.Path == "/" {
 		v.Hero = d.Hero
 		v.HeroVideo = d.HeroVideo.view()
-		// Only a ride or event still to start today; on other days the
-		// photo is left alone.
-		for i := range d.Upcoming {
-			if d.Upcoming[i].Date == d.Today && !d.Upcoming[i].Cancelled {
-				v.NextRide = &d.Upcoming[i]
-				break
-			}
-		}
 	}
 	var buf bytes.Buffer
 	if err := t.ExecuteTemplate(&buf, "layout", v); err != nil {

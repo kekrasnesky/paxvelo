@@ -17,14 +17,13 @@
     <source src="{{.Phone}}" type='{{.PhoneType}}' media="(max-width: 767px)">
     {{if .Video}}<source src="{{.Video}}" type='{{.VideoType}}' media="(min-width: 768px)">{{end}}
   </video>{{end}}
+  {{/* The page's # title is for screen readers (the header has the logo);
+  the first paragraph is the tagline, Est. 1997 under it, then its links as
+  buttons and the social icons (content.go, site.css). */}}
   <div class="hero-in">
-<p class="label hero-est">Est. 1997</p>
-{{.Data.Intro}}{{with .NextRide}}<a class="hero-next" href="/calendar/ride/{{.Key}}">
-<span class="label">Today</span>
-{{if or .TimeLabel .IsOn}}<span class="hero-next-when">{{.TimeLabel}}{{if .IsOn}} <span class="cal-on">On</span>{{end}}</span>{{end}}
-<strong>{{.Name}}</strong>{{with .Place}}
-<span class="hero-next-place">{{.}}</span>{{end}}
-</a>{{end}}
+<div class="stripes" aria-hidden="true"><i></i><i></i><i></i></div>
+<p class="hero-est">Est. 1997</p>
+{{.Data.Intro}}
   </div>
 </div>
 {{.Data.Body}}

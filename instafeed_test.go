@@ -69,7 +69,8 @@ func TestInstagramFeed(t *testing.T) {
 		t.Errorf("link: %+v", link)
 	}
 
-	// With nothing picked, the home page shows the 3 latest posts, drawn by the site.
+	// With nothing picked, a page with {instagram} shows the 3 latest posts, drawn by the site.
+	pieceOnHome(t, a, "{instagram}")
 	home := do(t, h, nil, "GET", "/", "", nil).Body.String()
 	for _, want := range []string{
 		`<video controls playsinline preload="none" poster="/instagram/1.webp" src="/instagram/1.mp4"`,

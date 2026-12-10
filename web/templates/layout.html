@@ -135,25 +135,25 @@
 
 {{define "social-links"}}{{template "social" .}}{{end}}
 
-{{define "membership-plans"}}<div class="plans">
-  <a class="plan" href="/join?plan=individual">
-    <span class="plan-name">Individual</span>
-    <span class="plan-price">${{.Club.DuesIndividual}}</span>
-    <span class="plan-per">per year</span>
-    <span class="plan-go">Join</span>
-  </a>
-  <a class="plan" href="/join?plan=family">
-    <span class="plan-name">Family</span>
-    <span class="plan-price">${{.Club.DuesFamily}}</span>
-    <span class="plan-per">per year, for your household</span>
-    <span class="plan-go">Join</span>
-  </a>
-  <a class="plan plan-free" href="/ride-waiver">
-    <span class="plan-name">First Ride</span>
-    <span class="plan-price">Free</span>
-    <span class="plan-per">{{if loanersReady}}loaner bikes available{{else}}bring your own bike{{end}}</span>
-    <span class="plan-go">Sign the waiver</span>
-  </a>
+{{define "membership-plans"}}<div class="dues">
+  <div class="dues-col">
+    <h3>Individual</h3>
+    <p class="dues-price"><sup>$</sup>{{.Club.DuesIndividual}}</p>
+    <p class="dues-per">a year</p>
+    <a class="btn" href="/join?plan=individual" aria-label="Join, Individual">Join</a>
+  </div>
+  <div class="dues-col">
+    <h3>Family</h3>
+    <p class="dues-price"><sup>$</sup>{{.Club.DuesFamily}}</p>
+    <p class="dues-per">a year, for your household</p>
+    <a class="btn" href="/join?plan=family" aria-label="Join, Family">Join</a>
+  </div>
+  <div class="dues-col">
+    <h3>First ride</h3>
+    <p class="dues-price">Free</p>
+    <p class="dues-per">{{if loanersReady}}loaner bikes available{{else}}bring your own bike{{end}}</p>
+    <a class="btn btn-line" href="/ride-waiver">Sign the waiver</a>
+  </div>
 </div>{{end}}
 
 {{define "rider-bar"}}{{with .Flash}}<p class="cal-msg" role="status">{{.}}</p>{{end}}{{with .Error}}<p class="cal-msg cal-err" role="alert">{{.}}</p>{{end}}{{end}}

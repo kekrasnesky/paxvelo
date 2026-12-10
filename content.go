@@ -394,7 +394,8 @@ func (r *mdRenderer) render(src string, firstLine int, style pageStyle) (string,
 			case prev == "h2" && home:
 				class = "intro"
 			}
-			h, err := r.paragraph(b.text, class)
+			// The home page's top photo: its links are buttons (Find a ride, Join the club).
+			h, err := r.paragraph(b.text, class, home && out == &intro)
 			if err != nil {
 				return "", "", "", fail("%v", err)
 			}
@@ -419,8 +420,10 @@ func (r *mdRenderer) render(src string, firstLine int, style pageStyle) (string,
 // paragraph renders one paragraph. Four kinds of line get special treatment:
 // a {widget} on its own, a photo on its own, several photos (a row of photos),
 // and a line of nothing but links, which becomes a button (one link) or a row
-// of links (several).
-func (r *mdRenderer) paragraph(text, class string) (string, error) {
+// of links (several). With buttons (the home page's top photo), links are
+// buttons: the first solid, the rest outlined, and a link to /join is hidden
+// from members, like every Join link.
+func (r *mdRenderer) paragraph(text, class string, buttons bool) (string, error) {
 	attr := ""
 	if class != "" {
 		attr = ` class="` + class + `"`
@@ -443,7 +446,7 @@ func (r *mdRenderer) paragraph(text, class string) (string, error) {
 			return withSizes(h, photoSizesLone), err
 		case photos == len(m):
 			h, err := r.inline(text) // several photos on one line: a row of photos
-			return `<div class="photos">` + framedInRow(withSizes(h, photoRowSizes(photos, false))) + "</div>\n", err
+			return `<div class="photos">` + framedInRow(withSizes(h, photoRowSizes(photos))) + "</div>\n", err
 		case photos > 0:
 			h, err := r.inline(text) // photos and links together: an ordinary paragraph
 			return "<p" + attr + ">" + h + "</p>\n", err
@@ -464,11 +467,25 @@ func (r *mdRenderer) paragraph(text, class string) (string, error) {
 			if err != nil {
 				return "", err
 			}
-			links = append(links, anchor(href, label, len(m) == 1))
+			cls := ""
+			switch {
+			case buttons && len(links) == 0:
+				cls = "btn"
+			case buttons:
+				cls = "btn btn-line"
+			case len(m) == 1:
+				cls = "btn"
+			}
+			if buttons && href == "/join" {
+				cls += " join-link"
+			}
+			links = append(links, anchorClass(href, label, cls))
 		}
 		switch {
 		case len(links) == 0:
 			return "", nil
+		case buttons:
+			return `<p class="hero-acts">` + strings.Join(links, "") + "</p>\n", nil
 		case len(m) == 1:
 			return "<p" + attr + ">" + links[0] + "</p>\n", nil
 		default:
@@ -678,9 +695,17 @@ func unknownVar(v string) error {
 
 // anchor builds a link. Links to other sites open in a new tab.
 func anchor(href, label string, button bool) string {
-	a := `<a href="` + html.EscapeString(href) + `"`
 	if button {
-		a += ` class="btn"`
+		return anchorClass(href, label, "btn")
+	}
+	return anchorClass(href, label, "")
+}
+
+// anchorClass is anchor with the link's classes, like "btn btn-line".
+func anchorClass(href, label, class string) string {
+	a := `<a href="` + html.EscapeString(href) + `"`
+	if class != "" {
+		a += ` class="` + class + `"`
 	}
 	if strings.HasPrefix(href, "http://") || strings.HasPrefix(href, "https://") {
 		a += ` target="_blank" rel="noopener"`

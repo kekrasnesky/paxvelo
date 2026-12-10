@@ -50,8 +50,8 @@ func TestHomePhotoCopies(t *testing.T) {
 	if strings.Count(page, set) != 2 {
 		t.Fatalf("home photos should list the copies twice:\n%s", page)
 	}
-	if !strings.Contains(page, `sizes="(min-width:1100px) 25vw, (min-width:700px) 34vw, 85vw"`) ||
-		!strings.Contains(page, `sizes="(min-width:1100px) calc(25vw * 1.5), (min-width:700px) calc(34vw * 1.5), calc(85vw * 1.5)"`) {
+	if !strings.Contains(page, `sizes="(min-width:820px) 36vw, 60vw"`) ||
+		!strings.Contains(page, `sizes="(min-width:820px) calc(24vw * 1.5), calc(40vw * 1.5)"`) {
 		t.Errorf("sizes, zoomed and not:\n%s", page)
 	}
 	for _, src := range []string{"/media/small.jpg", "/media/x.webp"} {
@@ -94,7 +94,7 @@ func TestInstagramCopies(t *testing.T) {
 			t.Errorf("%s: %q", src, got)
 		}
 	}
-	if got := photoRowSizes(2, false); got != "(min-width:700px) 50vw, 85vw" {
+	if got := photoRowSizes(2); got != "(min-width:700px) 50vw, 85vw" {
 		t.Errorf("row of two: %q", got)
 	}
 }
