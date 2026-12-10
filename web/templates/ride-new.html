@@ -1,6 +1,6 @@
 {{define "head"}}<meta name="robots" content="noindex">{{end}}
 {{define "content"}}{{with .Data}}
-<article class="page page-narrow">
+<article class="page page-narrow form-page">
   <p class="cal-back"><a href="/calendar">← Club calendar</a></p>
   <h1>Add to the Calendar</h1>
   {{template "rider-bar" .}}
@@ -16,7 +16,7 @@
     </fieldset>
     <label class="check-row virtual-pick"><input type="checkbox" name="virtual"{{if .Form.IsVirtual}} checked{{end}}> <span>Virtual: on Zwift, another app or an indoor trainer</span></label>
     <input type="hidden" name="virtual_was" value="{{if .Form.IsVirtual}}1{{else}}0{{end}}"><input type="hidden" name="virtual_set" value="{{.Form.Virtual}}">
-    <label class="check-row zwift-pick"><input type="checkbox" name="zwift"{{if or .Form.OnZwift (not .Form.IsVirtual)}} checked{{end}}> <span>{{template "zwift"}} Show the Zwift logo <span class="opt">untick it for another app, like Rouvy or Zoom</span></span></label>
+    <label class="check-row zwift-pick" title="Untick it for another app, like Rouvy or Zoom"><input type="checkbox" name="zwift"{{if or .Form.OnZwift (not .Form.IsVirtual)}} checked{{end}}> <span>{{template "zwift"}} Show the Zwift logo</span></label>
     <input type="hidden" name="zwift_was" value="{{if or .Form.OnZwift (not .Form.IsVirtual)}}1{{else}}0{{end}}"><input type="hidden" name="zwift_set" value="{{.Form.ZwiftLogo}}">
     {{if .SignedName}}<p class="ride-manage-who">{{icon "check"}}Signed in as {{.SignedName}}</p>
     {{else}}<label><span>Your name <a class="opt" href="/signin?next=/calendar/new" data-keep-draft>Sign in</a></span> <input name="leader_name" value="{{.FormName}}" required maxlength="60" autocomplete="name"></label>{{end}}
@@ -26,7 +26,7 @@
     </div>
     <label>Name <input name="name" value="{{.Form.Name}}" required maxlength="80" placeholder="Saturday coffee ride, or Holiday party"></label>
     <label class="in-person"><span><span class="ride-word">Start</span><span class="event-word">Location</span> <span class="opt">optional</span></span> <input name="place" value="{{.Form.Place}}" maxlength="100" placeholder="Leonardtown Square"></label>
-    <label class="ride-only"><span>Pace groups <span class="opt">each group gets its own leader</span></span> <select name="pace">{{$pace := paceOf .Form.Groups}}{{range paceChoices}}<option value="{{.Value}}"{{if eq .Value $pace}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+    <label class="ride-only" title="Each group gets its own leader"><span>Pace groups</span> <select name="pace">{{$pace := paceOf .Form.Groups}}{{range paceChoices}}<option value="{{.Value}}"{{if eq .Value $pace}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
     <fieldset class="kind-pick bike-pick ride-only in-person"><legend>Bike</legend>
       {{$bike := .Form.Bike}}{{range bikeTypes}}<label><input type="radio" name="bike" value="{{.Key}}"{{if eq .Key $bike}} checked{{end}}><span>{{.Svg}}{{.Name}}</span></label>{{end}}
     </fieldset>
@@ -39,8 +39,7 @@
     <label data-more="strava"><span>Strava event link</span> <input type="url" name="strava_url" value="{{.Form.StravaURL}}" placeholder="https://www.strava.com/clubs/10197/group_events/…"></label>
     <label class="community-only" data-more="host"><span>Hosted by</span> <input name="hosted_by" value="{{.Form.HostedBy}}" maxlength="80" placeholder="Southern Maryland Gran Fondo"></label>
     <label class="community-only" data-more="site"><span>Event website</span> <input name="event_url" value="{{.Form.EventURL}}" maxlength="400" inputmode="url" autocomplete="off" placeholder="https://…"></label>
-    {{if and .PINOn (not .Trusted)}}<label data-more="pin"><span>Club PIN</span> <input name="pin" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <span class="hint">With the PIN, it goes on the calendar right away. Without it, an admin approves it first.</span></label>
+    {{if and .PINOn (not .Trusted)}}<label data-more="pin" title="With the PIN, it goes on the calendar right away. Without it, an admin approves it first."><span>Club PIN</span> <input name="pin" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     {{end}}<p class="more-row" hidden>
       <button type="button" class="btn btn-quiet btn-sm" data-more-for="details">{{icon "plus"}}<span class="ride-word">Pace or distance</span><span class="event-word">Description</span></button>
       <button type="button" class="btn btn-quiet btn-sm in-person" data-more-for="route">{{icon "plus"}}Route</button>

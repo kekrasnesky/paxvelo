@@ -1,10 +1,10 @@
 {{define "head"}}<meta name="robots" content="noindex">{{end}}
 {{define "content"}}
-<article class="page page-narrow">
+<article class="page page-narrow form-page">
 {{if eq .Data.State "ask"}}
   <h1>Unsubscribe</h1>
-  <p class="lead">Which emails should stop coming to <strong>{{.Data.Email}}</strong>?</p>
-  <form class="unsub-choices" method="post" action="/unsubscribe">
+  <form class="unsub-choices form-card" method="post" action="/unsubscribe">
+    <p class="lead">Which emails should stop coming to <strong>{{.Data.Email}}</strong>?</p>
     <input type="hidden" name="t" value="{{.Data.Token}}">
     {{if ne .Data.From "events"}}<button class="btn{{if ne .Data.From "newsletter"}} btn-quiet{{end}}" type="submit" name="what" value="newsletter">The newsletter</button>{{end}}
     <button class="btn{{if ne .Data.From "events"}} btn-quiet{{end}}" type="submit" name="what" value="events">Calendar event emails</button>
@@ -13,21 +13,25 @@
   </form>
 {{else if eq .Data.State "topic"}}
   <h1>Done</h1>
-  <p class="lead">You won’t get {{.Data.Topic}} any more{{with .Data.Email}} at {{.}}{{end}}. Other club emails still come.</p>
-  {{with .Data.Token}}<p>Change this, or stop everything, from <a href="/membership?t={{.}}#emails">your membership page</a>.</p>{{end}}
+  <div class="form-card">
+    <p class="cal-msg" role="status">You won’t get {{.Data.Topic}} any more{{with .Data.Email}} at {{.}}{{end}}.</p>
+    {{with .Data.Token}}<p><a class="btn btn-quiet" href="/membership?t={{.}}#emails">My email choices</a></p>{{end}}
+  </div>
 {{else if eq .Data.State "done"}}
   <h1>You’re unsubscribed</h1>
-  <p class="lead">You won’t get any more club emails{{with .Data.Email}} at {{.}}{{end}}.</p>
-  {{with .Data.Token}}<form method="post" action="/membership/emails#emails">
-    <input type="hidden" name="t" value="{{.}}">
-    <p>Changed your mind? <button class="link-button" type="submit">Turn club emails back on</button></p>
-  </form>{{end}}
+  <div class="form-card">
+    <p class="cal-msg" role="status">You won’t get any more club emails{{with .Data.Email}} at {{.}}{{end}}.</p>
+    {{with .Data.Token}}<form method="post" action="/membership/emails#emails">
+      <input type="hidden" name="t" value="{{.}}">
+      <button class="btn btn-quiet" type="submit">Turn club emails back on</button>
+    </form>{{end}}
+  </div>
 {{else if eq .Data.State "test"}}
   <h1>That was a test email</h1>
-  <p class="lead">Nothing changed. This is the Unsubscribe link from a test email, so it isn’t anyone’s.</p>
+  <p class="cal-note">Nothing changed.</p>
 {{else}}
   <h1>Link not recognized</h1>
-  <p class="lead">This unsubscribe link isn’t valid.</p>
+  <p class="cal-note">This unsubscribe link isn’t valid.</p>
   <form class="join" method="post" action="/membership/link">
     <input type="hidden" name="ft" value="{{.Data.FT}}"><div class="hp" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></div>
     <label>Email <input type="email" name="email" required maxlength="254" autocomplete="email"></label>

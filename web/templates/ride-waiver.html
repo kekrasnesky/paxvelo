@@ -1,10 +1,10 @@
 {{define "content"}}{{with .Data}}
-<article class="page page-narrow">
+<article class="page page-narrow form-page">
   {{with .Ride}}<p class="cal-back"><a href="/calendar/ride/{{.Key}}">← {{.Name}}</a></p>
   <h1>Borrow a Club Bike</h1>
   <p class="lead">{{.Name}} · {{.DateLabel}}{{with .Time}} · {{timeLabel .}}{{end}}</p>
   {{else}}<h1>Ride Waiver</h1>{{end}}
-  {{if .Done}}<div class="joined" tabindex="-1">
+  {{if .Done}}<div class="joined form-card" tabindex="-1">
     <p class="joined-title">{{if .Ride}}Requested. We’ll email you once it’s confirmed.{{else}}Signed. Enjoy the ride!{{end}}</p>
   </div>
   {{else if and .Ride (not .LoanerOpen)}}<p class="cal-note">Requests for this ride are closed.</p>
@@ -23,7 +23,7 @@
       <label>Your name <input name="name" required maxlength="100" autocomplete="name" placeholder="First and last name" value="{{.Name}}"></label>
       <label>Email <input type="email" name="email" required maxlength="254" autocomplete="email" value="{{.Email}}"></label>
     </div>
-    {{if not .Ride}}{{if or loanersReady (eq .Bike "loaner")}}<fieldset class="pick">
+    {{if not .Ride}}{{if or loanersReady (eq .Bike "loaner")}}<fieldset class="pick two bike-own">
       <legend>Bike</legend>
       <label><input type="radio" name="bike" value="loaner" required{{if eq .Bike "loaner"}} checked{{end}}><span><strong>Club loaner bike</strong></span></label>
       <label><input type="radio" name="bike" value="own"{{if eq .Bike "own"}} checked{{end}}><span><strong>My own bike</strong></span></label>
@@ -36,7 +36,7 @@
       </div>
       <label class="check-row"><input type="checkbox" name="waiver" value="yes" required{{if .Agree}} checked{{end}}> I have read and agree to the waiver.</label>
       <details class="minor-sign join-minors"{{if .SignMinor}} open{{end}}>
-        <summary class="btn btn-quiet">Signing for a rider under 18?</summary>
+        <summary class="btn btn-quiet btn-sm">Signing for a rider under 18?</summary>
         <div class="join-minors-body">
           <div class="rider-row">
             <label>Rider’s first and last name <input name="rider" maxlength="100" autocomplete="off" value="{{.Rider}}"></label>
@@ -50,7 +50,7 @@
       </details>
       <label>Print your full name <input name="signature" required maxlength="100" autocomplete="off" placeholder="Type your first and last name" value="{{.Signature}}"></label>
       {{template "signature-pad" "ride"}}
-      <p class="hint">Date signed: {{.Today}}.</p>
+      <p class="hint sig-date">Date signed: {{.Today}}</p>
     </fieldset>
     <button class="btn" type="submit" data-busy="{{if .Ride}}Sending…{{else}}Signing…{{end}}">{{if .Ride}}Request the bike{{else}}Sign{{end}}</button>
   </form>{{end}}
