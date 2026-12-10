@@ -798,7 +798,7 @@ form:has(input[name=kind]:checked:not([value=""])) .event-word{display:inline}
 /* Share, Ride alerts and Waiver code are for phones: not on a computer. */
 @media (hover:hover) and (pointer:fine) and (min-width:768px){.ride-page .ride-share,.ride-page .ride-tools,.cal-actions .push-wrap,.cal-actions .cal-sub-btn{display:none!important}}
 .rider-bar{margin:0 0 1rem;padding:.5rem .9rem;border-radius:0 var(--r-md) var(--r-md) 0;border-left:4px solid #fc4c02;background:var(--card);color:var(--ink);font-size:.95rem}
-.cal-msg{margin:0 0 .8rem!important;padding:.6rem .9rem;border-radius:0 var(--r-md) var(--r-md) 0;border-left:4px solid var(--ok);background:var(--card);color:var(--ink);font-weight:600}
+.cal-msg{margin:0 0 .8rem!important;padding:.75rem 1rem;border:0;border-radius:calc(var(--radius) * 1.2);background:var(--ok-bg);color:var(--ok-ink);font-weight:600;line-height:1.4}
 .cal-err{display:flex;align-items:flex-start;gap:.6rem;border-color:var(--err);background:var(--err-bg);color:var(--err-ink)}
 .cal-err::before{content:"!";flex:none;display:grid;place-items:center;width:1.25em;height:1.25em;margin-top:.1em;border-radius:50%;background:var(--err);color:#fff;font-size:.85em;font-weight:700;line-height:1}
 .link-button{padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
@@ -1012,7 +1012,7 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .minutes-file .muted-note{color:var(--muted)}
 .cal-back{margin-bottom:.6rem!important;font-size:.95rem}
 .cal-back a{text-decoration:none}
-.cal-note{padding:.6rem .9rem;border-radius:0 var(--r-md) var(--r-md) 0;border-left:4px solid var(--warn);background:var(--warn-bg);color:var(--ink)}
+.cal-note{padding:.75rem 1rem;border-radius:calc(var(--radius) * 1.2);background:var(--warn-bg);color:var(--warn-ink);line-height:1.45}
 .cal-act{margin-top:1.4rem;padding:1.1rem 1.3rem;border:1px solid var(--edge);border-radius:var(--radius);background:var(--card);color:var(--ink)}
 .cal-act h2{margin-bottom:.4rem;font-size:1.3rem;color:var(--red)}
 .rsvp-cal h2 .rsvp-by{font:400 .85rem/1 var(--font);color:var(--muted)}
@@ -1319,10 +1319,11 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .link-button,.push-off{padding:0;border:0;background:none;color:var(--red);font:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em;cursor:pointer}
 @media (hover:hover){.link-button:hover,.push-off:hover{text-decoration-thickness:2px}main p a:hover,main li a:hover,main td a:hover{text-decoration-thickness:2px}}
 
-/* Form fields: one look for every text box, list and note on the site.
+/* Form fields: one look for every text box, list and note on the site:
+   roomy, rounded a little more than chips, the jersey red when in use.
    :where keeps these at no weight, so a form's own sizes still win. */
 :where(main) :where(input:not([type=checkbox],[type=radio],[type=file],[type=range],[type=submit],[type=button],[type=hidden],[type=image],[type=color]),select,textarea){
-  width:100%;max-width:100%;min-width:0;padding:.65rem .85rem;border:1px solid var(--field);border-radius:var(--r-md);background:var(--card);color:var(--ink);font:500 1rem/1.4 var(--font);transition:border-color .15s,box-shadow .15s}
+  width:100%;max-width:100%;min-width:0;padding:.75rem .95rem;border:1px solid var(--field);border-radius:calc(var(--radius) * 1.2);background:var(--card);color:var(--ink);font:500 1rem/1.4 var(--font);transition:border-color .15s,box-shadow .15s}
 /* iPhones give date and time fields a width of their own that ignores
    width:100% until the native look is dropped (same rule in admin.css) */
 :where(main) :where(input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week])){-webkit-appearance:none;appearance:none;display:block}
@@ -1333,7 +1334,7 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 :where(main) :where(input,select,textarea):disabled{background:var(--tint-2);color:var(--muted);cursor:not-allowed}
 :where(main) :where(input,select,textarea):user-invalid,:where(main) [aria-invalid=true]{border-color:var(--err)}
 :where(main) ::placeholder{color:var(--muted);opacity:.8}
-:where(main) :where([type=checkbox],[type=radio]){width:1.1rem;height:1.1rem;accent-color:var(--red)}
+:where(main) :where([type=checkbox],[type=radio]){width:1.25rem;height:1.25rem;accent-color:var(--red-fill)}
 :where(main) :where([type=checkbox],[type=radio]):focus-visible{outline:2px solid var(--red);outline-offset:2px}
 :where(main) label{-webkit-tap-highlight-color:transparent}
 /* Tap feedback: phones never show hover, so buttons press in and links in
@@ -1349,40 +1350,57 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .albums a:active img,.gal a:active img{opacity:.75}
 .btn:disabled{opacity:.6;cursor:wait} /* buttons are disabled while their form sends (site.js) */
 .btn[aria-disabled=true]{opacity:.55;cursor:not-allowed;pointer-events:none}
-.join{display:grid;gap:.9rem;max-width:36rem;margin-top:1.2rem}
-.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:.9rem}
+.join{display:grid;gap:1.1rem;max-width:36rem;margin-top:1.2rem}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:1.1rem}
 .page .perks{display:flex;flex-wrap:wrap;gap:.5rem;max-width:36rem;margin:.8rem 0 0;padding:0;list-style:none}
-.perks li{margin:0;padding:.35rem .8rem;border-radius:var(--pill);background:var(--band);font-size:.9rem;font-weight:600}
-.perks li::before{content:"✓ ";color:var(--red)}
-.join label{display:grid;gap:.25rem;font-size:.9rem;font-weight:600}
+.perks li{display:inline-flex;align-items:center;gap:.45rem;margin:0;padding:.4rem .9rem .4rem .5rem;border:1px solid var(--edge);border-radius:var(--pill);background:var(--card);color:var(--ink);font-size:.92rem;font-weight:600;line-height:1.3}
+.perks li::before{content:"";flex:none;width:1.25em;height:1.25em;border-radius:50%;background:var(--red-fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.6 8.4l2.9 2.9 5.9-6.6' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/70% no-repeat}
+.join label{display:grid;gap:.35rem;color:var(--ink);font-size:.95rem;font-weight:600}
 .join .btn{justify-self:start;margin-top:.2rem}
 .pick{display:grid;gap:.5rem;margin:0;padding:0;border:0}
-.pick legend{margin-bottom:.4rem;padding:0;font-size:.95rem;font-weight:600}
-.pick label{display:flex;align-items:flex-start;gap:.7rem;padding:.7rem .9rem;border:1px solid var(--field);border-radius:var(--r-md);background:var(--card);color:var(--ink);font-weight:500;cursor:pointer}
-.pick label:has(input:checked){border-color:var(--red);outline:1px solid var(--red)}
-.pick input{flex:none;margin:.3rem 0 0;padding:0}
+.pick legend{margin-bottom:.45rem;padding:0;color:var(--ink);font-size:.95rem;font-weight:600}
+.pick label{display:flex;align-items:flex-start;gap:.75rem;padding:.85rem 1rem;border:1px solid var(--field);border-radius:calc(var(--radius) * 1.2);background:var(--card);color:var(--ink);font-weight:500;line-height:1.4;cursor:pointer;transition:border-color .15s,background .15s}
+.pick label:has(input:checked){border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red);background:color-mix(in srgb,var(--red) 5%,var(--card))}
+.pick input{flex:none;margin:.05rem 0 0;padding:0}
 @media (hover:hover){.pick label:hover:not(:has(input:checked,input:disabled)){border-color:var(--muted)}}
 .pick label:has(input:focus-visible){box-shadow:var(--ring)}
 .pick label:has(input:disabled){background:var(--tint);cursor:not-allowed}
-.pick strong{color:var(--red)}
+.pick strong{color:var(--ink);font-weight:600}
+.pick label:has(input:checked) strong{color:var(--red)}
 .pick.two{grid-template-columns:repeat(auto-fit,minmax(14rem,1fr))}
-/* The join form's plan: Individual and Family side by side, price on its own line */
-.plan-pick{grid-template-columns:repeat(2,minmax(0,1fr))}
-.plan-pick legend{grid-column:1/-1}
-.plan-pick label>span{display:flex;flex-direction:column;min-width:0}
-.plan-pick .plan-price{color:var(--ink);font-size:1.05rem;font-weight:600}
-.plan-pick .plan-note{color:var(--muted);font-size:.8rem;line-height:1.3}
+/* The join form's plan, like the home page's Become a member band: the
+   black top of the form card, Individual and Family side by side with a
+   hairline between, big prices; the one picked is white with a red check,
+   the other dims. */
+.plan-pick{grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin:calc(-1 * var(--fp,0px)) calc(-1 * var(--fp,0px)) .2rem;padding:calc(var(--fp,1.25rem) * .95) var(--fp,1.25rem);border-radius:calc(var(--radius) * 2 - 1px) calc(var(--radius) * 2 - 1px) 0 0;background:var(--bar)}
+.pick.plan-pick label{position:relative;display:grid;align-content:start;gap:0;padding:.15rem 0 .2rem clamp(.9rem,3vw,1.6rem);border:0;border-left:1px solid var(--bar-line);border-radius:0;background:none;box-shadow:none;color:var(--bar-muted)}
+.pick.plan-pick label:first-of-type{padding-left:0;border-left:0}
+.plan-pick label>span{display:flex;flex-direction:column;min-width:0;padding-left:1.9rem}
+.plan-pick input{-webkit-appearance:none;appearance:none;position:absolute;top:.25rem;left:clamp(.9rem,3vw,1.6rem);width:1.35rem;height:1.35rem;margin:0;border:2px solid var(--bar-muted);border-radius:50%;background:transparent;cursor:pointer;transition:background-color .15s,border-color .15s}
+.plan-pick label:first-of-type input{left:0}
+.plan-pick input:checked{border-color:var(--red-fill);background:var(--red-fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.6 8.4l2.9 2.9 5.9-6.6' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/72% no-repeat}
+.plan-pick input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.pick.plan-pick strong,.pick.plan-pick label:has(input:checked) strong{color:inherit;font:600 1.2rem/1.3 var(--display)}
+.plan-pick .plan-price{margin:.35rem 0 .3rem -1.9rem;font:700 clamp(2.6rem,9vw,3.6rem)/1 var(--display);letter-spacing:-.01em}
+.plan-pick .plan-price sup{margin-right:.04em;font-size:.45em;vertical-align:.8em}
+.plan-pick .plan-note{margin-left:-1.9rem;font-size:.9rem;line-height:1.3}
+.pick.plan-pick label:has(input:checked){color:var(--paper);background:none;box-shadow:none}
+.plan-pick label:has(input:checked) .plan-note{color:var(--bar-muted)}
+@media (hover:hover){.pick.plan-pick label:hover:not(:has(input:checked)){color:var(--paper)}}
 .pick.two legend{grid-column:1/-1}
-.hint{margin:-.4rem 0 0!important;font-size:.88rem}
-.emergency,.terms{display:grid;gap:.8rem;margin:0;padding:.8rem 1rem 1rem;border:1px solid var(--field);border-radius:var(--radius)}
-.emergency legend,.terms legend{padding:0 .4rem;font-size:.95rem;font-weight:600}
+.hint{margin:-.4rem 0 0!important;color:var(--muted);font-size:.88rem}
+/* A form's parts (Emergency contact, Club terms, the waiver): a hairline
+   and a heading, not a box in a box. The legend floats so it lays out as
+   the grid's first row. */
+.emergency,.terms{display:grid;gap:.9rem;min-width:0;margin:.4rem 0 0;padding:1.4rem 0 0;border:0;border-top:1px solid var(--line)}
+.emergency legend,.terms legend{float:left;width:100%;margin:0;padding:0;color:var(--ink);font:700 1.35rem/1.1 var(--display)}
 .emergency .hint{margin:0!important}
 .terms p,.terms ul{margin:0;font-size:.95rem}
 .terms ul{padding-left:1.2rem}
 .terms li{margin:.2rem 0}
 .join .terms .check-row{align-items:flex-start;font-size:.95rem;cursor:pointer}
-.join .terms input[type=checkbox]{flex:none;margin:.2rem 0 0;padding:0}
-.waiver-text{max-height:16rem;overflow-y:auto;padding:.7rem .9rem;border:1px solid var(--field);border-radius:var(--r-md);background:var(--card);font-size:.82rem;line-height:1.5;overflow-wrap:anywhere}
+.join .terms input[type=checkbox]{flex:none;margin:.1rem 0 0;padding:0}
+.waiver-text{max-height:15rem;overflow-y:auto;overscroll-behavior:contain;padding:.85rem 1rem;border:1px solid var(--line);border-radius:calc(var(--radius) * 1.2);background:var(--tint);color:var(--text);font-size:.82rem;line-height:1.5;overflow-wrap:anywhere}
 .waiver-text p{margin:0 0 .7rem}
 .waiver-text p:last-child{margin:0}
 /* Ride waiver: the loaner agreement shows once "Club loaner bike" is picked */
@@ -1398,19 +1416,19 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .terms .hint{margin:0!important}
 .sig{display:grid;gap:.35rem;margin-top:.4rem;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none} /* a finger landing near the box draws, not selects text */
 .sig[hidden],.sig [hidden]{display:none!important}
-.sig-label{margin:0;font-size:.9rem;font-weight:600}
-.sig-canvas{display:block;width:100%;aspect-ratio:2/1;border:1px solid var(--field);border-radius:var(--r-md);background:#fff linear-gradient(transparent calc(75% - 1px),#d9cec4 calc(75% - 1px),#d9cec4 75%,transparent 75%) no-repeat;cursor:crosshair;touch-action:none}
-.sig-typed{margin:0;padding:.65rem .85rem;border:1px dashed var(--field);border-radius:var(--r-md);font-size:.92rem}
+.sig-label{margin:0;color:var(--ink);font-size:.95rem;font-weight:600}
+.sig-canvas{display:block;width:100%;aspect-ratio:2/1;border:1px solid var(--field);border-radius:calc(var(--radius) * 1.2);background:#fff linear-gradient(transparent calc(75% - 1px),var(--field) calc(75% - 1px),var(--field) 75%,transparent 75%) no-repeat;cursor:crosshair;touch-action:none}
+.sig-typed{margin:0;padding:.75rem .95rem;border:1px dashed var(--field);border-radius:calc(var(--radius) * 1.2);font-size:.92rem}
 .sig-tools{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.3rem 1rem;font-size:.85rem}
 .sig-tools button{color:var(--red)}
-.sig-msg{margin:0;font-size:.9rem;font-weight:600}
+.sig-msg{margin:0;color:var(--err);font-size:.9rem;font-weight:600}
 .sig-msg:empty{display:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .msg{min-height:1.8em;margin:0}
 .msg.err{font-weight:600;color:var(--err)}
 .joined{margin-top:1.2rem;outline:0}
-.joined-title{margin-bottom:.4rem!important;font-size:1.6rem;font-weight:600;line-height:1.3}
+.joined-title{margin-bottom:.4rem!important;font:700 1.45rem/1.2 var(--display)}
 .joined-pay{margin:1rem 0 1.2rem!important}
 .joined-minors{display:grid;gap:.6rem;justify-items:start;margin-top:1.2rem;padding-top:1rem;border-top:1px solid var(--line)}
 .joined-minors p{margin:0}
@@ -1423,7 +1441,7 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .join .age input{max-width:7rem}
 .join-minors summary{font-size:.92rem}
 /* Share your photos: a big box to pick or drop photos on, then a tile for each with a caption box */
-.share-drop{position:relative;place-items:center;gap:.3rem!important;padding:1.6rem 1rem;border:2px dashed var(--field);border-radius:var(--radius);background:var(--card);text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+.share-drop{position:relative;place-items:center;gap:.3rem!important;padding:1.8rem 1rem;border:2px dashed var(--field);border-radius:calc(var(--radius) * 1.6);background:var(--tint);text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
 .share-drop:focus-within,.share-drop.over{border-color:var(--red);background:color-mix(in srgb,var(--red) 6%,var(--card))}
 @media (hover:hover){.share-drop:hover{border-color:var(--red)}}
 .js .share-drop input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
@@ -1436,13 +1454,68 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .share-previews .noprev img{visibility:hidden}
 .share-previews .noprev::before{content:attr(data-name);position:absolute;inset:0 0 auto;aspect-ratio:1;display:grid;place-items:center;padding:.5rem;font-size:.75rem;overflow-wrap:anywhere;text-align:center}
 .join .share-previews input{padding:.35rem .5rem;font-size:.85rem}
-.share-x{position:absolute;top:.3rem;right:.3rem;width:1.9rem;height:1.9rem;border:0;border-radius:50%;background:rgba(20,17,16,.65);color:#fff;font:500 1.3rem/1 var(--font);cursor:pointer}
+.share-x{position:absolute;top:.3rem;right:.3rem;width:1.9rem;height:1.9rem;border:0;border-radius:50%;background:var(--scrim);color:var(--paper);font:500 1.3rem/1 var(--font);cursor:pointer}
 .share-fill{position:absolute;left:0;top:calc(100% - 2.4rem);height:4px;width:0;border-radius:2px;background:var(--red-fill);transition:width .2s}
-.share-previews .sent::after{content:"✓";position:absolute;left:.35rem;top:.35rem;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--ok);color:#fff;font-size:.9rem;line-height:1.6rem;text-align:center}
+.share-previews .sent::after{content:"✓";position:absolute;left:.35rem;top:.35rem;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--ok);color:var(--paper);font-size:.9rem;line-height:1.6rem;text-align:center}
 .share-progress{height:6px;border-radius:var(--r-sm);background:var(--line);overflow:hidden}
 .share-progress span{display:block;height:100%;width:0;background:var(--red-fill);transition:width .2s}
 .join .share-agree{align-items:flex-start;font-size:.95rem;cursor:pointer}
 .join .share-agree input{flex:none;margin:.2rem 0 0;padding:0}
+
+/* ---------- Form pages: a title, then one white card ----------
+   Join, the ride waiver and loaner requests, RSVP, surveys, sign in, pay,
+   share photos, Add to the Calendar, subscribe, unsubscribe and the alert
+   links (.form-page on the article). The form is the card (.join); a page
+   without a form puts .form-card on its box. Parts inside a long form
+   (.emergency, .terms) are a hairline and a heading across the card. */
+.form-page{--fp:clamp(1.1rem,4.5vw,1.75rem)}
+.form-page>h1,.join-intro h1{margin-bottom:.6rem}
+.form-page>.lead,.join-intro .lead{color:var(--muted)}
+.form-page :is(.join,.joined),.form-card{display:grid;gap:1.1rem;max-width:none;margin:1.4rem 0 0;padding:var(--fp);border:1px solid var(--edge);border-radius:calc(var(--radius) * 2);background:var(--card);box-shadow:var(--shadow-1)}
+.form-page :is(.join,.joined,.form-card)>:is(p,form,div,label,.cal-msg,.cal-note){margin:0}
+.form-page :is(.join,.joined,.form-card)>:is(.cal-msg,.cal-note,.msg.err){margin:0!important}
+.form-page :is(.join,.form-card)>.lead{color:var(--text)}
+.form-page>:is(.cal-msg,.cal-note){margin:1rem 0 0!important}
+.form-page .join>:is(.emergency,.terms){margin-inline:calc(-1 * var(--fp));padding-inline:var(--fp)}
+/* The one thing to do: a full-width red pill at the foot of the card */
+.form-page .join>button.btn,.form-card>button.btn,.form-card>p>.btn:only-child{justify-self:stretch;width:100%;min-height:3.1rem;font-size:1.05rem}
+.form-page .join>.msg:empty{min-height:0;margin-top:-1.1rem}
+.form-page .joined>.joined-title{margin:0!important;padding:.8rem 1rem}
+.form-page .joined{font-size:1rem}
+.form-page .joined:not(:has(>:nth-child(2))){padding:0;border:0;background:none;box-shadow:none} /* just "Signed" or "Requested": the message on its own */
+.form-page details>.join{margin-top:1rem}
+.sig-date{margin:0!important}
+/* Under 18: a small outlined button that opens the guardian part */
+.minor-sign>summary.btn{width:max-content;max-width:100%}
+/* Answers that are one word or a number (RSVP, a survey's scale): one row of
+   segments, the picked one red */
+.rsvp-pick label,.survey-scale label{position:relative;justify-content:center;align-items:center;padding:.75rem .45rem;text-align:center}
+.rsvp-pick input,.survey-scale input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.rsvp-pick label:has(input:checked),.survey-scale label:has(input:checked){border-color:var(--red-fill);box-shadow:none;background:var(--red-fill);color:var(--paper)}
+.pick.rsvp-pick label:has(input:checked) strong{color:var(--paper)}
+.rsvp-pick label:has(input:focus-visible),.survey-scale label:has(input:focus-visible){outline:3px solid var(--gold);outline-offset:2px}
+.rsvp-pick strong{font-size:.95rem;line-height:1.25}
+/* Add to the Calendar: kind and bike as pills, a little bigger to tap */
+.form-page .kind-pick{gap:.45rem}
+.form-page .kind-pick span{padding:.55rem 1rem;font-size:.92rem}
+/* Subscribe, signed in, pay: buttons stacked in the card */
+.sub-apps{display:grid;gap:.6rem}
+.sub-apps .btn,.form-card.route-pick .btn,.unsub-choices .btn{justify-self:stretch;width:100%}
+.form-card .cal-sub-feed{margin:0}
+.form-card.facts{gap:0;padding-block:.4rem}
+.form-card.facts div{border-color:var(--line)}
+.form-card.facts div:last-child{border-bottom:0}
+.form-h{margin:2rem 0 .7rem;font-size:var(--fs-h3)}
+.form-page .pay-rides{margin:0;padding:.3rem var(--fp);border:1px solid var(--edge);border-radius:calc(var(--radius) * 2);background:var(--card);box-shadow:var(--shadow-1)}
+.form-page .pay-rides li{border-color:var(--line)}
+.form-page .pay-rides li:last-child{border-bottom:0}
+.pay-form .rsvp-acts{margin:0}
+.pick.bike-own{grid-template-columns:repeat(2,minmax(0,1fr))}
+.form-page .survey-form{gap:1.5rem}
+.form-page .pair:has(input[type=date]){grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))}
+.form-page .rsvp-going-list{padding:.2rem var(--fp);border:1px solid var(--edge);border-radius:calc(var(--radius) * 2);background:var(--card);box-shadow:var(--shadow-1)}
+.club-terms{font-size:.95rem}
+.join-page .pair{grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))} /* first and last name, name and phone: side by side even on phones */
 /* Photo gallery: a grid of album covers, a grid of photos in an album, and a full-screen viewer */
 /* The gallery, an album and a photo: a display title with Share your photos
    beside it, album covers in rounded photos with the name under them */
@@ -1621,7 +1694,7 @@ label.my-face:focus-within{outline:2px solid var(--red);outline-offset:3px}
 .switch input:focus-visible+.switch-track{outline:2px solid var(--red);outline-offset:2px}
 .js .save-prefs{display:none}
 .unsub-all{color:var(--red)}
-.unsub-choices{display:flex;flex-wrap:wrap;gap:.6rem;margin:1rem 0}
+.unsub-choices{gap:.6rem}
 @media (max-width:560px){
   .status{grid-template-columns:2rem minmax(0,1fr);align-items:start;gap:.4rem .8rem}
   .status-mark{width:2rem;height:2rem;margin-top:.15rem}
@@ -1774,7 +1847,7 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
 /* Success messages on every public form (signed, joined, shared, saved…):
    green, with a check that pops in as the message slides into place. Errors
    (.cal-err, .msg.err) stay red. */
-.cal-msg:not(.cal-err),.joined-title,.kit-order.just-saved .kit-order-head{display:flex;align-items:flex-start;gap:.6rem;border-left:4px solid var(--ok);border-radius:0 var(--r-md) var(--r-md) 0;background:var(--ok-bg);color:var(--ok-ink)}
+.cal-msg:not(.cal-err),.joined-title,.kit-order.just-saved .kit-order-head{display:flex;align-items:flex-start;gap:.6rem;border:0;border-radius:calc(var(--radius) * 1.2);background:var(--ok-bg);color:var(--ok-ink)}
 .joined-title{margin:0 0 .8rem!important;padding:.7rem 1rem}
 .kit-order.just-saved{border-color:var(--ok)}
 .kit-order.just-saved .kit-order-head{margin:-.4rem -.5rem .7rem;padding:.5rem .7rem}
@@ -1848,7 +1921,7 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
    guest and bring boxes show once an answer is picked (:has; older browsers
    show them all the time). */
 .rsvp-when{margin-bottom:1rem}
-.rsvp-info{margin:0 0 1.4rem;padding:.9rem 1.1rem;border:1px solid var(--line);border-radius:var(--radius);background:var(--card)}
+.rsvp-info{margin:0 0 1.4rem;padding:var(--fp,1.1rem);border:1px solid var(--edge);border-radius:calc(var(--radius) * 2);background:var(--card);box-shadow:var(--shadow-1)}
 .rsvp-info p{margin:0}
 .rsvp-info p+p{margin-top:.5rem}
 .rsvp-details{white-space:pre-line}
@@ -1857,7 +1930,7 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
 .rsvp-place strong{display:block;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .rsvp-info .rsvp-place+.rsvp-details{margin-top:.6rem;padding-left:2.35rem}
 /* The pay page (stripe.go): the welcome after paying on joining */
-.pay-note{padding:.6rem .9rem;border-radius:var(--r-sm);background:var(--warn-bg);color:var(--warn-ink);font-weight:600}
+.pay-note{padding:.75rem 1rem;border-radius:calc(var(--radius) * 1.2);background:var(--warn-bg);color:var(--warn-ink);font-weight:600}
 .pay-rides{padding:0;list-style:none}
 .pay-rides li{padding:.5rem 0;border-bottom:1px solid var(--rule)}
 .rsvp-acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.6rem;margin-top:1rem}
@@ -1869,12 +1942,9 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
 .rsvp-change summary{list-style:none;cursor:pointer}
 .rsvp-change summary::-webkit-details-marker{display:none}
 .rsvp-change[open] summary{display:none}
-.rsvp-pick{grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr))}
-.rsvp-pick label strong{white-space:nowrap}
+.rsvp-pick{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
 .rsvp-pick legend{grid-column:1/-1}
 .rsvp-by{display:block;font-size:.85rem;font-weight:500;color:var(--muted)}
-.rsvp-pick label{align-items:center}
-.rsvp-pick input{margin:0}
 .rsvp-form:not(:has([name=answer]:checked)) .rsvp-more,
 .rsvp-form:has([name=answer]:not([value=yes]):checked) .rsvp-yes,
 .rsvp-form:has([name=answer][value=no]:checked) .rsvp-bring{display:none}
@@ -1979,12 +2049,13 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
   .cal-grid td:has(.cal-item+.cal-item) :is(.lvls,.cal-lead){display:none} /* and a busy day just the names */
 }
 
-/* Join: the title and perks on the left, the form beside them */
+/* Join: the title and perks on the left (they stay in view while the form
+   scrolls), the form card beside them */
 @media (min-width:1100px){
-  .join-page{max-width:calc(1100px + 2 * var(--pad));display:grid;grid-template-columns:minmax(0,1fr) minmax(0,36rem);grid-template-rows:repeat(4,auto) 1fr;column-gap:clamp(3rem,5vw,5rem);align-items:start}
-  .join-page>*{grid-column:1}
-  .join-page>form.join,.join-page>.joined{grid-column:2;grid-row:1/-1}
-  .join-page>h1{margin-top:0}
+  .join-page{max-width:calc(1100px + 2 * var(--pad));display:grid;grid-template-columns:minmax(0,1fr) minmax(0,36rem);column-gap:clamp(3rem,5vw,5rem);align-items:start}
+  .join-intro{position:sticky;top:2rem;padding-top:.6rem}
+  .join-intro h1{margin-top:0;font-size:var(--fs-display)}
+  .join-page>form.join,.join-page>.joined{grid-column:2;margin-top:0}
 }
 
 /* The gallery and albums: more photos across */

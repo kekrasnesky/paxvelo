@@ -593,7 +593,7 @@
   var form=d.querySelector('form.join[action="/join"]');
   if(form&&window.fetch)form.addEventListener('submit',function(e){
     e.preventDefault();
-    var btn=form.querySelector('button'),msg=form.querySelector('.msg');
+    var btn=form.querySelector('button[type=submit]'),msg=form.querySelector('.msg');
     function fail(text){msg.textContent=text;msg.classList.add('err');btn.disabled=false}
     btn.disabled=true;msg.textContent='';msg.classList.remove('err');
     fetch(form.action,{method:'POST',body:new URLSearchParams(new FormData(form)),headers:{Accept:'application/json'}})

@@ -1,5 +1,6 @@
 {{define "content"}}
-<article class="page page-narrow join-page">
+<article class="page page-narrow form-page join-page">
+  <div class="join-intro">
   <h1>Become a Member</h1>
   <p class="lead"><strong>It’s your club.</strong> Lead a ride, start a new one, pitch an idea. We just keep things rolling.</p>
   <ul class="perks">
@@ -9,13 +10,14 @@
     <li>A say in everything we do</li>
   </ul>
   <p class="join-back"{{if .Data.OK}} hidden{{end}}>Already a member? <a href="/membership">Check your dues or update your details</a>.</p>
+  </div>
   <form class="join" method="post" action="/join"{{if .Data.OK}} hidden{{end}}>
     <input type="hidden" name="ft" value="" data-ft="{{.Data.Token}}">
     <div class="hp" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></div>
     <fieldset class="pick plan-pick">
-      <legend>Membership, for a year</legend>
-      <label><input type="radio" name="plan" value="individual"{{if ne .Data.Plan "family"}} checked{{end}}><span><strong>Individual</strong><span class="plan-price">${{.Club.DuesIndividual}} a year</span></span></label>
-      <label><input type="radio" name="plan" value="family"{{if eq .Data.Plan "family"}} checked{{end}}><span><strong>Family</strong><span class="plan-price">${{.Club.DuesFamily}} a year</span><span class="plan-note">your whole household</span></span></label>
+      <legend class="sr">Plan</legend>
+      <label><input type="radio" name="plan" value="individual"{{if ne .Data.Plan "family"}} checked{{end}}><span><strong>Individual</strong><span class="plan-price"><sup>$</sup>{{.Club.DuesIndividual}}</span><span class="plan-note">a year</span></span></label>
+      <label><input type="radio" name="plan" value="family"{{if eq .Data.Plan "family"}} checked{{end}}><span><strong>Family</strong><span class="plan-price"><sup>$</sup>{{.Club.DuesFamily}}</span><span class="plan-note">a year, for your whole household</span></span></label>
     </fieldset>
     {{if .Data.AutoRenew}}<label class="check-row"><input type="checkbox" name="auto_renew" value="yes"{{if not .Data.NoAuto}} checked{{end}}> Renew automatically each year</label>{{end}}
     <div class="pair">
@@ -62,7 +64,7 @@
       </div>
       <label class="check-row"><input type="checkbox" name="waiver" value="yes" required{{if .Data.Form.Waiver}} checked{{end}}> I have read and agree to the waiver.</label>
       <details class="minor-sign join-minors"{{if .Data.SigningMinors}} open{{end}}>
-        <summary class="btn btn-quiet">Signing for riders under 18?</summary>
+        <summary class="btn btn-quiet btn-sm">Signing for riders under 18?</summary>
         <div class="join-minors-body">
           {{range .Data.Riders}}<div class="rider-row">
             <label>Rider’s first and last name <input name="rider_name" maxlength="100" autocomplete="off" value="{{.Name}}"></label>
@@ -78,12 +80,12 @@
       </details>
       <label>Print your full name <input name="signature" required maxlength="100" autocomplete="off" placeholder="Type your first and last name" value="{{.Data.Form.Signature}}"></label>
       {{template "signature-pad" "join"}}
-      <p class="hint">Date signed: {{.Data.Today}}.</p>
+      <p class="hint sig-date">Date signed: {{.Data.Today}}</p>
     </fieldset>
     <button class="btn" type="submit">Continue to payment</button>
     <p class="msg{{if .Data.Failed}} err{{end}}" role="status" aria-live="polite">{{if .Data.Failed}}{{.Data.Message}}{{end}}</p>
   </form>
-  <div class="joined" tabindex="-1"{{if not .Data.OK}} hidden{{end}}>
+  <div class="joined form-card" tabindex="-1"{{if not .Data.OK}} hidden{{end}}>
     <p class="joined-title">{{if .Data.OK}}{{.Data.Message}}{{end}}</p>
     <p class="joined-detail">{{.Data.Detail}}</p>
     <p class="joined-pay"{{if not .Data.PayURL}} hidden{{end}}>{{if .Data.Go}}<a class="btn" href="{{.Data.PayURL}}"><span>{{.Data.PayLabel}}</span></a>{{else}}<a class="btn" href="{{.Data.PayURL}}" target="_blank" rel="noopener noreferrer"><span>{{.Data.PayLabel}}</span><span class="sr"> (opens in a new tab)</span></a>{{end}}</p>

@@ -1,21 +1,21 @@
 {{define "head"}}<meta name="robots" content="noindex"><meta name="referrer" content="same-origin">{{end}}
 {{define "content"}}
-<article class="page page-narrow">
+<article class="page page-narrow form-page">
 {{with .Data}}
 {{if .Welcome}}
   <h1>Welcome to PaxVelo{{with .First}}, {{.}}{{end}}!</h1>
   {{if .Unconfirmed}}<p class="pay-note" role="alert">Confirm your email: the link is in your inbox.</p>{{end}}
-  <dl class="facts">
+  <dl class="facts form-card">
     <div><dt>Plan</dt><dd>{{.Plan}}</dd></div>
     <div><dt>Good through</dt><dd>{{.Through}}</dd></div>
     {{if .Renewing}}<div><dt>Renews</dt><dd>Automatically each year</dd></div>{{end}}
   </dl>
-  {{with .Rides}}<h2>Rides coming up that suit you</h2>
+  {{with .Rides}}<h2 class="form-h">Rides coming up that suit you</h2>
   <ul class="pay-rides">{{range .}}<li><a href="/calendar/ride/{{.Key}}"><strong>{{.ShortDate}}{{with .TimeLabel}}, {{.}}{{end}}</strong> {{.Name}}</a>{{with .Place}} <span class="muted">· {{.}}</span>{{end}}</li>{{end}}</ul>{{end}}
   <p class="rsvp-acts"><a class="btn" href="/calendar">Club calendar</a> <a class="btn btn-quiet" href="/bike-safety">Bike Safety 101</a> <a class="btn btn-quiet" href="/membership">My Membership</a></p>
 {{else if eq .State "paid"}}
   <h1>Thanks, your dues are paid</h1>
-  <dl class="facts">
+  <dl class="facts form-card">
     <div><dt>Plan</dt><dd>{{.Plan}}</dd></div>
     <div><dt>Good through</dt><dd>{{.Through}}</dd></div>
     {{if .Renewing}}<div><dt>Renews</dt><dd>Automatically each year</dd></div>{{end}}
@@ -32,7 +32,7 @@
 {{else}}
   <h1>{{.Year}} {{.Plan}} dues</h1>
   {{with .Message}}<p class="msg err" role="alert">{{.}}</p>{{end}}
-  <form method="post" action="/pay/{{.Code}}"{{if and (eq .State "go") (not .Message) (not .PayPal)}} data-auto="Opening checkout…"{{end}}>
+  <form class="form-card pay-form" method="post" action="/pay/{{.Code}}"{{if and (eq .State "go") (not .Message) (not .PayPal)}} data-auto="Opening checkout…"{{end}}>
     {{if .Join}}<input type="hidden" name="from" value="join">{{end}}
     {{if .AutoRenew}}<label class="check-row"><input type="checkbox" name="auto_renew" value="yes"{{if .AutoTicked}} checked{{end}}> Renew automatically each year</label>{{end}}
     <p class="rsvp-acts"><button class="btn" type="submit">Pay ${{.Dues}}{{if .PayPal}} by card{{end}}</button>

@@ -2,7 +2,7 @@
 hidden without JavaScript, and then the typed name is the signature. The
 argument names the box, for its label. */}}
 {{define "signature-pad"}}<div class="sig" hidden>
-  <p class="sig-label" id="{{.}}-sig-label">Sign here with your finger, a stylus or your mouse</p>
+  <p class="sig-label" id="{{.}}-sig-label" title="With your finger, a stylus or your mouse">Sign here</p>
   <canvas class="sig-canvas" role="img" aria-labelledby="{{.}}-sig-label"></canvas>
   <input type="hidden" name="signature_image">
   <p class="sig-typed" hidden>Your typed name is your signature.</p>
