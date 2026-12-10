@@ -19,7 +19,7 @@ import (
 // for approval, a loaner bike request, photos to review, and (board) a new
 // member. Unlike the members' ride alerts each phone is tied to the admin
 // who turned it on, so alerts follow their level and their role in a
-// request; removing an admin forgets their phones. Riders saying "I'm in"
+// request; removing an admin forgets their phones. Riders joining rides
 // and waivers signed come too, for admins who turn them on. The admin app uses its
 // own service worker (/admin/sw.js, the same script as /sw.js) so its
 // subscription is separate from the club app's ride alerts in the same
@@ -418,7 +418,7 @@ func (a *App) alertSignup(m Member) {
 	}, 72*time.Hour, nil)
 }
 
-// alertRiderIn: someone said "I'm in" on a ride's page. One alert per ride,
+// alertRiderIn: someone tapped Join ride on a ride's page. One alert per ride,
 // replaced by the next, with how many are going.
 func (a *App) alertRiderIn(o RideOcc, name string, first bool) {
 	body := o.ShortDate() + " · " + plural(len(o.Riders), "1 going", strconv.Itoa(len(o.Riders))+" going")

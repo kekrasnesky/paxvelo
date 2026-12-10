@@ -85,11 +85,11 @@
   <p class="muted small">Week before: {{index .Join.Prev 0}} looked · {{index .Join.Prev 1}} filled in · {{index .Join.Prev 2}} paid</p>
 </section>
 <section class="card">
-  <h2>I’m in</h2>
+  <h2>Join ride</h2>
   <ul class="wrap-row tiles">
-    <li><strong>{{.ImIns}}</strong> I’m ins {{template "stats-chg" .ImInChg}}</li>
+    <li><strong>{{.ImIns}}</strong> ride joins {{template "stats-chg" .ImInChg}}</li>
     <li><strong>{{.Firsts}}</strong> first club {{if eq .Firsts 1}}ride{{else}}rides{{end}} {{template "stats-chg" .FirstChg}}</li>
-    <li title="I’m in on the home page’s next ride card"><strong>{{.CardIns}}</strong> from the card {{template "stats-chg" .CardChg}}</li>
+    <li title="Join ride on the home page’s next ride card"><strong>{{.CardIns}}</strong> from the card {{template "stats-chg" .CardChg}}</li>
     <li title="Ride comments"><strong>{{.Comments}}</strong> {{if eq .Comments 1}}comment{{else}}comments{{end}} {{template "stats-chg" .ComChg}}</li>
   </ul>
 </section>
@@ -97,11 +97,11 @@
 
 <h2 class="section">Rides</h2>
 <div class="table-wrap"><table class="stack">
-  <thead><tr><th>Ride</th><th class="right">Visitors</th><th class="right">I’m in</th><th class="right">First ride</th></tr></thead>
+  <thead><tr><th>Ride</th><th class="right">Visitors</th><th class="right">Joined</th><th class="right">First ride</th></tr></thead>
   <tbody>{{range .Rides}}<tr>
     <td class="lead"><a href="/calendar/ride/{{.Key}}" target="_blank" rel="noopener">{{.Name}}</a>{{if .Cancelled}} <span class="muted small">cancelled</span>{{end}}<br><span class="muted small nowrap">{{.Date}}</span></td>
-    <td class="right">{{.Looked}}<span class="st-l"> visitors</span></td><td class="right">{{.In}}<span class="st-l"> I’m in</span></td><td class="right{{if not .Firsts}} st-none{{end}}">{{if .Firsts}}{{.Firsts}}<span class="st-l"> first {{if eq .Firsts 1}}ride{{else}}rides{{end}}</span>{{else}}<span class="muted">–</span>{{end}}</td>
-  </tr>{{else}}<tr><td colspan="4" class="empty">No ride page visits or I’m ins this week.</td></tr>{{end}}</tbody>
+    <td class="right">{{.Looked}}<span class="st-l"> visitors</span></td><td class="right">{{.In}}<span class="st-l"> joined</span></td><td class="right{{if not .Firsts}} st-none{{end}}">{{if .Firsts}}{{.Firsts}}<span class="st-l"> first {{if eq .Firsts 1}}ride{{else}}rides{{end}}</span>{{else}}<span class="muted">–</span>{{end}}</td>
+  </tr>{{else}}<tr><td colspan="4" class="empty">No ride page visits or ride joins this week.</td></tr>{{end}}</tbody>
 </table></div>
 
 {{template "stats-pages" .}}
@@ -118,11 +118,11 @@
   {{template "stats-bars" .Visits}}
 </section>
 <section class="card stats-chart">
-  <h2>I’m in</h2>
+  <h2>Join ride</h2>
   <ul class="wrap-row tiles">
-    <li><strong>{{.ImIns}}</strong> I’m ins</li>
+    <li><strong>{{.ImIns}}</strong> ride joins</li>
     <li><strong>{{.Firsts}}</strong> first club {{if eq .Firsts 1}}ride{{else}}rides{{end}}</li>
-    <li title="I’m in on the home page’s next ride card"><strong>{{.CardIns}}</strong> from the card</li>
+    <li title="Join ride on the home page’s next ride card"><strong>{{.CardIns}}</strong> from the card</li>
     <li title="Ride comments"><strong>{{.Comments}}</strong> {{if eq .Comments 1}}comment{{else}}comments{{end}}</li>
     <li><strong>{{.Joined}}</strong> joined and paid</li>
   </ul>
@@ -131,10 +131,10 @@
 
 <h2 class="section">By month</h2>
 <div class="table-wrap"><table class="stack">
-  <thead><tr><th>Month</th><th class="right">Looked at Join</th><th class="right">Filled in</th><th class="right">Paid</th><th class="right">I’m ins</th><th class="right">First rides</th></tr></thead>
+  <thead><tr><th>Month</th><th class="right">Looked at Join</th><th class="right">Filled in</th><th class="right">Paid</th><th class="right">Ride joins</th><th class="right">First rides</th></tr></thead>
   <tbody>{{range .Months}}<tr>
     <td class="lead">{{.Name}}</td>
-    <td class="right">{{.Looked}}<span class="st-l"> looked at Join</span></td><td class="right">{{.Filled}}<span class="st-l"> filled in</span></td><td class="right">{{.Paid}}<span class="st-l"> paid</span></td><td class="right">{{.Ins}}<span class="st-l"> I’m ins</span></td><td class="right">{{.Firsts}}<span class="st-l"> first rides</span></td>
+    <td class="right">{{.Looked}}<span class="st-l"> looked at Join</span></td><td class="right">{{.Filled}}<span class="st-l"> filled in</span></td><td class="right">{{.Paid}}<span class="st-l"> paid</span></td><td class="right">{{.Ins}}<span class="st-l"> ride joins</span></td><td class="right">{{.Firsts}}<span class="st-l"> first rides</span></td>
   </tr>{{else}}<tr><td colspan="6" class="empty">Nothing counted yet.</td></tr>{{end}}</tbody>
 </table></div>
 
@@ -240,7 +240,7 @@
     <li>Under <b>Leading this ride?</b>: mark it on or cancelled, step down, set the route, or <b>Email the club</b>.</li>
     <li>Admins do the same from the ride’s admin page.</li></ul></div>
   <div class="card"><h3>Riders</h3><ul>
-    <li><b>I’m in</b> on a ride shows who’s going; a <b>First club ride</b> tick tells the club inbox.</li>
+    <li><b>Join ride</b> on a ride shows who’s going; a <b>First club ride</b> tick tells the club inbox.</li>
     <li>The bell turns on phone alerts for cancellations and club news.</li>
     <li>Loaner bikes: riders request one on the ride page; confirm it on <a href="/admin/loaners">Loaner bikes</a> or Home.</li></ul></div>
   <div class="card"><h3>Ride extras</h3><ul>

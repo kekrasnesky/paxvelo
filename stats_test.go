@@ -227,7 +227,7 @@ func TestStatsPage(t *testing.T) {
 		t.Fatalf("stats page: %d %s", w.Code, w.Body)
 	}
 	page := w.Body.String()
-	for _, want := range []string{"Joining", "I’m in", "Our Rides", "instagram.com", "100%</strong> on a phone", "Week before"} {
+	for _, want := range []string{"Joining", "Join ride", "Our Rides", "instagram.com", "100%</strong> on a phone", "Week before"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("stats page should show %q", want)
 		}
@@ -283,7 +283,7 @@ func TestRidePagesCountByRide(t *testing.T) {
 }
 
 // The Stats screen's answers: last week against the week before, the Join
-// steps, I'm ins by the week they were said, each ride's row, and the same
+// steps, ride joins by the week they were said, each ride's row, and the same
 // by month over the last 12 months.
 func TestStatsViewAnswers(t *testing.T) {
 	a, _, _ := testApp(t)
@@ -340,10 +340,10 @@ func TestStatsViewAnswers(t *testing.T) {
 		t.Errorf("join steps = %+v; want 5 looked, 2 filled in (40%%), 1 paid (50%%)", s)
 	}
 	if v.ImIns != 1 || v.Firsts != 1 || v.ImInChg.Text != "" {
-		t.Errorf("I'm ins = %d, firsts %d, change %+v; want 1, 1, same as the week before", v.ImIns, v.Firsts, v.ImInChg)
+		t.Errorf("ride joins = %d, firsts %d, change %+v; want 1, 1, same as the week before", v.ImIns, v.Firsts, v.ImInChg)
 	}
 	if len(v.Rides) != 1 || v.Rides[0].Looked != 1 || v.Rides[0].In != 2 || v.Rides[0].Firsts != 1 {
-		t.Errorf("rides = %+v; want Coffee Run with 1 visitor, 2 I'm in, 1 first ride", v.Rides)
+		t.Errorf("rides = %+v; want Coffee Run with 1 visitor, 2 Join ride, 1 first ride", v.Rides)
 	}
 	for _, p := range v.Pages {
 		if strings.HasPrefix(p.Href, "/calendar/ride/") {
@@ -353,7 +353,7 @@ func TestStatsViewAnswers(t *testing.T) {
 
 	// The week before, picked.
 	if w := a.statsView(v.Prev, now); w.Visitors != 20 || w.Next != v.Week || w.ImIns != 1 {
-		t.Errorf("week before: %d visitors, next %q, %d I'm ins; want 20, %q, 1", w.Visitors, w.Next, w.ImIns, v.Week)
+		t.Errorf("week before: %d visitors, next %q, %d ride joins; want 20, %q, 1", w.Visitors, w.Next, w.ImIns, v.Week)
 	}
 	if w := a.statsView(a.stats.weekOf(now), now); w.Week != v.Week {
 		t.Errorf("this week isn't finished, so it shows last week, not %q", w.Week)
@@ -364,7 +364,7 @@ func TestStatsViewAnswers(t *testing.T) {
 		t.Errorf("months chart = %+v", l.Visits.Bars)
 	}
 	if l.Visitors != 51 || l.ImIns != 2 || l.Firsts != 1 || l.Joined != 1 {
-		t.Errorf("12 months: %d visitors, %d I'm ins, %d firsts, %d joined; want 51, 2, 1, 1", l.Visitors, l.ImIns, l.Firsts, l.Joined)
+		t.Errorf("12 months: %d visitors, %d ride joins, %d firsts, %d joined; want 51, 2, 1, 1", l.Visitors, l.ImIns, l.Firsts, l.Joined)
 	}
 	var looked, filled int
 	for _, m := range l.Months {

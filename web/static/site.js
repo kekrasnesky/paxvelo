@@ -213,7 +213,7 @@
           var nm=new DOMParser().parseFromString(html,'text/html').querySelector('.cal-main');
           if(!nm)throw new Error('no month');
           calMain.innerHTML=nm.innerHTML;
-          rcPaint(); // the month's pop-up cards (I'm in on ride cards, below)
+          rcPaint(); // the month's pop-up cards (Join ride on ride cards, below)
           if(push)history.pushState({cal:1},'',url);
         })
         .catch(function(){location.href=url});
@@ -966,12 +966,12 @@
   })();
   d.querySelectorAll('[data-reload]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();location.reload()})});
 
-  // I'm in (imin.go). On phones and tablets the bar along the bottom opens
+  // Join ride (imin.go). On phones and tablets the bar along the bottom opens
   // the form as a sheet; everywhere, the form and Can't make it send without
   // leaving the page: the answer is the ride page itself, so Who's going and
   // the bar are swapped for the new ones and its message shows as a toast.
   // Anything unexpected sends the form the old way.
-  // A short message at the top that slides away (I'm in, comments)
+  // A short message at the top that slides away (Join ride, comments)
   var toast=function(text){
     var t=d.createElement('div');
     t.className='toast';t.setAttribute('role','status');
@@ -1157,18 +1157,18 @@
     });
   }
 
-  // I'm in on ride cards (cardin.go): Next Rides, Coming up and the
+  // Join ride on ride cards (cardin.go): Next Rides, Coming up and the
   // calendar's pop-up cards are the same page for everyone. A signed-in
-  // device, or one that has said I'm in before (its pv_rider cookie can't be
+  // device, or one that has joined a ride before (its pv_rider cookie can't be
   // read here, so pv_rode remembers it), asks /calendar/mine once which rides
-  // it's on and those buttons turn green. Signed in, a tap sends I'm in or
+  // it's on and those buttons turn green. Signed in, a tap sends Join ride or
   // Can't make it without leaving the page; any other tap (signed out, a
   // ride asking for the waiver, before the answer) opens the ride's form.
   var mine=null;
   function rcWaiver(b){return !!(mine&&mine.waiver&&mine.waiver.indexOf(b.getAttribute('data-key'))>=0)}
   function rcSet(b,on){
     b.classList.toggle('is-in',on);
-    var t=b.querySelector('span');if(t)t.textContent=on?'You\u2019re in':'I\u2019m in';
+    var t=b.querySelector('span');if(t)t.textContent=on?'You\u2019re in':'Join ride';
     if(mine&&mine.signed&&!rcWaiver(b)){
       b.setAttribute('role','button');b.setAttribute('aria-pressed',on?'true':'false');
       if(on)b.title='Can\u2019t make it';else b.removeAttribute('title');
@@ -1178,7 +1178,7 @@
     if(!mine)return;
     d.querySelectorAll('.rc-in').forEach(function(b){rcSet(b,mine.in.indexOf(b.getAttribute('data-key'))>=0)});
   }
-  // the card's "N going", when it counts I'm ins (not an event's RSVP)
+  // the card's "N going", when it counts ride joins (not an event's RSVP)
   function rcCount(card,by){
     var g=card&&card.querySelector('.rc-going[data-in]'),t=g&&g.lastChild;
     if(!t||t.nodeType!==3)return;

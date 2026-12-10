@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// "I'm in": anyone says they're coming to a group ride from its page, with
+// "Join ride": anyone says they're coming to a group ride from its page, with
 // their name, and the club's RSVPs move off Strava. No account: the
 // browser keeps a random code in a cookie (pv_rider) so the page knows it's
 // them, offers "Can't make it", and fills in their name next time. An email
@@ -31,7 +31,7 @@ type RideRider struct {
 	Group  string    `json:"group,omitempty"`
 	First  bool      `json:"first,omitempty"` // their first club ride
 	Device string    `json:"device,omitempty"`
-	Member int       `json:"member,omitempty"` // said I'm in signed in (signin.go)
+	Member int       `json:"member,omitempty"` // joined signed in (signin.go)
 	Added  time.Time `json:"added"`
 	Photo  string    `json:"-"` // their member photo, for a signed-in viewer (memberphoto.go)
 }
@@ -45,7 +45,7 @@ func (r RideRider) isMe(device string, member int) bool {
 func (r RideRider) ShortName() string { return shortName(r.Name) }
 
 // Initials are the rider's first and last initials, for the small circles
-// on the phone's I'm in bar: "Pat Rivera" → "PR".
+// on the phone's Join ride bar: "Pat Rivera" → "PR".
 func (r RideRider) Initials() string {
 	var out []rune
 	f := strings.Fields(r.Name)
@@ -192,7 +192,7 @@ func (s *Store) RiderByDevice(device string) (RideRider, bool) {
 	return best, best.Name != ""
 }
 
-// canJoin says the ride takes "I'm in": anything on the calendar, a ride or
+// canJoin says the ride takes "Join ride": anything on the calendar, a ride or
 // an event (Karl's choice, 2026-12-10), not cancelled, waiting or over. It
 // never touches the store's lock, so it's safe inside UpdateRide; an event
 // with an invitation takes RSVPs instead (takesImIn).
@@ -211,8 +211,8 @@ func (a *App) takesImIn(o RideOcc) bool {
 	return !rsvp
 }
 
-// riderToken checks I'm in's form token. A signed-in member's genuine token
-// counts at any age (the next ride card's I'm in is often tapped within the
+// riderToken checks Join ride's form token. A signed-in member's genuine token
+// counts at any age (the next ride card's Join ride is often tapped within the
 // two seconds a bot gets caught by); anyone else's must be two seconds old.
 func (a *App) riderToken(tok string, member bool) bool {
 	if !member {

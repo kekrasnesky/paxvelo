@@ -144,10 +144,10 @@ type CalRide struct {
 	HostedBy string      `json:"hosted_by,omitempty"`
 	EventURL string      `json:"event_url,omitempty"`
 	Leaders  []Leader    `json:"leaders,omitempty"`
-	Riders   []RideRider `json:"riders,omitempty"` // who said "I'm in" on the website (imin.go)
+	Riders   []RideRider `json:"riders,omitempty"` // who tapped Join ride on the website (imin.go)
 	// Told is who the admins (and, for a first ride, the club inbox) already
-	// heard about: device hashes and "m<id>" for members, so tapping I'm in,
-	// Can't make it and I'm in again tells them once (imin.go).
+	// heard about: device hashes and "m<id>" for members, so tapping Join ride,
+	// Can't make it and Join ride again tells them once (imin.go).
 	Told     []string `json:"told,omitempty"`
 	External string   `json:"external,omitempty"` // "strava:<event>:<date>", or an ID sent through the calendar API
 	// Linked is a ride or event made on the website that a Strava event was
@@ -190,7 +190,7 @@ type RideOcc struct {
 	RSVP     *rsvpOnCal   `json:"-"` // its invitation's answers, on the calendar pages (rsvpcal.go)
 	Weather  *RideWeather `json:"-"` // the forecast over it, on ride cards (ridecard.go, rideweather.go)
 	Pin      *StartPin    `json:"-"` // its start place's map pin (startpin.go)
-	Joinable bool         `json:"-"` // takes I'm in, for the I'm in button on ride cards (cardin.go)
+	Joinable bool         `json:"-"` // takes Join ride, for the Join ride button on ride cards (cardin.go)
 }
 
 func (o RideOcc) TimeLabel() string { return timeLabel(o.Time) }
