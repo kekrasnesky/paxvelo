@@ -2,8 +2,8 @@
 {{/* One line of the summary at the top: a check when it's done, a mark when
 it isn't. */}}
 {{define "status-mark"}}<span class="status-mark" aria-hidden="true">{{if .}}{{icon "check"}}{{else}}!{{end}}</span>{{end}}
-{{/* This year's waiver in the summary, on a member's page or the page of an
-adult on their Family plan. */}}
+{{/* This year's waiver in the summary, on the page of an adult on a Family
+plan. */}}
 {{define "waiver-status"}}<li class="status {{if .Waiver}}done{{else}}todo{{end}}">
     {{template "status-mark" .Waiver}}
     <div class="status-body">
@@ -15,7 +15,8 @@ adult on their Family plan. */}}
     </div>
     {{if not .Waiver}}<a class="btn status-act" href="#waiver">Sign</a>{{end}}
   </li>{{end}}
-{{/* The form to sign this year's waiver, while it isn't signed. */}}
+{{/* The form to sign this year's waiver, while it isn't signed (an adult on
+a Family plan). */}}
 {{define "my-waiver"}}{{if not .Waiver}}<h2 class="my-h" id="waiver">Sign the {{.Year}} waiver</h2>
   <form class="join" method="post" action="/membership/waiver#waiver">
     <input type="hidden" name="t" value="{{.Token}}">
@@ -31,17 +32,33 @@ adult on their Family plan. */}}
     <button class="btn" type="submit">Sign the waiver</button>
     <p class="msg{{if .WaiverMessage}} err{{end}}" role="status">{{.WaiverMessage}}</p>
   </form>{{else if .WaiverSigned}}<p class="cal-msg" id="waiver" role="status">Thanks, your {{.Year}} waiver is signed.</p>{{end}}{{end}}
-{{define "content"}}{{with .Data}}
-<article class="page page-narrow my-page">
-{{if eq .State "page"}}{{$m := .Member}}
-  <div class="my-head">
-    {{if .NewsOnly}}<span class="my-face">{{.Initials}}</span>{{else}}<label class="my-face" for="photo-file" title="{{if .PhotoURL}}Change my photo{{else}}Add a photo{{end}}">{{with .PhotoURL}}<img src="{{.}}" alt="">{{else}}{{.Initials}}{{end}}<span class="my-face-cam">{{icon "camera"}}</span><span class="sr">{{if .PhotoURL}}Change my photo{{else}}Add a photo{{end}}</span></label>{{end}}
-    <div>
-      <h1>My Membership</h1>
-      <p class="lead">{{$m.Name}}{{if not .NewsOnly}} · {{$m.PlanName}} plan{{end}}</p>
-    </div>
-    {{if and (not .NewsOnly) (eq .TodoCount 0)}}<p class="my-allset">{{icon "check"}}All set for {{.Year}}</p>{{end}}
+
+{{/* My Membership as a card on the home page (GET /calendar/next,
+nextride.go; site.js adds it): closed, the top of the page (.mm-bar) and
+their next ride; tapped, it grows into the whole page. */}}
+{{define "mm-card"}}<aside class="mm" data-key="{{with .Next}}{{.Ride.Key}}{{end}}|{{.TodoCount}}" aria-label="My Membership">
+  <div class="mm-scroll">{{template "mm" .}}</div>
+</aside>{{end}}
+
+{{/* My Membership itself: the card's insides, and /membership full size.
+The card leaves out the long forms (their buttons go to /membership) and the
+page's messages. */}}
+{{define "mm"}}{{$d := .}}{{$m := .Member}}{{$to := ""}}{{if .Card}}{{$to = "/membership"}}{{end}}
+<header class="mm-bar">
+  {{if .Card}}<span class="mm-grab" aria-hidden="true"></span>{{end}}
+  {{if or .Card .NewsOnly}}<span class="mm-face" aria-hidden="true">{{with .PhotoURL}}<img src="{{.}}" alt="">{{else}}{{.Initials}}{{end}}</span>
+  {{else}}<label class="mm-face" for="photo-file" title="{{if .PhotoURL}}Change my photo{{else}}Add a photo{{end}}">{{with .PhotoURL}}<img src="{{.}}" alt="">{{else}}{{.Initials}}{{end}}<span class="mm-cam">{{icon "camera"}}</span><span class="sr">{{if .PhotoURL}}Change my photo{{else}}Add a photo{{end}}</span></label>{{end}}
+  <div class="mm-title">
+    {{if .Card}}<h2><button type="button" class="mm-tap" aria-expanded="false">My Membership{{icon "up"}}</button></h2>{{else}}<h1>My Membership</h1>{{end}}
+    <span class="mm-plan">{{.PlanLine}}</span>
+    {{if .Card}}{{if .TodoCount}}<span class="mm-due">{{.TodoCount}} to do</span>{{else if not .NewsOnly}}<span class="mm-ok">{{icon "check"}}All set</span>{{end}}{{end}}
   </div>
+  {{if .Card}}<button type="button" class="mm-x" aria-label="Close" title="Close">{{icon "x"}}</button>
+  <button type="button" class="mm-down" aria-label="Smaller" title="Smaller">{{icon "down"}}</button>{{end}}
+</header>
+{{with .Next}}{{template "mm-ride" .}}{{end}}
+<div class="mm-more">
+  {{if not .Card}}
   {{if $m.Unconfirmed}}<form class="confirm-box" id="confirm" method="post" action="/membership/confirm"{{if .AutoConfirm}} data-auto{{end}}>
     <input type="hidden" name="t" value="{{.Token}}">
     <p><strong>Confirm your email.</strong> Club news and ride updates start once you do{{if not $m.Active}}, and club emails turn back on{{end}}.{{with .RenewalDoes}} It also {{.}} on the join form.{{end}}</p>
@@ -51,55 +68,58 @@ adult on their Family plan. */}}
     <p><strong>Finish renewing.</strong> The join form was filled in for this email on {{date $m.PendingJoin.At}}. Confirming {{.RenewalDoes}}. Not you? No action is needed.</p>
     <button class="btn" type="submit">{{icon "check"}}Confirm it’s me</button>
   </form>{{else if or .Confirmed .Renewed}}<p class="cal-msg" id="confirm" role="status">{{if .Confirmed}}Your email is confirmed.{{else}}You’re renewed.{{end}}{{if .Renewed}} Your waiver is signed and your details are saved.{{end}}</p>{{end}}
+  {{end}}
 
   {{if .NewsOnly}}<p><a class="btn" href="/join">{{icon "bike"}}Join the club</a></p>
   {{else}}
-  {{if .TodoCount}}<section class="my-sec" id="todo">
-    <h2 class="my-label">To do <span class="my-count">{{.TodoCount}}</span></h2>
-    <ul class="my-card my-todo">
-      {{if not .Paid}}<li class="my-row"><span class="my-v"><strong>Pay your {{.Year}} dues</strong><small>{{$m.PlanName}} plan</small></span>
-        {{with .PayURL}}<a class="btn" href="{{.}}">{{$.Data.PayLabel}}</a>{{else}}<a class="btn btn-quiet" href="mailto:PaxVeloClub@gmail.com">Ask how to pay</a>{{end}}</li>{{end}}
-      {{if not .Waiver}}<li class="my-row"><span class="my-v"><strong>Sign your {{.Year}} waiver</strong></span><a class="btn" href="#waiver" data-open>Sign</a></li>{{end}}
-      {{if not .DetailsDone}}<li class="my-row"><span class="my-v"><strong>Add your details</strong><small>{{.Missing}}</small></span><a class="btn" href="#details" data-open>Add</a></li>{{end}}
-      {{range .Surveys}}{{if not .Answered}}<li class="my-row"><span class="my-v"><strong>{{.Title}}</strong>{{with .Closes}}<small>Until {{.}}</small>{{end}}</span><a class="btn" href="{{.Path}}">Answer</a></li>{{end}}{{end}}
-      {{if .Paid}}{{range .Household}}{{if not .Waiver}}<li class="my-row"><span class="my-v"><strong>{{.Adult.Name}}’s waiver</strong><small>{{$.Data.Year}} waiver not signed</small></span>
-        <form method="post" action="/membership/household#household"><input type="hidden" name="t" value="{{$.Data.Token}}"><input type="hidden" name="do" value="send"><input type="hidden" name="email" value="{{.Adult.Email}}"><button class="btn btn-quiet" type="submit">Email their link</button></form></li>{{end}}{{end}}{{end}}
+  {{if .TodoCount}}<section class="mm-sec" id="todo">
+    <h2 class="mm-h">To do <span class="mm-n">{{.TodoCount}}</span></h2>
+    {{/* One row per thing left, each with one button. data-todo names it, for a later one-tap flow. */}}
+    <ul class="mm-box mm-todo">
+      {{if not .Paid}}<li data-todo="dues"><span><b>Pay your {{.Year}} dues</b><small>{{$m.PlanName}} plan</small></span>
+        {{with .PayURL}}<a class="btn btn-sm" href="{{.}}">{{$d.PayLabel}}</a>{{else}}<a class="btn btn-quiet btn-sm" href="mailto:PaxVeloClub@gmail.com">Ask how to pay</a>{{end}}</li>{{end}}
+      {{if not .Waiver}}<li data-todo="waiver"><span><b>Sign your {{.Year}} waiver</b></span><a class="btn btn-sm" href="{{$to}}#waiver" data-open>Sign</a></li>{{end}}
+      {{if not .DetailsDone}}<li data-todo="details"><span><b>Add your details</b><small>{{.Missing}}</small></span><a class="btn btn-sm" href="{{$to}}#details" data-open>Add</a></li>{{end}}
+      {{range .Surveys}}{{if not .Answered}}<li data-todo="survey"><span><b>{{.Title}}</b>{{with .Closes}}<small>Until {{.}}</small>{{end}}</span><a class="btn btn-sm" href="{{.Path}}">Answer</a></li>{{end}}{{end}}
+      {{if .Paid}}{{range .Household}}{{if not .Waiver}}<li data-todo="household"><span><b>{{.Adult.Name}}’s waiver</b><small>{{$d.Year}} waiver not signed</small></span>
+        <form method="post" action="/membership/household#household"><input type="hidden" name="t" value="{{$d.Token}}"><input type="hidden" name="do" value="send"><input type="hidden" name="email" value="{{.Adult.Email}}"><button class="btn btn-quiet btn-sm" type="submit">Email their link</button></form></li>{{end}}{{end}}{{end}}
     </ul>
-  </section>{{end}}
+  </section>{{else}}<p class="mm-allset">{{icon "check"}}All set for {{.Year}}</p>{{end}}
 
-  <section class="my-sec" id="club">
-    <h2 class="my-label">Club</h2>
-    <div class="my-tiles">
-      {{if .KitShow}}<a class="my-tile" href="/kit?t={{.Token}}">{{icon "shirt"}}<strong>Club kit</strong><small>{{.KitStatus}}</small></a>{{end}}
-      {{with .Surveys}}<a class="my-tile" href="{{$.Data.SurveyPath}}">{{icon "clipboard"}}<strong>Surveys</strong>{{if $.Data.SurveyOpen}}<small>{{$.Data.SurveyOpen}} open</small>{{else}}<small class="ok">All answered</small>{{end}}</a>{{end}}
-      <a class="my-tile" href="/my-routes?back=%2Fmembership">{{icon "pin"}}<strong>My routes</strong><small>Strava · Ride with GPS</small></a>
-      <a class="my-tile" href="/calendar/subscribe?from=membership">{{icon "calendar"}}<strong>Calendar</strong><small>Add to my phone</small></a>
+  <section class="mm-sec" id="club">
+    <h2 class="mm-h">Club</h2>
+    <div class="mm-tiles">
+      {{if .KitShow}}<a href="/kit?t={{.Token}}">{{icon "shirt"}}<b>Club kit</b><small>{{.KitStatus}}</small></a>{{end}}
+      {{with .Surveys}}<a href="{{$d.SurveyPath}}">{{icon "clipboard"}}<b>Surveys</b>{{if $d.SurveyOpen}}<small>{{$d.SurveyOpen}} open</small>{{else}}<small class="ok">All answered</small>{{end}}</a>{{end}}
+      <a href="/my-routes?back=%2Fmembership">{{icon "pin"}}<b>My routes</b><small>Strava, Ride with GPS</small></a>
+      <a href="/calendar/subscribe?from=membership">{{icon "calendar"}}<b>Calendar</b><small>Add to my phone</small></a>
     </div>
   </section>
 
-  <section class="my-sec" id="membership">
-    <h2 class="my-label">Membership</h2>
-    <dl class="my-card">
-      <div class="my-row" id="dues"><dt>Dues</dt><dd>{{if .Paid}}<span class="ok">Paid</span>
+  <section class="mm-sec" id="membership">
+    <h2 class="mm-h">Membership</h2>
+    <dl class="mm-box mm-facts">
+      <div id="dues"><dt>Dues</dt><dd>{{if .Paid}}<span class="ok">Paid</span>
         <small>{{with .DuesExpire}}{{if not .IsZero}}Good through {{date .}}. {{end}}{{end}}{{if .PaidOn.IsZero}}Confirmed by the club{{else}}Confirmed by the club on {{date .PaidOn}}{{end}}</small>
-        {{if and $m.StripeSub (not $m.RenewStop)}}<form method="post" action="/membership/autorenew"><input type="hidden" name="t" value="{{$.Data.Token}}"><small>Renews automatically each year. <button class="link-button" type="submit">Turn off auto-renew</button></small></form>{{else if .RenewOff}}<small role="status">Auto-renew is off.</small>{{end}}
+        {{if and $m.StripeSub (not $m.RenewStop)}}<form method="post" action="/membership/autorenew"><input type="hidden" name="t" value="{{$d.Token}}"><small>Renews automatically each year. <button class="link-button" type="submit">Turn off auto-renew</button></small></form>{{else if .RenewOff}}<small role="status">Auto-renew is off.</small>{{end}}
         {{else}}<span class="todo">Not paid</span><small>{{$m.PlanName}} plan</small>{{end}}
-        {{if $m.RenewStop}}<form method="post" action="/membership/autorenew"><input type="hidden" name="t" value="{{$.Data.Token}}"><p class="msg err" role="alert">Auto-renew isn’t off yet. You may still be charged. <button class="link-button" type="submit">Try again</button></p></form>{{end}}</dd></div>
-      <div class="my-row"><dt>Waiver</dt><dd>{{with .Waiver}}<span class="ok">{{$.Data.Year}} signed</span><small>As {{.Signature}}, {{date .Signed}}</small>{{else}}<span class="todo">{{.Year}} not signed</span>{{end}}</dd></div>
-      {{if or .HouseholdRoom .Household}}<div class="my-row" id="household"><dt>Other adults</dt><dd>
-        {{with .Household}}<ul class="my-people">{{range .}}<li><span>{{.Adult.Name}}<small>{{.Adult.Email}}</small>{{if .Waiver}}<small class="ok">{{.Waiver.Year}} waiver signed {{date .Waiver.Signed}}</small>{{else}}<small class="todo">{{$.Data.Year}} waiver not signed</small>{{end}}</span>
-          <form method="post" action="/membership/household#household"><input type="hidden" name="t" value="{{$.Data.Token}}"><input type="hidden" name="do" value="remove"><input type="hidden" name="email" value="{{.Adult.Email}}"><button class="link-button" type="submit">Remove<span class="sr"> {{.Adult.Name}}</span></button></form></li>{{end}}</ul>{{end}}
-        {{if .HouseholdRoom}}<a href="#add-adult" data-open>Add an adult</a>{{end}}</dd></div>{{end}}
-      <div class="my-row" id="minors"><dt>Riders under 18</dt><dd>
-        {{with .Minors}}<ul class="my-people">{{range .}}<li><span>{{.Rider}}, age {{.RiderAge}}<small class="ok">{{.Year}} waiver signed {{date .Signed}}</small></span></li>{{end}}</ul>{{end}}
-        <a href="#minor-sign" data-open>Sign for a rider under 18</a></dd></div>
+        {{if $m.RenewStop}}<form method="post" action="/membership/autorenew"><input type="hidden" name="t" value="{{$d.Token}}"><p class="msg err" role="alert">Auto-renew isn’t off yet. You may still be charged. <button class="link-button" type="submit">Try again</button></p></form>{{end}}</dd></div>
+      <div><dt>Waiver</dt><dd>{{with .Waiver}}<span class="ok">{{$d.Year}} signed</span><small>As {{.Signature}}, {{date .Signed}}</small>{{else}}<span class="todo">{{.Year}} not signed</span>{{end}}</dd></div>
+      {{if or .HouseholdRoom .Household}}<div id="household"><dt>Other adults</dt><dd>
+        {{with .Household}}<ul class="mm-people">{{range .}}<li><span>{{.Adult.Name}}<small>{{.Adult.Email}}</small>{{if .Waiver}}<small class="ok">{{.Waiver.Year}} waiver signed {{date .Waiver.Signed}}</small>{{else}}<small class="todo">{{$d.Year}} waiver not signed</small>{{end}}</span>
+          <form method="post" action="/membership/household#household"><input type="hidden" name="t" value="{{$d.Token}}"><input type="hidden" name="do" value="remove"><input type="hidden" name="email" value="{{.Adult.Email}}"><button class="link-button" type="submit">Remove<span class="sr"> {{.Adult.Name}}</span></button></form></li>{{end}}</ul>{{end}}
+        {{if .HouseholdRoom}}<a href="{{$to}}#add-adult" data-open>Add an adult</a>{{end}}</dd></div>{{end}}
+      <div id="minors"><dt>Riders under 18</dt><dd>
+        {{with .Minors}}<ul class="mm-people">{{range .}}<li><span>{{.Rider}}, age {{.RiderAge}}<small class="ok">{{.Year}} waiver signed {{date .Signed}}</small></span></li>{{end}}</ul>{{end}}
+        <a href="{{$to}}#minor-sign" data-open>Sign for a rider under 18</a></dd></div>
     </dl>
+    {{if not .Card}}
     {{if .WaiverSigned}}<p class="cal-msg" role="status">Thanks, your {{.Year}} waiver is signed.</p>{{end}}
     {{if .MinorSigned}}<p class="cal-msg" role="status">Thanks, that rider’s waiver is signed.</p>{{end}}
     {{with .HouseholdDone}}<p class="cal-msg" role="status">{{if eq . "added"}}Added. We emailed them a link to sign their waiver.{{else if eq . "added-later"}}Added. We’ll email them a link once your dues are paid.{{else if eq . "sent"}}Sent. Their link is on its way.{{else if eq . "removed"}}Removed. Waivers they signed stay on the club’s record.{{end}}</p>{{end}}
     {{if and .HouseholdMessage (not .HouseholdRoom)}}<p class="msg err" role="status">{{.HouseholdMessage}}</p>{{end}}
 
-    {{if not .Waiver}}<details class="my-form" id="waiver"{{if .WaiverMessage}} open{{end}}>
+    {{if not .Waiver}}<details class="mm-form" id="waiver"{{if .WaiverMessage}} open{{end}}>
       <summary>Sign the {{.Year}} waiver</summary>
       <form class="join" method="post" action="/membership/waiver#waiver">
         <input type="hidden" name="t" value="{{.Token}}">
@@ -117,7 +137,7 @@ adult on their Family plan. */}}
       </form>
     </details>{{end}}
 
-    {{if .HouseholdRoom}}<details class="my-form" id="add-adult"{{if .HouseholdMessage}} open{{end}}>
+    {{if .HouseholdRoom}}<details class="mm-form" id="add-adult"{{if .HouseholdMessage}} open{{end}}>
       <summary>Add an adult</summary>
       <form class="join" method="post" action="/membership/household#household">
         <input type="hidden" name="t" value="{{.Token}}"><input type="hidden" name="do" value="add">
@@ -130,7 +150,7 @@ adult on their Family plan. */}}
       </form>
     </details>{{end}}
 
-    {{$f := .MinorForm}}<details class="my-form" id="minor-sign"{{if .MinorMessage}} open{{end}}>
+    {{$f := .MinorForm}}<details class="mm-form" id="minor-sign"{{if .MinorMessage}} open{{end}}>
       <summary>Sign for a rider under 18</summary>
       <form class="join" method="post" action="/membership/waiver/minor#minors">
         <input type="hidden" name="t" value="{{.Token}}">
@@ -148,7 +168,7 @@ adult on their Family plan. */}}
           <label class="check-row"><input type="checkbox" name="guardian" value="yes" required{{if $f.Ticked}} checked{{end}}> I’m this rider’s parent or legal guardian. I have read and agree to the waiver and to the release for parents and guardians, for them.</label>
           <div class="pair">
             <label>Print your full name <input name="signature" required maxlength="100" autocomplete="off" placeholder="Type your first and last name" value="{{$f.Signature}}"></label>
-            <label><span>Your phone{{with $.Data.PhoneOnFile}} <span class="opt">blank uses the one ending in {{.}}</span>{{end}}</span> <input type="tel" name="guardian_phone"{{if not $.Data.PhoneOnFile}} required{{end}} maxlength="20" autocomplete="tel-national" placeholder="301-555-0123" pattern="\d{3}-\d{3}-\d{4}|\+[0-9 \(\)\-.]{7,22}" title="10 digits, like 301-555-0123, or + and the country code outside the US" value="{{$f.Phone}}"></label>
+            <label><span>Your phone{{with $d.PhoneOnFile}} <span class="opt">blank uses the one ending in {{.}}</span>{{end}}</span> <input type="tel" name="guardian_phone"{{if not $d.PhoneOnFile}} required{{end}} maxlength="20" autocomplete="tel-national" placeholder="301-555-0123" pattern="\d{3}-\d{3}-\d{4}|\+[0-9 \(\)\-.]{7,22}" title="10 digits, like 301-555-0123, or + and the country code outside the US" value="{{$f.Phone}}"></label>
           </div>
           {{template "signature-pad" "minor"}}
         </fieldset>
@@ -156,31 +176,52 @@ adult on their Family plan. */}}
         <p class="msg{{if .MinorMessage}} err{{end}}" role="status">{{.MinorMessage}}</p>
       </form>
     </details>
+    {{end}}
   </section>
   {{end}}
 
-  <section class="my-sec" id="account">
-    <h2 class="my-label">Account</h2>
+  <section class="mm-sec" id="account">
+    <h2 class="mm-h">Account</h2>
+    {{if not .Card}}
     {{with .PhotoMessage}}<p class="msg err" role="alert">{{.}}</p>{{end}}
     {{with .PhotoSaved}}<p class="cal-msg" role="status">{{if eq . "saved"}}Your photo is saved.{{else}}Your photo is removed.{{end}}</p>{{end}}
     {{if .Saved}}<p class="cal-msg" id="saved" role="status">Your details are saved.</p>{{end}}
     {{if .EmailsBack}}<p class="cal-msg" id="emails" role="status">Club emails are back on.</p>{{else if .TopicsSaved}}<p class="cal-msg" id="emails" role="status">Saved.</p>{{end}}
-    <div class="my-card">
-      {{if not .NewsOnly}}<div class="my-row my-photo"><span class="my-k">Photo</span><span class="my-v">
-        <span class="my-face my-face-sm">{{with .PhotoURL}}<img src="{{.}}" alt="">{{else}}{{.Initials}}{{end}}</span>
-        <form class="my-photo-form" method="post" action="/membership/photo" enctype="multipart/form-data" data-photo>
+    {{end}}
+    <dl class="mm-box mm-facts">
+      {{if not .NewsOnly}}<div class="mm-photo"><dt>Photo</dt><dd>
+        <span class="mm-face mm-face-sm">{{with .PhotoURL}}<img src="{{.}}" alt="">{{else}}{{.Initials}}{{end}}</span>
+        <form method="post" action="/membership/photo" enctype="multipart/form-data" data-photo>
           <input type="hidden" name="t" value="{{.Token}}">
           <label class="link-button"><input type="file" id="photo-file" name="photo" accept="image/jpeg,image/png,image/gif,image/*" class="sr">{{if .PhotoURL}}Change{{else}}Add a photo{{end}}</label>
           <button class="btn btn-quiet btn-sm photo-send" type="submit">Save</button>
         </form>
         {{if .PhotoURL}}<form method="post" action="/membership/photo" enctype="multipart/form-data"><input type="hidden" name="t" value="{{.Token}}"><input type="hidden" name="do" value="remove"><button class="link-button" type="submit">Remove</button></form>{{end}}
-      </span></div>{{end}}
-      <div class="my-row"><span class="my-k">Email</span><span class="my-v my-email">{{$m.Email}}</span></div>
+      </dd></div>{{end}}
+      <div><dt>Email</dt><dd class="mm-email">{{$m.Email}}</dd></div>
       {{if not .NewsOnly}}
-      <div class="my-row"><span class="my-k">Phone</span><span class="my-v">{{with .PhoneOnFile}}···{{.}}{{else}}<span class="todo">Not given</span>{{end}}</span></div>
-      <div class="my-row"><span class="my-k">Emergency</span><span class="my-v">{{with .EmergencyOnFile}}{{.}}{{else}}<span class="todo">Not given</span>{{end}}</span></div>
-      <div class="my-row"><span class="my-k">Riding</span><span class="my-v">{{with .LevelName}}{{.}}{{else}}<span class="todo">Not given</span>{{end}}</span></div>
-      <details class="my-form my-row-form" id="details"{{if .Message}} open{{end}}>
+      <div><dt>Phone</dt><dd>{{with .PhoneOnFile}}···{{.}}{{else}}<span class="todo">Not given</span>{{end}}</dd></div>
+      <div><dt>Emergency</dt><dd>{{with .EmergencyOnFile}}{{.}}{{else}}<span class="todo">Not given</span>{{end}}</dd></div>
+      <div><dt>Riding</dt><dd>{{with .LevelName}}{{.}}{{else}}<span class="todo">Not given</span>{{end}}{{if .Card}}<a href="/membership#details" data-open>{{if .DetailsDone}}Update my details{{else}}Add my details{{end}}</a>{{end}}</dd></div>
+      {{end}}
+      <div class="mm-switches"><dt>Emails</dt><dd>
+        {{if $m.Active}}<form class="email-prefs" method="post" action="/membership/emails#emails" data-autosave>
+          <input type="hidden" name="t" value="{{.Token}}"><input type="hidden" name="do" value="topics">
+          <label class="switch"><input type="checkbox" name="newsletter" value="yes"{{if $m.Wants "newsletter"}} checked{{end}}><span class="switch-track" aria-hidden="true"></span><span>Newsletter</span></label>
+          <label class="switch"><input type="checkbox" name="events" value="yes"{{if $m.Wants "events"}} checked{{end}}><span class="switch-track" aria-hidden="true"></span><span>Calendar events</span></label>
+          <button class="btn btn-quiet save-prefs" type="submit">Save</button>
+        </form>
+        {{else if $m.Unconfirmed}}Off until you confirm your email
+        {{else}}Off<form method="post" action="/membership/emails#emails"><input type="hidden" name="t" value="{{.Token}}"><button class="btn btn-quiet btn-sm" type="submit">Turn club emails back on</button></form>{{end}}
+      </dd></div>
+      <div class="mm-switches signed-only"><dt>Display</dt><dd>
+        <form class="email-prefs" id="look" method="post" action="/membership/look#look" data-autosave>
+          <label class="switch"><input type="checkbox" name="dark" value="yes" data-dark{{if $m.Dark}} checked{{end}}><span class="switch-track" aria-hidden="true"></span><span>Dark mode</span></label>
+          <button class="btn btn-quiet save-prefs" type="submit">Save</button>
+        </form>
+      </dd></div>
+    </dl>
+    {{if and (not .Card) (not .NewsOnly)}}<details class="mm-form" id="details"{{if .Message}} open{{end}}>
         <summary>{{if .DetailsDone}}Update my details{{else}}Add my details{{end}}</summary>
         <form class="join" method="post" action="/membership#details">
           <input type="hidden" name="t" value="{{.Token}}">
@@ -194,36 +235,63 @@ adult on their Family plan. */}}
           </fieldset>
           <fieldset class="pick two">
             <legend>Which sounds like you?</legend>
-            {{range riderLevels}}<label><input type="radio" name="level" value="{{.Value}}" required{{if eq $.Data.Form.Level .Value}} checked{{end}}><span>{{.Label}}</span></label>
+            {{range riderLevels}}<label><input type="radio" name="level" value="{{.Value}}" required{{if eq $d.Form.Level .Value}} checked{{end}}><span>{{.Label}}</span></label>
             {{end}}
           </fieldset>
           <button class="btn" type="submit">{{icon "save"}}Save</button>
           <p class="msg{{if .Message}} err{{end}}" role="status">{{.Message}}</p>
         </form>
-      </details>
-      {{end}}
-      <div class="my-row my-switches">
-        {{if $m.Active}}<form class="email-prefs" method="post" action="/membership/emails#emails" data-autosave>
-          <input type="hidden" name="t" value="{{.Token}}"><input type="hidden" name="do" value="topics">
-          <label class="switch"><input type="checkbox" name="newsletter" value="yes"{{if $m.Wants "newsletter"}} checked{{end}}><span class="switch-track" aria-hidden="true"></span><span>Newsletter emails</span></label>
-          <label class="switch"><input type="checkbox" name="events" value="yes"{{if $m.Wants "events"}} checked{{end}}><span class="switch-track" aria-hidden="true"></span><span>Calendar event emails</span></label>
-          <button class="btn btn-quiet save-prefs" type="submit">Save</button>
-        </form>
-        {{else if $m.Unconfirmed}}<p class="my-v"><span class="my-k">Club emails</span> Off. Confirm your email at the top of this page to turn them back on.</p>
-        {{else}}<p class="my-v"><span class="my-k">Club emails</span> Off. You unsubscribed.</p>
-        <form method="post" action="/membership/emails#emails"><input type="hidden" name="t" value="{{.Token}}"><button class="btn btn-quiet" type="submit">Turn club emails back on</button></form>{{end}}
-        <form class="email-prefs signed-only" id="look" method="post" action="/membership/look#look" data-autosave>
-          <label class="switch"><input type="checkbox" name="dark" value="yes" data-dark{{if $m.Dark}} checked{{end}}><span class="switch-track" aria-hidden="true"></span><span>Dark mode</span></label>
-          <button class="btn btn-quiet save-prefs" type="submit">Save</button>
-        </form>
-      </div>
-    </div>
-    <div class="my-acts">
+      </details>{{end}}
+    <div class="mm-acts">
       {{if $m.Active}}<form method="post" action="/unsubscribe"><input type="hidden" name="t" value="{{.Token}}"><input type="hidden" name="what" value="all"><button class="link-button unsub-all" type="submit">Unsubscribe from everything</button></form>{{end}}
       <form class="my-signout" method="post" action="/membership/forget"><button class="link-button" type="submit">Sign out of this device</button></form>
     </div>
   </section>
-{{else if eq .State "adult"}}
+</div>{{end}}
+
+{{/* Their next ride, on the card and the page (nextride.go nextRideView).
+The closed card shows the top and foot; open, .mr-more too. */}}
+{{define "mm-ride"}}{{$r := .Ride}}<section class="mm-ride{{if .In}} is-in{{end}}" data-key="{{$r.Key}}" aria-label="{{.Label}}">
+  <div class="mr-top">
+    <span class="mr-day"><span>{{.Badge.Wday}}</span><b>{{.Badge.Day}}</b></span>
+    <div class="mr-who">
+      <span class="mr-label">{{.Label}}{{with .Pace}}<span class="mr-pace" title="{{$.Level}}"><span class="mr-bar" aria-hidden="true">{{range .}}<i{{with .}} class="{{.}}"{{end}}></i>{{end}}</span>{{$.PaceName}}</span>{{end}}</span>
+      <a class="mr-name" href="/calendar/ride/{{$r.Key}}">{{$r.Name}}</a>
+      {{with .When}}<span class="mr-when">{{.}}</span>{{end}}
+    </div>
+  </div>
+  <div class="mr-foot">
+    {{with .Faces}}<span class="mr-faces" aria-hidden="true">{{range .}}{{if .Photo}}<img src="{{.Photo}}" alt="">{{else}}<span>{{.Initials}}</span>{{end}}{{end}}{{with $.More}}<span class="mr-plus">+{{.}}</span>{{end}}</span>{{end}}
+    {{with .Going}}<span class="mr-count">{{.}} going</span>{{end}}
+    {{with .Weather}}<a class="mr-pill mr-wbtn wx-{{.Kind}}{{if .Night}} wx-night{{end}}" href="#mr-weather" title="{{.Line}}">{{.Icon}}<span>{{.Temp}}°</span></a>{{end}}
+    {{if or .Comments .CanComment}}<a class="mr-pill mr-cbtn" href="#mr-comments" title="Comments">{{icon "message"}}{{with .Comments}}<span>{{.}}</span>{{end}}</a>{{end}}
+    {{if .In}}<a class="mr-going" href="/calendar/ride/{{$r.Key}}#going" title="Can’t make it? Change">{{icon "check"}}You’re in{{with .InAs}} · {{.}}{{end}}</a>
+    {{else if .Waiver}}<a class="btn mr-act mr-waiver" href="/ride-waiver" title="Sign the ride waiver">Sign waiver</a>
+    {{else}}<form class="mr-join" method="post" action="/calendar/ride/{{$r.Key}}/in">
+      <input type="hidden" name="ft" value="{{.Token}}">{{with .Group}}<input type="hidden" name="group" value="{{.}}">{{end}}<input type="hidden" name="from" value="card">
+      <span class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></span>
+      <button class="btn mr-act">Join ride</button>
+    </form>{{end}}
+  </div>
+  <div class="mr-more">
+    {{with .Map}}<a class="mr-map" href="{{$.Directions}}" target="_blank" rel="noopener"><img src="{{.}}" alt="Map of the start{{with $r.Place}}: {{.}}{{end}}" loading="lazy"><span>Directions</span></a>
+    {{else}}{{with .Directions}}<a class="mr-pill mr-dir" href="{{.}}" target="_blank" rel="noopener">{{icon "pin"}}<span>Directions</span></a>{{end}}{{end}}
+    {{with .Weather}}<div class="mr-sec" id="mr-weather">{{/* the same hours as the ride page's forecast (ride.html) */}}
+      {{with .Flags}}<p class="wx-flags">{{range .}}<span class="wx-flag flag-{{.Level}}" title="{{.Title}}">{{icon .Icon}}{{.Text}}</span>{{end}}</p>{{end}}
+      <ol class="wx-hours" title="National Weather Service forecast">{{range .Hours}}<li class="wx-{{.Kind}}" title="{{.Hour}}: {{.Line}}"><span class="wx-at">{{.Hour}}</span>{{.Icon}}<strong>{{.Temp}}°</strong><span class="wx-bar{{if .Rainy}} wet{{end}}"><span style="height:{{.Rain}}%"></span></span><span class="wx-pct">{{if .Rain}}{{.Rain}}%{{end}}</span><span class="wx-wind">{{if ge .WindTo 0}}<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate({{.WindTo}}deg)"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>{{end}}{{with .WindTop}}{{.}}{{end}}</span></li>{{end}}</ol>
+    </div>{{end}}
+    {{if or .Recent .CanComment}}<div class="mr-sec" id="mr-comments">
+      <h3>Comments{{with .Comments}} <span class="mm-n">{{.}}</span>{{end}}</h3>
+      {{with .Recent}}<ol class="mr-comments">{{range .}}<li><span class="mr-face">{{if .Photo}}<img src="{{.Photo}}" alt="">{{else}}{{.Initials}}{{end}}</span><div><p class="mr-meta"><b>{{.Name}}</b> <time datetime="{{.ISO}}" title="{{.Full}}">{{.When}}</time></p><p class="mr-text">{{.Text}}</p></div></li>{{end}}</ol>{{end}}
+      {{if .CanComment}}<form class="mr-cform" method="post" action="/calendar/ride/{{$r.Key}}/comment"><textarea name="text" maxlength="500" rows="1" required placeholder="Add a comment" aria-label="Comment"></textarea><input type="hidden" name="ft" value="{{.Token}}"><input type="hidden" name="from" value="card"><span class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></span><button class="btn btn-sm">Post</button></form>{{end}}
+    </div>{{end}}
+  </div>
+</section>{{end}}
+
+{{define "content"}}{{with .Data}}
+{{if eq .State "page"}}<article class="page page-narrow mm-page">{{template "mm" .}}</article>
+{{else}}<article class="page page-narrow my-page">
+{{if eq .State "adult"}}
   <h1>My Waiver</h1>
   <p class="lead">{{.Adult.Name}} · on {{.Member.Name}}’s family membership</p>
   <ul class="status-list">{{template "waiver-status" .}}</ul>
@@ -254,5 +322,5 @@ adult on their Family plan. */}}
   </form>
   <p>Not a member yet? <a href="/join">Join the club</a>.</p>
 {{end}}
-</article>
+</article>{{end}}
 {{end}}{{end}}

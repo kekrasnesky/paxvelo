@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// "I'm in": anyone says they're coming to a group ride from its page, with
+// "Join ride": anyone says they're coming to a group ride from its page, with
 // their name, and the club's RSVPs move off Strava. No account: the
 // browser keeps a random code in a cookie (pv_rider) so the page knows it's
 // them, offers "Can't make it", and fills in their name next time. An email
@@ -31,7 +31,7 @@ type RideRider struct {
 	Group  string    `json:"group,omitempty"`
 	First  bool      `json:"first,omitempty"` // their first club ride
 	Device string    `json:"device,omitempty"`
-	Member int       `json:"member,omitempty"` // said I'm in signed in (signin.go)
+	Member int       `json:"member,omitempty"` // joined signed in (signin.go)
 	Added  time.Time `json:"added"`
 	Photo  string    `json:"-"` // their member photo, for a signed-in viewer (memberphoto.go)
 }
@@ -45,7 +45,7 @@ func (r RideRider) isMe(device string, member int) bool {
 func (r RideRider) ShortName() string { return shortName(r.Name) }
 
 // Initials are the rider's first and last initials, for the small circles
-// on the phone's I'm in bar: "Pat Rivera" → "PR".
+// on the phone's Join ride bar: "Pat Rivera" → "PR".
 func (r RideRider) Initials() string {
 	var out []rune
 	f := strings.Fields(r.Name)
@@ -124,6 +124,47 @@ func (c *CalRide) tell(device string, member int) bool {
 	return fresh
 }
 
+// joinAlertWait: a new rider's admin alert and first-ride email wait this
+// long, so a tap taken back at once (Can't make it) tells no one.
+const joinAlertWait = 30 * time.Second
+
+// tellJoined sends a new rider's alerts after a.joinWait, if they're still
+// on the ride then, with what their entry says by then. Gone by then, they
+// are forgotten from Told, so joining again later tells the admins.
+func (a *App) tellJoined(key, device string, member int) {
+	send := func() {
+		o, ok := a.store.Ride(key)
+		if !ok {
+			return
+		}
+		r := riderOf(o.CalRide, device, member)
+		if r == nil {
+			a.store.UpdateRide(key, func(c *CalRide) error {
+				keys := toldKeys(device, member)
+				c.Told = slices.DeleteFunc(slices.Clone(c.Told), func(k string) bool { return slices.Contains(keys, k) })
+				return nil
+			})
+			return
+		}
+		a.alertRiderIn(o, r.Name, r.First)
+		if r.First {
+			body := fmt.Sprintf("**%s** said they're coming to %s, their first club ride.", r.Name, rideWhen(o))
+			if r.Group != "" {
+				body += "\n\n- **Group:** " + r.Group
+			}
+			if r.Email != "" {
+				body += "\n- **Email:** " + r.Email
+			}
+			a.notifyRide("First ride: "+r.Name+" on "+o.Name+", "+shortDate(o.Date), body, o, "", false)
+		}
+	}
+	if a.joinWait <= 0 {
+		send()
+		return
+	}
+	time.AfterFunc(a.joinWait, send)
+}
+
 // riderOf is this device's entry on a ride, if any.
 func riderOf(c CalRide, device string, member int) *RideRider {
 	for i := range c.Riders {
@@ -151,7 +192,7 @@ func (s *Store) RiderByDevice(device string) (RideRider, bool) {
 	return best, best.Name != ""
 }
 
-// canJoin says the ride takes "I'm in": anything on the calendar, a ride or
+// canJoin says the ride takes "Join ride": anything on the calendar, a ride or
 // an event (Karl's choice, 2026-12-10), not cancelled, waiting or over. It
 // never touches the store's lock, so it's safe inside UpdateRide; an event
 // with an invitation takes RSVPs instead (takesImIn).
@@ -170,8 +211,8 @@ func (a *App) takesImIn(o RideOcc) bool {
 	return !rsvp
 }
 
-// riderToken checks I'm in's form token. A signed-in member's genuine token
-// counts at any age (the next ride card's I'm in is often tapped within the
+// riderToken checks Join ride's form token. A signed-in member's genuine token
+// counts at any age (the next ride card's Join ride is often tapped within the
 // two seconds a bot gets caught by); anyone else's must be two seconds old.
 func (a *App) riderToken(tok string, member bool) bool {
 	if !member {
@@ -225,7 +266,7 @@ func (a *App) imIn(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	tell, added := false, false
-	o, err := a.store.UpdateRide(key, func(c *CalRide) error {
+	_, err := a.store.UpdateRide(key, func(c *CalRide) error {
 		if !a.canJoin(*c) {
 			return errClosed
 		}
@@ -261,17 +302,7 @@ func (a *App) imIn(w http.ResponseWriter, r *http.Request) {
 		a.stats.CardIn(time.Now())
 	}
 	if tell { // once per person per ride, however often they change their mind
-		a.alertRiderIn(o, name, first)
-	}
-	if tell && first {
-		body := fmt.Sprintf("**%s** said they're coming to %s, their first club ride.", name, rideWhen(o))
-		if group != "" {
-			body += "\n\n- **Group:** " + group
-		}
-		if email != "" {
-			body += "\n- **Email:** " + email
-		}
-		a.notifyRide("First ride: "+name+" on "+o.Name+", "+shortDate(o.Date), body, o, "", false)
+		a.tellJoined(key, device, m.ID)
 	}
 	if first {
 		rideBack(w, r, key, "ok=infirst#going")

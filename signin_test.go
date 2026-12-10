@@ -273,7 +273,7 @@ func TestSignInCode(t *testing.T) {
 	}
 }
 
-// Signed in, I'm in is one tap: the member's name, and their email for
+// Signed in, Join ride is one tap: the member's name, and their email for
 // changes, from any of their devices.
 func TestSignedInImIn(t *testing.T) {
 	a, h, _ := rideApp(t)
@@ -283,11 +283,11 @@ func TestSignedInImIn(t *testing.T) {
 	c := signIn(t, a, h, m, "")
 	page := do(t, h, c, "GET", "/calendar/ride/"+o.Key, "", nil).Body.String()
 	if strings.Contains(page, `name="rider_name"`) || strings.Contains(page, `name="email"`) || !strings.Contains(page, `action="/calendar/ride/`+o.Key+`/in"`) {
-		t.Fatal("signed in, I'm in shouldn't ask a name or email")
+		t.Fatal("signed in, Join ride shouldn't ask a name or email")
 	}
 	ct, body := form(url.Values{"ft": {oldToken(a)}})
 	if loc := do(t, h, c, "POST", "/calendar/ride/"+o.Key+"/in", ct, body).Header().Get("Location"); !strings.Contains(loc, "ok=in") {
-		t.Fatalf("I'm in: %q", loc)
+		t.Fatalf("Join ride: %q", loc)
 	}
 	got, _ := a.store.Ride(o.Key)
 	if len(got.Riders) != 1 || got.Riders[0].Name != "Pat Rider" || got.Riders[0].Email != "pat@example.com" || got.Riders[0].Member != m.ID {
@@ -337,7 +337,7 @@ func TestSignInOpensMembership(t *testing.T) {
 	}
 	c := signIn(t, a, h, m, "")
 	page := do(t, h, c, "GET", "/membership", "", nil).Body.String()
-	if !strings.Contains(page, "Pat Rider · ") || !strings.Contains(page, "pat@example.com") {
+	if !strings.Contains(page, "Pat R., Individual plan") || !strings.Contains(page, "pat@example.com") {
 		t.Error("a signed-in device should open their page")
 	}
 	if page := do(t, h, c, "GET", "/signin", "", nil).Body.String(); !strings.Contains(page, `href="/membership"`) {

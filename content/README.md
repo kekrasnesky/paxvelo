@@ -11,7 +11,7 @@ Every page of the PaxVelo website is a text file in this folder. Change the text
 | Bike Safety 101 | `bike-safety.md` |
 | Contact Us | `contact.md` |
 | Executive Board Members | `committee.md` |
-| Club Kit (Info menu → **Club Kit**) | `kit.md` |
+| Club Kit (Club menu → **Club Kit**) | `kit.md` |
 
 ## Changing a page
 
@@ -54,9 +54,10 @@ The first paragraph after the title is shown a little larger.
 ```
 
 - Each page has exactly one `#` title line, at the top.
-- `##` starts a new section. On the home page, each section is a full-width band with its own background.
-- `###` makes columns. Several `###` headings in a row sit side by side (stacked on phones). On the home page, that's how "Ride With Us" and "Giving Back" work.
-- A line starting with `^^ ` right above a `##` or `###` heading puts a small uppercase label over it, like `^^ Join us` above `## Become a Member`.
+- `##` starts a new section. On the home page, each section is a full-width band; what's in it sets its look (the photos, Coming up, the Join prices).
+- `###` makes columns. Several `###` headings in a row sit side by side (stacked on phones). On the home page, a `###` with a photo is a row with the photo beside its words, alternating sides: that's how "Ride with us" and "Giving back" work.
+- On the home page, the `#` title is read out by screen readers but not shown (the header has the logo). The paragraph under it is the line on the top photo, and a line of links there becomes the buttons (the first red; a link to `/join` is hidden from signed-in members).
+- A line starting with `^^ ` right above a `##` or `###` heading puts a small uppercase label over it, like `^^ Join us` above `## Become a member`.
 
 ## Lists
 
@@ -93,7 +94,7 @@ The first paragraph after the title is shown a little larger.
 Photos live in the `photos` folder inside this one.
 
 - **To add a photo:** open the `photos` folder, click **Add file → Upload files**, drag the photo in, and click **Commit changes**. Then put it on a page with a line like `![What the photo shows](photos/my-photo.webp)`. The words in the square brackets describe the photo for people using screen readers.
-- **A row of photos:** put two or more photos on one line, with nothing else. They sit side by side (swipeable on phones), cropped to the same 4:3 shape. Like the row on the home page. PNG pictures, and pictures whose file name starts with `kit-`, aren't cropped, for product pictures like the jersey and bibs on the kit page: make them the same size so they line up.
+- **A row of photos:** put two or more photos on one line, with nothing else. They sit side by side (swipeable on phones), cropped to the same 4:3 shape. PNG pictures, and pictures whose file name starts with `kit-`, aren't cropped, for product pictures like the jersey and bibs on the kit page: make them the same size so they line up.
 - **To replace a photo:** upload a new one with exactly the same file name. It replaces the old one everywhere.
 - **The big photo at the top of the home page** is `photos/hero.webp` (wide, about 2000px across) and `photos/hero-phone.webp` (square, used on phones).
 
@@ -110,7 +111,9 @@ These words in curly brackets are filled in automatically from the club's settin
 | `{donate}` | The donation link. If none is set up, links to it are left out. |
 | `{dues-individual}` | The Individual dues amount, like 35 |
 | `{dues-family}` | The Family dues amount, like 45 |
-| `{membership-plans}` | On a line by itself: the two Join boxes with prices, and a free First Ride box (ride waiver, loaner bikes) |
+| `{membership-plans}` | On a line by itself: the Individual and Family prices with Join buttons, and a free First ride (ride waiver, loaner bikes) |
+| `{home-photos}` | On a line by itself: the first three photos on the admin's Home photos tab, one big and two beside it |
+| `{coming-up}` | On a line by itself: the next two rides from the calendar (day, start, time, weather, pace) and a Full calendar link |
 | `{social-links}` | On a line by itself: the Discord, Strava, Facebook, and Instagram icons |
 | `{instagram}` | On a line by itself: the Instagram posts picked on the admin's Instagram tab, and a Follow button |
 | `{upcoming-rides}` | On a line by itself: the next few rides from the calendar, with where they start and a link to the calendar |
@@ -140,7 +143,7 @@ The lines between the `---` marks are the page's settings, and all of them are o
 | Setting | What it does |
 |---|---|
 | `menu` | Adds the page to the **Info** menu with this label. Leave it out to keep the page off the menu. |
-| `order` | Where it goes in the Info menu: lower numbers come first. 10 or more puts it at the very end, after Photo Gallery and Club Kit, like Contact Us. |
+| `order` | Where it goes in the Club menu: lower numbers come first. 10 or more puts it at the very end, after Photo Gallery and Club Kit, like Contact Us. |
 | `title` | The name in the browser tab, if it should differ from the `#` title. |
 | `description` | The summary search engines and link previews show. |
 | `wide` | `wide: yes` gives the page a wider layout, like the board page. |

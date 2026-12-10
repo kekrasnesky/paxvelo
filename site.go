@@ -24,7 +24,7 @@ import (
 type navLink struct{ Path, Label string }
 
 // menuLast is the order from which a content page goes after the site's own
-// pages at the end of the Info menu, like Contact Us.
+// pages at the end of the Club menu, like Contact Us.
 const menuLast = 10
 
 const siteDescription = "Southern Maryland’s Premier Cycling Club"
@@ -53,7 +53,7 @@ type Site struct {
 	admin       *template.Template
 	static      fs.FS
 	photos      fs.FS
-	infoLinks   atomic.Pointer[[]navLink]   // the Info menu, rebuilt with the pages
+	infoLinks   atomic.Pointer[[]navLink]   // the Club menu, rebuilt with the pages
 	instaFeed   atomic.Pointer[[]InstaPost] // the club's latest Instagram posts, for newsletters
 	md          *mdRenderer
 	newsMu      sync.RWMutex
@@ -84,7 +84,6 @@ type view struct {
 	Data                          any
 	Hero                          HeroPhoto      // the home page's top photo (hero.go)
 	HeroVideo                     *heroVideoView // the video that plays over it (herovideo.go)
-	NextRide                      *RideOcc       // the home page's ride later today, in the corner of the top photo on computers
 }
 
 // clubInfo holds the settings pages show: dues and outside links.
@@ -289,6 +288,7 @@ func newSite(cfg Config) (*Site, error) {
 	md.widgets["board"] = boardWidget(nil)
 	md.widgets["home-photos"] = homePhotosWidget(defaultHomePhotos())
 	md.widgets["upcoming-rides"] = upcomingWidget(nil, "No rides are scheduled yet.")
+	md.widgets["coming-up"] = comingUpWidget(nil, "No rides are scheduled yet.")
 	s.md, s.content = md, content
 	pages, err := loadContent(content, nil, md)
 	if err != nil {
@@ -340,6 +340,7 @@ func (s *Site) renderer(d contentData) *mdRenderer {
 	md.widgets["home-photos"] = homePhotosWidget(d.HomePhotos)
 	if d.Upcoming != nil || d.UpcomingNote != "" {
 		md.widgets["upcoming-rides"] = upcomingWidget(d.Upcoming, d.UpcomingNote)
+		md.widgets["coming-up"] = comingUpWidget(d.Upcoming, d.UpcomingNote)
 	}
 	return &md
 }
@@ -360,7 +361,7 @@ func (s *Site) renderContent(d contentData) error {
 	if err != nil {
 		return err
 	}
-	// The Info menu first, since every page shows it: the content pages, then
+	// The Club menu first, since every page shows it: the content pages, then
 	// the site's own pages, then pages ordered menuLast or later (Contact Us).
 	var links, last []navLink
 	for _, p := range list {
@@ -405,14 +406,6 @@ func (s *Site) pageHTML(p *contentPage, d contentData) ([]byte, error) {
 	if p.Path == "/" {
 		v.Hero = d.Hero
 		v.HeroVideo = d.HeroVideo.view()
-		// Only a ride or event still to start today; on other days the
-		// photo is left alone.
-		for i := range d.Upcoming {
-			if d.Upcoming[i].Date == d.Today && !d.Upcoming[i].Cancelled {
-				v.NextRide = &d.Upcoming[i]
-				break
-			}
-		}
 	}
 	var buf bytes.Buffer
 	if err := t.ExecuteTemplate(&buf, "layout", v); err != nil {

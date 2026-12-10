@@ -42,13 +42,13 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">{{end}}
 <meta property="og:type" content="website">
-<meta name="theme-color" content="#2d2d2d">
+<meta name="theme-color" content="#161616">
 <link rel="icon" href="/static/img/favicon.svg?v={{.V}}" type="image/svg+xml">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="PaxVelo">
-<link rel="preload" href="/static/fonts/poppins-300.woff2?v={{.V}}" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/static/fonts/poppins-500.woff2?v={{.V}}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/barlow-500.woff2?v={{.V}}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/barlow-semi-condensed-700.woff2?v={{.V}}" as="font" type="font/woff2" crossorigin>
 {{with .LD}}<script type="application/ld+json">{{.}}</script>
 {{end}}{{block "head" .}}{{end}}
 <style>{{.CSS}}</style>
@@ -64,19 +64,19 @@
 </svg>
 
 <header class="hdr">
-  <a class="logo" href="/" aria-label="PaxVelo home"><img src="/static/img/logo-light.svg?v={{.V}}" width="150" height="81" alt=""><span class="wordmark">PaxVelo</span></a>
+  <a class="logo" href="/" aria-label="PaxVelo home"><img src="/static/img/logo-light.svg?v={{.V}}" width="56" height="30" alt=""><span class="wordmark">PaxVelo</span></a>
   <nav class="nav" id="nav" aria-label="Main">
-    <a href="/"{{if eq .Path "/"}} aria-current="page"{{end}}>Home</a>
+    <a href="/rides"{{if eq .Path "/rides"}} aria-current="page"{{end}}>Rides</a>
+    <a href="/calendar"{{if hasPrefix .Path "/calendar"}} aria-current="page"{{end}}>Calendar</a>
     <div class="dd">
-      <button class="dd-btn" type="button" aria-expanded="false" aria-controls="info-menu"{{if isInfo .Path}} data-current{{end}}>Info<svg viewBox="0 0 12 7" aria-hidden="true"><path d="M1 1l5 5 5-5"/></svg></button>
+      <button class="dd-btn" type="button" aria-expanded="false" aria-controls="info-menu"{{if and (isInfo .Path) (ne .Path "/rides")}} data-current{{end}}>Club<svg viewBox="0 0 12 7" aria-hidden="true"><path d="M1 1l5 5 5-5"/></svg></button>
       <div class="dd-menu" id="info-menu">
-        {{range infoLinks}}<a href="{{.Path}}"{{if eq $.Path .Path}} aria-current="page"{{end}}>{{.Label}}</a>
-        {{end}}
+        {{range infoLinks}}{{if ne .Path "/rides"}}<a href="{{.Path}}"{{if eq $.Path .Path}} aria-current="page"{{end}}>{{.Label}}</a>
+        {{end}}{{end}}
       </div>
     </div>
-    <a href="/calendar"{{if hasPrefix .Path "/calendar"}} aria-current="page"{{end}}>Calendar</a>
-    <a href="/newsletter"{{if hasPrefix .Path "/newsletter"}} aria-current="page"{{end}}>Newsletter</a>
     <a href="/gallery"{{if hasPrefix .Path "/gallery"}} aria-current="page"{{end}}>Photos</a>
+    <a href="/newsletter"{{if hasPrefix .Path "/newsletter"}} aria-current="page"{{end}}>Newsletter</a>
     <a href="/membership"{{if eq .Path "/membership"}} aria-current="page"{{end}}>My Membership</a>
     <a class="nav-join join-link" href="/join"{{if eq .Path "/join"}} aria-current="page"{{end}}>Join</a>
   </nav>
@@ -89,14 +89,6 @@
 </main>
 
 <footer class="ftr">
-  <div class="sponsors">
-    <ul>
-      <li><img src="/static/img/sponsors/patuxent.png?v={{.V}}" alt="Patuxent Adventure Center" width="240" height="240" loading="lazy"></li>
-      <li><img src="/static/img/sponsors/richardson.png?v={{.V}}" alt="Richardson Bike Fit" width="260" height="163" loading="lazy"></li>
-      <li><img src="/static/img/sponsors/sopro.svg?v={{.V}}" alt="Sopro" width="126" height="81" loading="lazy"></li>
-      <li><img src="/static/img/sponsors/oldline.svg?v={{.V}}" alt="Old Line" width="433" height="328" loading="lazy"></li>
-    </ul>
-  </div>
   <nav class="ftr-links" aria-label="Site">
     <div><p class="ftr-head">Rides</p><ul>
       <li><a href="/calendar">Club calendar</a></li>
@@ -115,10 +107,19 @@
       <li><a href="/share-photos">Share photos</a></li>
     </ul></div>
   </nav>
-  <p class="ftr-copy"><picture><source srcset="/static/img/rider-light-still.svg?v={{.V}}" media="(prefers-reduced-motion: reduce)"><img src="/static/img/rider-light.svg?v={{.V}}" alt="" width="44" height="42" loading="lazy"></picture>© PaxVelo, a 501(c)(3) nonprofit</p>
-  {{template "social" .}}
-  <div class="ftr-end"><a class="ftr-member" href="/membership">My Membership</a><a class="ftr-member" href="/ride-waiver">Ride Waiver</a><a class="ftr-mail" href="mailto:PaxVeloClub@gmail.com">PaxVeloClub@gmail.com</a></div>
-  <a class="ftr-admin" href="/admin" rel="nofollow">Admin</a>
+  <div class="sponsors">
+    <ul>
+      <li><img src="/static/img/sponsors/patuxent.png?v={{.V}}" alt="Patuxent Adventure Center" width="240" height="240" loading="lazy"></li>
+      <li><img src="/static/img/sponsors/richardson.png?v={{.V}}" alt="Richardson Bike Fit" width="260" height="163" loading="lazy"></li>
+      <li><img src="/static/img/sponsors/sopro.svg?v={{.V}}" alt="Sopro" width="126" height="81" loading="lazy"></li>
+      <li><img src="/static/img/sponsors/oldline.svg?v={{.V}}" alt="Old Line" width="433" height="328" loading="lazy"></li>
+    </ul>
+  </div>
+  <div class="ftr-end">
+    <p class="ftr-copy">PaxVelo, a 501(c)(3) nonprofit</p>
+    {{template "social" .}}
+    <a class="ftr-admin" href="/admin" rel="nofollow">Admin</a>
+  </div>
 </footer>
 <script>{{.JS}}</script>
 </body>
@@ -134,25 +135,25 @@
 
 {{define "social-links"}}{{template "social" .}}{{end}}
 
-{{define "membership-plans"}}<div class="plans">
-  <a class="plan" href="/join?plan=individual">
-    <span class="plan-name">Individual</span>
-    <span class="plan-price">${{.Club.DuesIndividual}}</span>
-    <span class="plan-per">per year</span>
-    <span class="plan-go">Join</span>
-  </a>
-  <a class="plan" href="/join?plan=family">
-    <span class="plan-name">Family</span>
-    <span class="plan-price">${{.Club.DuesFamily}}</span>
-    <span class="plan-per">per year, for your household</span>
-    <span class="plan-go">Join</span>
-  </a>
-  <a class="plan plan-free" href="/ride-waiver">
-    <span class="plan-name">First Ride</span>
-    <span class="plan-price">Free</span>
-    <span class="plan-per">{{if loanersReady}}loaner bikes available{{else}}bring your own bike{{end}}</span>
-    <span class="plan-go">Sign the waiver</span>
-  </a>
+{{define "membership-plans"}}<div class="dues">
+  <div class="dues-col">
+    <h3>Individual</h3>
+    <p class="dues-price"><sup>$</sup>{{.Club.DuesIndividual}}</p>
+    <p class="dues-per">a year</p>
+    <a class="btn" href="/join?plan=individual" aria-label="Join, Individual">Join</a>
+  </div>
+  <div class="dues-col">
+    <h3>Family</h3>
+    <p class="dues-price"><sup>$</sup>{{.Club.DuesFamily}}</p>
+    <p class="dues-per">a year, for your household</p>
+    <a class="btn" href="/join?plan=family" aria-label="Join, Family">Join</a>
+  </div>
+  <div class="dues-col">
+    <h3>First ride</h3>
+    <p class="dues-price">Free</p>
+    <p class="dues-per">{{if loanersReady}}loaner bikes available{{else}}bring your own bike{{end}}</p>
+    <a class="btn btn-line" href="/ride-waiver">Sign the waiver</a>
+  </div>
 </div>{{end}}
 
 {{define "rider-bar"}}{{with .Flash}}<p class="cal-msg" role="status">{{.}}</p>{{end}}{{with .Error}}<p class="cal-msg cal-err" role="alert">{{.}}</p>{{end}}{{end}}

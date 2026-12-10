@@ -181,7 +181,7 @@ func TestJoinMinors(t *testing.T) {
 	}
 
 	w := join(map[string][]string{"rider_name": {"Sam Rider", "", "Jo Rider"}, "rider_age": {"12", "", "9"}, "guardian": {"yes"}})
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "You signed the waiver for Sam Rider and Jo Rider too.") {
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "Waiver signed for Sam Rider and Jo Rider too.") {
 		t.Fatalf("joining with riders: %d", w.Code)
 	}
 	ws := a.store.Waivers(year)

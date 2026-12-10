@@ -116,7 +116,7 @@ func TestCardOnlyNoMarkPaid(t *testing.T) {
 func TestJoinPlanButtons(t *testing.T) {
 	_, h, _ := testApp(t)
 	page := do(t, h, nil, "GET", "/join", "", nil).Body.String()
-	for _, want := range []string{`<fieldset class="pick plan-pick">`, `<strong>Individual</strong><span class="plan-price">$`, `<strong>Family</strong><span class="plan-price">$`, `<span class="plan-note">your whole household</span>`} {
+	for _, want := range []string{`<fieldset class="pick plan-pick">`, `<strong>Individual</strong><span class="plan-price"><sup>$</sup>`, `<strong>Family</strong><span class="plan-price"><sup>$</sup>`, `<span class="plan-note">a year, for your whole household</span>`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("join page is missing %q", want)
 		}

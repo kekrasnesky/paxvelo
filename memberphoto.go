@@ -245,7 +245,7 @@ func (a *App) memberPhoto(w http.ResponseWriter, r *http.Request) {
 }
 
 // ridersWithPhotos copies a ride's riders, adding the photo of each who
-// said I'm in signed in, for a signed-in viewer only.
+// joined signed in, for a signed-in viewer only.
 func (a *App) ridersWithPhotos(r *http.Request, riders []RideRider) []RideRider {
 	if len(riders) == 0 {
 		return riders

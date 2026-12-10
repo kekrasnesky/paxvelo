@@ -11,15 +11,13 @@ import (
 	"strings"
 )
 
-// The row of photos on the home page, which admins change on the Home photos
-// tab. It appears wherever a page says {home-photos}. Phones swipe through
-// it; wider screens show three at a time, with arrows when there are more.
-// With more than slideshowAfter photos, wider screens also move on by
-// themselves (site.js).
+// The home page's photos beside All riders welcome, which admins change on the
+// Home photos tab. They appear wherever a page says {home-photos}: the first
+// mosaicPhotos as a mosaic, one big photo and two stacked beside it.
 
 const (
-	maxHomePhotos  = 15
-	slideshowAfter = 6
+	maxHomePhotos = 15
+	mosaicPhotos  = 3
 )
 
 type HomePhoto struct {
@@ -30,24 +28,37 @@ type HomePhoto struct {
 
 func defaultHomePhotos() []HomePhoto {
 	return []HomePhoto{
-		{Photo: "/photos/club-kit.webp", Alt: "Four riders in the blue PaxVelo kit"},
+		{Photo: "/photos/shop-ride.webp", Alt: "Riders lined up outside Old Line Cycles before a shop ride"},
 		{Photo: "/photos/ice-cream.webp", Alt: "Riders with ice cream after a club ride", Focus: "59% 45% 1.29"},
-		{Photo: "/photos/team-photo.webp", Alt: "PaxVelo riders in club kit lined up by the road"},
-		{Photo: "/photos/road-ride.webp", Alt: "A group ride, seen from the front"},
-		{Photo: "/photos/ride-start.webp", Alt: "Riders with their bikes in a parking lot"},
+		{Photo: "/photos/club-kit.webp", Alt: "Four riders in the blue PaxVelo kit"},
 	}
 }
 
-var homePhotosTpl = template.Must(template.New("").Funcs(template.FuncMap{"focusStyle": focusStyle, "isZoomed": isZoomed, "rowSizes": func(n int) string { return photoRowSizes(n, true) }}).Parse(`{{if .}}<div class="photo-strip{{if gt (len .) 3}} many{{end}}{{if gt (len .) ` + strconv.Itoa(slideshowAfter) + `}} slides{{end}}">
-<div class="photos" tabindex="0" role="region" aria-label="Club photos">{{$sizes := rowSizes (len .)}}{{range .}}{{if isZoomed .Focus}}<span class="framed">{{end}}<img src="{{.Photo}}" sizes="{{$sizes}}" alt="{{or .Alt "A PaxVelo club ride"}}" width="900" height="675" loading="lazy" decoding="async"{{with .Focus}} style="{{focusStyle .}}"{{end}}>{{if isZoomed .Focus}}</span>{{end}}{{end}}</div>
-{{if gt (len .) 3}}<button class="strip-btn prev" type="button" aria-label="Previous photos" hidden>‹</button><button class="strip-btn next" type="button" aria-label="More photos" hidden>›</button>{{end}}
-</div>
+var homePhotosTpl = template.Must(template.New("").Funcs(template.FuncMap{"focusStyle": focusStyle, "sizes": mosaicSizes}).Parse(`{{if .}}<div class="mosaic mosaic-{{len .}}">
+{{range $i, $p := .}}<img src="{{.Photo}}" sizes="{{sizes $i (len $)}}" alt="{{or .Alt "A PaxVelo club ride"}}" width="900" height="675" loading="lazy" decoding="async"{{with .Focus}} style="{{focusStyle .}}"{{end}}>
+{{end}}</div>
 {{end}}`))
 
 func homePhotosWidget(photos []HomePhoto) template.HTML {
 	var b bytes.Buffer
-	homePhotosTpl.Execute(&b, photos)
+	homePhotosTpl.Execute(&b, photos[:min(len(photos), mosaicPhotos)])
 	return template.HTML(b.String())
+}
+
+// mosaicSizes is how wide photo i of n shows in the mosaic (site.css): beside
+// the words on computers (7/12 of the page from 820px), the column's width
+// on phones; the first of three takes 3/5 of it, the others 2/5.
+func mosaicSizes(i, n int) string {
+	share := 1.0
+	switch {
+	case n == 2:
+		share = .5
+	case n >= 3 && i == 0:
+		share = .6
+	case n >= 3:
+		share = .4
+	}
+	return fmt.Sprintf("(min-width:820px) %.0fvw, %.0fvw", 60*share, 100*share)
 }
 
 // ---- Store ----

@@ -4,7 +4,7 @@ package main
 // empty DATA_DIR with members in every state, rides (weekly, one-off,
 // waiting, virtual, community, an event), riders, an invitation with
 // answers, a public survey and a members-only one, a loaner request, treasurer lines, card payments, a spending request and two shared
-// photos, made-up Stats counts and I'm ins, and months of sent email with open and click
+// photos, made-up Stats counts and ride joins, and months of sent email with open and click
 // counts (Email → Overview), so every admin screen has something on it. Names are invented and every
 // address is at example.com, which can't receive mail.
 //
@@ -223,7 +223,7 @@ func seedDemo(s *Store, loc *time.Location) error {
 		}
 	}
 
-	// I'm ins on the weekly rides of the last 12 weeks, for Stats.
+	// ride joins on the weekly rides of the last 12 weeks, for Stats.
 	names := []string{"Sam Ritter", "Priya Natarajan", "Avery Lindqvist", "Jordan Okafor", "Gabe Murphy-Ellis", "Noor Haddad", "Eli Brandt", "Ana Ruiz", "Kim Alvarez", "Lee Tran"}
 	s.mu.Lock()
 	for _, se := range s.d.Series {
@@ -612,7 +612,7 @@ func seedDemoStats(st *Stats, s *Store, now time.Time) {
 				w.From[f.site] = n
 			}
 		}
-		if i < 12 { // I'm ins from the next ride card, since it came in
+		if i < 12 { // ride joins from the next ride card, since it came in
 			w.CardIns = (i*7)%5 + 1
 		}
 		if i < 6 { // ride comments, since they came in

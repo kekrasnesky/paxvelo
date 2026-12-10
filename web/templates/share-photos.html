@@ -1,5 +1,5 @@
 {{define "content"}}{{with .Data}}
-<article class="page page-narrow">
+<article class="page page-narrow form-page">
   <h1>Share Your Photos</h1>
   {{with .To}}<p class="share-to">{{.Title}}{{with .DateLabel}} <span>· {{.}}</span>{{end}}</p>{{end}}
   <form class="join share" method="post" action="/share-photos" enctype="multipart/form-data"{{if .Done}} hidden{{end}}>
@@ -25,7 +25,7 @@
     <div class="share-progress" hidden><span></span></div>
     <p class="msg{{if .Failed}} err{{end}}" role="status" aria-live="polite">{{if .Failed}}{{.Message}}{{end}}</p>
   </form>
-  <div class="joined share-done" tabindex="-1"{{if not .Done}} hidden{{end}}>
+  <div class="joined form-card share-done" tabindex="-1"{{if not .Done}} hidden{{end}}>
     <p class="joined-title">Thanks! Your photos are in.</p>
     <p class="joined-detail">{{.Detail}}</p>
     <p><a href="/share-photos{{with .To}}?album={{.ID}}{{end}}">Share more photos</a> · <a class="share-see" href="{{or .Link "/gallery"}}">{{if .Link}}See them{{else}}See the gallery{{end}}</a></p>

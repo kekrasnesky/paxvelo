@@ -24,7 +24,7 @@ func TestKitOrder(t *testing.T) {
 
 	// The two seeded pieces have no price yet, so the page shows none.
 	page := do(t, h, nil, "GET", "/kit", "", nil).Body.String()
-	if !strings.Contains(page, "Closed right now") || strings.Contains(page, "Club jersey") || !strings.Contains(page, "Order any time from the team store") {
+	if !strings.Contains(page, "Closed right now") || strings.Contains(page, "Club jersey") || !strings.Contains(page, "The team store is open all year") {
 		t.Errorf("a closed, unpriced store: %s", page)
 	}
 
@@ -85,7 +85,7 @@ func TestKitOrder(t *testing.T) {
 	}
 
 	// Lee's dues ran out: no member price.
-	if page := do(t, h, nil, "GET", "/kit?t="+lee.Token, "", nil).Body.String(); !strings.Contains(page, "membership has run out") || strings.Contains(page, "Add to my order") {
+	if page := do(t, h, nil, "GET", "/kit?t="+lee.Token, "", nil).Body.String(); !strings.Contains(page, "membership has lapsed") || strings.Contains(page, "Add to my order") {
 		t.Errorf("a lapsed member's page: %s", page)
 	}
 	ct, body = form(url.Values{"t": {lee.Token}, "item": {"1"}, "size": {"M"}})

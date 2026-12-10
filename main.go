@@ -39,6 +39,8 @@ type App struct {
 	push    pushSender      // ride alerts to phones (push.go)
 	weather *weatherService // ride forecasts (weather.go); nil in most tests
 
+	joinWait time.Duration // how long a new rider's alerts wait (imin.go, joinAlertWait); 0 in tests: at once
+
 	refundMu   sync.Mutex // serialize Stripe refund creation and status reconciliation
 	rideMailMu sync.Mutex // one ride leader's club email at a time (ridemail.go)
 	renewMu    sync.Mutex // one auto-renew cancellation at a time (renewstop.go)
@@ -74,7 +76,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	app := &App{cfg: cfg, store: store, site: site, limit: newLimiter(), stats: stats, weather: newWeather(cfg.SiteURL)}
+	app := &App{cfg: cfg, store: store, site: site, limit: newLimiter(), stats: stats, weather: newWeather(cfg.SiteURL), joinWait: joinAlertWait}
 	if *demo {
 		app.weather.demoForecast()
 		seedDemoStats(stats, store, time.Now().In(cfg.Location))

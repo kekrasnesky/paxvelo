@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// Anyone says "I'm in" with a name; the page shows who's going (short
+// Anyone says "Join ride" with a name; the page shows who's going (short
 // names, never emails), knows it's them by a cookie, lets them say "Can't
 // make it", and tells the club inbox about a first club ride. Cancelling
 // the ride or putting it back on emails the riders who left an email.
@@ -40,12 +40,12 @@ func TestImIn(t *testing.T) {
 	page := func(c *http.Cookie) string { return do(t, h, c, "GET", "/calendar/ride/"+key, "", nil).Body.String() }
 
 	if p := page(nil); !strings.Contains(p, `action="/calendar/ride/`+key+`/in"`) || !strings.Contains(p, `name="group"`) {
-		t.Fatal("the ride page should have the I'm in form, with the pace groups")
+		t.Fatal("the ride page should have the Join ride form, with the pace groups")
 	}
 	// Sam: first ride, with an email and a group.
 	w := in(nil, url.Values{"rider_name": {"Sam Rider"}, "email": {"Sam@Example.com"}, "group": {"B group"}, "first": {"1"}})
 	if loc := w.Header().Get("Location"); !strings.Contains(loc, "ok=infirst") {
-		t.Fatalf("I'm in: %q", loc)
+		t.Fatalf("Join ride: %q", loc)
 	}
 	var sam *http.Cookie
 	for _, c := range w.Result().Cookies() {
@@ -72,7 +72,7 @@ func TestImIn(t *testing.T) {
 			t.Errorf("Sam's page is missing %q", want)
 		}
 	}
-	if strings.Count(mine, `class="btn in-toggle" aria-pressed="true" aria-label`) != 2 {
+	if strings.Count(mine, `class="btn in-toggle" aria-pressed="true"`) != 2 {
 		t.Error("a first ride can still be taken back, beside the waiver and in the bar")
 	}
 	other := page(nil)
@@ -125,7 +125,7 @@ func TestImIn(t *testing.T) {
 	mails = nil
 	mu.Unlock()
 	if p := page(nil); strings.Contains(p, `/in"`) {
-		t.Error("a cancelled ride shouldn't take I'm in")
+		t.Error("a cancelled ride shouldn't take Join ride")
 	}
 	a.applyStatus(key, statusOpen, "", "Jane", nil)
 	a.mailer.bg.Wait()
@@ -216,7 +216,7 @@ func TestVirtualRideNoWaiver(t *testing.T) {
 	}
 	p := do(t, h, nil, "GET", "/calendar/ride/"+o.Key, "", nil).Body.String()
 	if !strings.Contains(p, `/in"`) {
-		t.Fatal("a virtual ride still takes I'm in")
+		t.Fatal("a virtual ride still takes Join ride")
 	}
 	if strings.Contains(p, `name="first"`) || strings.Contains(p, "/qr/ride-waiver") {
 		t.Error("a virtual ride shouldn't ask about the waiver")
@@ -225,7 +225,7 @@ func TestVirtualRideNoWaiver(t *testing.T) {
 	ct, body := form(v)
 	w := do(t, h, nil, "POST", "/calendar/ride/"+o.Key+"/in", ct, body)
 	if loc := w.Header().Get("Location"); !strings.Contains(loc, "ok=in#") {
-		t.Errorf("I'm in: %q", loc)
+		t.Errorf("Join ride: %q", loc)
 	}
 	if got, _ := a.store.Ride(o.Key); len(got.Riders) != 1 || got.Riders[0].First {
 		t.Errorf("riders: %+v", got.Riders)
@@ -235,9 +235,9 @@ func TestVirtualRideNoWaiver(t *testing.T) {
 	}
 }
 
-// On phones I'm in sits in a bar along the bottom of a ride's page (its form
-// becomes a sheet, site.js): who's going and I'm in, then "You're in" with
-// I'm in pressed (tap again for out), or the waiver for a first ride beside
+// On phones Join ride sits in a bar along the bottom of a ride's page (its form
+// becomes a sheet, site.js): who's going and Join ride, then "You're in" with
+// Join ride pressed (tap again for out), or the waiver for a first ride beside
 // it. Pace groups are buttons.
 func TestImInBar(t *testing.T) {
 	a, h, _ := rideApp(t)
@@ -271,7 +271,7 @@ func TestImInBar(t *testing.T) {
 		t.Fatal("no rider cookie")
 	}
 	mine := page(pat)
-	if !strings.Contains(mine, `<div class="in-dock is-in">`) || !strings.Contains(mine, "<b>You’re in · B group</b><span>1 going</span>") || strings.Count(mine, `class="btn in-toggle" aria-pressed="true" aria-label`) != 2 {
+	if !strings.Contains(mine, `<div class="in-dock is-in">`) || !strings.Contains(mine, "<b>You’re in · B group</b><span>1 going</span>") || strings.Count(mine, `class="btn in-toggle" aria-pressed="true"`) != 2 {
 		t.Errorf("Pat's bar:\n%s", mine)
 	}
 	if other := page(nil); !strings.Contains(other, "<b>1 going</b>") || !strings.Contains(other, "<span>PR</span>") {
@@ -280,14 +280,14 @@ func TestImInBar(t *testing.T) {
 
 	a.store.UpdateRide(o.Key, func(c *CalRide) error { c.Cancelled = true; return nil })
 	if strings.Contains(page(nil), `class="in-dock`) {
-		t.Error("a cancelled ride has no I'm in bar")
+		t.Error("a cancelled ride has no Join ride bar")
 	}
 	if (RideRider{Name: "Theodora Montgomery Fitzwilliam"}).Initials() != "TF" || (RideRider{Name: "Cher"}).Initials() != "C" {
 		t.Error("initials")
 	}
 }
 
-// Every calendar item gets a ride's layout and I'm in (Karl, 2026-12-10): a
+// Every calendar item gets a ride's layout and Join ride (Karl, 2026-12-10): a
 // community party has the side column with Who's going and Hosted by (its
 // host there, not in Details), the phone bar, and no waiver: no First club
 // ride tick, and a "first" posted anyway is dropped. An event with an
@@ -314,7 +314,7 @@ func TestEventImIn(t *testing.T) {
 	ct, body := form(url.Values{"rider_name": {"Sam Rider"}, "first": {"1"}, "ft": {oldToken(a)}})
 	w := do(t, h, nil, "POST", "/calendar/ride/"+o.Key+"/in", ct, body)
 	if loc := w.Header().Get("Location"); !strings.Contains(loc, "ok=in#") {
-		t.Errorf("I'm in: %q", loc)
+		t.Errorf("Join ride: %q", loc)
 	}
 	if got, _ := a.store.Ride(o.Key); len(got.Riders) != 1 || got.Riders[0].First || got.AllGoing() != 1 {
 		t.Errorf("riders: %+v", got.Riders)
@@ -330,16 +330,16 @@ func TestEventImIn(t *testing.T) {
 		t.Error("a club meeting's Hosted by: PaxVelo and its host, no waiver")
 	}
 
-	// With an invitation, the RSVP takes the place of I'm in.
+	// With an invitation, the RSVP takes the place of Join ride.
 	if _, err := a.store.SaveRSVPEvent(RSVPEvent{Title: "Board Meeting", Date: day, Ride: m.Key, Public: true}); err != nil {
 		t.Fatal(err)
 	}
 	p = do(t, h, nil, "GET", "/calendar/ride/"+m.Key, "", nil).Body.String()
 	if strings.Contains(p, `/in"`) || strings.Contains(p, `class="in-dock`) || !strings.Contains(p, `id="rsvp"`) {
-		t.Error("an event with an invitation has the RSVP, not I'm in")
+		t.Error("an event with an invitation has the RSVP, not Join ride")
 	}
 	ct, body = form(url.Values{"rider_name": {"Sam Rider"}, "ft": {oldToken(a)}})
 	if loc := do(t, h, nil, "POST", "/calendar/ride/"+m.Key+"/in", ct, body).Header().Get("Location"); !strings.Contains(loc, "err=noride") {
-		t.Errorf("I'm in on an event with an invitation: %q", loc)
+		t.Errorf("Join ride on an event with an invitation: %q", loc)
 	}
 }

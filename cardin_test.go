@@ -123,11 +123,12 @@ func cardButtons(t *testing.T, page string) []string {
 	return keys
 }
 
-// The home page's Next Rides, the calendar's Coming up and its pop-up cards
-// have I'm in on rides and events that take it (not one with an RSVP
-// invitation), never inside the card's link.
+// A page's Next Rides ({upcoming-rides}), the calendar's Coming up and its
+// pop-up cards have I'm in on rides and events that take it (not one with an
+// RSVP invitation), never inside the card's link.
 func TestCardImInButtons(t *testing.T) {
 	a, h, _, _, day := nextRideApp(t)
+	pieceOnHome(t, a, "{upcoming-rides}")
 	ride, _ := a.store.AddRide(CalRide{Date: day(1), Time: "09:00", Name: "Hills"})
 	off, _ := a.store.AddRide(CalRide{Date: day(1), Time: "18:00", Name: "Rained Out", Cancelled: true})
 	held, _ := a.store.AddRide(CalRide{Date: day(2), Time: "09:00", Name: "Waiting", Held: true})

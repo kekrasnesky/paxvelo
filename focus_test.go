@@ -101,8 +101,4 @@ func TestZoomedPhotosInRows(t *testing.T) {
 	if strings.Count(row, `<span class="framed">`) != 1 || !strings.Contains(row, `<span class="framed"><img src="/b.jpg"`) {
 		t.Errorf("only the zoomed photo should be wrapped: %s", row)
 	}
-	home := string(homePhotosWidget([]HomePhoto{{Photo: "/a.jpg", Focus: "40% 30%"}, {Photo: "/b.jpg", Focus: "40% 30% 2"}}))
-	if strings.Count(home, `<span class="framed">`) != 1 || !strings.Contains(home, `<span class="framed"><img src="/b.jpg"`) {
-		t.Errorf("home photo row: %s", home)
-	}
 }

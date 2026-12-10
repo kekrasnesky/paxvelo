@@ -5,11 +5,12 @@ import (
 	"testing"
 )
 
-// The home page lists the next rides with where they start, a ride page
-// links to directions and a calendar file, and rides sent through the
-// calendar API don't say so on the public page.
+// The home page's Coming up lists the next rides with where they start, a
+// ride page links to directions and a calendar file, and rides sent through
+// the calendar API don't say so on the public page.
 func TestNextRidesAndCalendarFile(t *testing.T) {
 	a, h, _ := testApp(t)
+	a.store.d.Series = nil // no weekly ride before it in Coming up's two
 	date := a.today().AddDate(0, 0, 1).Format("2006-01-02")
 	o, err := a.store.AddRide(CalRide{Date: date, Time: "08:30", Name: "Coffee Spin", Place: "Leonardtown Square",
 		Details: "Flat, with a regroup; then coffee", AddedBy: "the calendar API"})
@@ -20,7 +21,7 @@ func TestNextRidesAndCalendarFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	home := do(t, h, nil, "GET", "/", "", nil).Body.String()
-	for _, want := range []string{`class="next-rides"`, "Coffee Spin", `<span class="rc-place">Leonardtown Square</span>`, `href="/calendar/ride/` + o.Key + `"`, "Full ride calendar"} {
+	for _, want := range []string{`class="coming"`, "Coffee Spin", `<span class="cu-place">Leonardtown Square</span>`, `href="/calendar/ride/` + o.Key + `"`, "Full calendar"} {
 		if !strings.Contains(home, want) {
 			t.Errorf("home page is missing %q", want)
 		}
@@ -90,35 +91,5 @@ func TestICSFold(t *testing.T) {
 func TestICSText(t *testing.T) {
 	if got, want := icsText(`Back\road; 30 mi, easy`+"\n"+`bring lights`), `Back\\road\; 30 mi\, easy\nbring lights`; got != want {
 		t.Errorf("icsText = %q, want %q", got, want)
-	}
-}
-
-// The top photo's card shows only a ride still to start today, not the
-// next ride on another day.
-func TestHeroCardToday(t *testing.T) {
-	a, h, _ := testApp(t)
-	a.store.d.Series = nil // no weekly ride: on its weekday it would be today's (the Tuesday Night Ride)
-	tomorrow := a.today().AddDate(0, 0, 1).Format("2006-01-02")
-	if _, err := a.store.AddRide(CalRide{Date: tomorrow, Time: "08:30", Name: "Tomorrow Spin", Place: "Leonardtown Square"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := a.rebuildContent(); err != nil {
-		t.Fatal(err)
-	}
-	if home := do(t, h, nil, "GET", "/", "", nil).Body.String(); strings.Contains(home, `class="hero-next"`) {
-		t.Error("with nothing today, the top photo should have no ride card")
-	}
-	o, err := a.store.AddRide(CalRide{Date: a.today().Format("2006-01-02"), Name: "Club Picnic", Place: "Solomons"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := a.rebuildContent(); err != nil {
-		t.Fatal(err)
-	}
-	home := do(t, h, nil, "GET", "/", "", nil).Body.String()
-	for _, want := range []string{`<a class="hero-next" href="/calendar/ride/` + o.Key + `"`, `<span class="label">Today</span>`, "<strong>Club Picnic</strong>"} {
-		if !strings.Contains(home, want) {
-			t.Errorf("home page is missing %q", want)
-		}
 	}
 }

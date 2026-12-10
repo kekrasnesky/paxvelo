@@ -38,7 +38,7 @@ func (a *App) appManifest(w http.ResponseWriter, r *http.Request) {
 		Shortcuts   []shortcut `json:"shortcuts"`
 	}{
 		ID: "/", Name: siteName, ShortName: siteName, Description: siteDescription,
-		StartURL: "/", Scope: "/", Display: "standalone", Background: "#f5f2ec", Theme: "#2d2d2d",
+		StartURL: "/", Scope: "/", Display: "standalone", Background: "#f3f3f1", Theme: "#161616",
 		// A close-up of the logo whose stripes run off the edges, so phones
 		// that cut icons into circles or rounded squares can use the same
 		// picture.

@@ -113,3 +113,30 @@ func TestRideCard(t *testing.T) {
 		t.Errorf("cancelled card:\n%s", card)
 	}
 }
+
+// A ride's levels show as a pace bar: all three segments, the ride's own lit,
+// a short name and the speeds in the tooltip; the ride page adds the range.
+func TestPaceBar(t *testing.T) {
+	one := RideOcc{Key: "r1", CalRide: CalRide{Date: "2026-12-05", Name: "Spin", Level: "social"}}
+	if got := string(one.Pace()); got != `<span class="pace" title="Social 16–18 mph"><span class="pace-bar" aria-hidden="true"><i class="lvl-social on"></i><i class="lvl-intermediate"></i><i class="lvl-elite"></i></span><span class="pace-name">Social</span></span>` {
+		t.Errorf("one level: %s", got)
+	}
+	for level, want := range map[string][2]string{
+		"social":                    {"Social", "16–18 mph"},
+		"intermediate elite":        {"Intermediate–Elite", "18+ mph"},
+		"social intermediate":       {"Social–Intermediate", "16–20 mph"},
+		"social elite":              {"Social, Elite", "16+ mph"},
+		"social intermediate elite": {"All levels", "16+ mph"},
+	} {
+		o := RideOcc{CalRide: CalRide{Name: "Spin", Level: level}}
+		if !strings.Contains(string(o.Pace()), `<span class="pace-name">`+want[0]+`</span>`) || o.PaceMPH() != want[1] {
+			t.Errorf("%s: %s, %q", level, o.Pace(), o.PaceMPH())
+		}
+	}
+	if event := (RideOcc{CalRide: CalRide{Name: "Board Meeting", Kind: "meeting"}}); event.Pace() != "" || event.PaceMPH() != "" {
+		t.Error("an event has no pace")
+	}
+	if card := string(rideCard(one)); !strings.Contains(card, `<span class="rc-day" aria-hidden="true"><span>Sat</span><b>5</b></span>`) || !strings.Contains(card, `<span class="sr">Sat, Dec 5</span>`) || !strings.Contains(card, `class="pace"`) || strings.Contains(card, `class="lvl `) {
+		t.Errorf("card: the day down the left, the date for screen readers, the pace bar and no level chips:\n%s", card)
+	}
+}

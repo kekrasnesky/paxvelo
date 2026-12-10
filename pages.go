@@ -45,17 +45,15 @@ type contentData struct {
 	Hero       HeroPhoto
 	HeroVideo  HeroVideo
 	Pages      map[string]string // file name → text edited in the admin
-	// Upcoming is the next few rides, for {upcoming-rides}, and what to say
-	// when there are none.
+	// Upcoming is the next few rides, for {coming-up} and {upcoming-rides},
+	// and what to say when there are none.
 	Upcoming     []RideOcc
 	UpcomingNote string
-	Today        string // 2006-01-02 in the club's time zone
 }
 
 func (a *App) contentData() contentData {
 	d := contentData{Instagram: a.store.Instagram(), InstaFeed: a.store.InstaFeed(), Board: a.store.Board(), HomePhotos: a.store.HomePhotos(), Hero: a.store.Hero(), HeroVideo: a.store.HeroVideo(), Pages: map[string]string{}}
 	d.Upcoming, d.UpcomingNote = a.upcomingRides()
-	d.Today = a.today().Format("2006-01-02")
 	for file, e := range a.store.PageEdits() {
 		d.Pages[file] = e.Text
 	}
@@ -65,8 +63,8 @@ func (a *App) contentData() contentData {
 // rebuildContent re-renders every content page with the latest admin changes.
 func (a *App) rebuildContent() error { return a.site.renderContent(a.contentData()) }
 
-var boardTpl = template.Must(template.New("").Funcs(template.FuncMap{"focusStyle": focusStyle}).Parse(`<ul class="board">
-{{range .}}<li>{{if .Photo}}<img class="avatar" src="{{.Photo}}" alt="" width="160" height="160" loading="lazy" decoding="async"{{with .Focus}} style="{{focusStyle .}}"{{end}}>{{else}}<span class="avatar" aria-hidden="true"></span>{{end}}<strong>{{.Name}}</strong><span>{{.Role}}</span></li>
+var boardTpl = template.Must(template.New("").Funcs(template.FuncMap{"focusStyle": focusStyle, "initials": initials}).Parse(`<ul class="board">
+{{range .}}<li>{{if .Photo}}<img class="avatar" src="{{.Photo}}" alt="" width="160" height="160" loading="lazy" decoding="async"{{with .Focus}} style="{{focusStyle .}}"{{end}}>{{else}}<span class="avatar" aria-hidden="true">{{initials .Name}}</span>{{end}}<strong>{{.Name}}</strong><span>{{.Role}}</span></li>
 {{end}}</ul>
 `))
 
@@ -168,7 +166,7 @@ func slugFor(title string) string {
 }
 
 // newPageText is what a new page starts with: its title and a sample section
-// showing the formatting, ready to replace. order is its place in the Info menu.
+// showing the formatting, ready to replace. order is its place in the Club menu.
 func newPageText(title string, inMenu bool, order int) string {
 	var b strings.Builder
 	if inMenu {
@@ -201,7 +199,7 @@ func (a *App) createPage(w http.ResponseWriter, r *http.Request) {
 		back(w, r, "/admin/pages?err=page-taken")
 		return
 	}
-	// In the Info menu, it goes after the pages already there, but before the
+	// In the Club menu, it goes after the pages already there, but before the
 	// site's own pages and Contact Us.
 	order := 1
 	for _, p := range *a.site.pageList.Load() {

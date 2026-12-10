@@ -262,7 +262,7 @@ document.querySelectorAll('.copy-link').forEach(function(b){b.addEventListener('
 
 {{define "instagram"}}{{template "head" .}}
 <div class="title-row">
-  <h1>Instagram on the home page</h1>
+  <h1>Instagram posts</h1>
   <a class="btn ghost" href="/admin/connections#instagram">{{icon "settings"}}Behold feed</a>
 </div>
 
@@ -282,7 +282,7 @@ document.querySelectorAll('.copy-link').forEach(function(b){b.addEventListener('
     <td class="small">{{if .Video}}Shown, plays here{{else if and .IsVideo .Cover}}Shown; plays on Instagram (its music can’t be shared){{else if .Cover}}Shown{{else}}<span class="muted">–</span>{{end}}</td>
   </tr>{{end}}</tbody>
 </table></div>
-{{else if .Instagram}}<h2 class="section">On the home page now</h2>
+{{else if .Instagram}}<h2 class="section">Showing now</h2>
 <ul class="small">{{range .Instagram}}<li><a href="{{.}}" target="_blank" rel="noopener">{{.}}</a></li>{{end}}</ul>{{end}}
 {{template "foot" .}}{{end}}
 

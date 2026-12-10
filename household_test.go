@@ -64,7 +64,7 @@ func TestHouseholdAdults(t *testing.T) {
 	}
 
 	code, body := join("family", url.Values{"adult_name": {"Jo Rider", "", "Max Rider"}, "adult_email": {"jo@example.com", "", "Max@Example.com"}})
-	if code != http.StatusOK || !strings.Contains(body, "Once your dues are paid, we’ll email Jo and Max a link to sign their own waiver.") {
+	if code != http.StatusOK || !strings.Contains(body, "Jo and Max get a waiver link once dues are paid.") {
 		t.Fatalf("joining with adults: %d", code)
 	}
 	m, _ := a.store.MemberByEmail("pat@example.com")

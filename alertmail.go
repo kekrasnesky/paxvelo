@@ -222,7 +222,7 @@ func (a *App) alertMailPost(w http.ResponseWriter, r *http.Request) {
 
 // mailAlerts emails the confirmed addresses about a cancellation or a ride
 // put back on, like the phones (alertRide): a ride today or later, not one
-// waiting for approval. Riders who said "I'm in" with the same address get
+// waiting for approval. Riders who tapped Join ride with the same address get
 // their own email (mailRiders), so not this one too.
 func (a *App) mailAlerts(o RideOcc, status string, wasCancelled bool) {
 	if o.Held || o.Date < a.today().Format("2006-01-02") {
