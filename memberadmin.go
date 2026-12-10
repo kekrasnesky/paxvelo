@@ -22,6 +22,7 @@ type memberView struct {
 	Primary     *Member      // for a rider: the member whose Family plan they're on
 	Card        []payRow     // dues paid by card through Stripe (stripe.go), newest first
 	LeftPaying  time.Time    // when they last left the card payment page without paying, or zero
+	Seen        time.Time    // last on the site signed in, or zero
 }
 
 var errEmailTaken = errors.New("another member has that email")
@@ -43,6 +44,7 @@ func (a *App) memberPage(w http.ResponseWriter, r *http.Request) {
 	}
 	v.MemberPage = &memberView{Member: m, Waivers: a.store.WaiversOf(id), RideWaivers: a.store.RideWaiversOf(id)}
 	v.MemberPage.Card, v.MemberPage.LeftPaying = a.memberPayments(m)
+	v.MemberPage.Seen = a.store.LastSeen(id)
 	if m.FamilyOf != 0 {
 		if p, ok := a.store.MemberByID(m.FamilyOf); ok {
 			v.MemberPage.Primary = &p

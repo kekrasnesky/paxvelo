@@ -69,20 +69,21 @@ func seedDemo(s *Store, loc *time.Location) error {
 		joined                   time.Time
 		paid                     bool
 		webJoin, unsub           bool
+		seen                     int // days since last on the site signed in; 0 never
 	}
 	people := []demoMember{
-		{name: "Avery Lindqvist", email: mail("avery"), plan: "individual", phone: "301-555-0101", joined: now.AddDate(-3, 0, 0), paid: true},
-		{name: "Jordan Okafor", email: mail("jordan.okafor"), plan: "family", phone: "301-555-0102", joined: now.AddDate(-2, -4, 0), paid: true},
-		{name: "Sam Ritter", email: mail("sam"), plan: "individual", phone: "240-555-0103", joined: now.AddDate(-1, -2, 0), paid: true},
-		{name: "Priya Natarajan", email: mail("priya"), plan: "individual", joined: now.AddDate(0, -5, 0), paid: true},
+		{name: "Avery Lindqvist", email: mail("avery"), plan: "individual", phone: "301-555-0101", joined: now.AddDate(-3, 0, 0), paid: true, seen: 2},
+		{name: "Jordan Okafor", email: mail("jordan.okafor"), plan: "family", phone: "301-555-0102", joined: now.AddDate(-2, -4, 0), paid: true, seen: 1},
+		{name: "Sam Ritter", email: mail("sam"), plan: "individual", phone: "240-555-0103", joined: now.AddDate(-1, -2, 0), paid: true, seen: 12},
+		{name: "Priya Natarajan", email: mail("priya"), plan: "individual", joined: now.AddDate(0, -5, 0), paid: true, seen: 40},
 		{name: "Theodora Montgomery-Fitzwilliam", email: mail("theodora.montgomery-fitzwilliam.cycling"), plan: "individual", phone: "301-555-0105", joined: now.AddDate(0, -14, 0)}, // lapsed, long name and email
 		{name: "Marcus Bell", email: mail("marcus"), plan: "individual", joined: now.AddDate(0, 0, -3), webJoin: true},                                                               // joined on the website, not paid or confirmed
 		{name: "Lena Park", email: mail("lena"), plan: "family", joined: now.AddDate(0, 0, -1), webJoin: true},
 		{name: "Chris Delgado", email: mail("chris"), joined: now.AddDate(-2, 0, 0)},                 // email list only
 		{name: "Robin Achterberg", email: mail("robin"), joined: now.AddDate(-1, 0, 0), unsub: true}, // unsubscribed
-		{name: "Gabe Murphy-Ellis", email: mail("gabe"), plan: "individual", joined: now.AddDate(-4, 0, 0), paid: true},
+		{name: "Gabe Murphy-Ellis", email: mail("gabe"), plan: "individual", joined: now.AddDate(-4, 0, 0), paid: true, seen: 5},
 		// Joined on the website in the last two months, for Stats → Joining.
-		{name: "Noor Haddad", email: mail("noor"), plan: "individual", joined: now.AddDate(0, 0, -9), paid: true, webJoin: true},
+		{name: "Noor Haddad", email: mail("noor"), plan: "individual", joined: now.AddDate(0, 0, -9), paid: true, webJoin: true, seen: 3},
 		{name: "Eli Brandt", email: mail("eli"), plan: "individual", joined: now.AddDate(0, 0, -16), paid: true, webJoin: true},
 		{name: "Ana Ruiz", email: mail("ana"), plan: "family", joined: now.AddDate(0, 0, -24), paid: true, webJoin: true},
 		{name: "Tom Kessler", email: mail("tom"), plan: "individual", joined: now.AddDate(0, 0, -38), paid: true, webJoin: true},
@@ -112,6 +113,9 @@ func seedDemo(s *Store, loc *time.Location) error {
 				if !p.paid {
 					m.WelcomePending, m.Unconfirmed = true, true
 				}
+			}
+			if p.seen > 0 {
+				m.LastSeen = now.AddDate(0, 0, -p.seen).UTC()
 			}
 			if p.paid {
 				m.PaidOn = map[int]time.Time{year: p.joined.AddDate(year-p.joined.Year(), 0, 0)}

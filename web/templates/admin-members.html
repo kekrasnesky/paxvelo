@@ -127,7 +127,7 @@ body.addEventListener('submit',function(e){var f=e.target;if(!f.classList.contai
 <p><a href="/admin/members">← All members</a></p>
 <div class="title-row">
   <h1>{{.Name}}</h1>
-  <p class="muted">{{.PlanName}} plan · joined {{date .Joined}}{{if not .Active}} <span class="tag">Unsubscribed</span>{{end}}{{if .Unconfirmed}} <span class="tag" title="Email not confirmed yet">Email not confirmed</span>{{end}}{{if .RenewalWaiting}} <span class="tag" title="Rejoined, not confirmed yet">Renewal not confirmed</span>{{end}}{{if .NoNewsletter}} <span class="tag">Newsletter off</span>{{end}}{{if .NoEvents}} <span class="tag">Event emails off</span>{{end}}</p>
+  <p class="muted">{{.PlanName}} plan · joined {{date .Joined}} · {{if .Seen.IsZero}}never signed in{{else}}last on the site {{date .Seen}}{{end}}{{if not .Active}} <span class="tag">Unsubscribed</span>{{end}}{{if .Unconfirmed}} <span class="tag" title="Email not confirmed yet">Email not confirmed</span>{{end}}{{if .RenewalWaiting}} <span class="tag" title="Rejoined, not confirmed yet">Renewal not confirmed</span>{{end}}{{if .NoNewsletter}} <span class="tag">Newsletter off</span>{{end}}{{if .NoEvents}} <span class="tag">Event emails off</span>{{end}}</p>
 </div>
 <div class="grid2 member-page">
   {{if not $.IsBoard}}<div class="card">

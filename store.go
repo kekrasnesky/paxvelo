@@ -85,6 +85,9 @@ type Member struct {
 	// Photo is their photo's file name in data/member-photos, shown in
 	// place of their initials to signed-in members (memberphoto.go).
 	Photo string `json:"photo,omitempty"`
+	// LastSeen is the last day they were on the site signed in (signin.go),
+	// for admins on their page. Kept when they sign out.
+	LastSeen time.Time `json:"last_seen,omitzero"`
 }
 
 // memberDetails is what someone fills in to join.

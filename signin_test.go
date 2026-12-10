@@ -490,3 +490,46 @@ func TestSignOutForgetsKit(t *testing.T) {
 		t.Error("sw.js should keep no page made for a signed-in member")
 	}
 }
+
+// A member's page shows admins the last day they were on the site signed in,
+// kept after they sign out.
+func TestMemberPageLastOnSite(t *testing.T) {
+	a, h, _ := testApp(t)
+	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, a.cfg.ThisYear())
+	page := func() string {
+		return do(t, h, adminCookie(a), "GET", "/admin/members/"+itoa(m.ID), "", nil).Body.String()
+	}
+	if p := page(); !strings.Contains(p, "never signed in") {
+		t.Error("a member who never signed in says so")
+	}
+	in := signIn(t, a, h, m, "")
+	today := time.Now().In(a.cfg.Location).Format("Jan 2, 2006")
+	if p := page(); !strings.Contains(p, "last on the site "+today) {
+		t.Error("signing in counts as on the site")
+	}
+	// The day's first visit moves it on.
+	old := time.Now().Add(-49 * time.Hour)
+	a.store.mu.Lock()
+	a.store.d.Sessions[len(a.store.d.Sessions)-1].Seen = old
+	a.store.byID(m.ID).LastSeen = old
+	a.store.mu.Unlock()
+	if got := a.store.LastSeen(m.ID); !got.Equal(old) {
+		t.Fatalf("LastSeen = %v, want %v", got, old)
+	}
+	do(t, h, in, "GET", "/calendar", "", nil)
+	if got := a.store.LastSeen(m.ID); time.Since(got) > time.Minute {
+		t.Errorf("a visit should move LastSeen on: %v", got)
+	}
+	a.store.EndSession(in.Value)
+	if p := page(); !strings.Contains(p, "last on the site "+today) {
+		t.Error("signing out keeps the date")
+	}
+	// Devices signed in before the date was kept on the member still count.
+	a.store.mu.Lock()
+	a.store.byID(m.ID).LastSeen = time.Time{}
+	a.store.d.Sessions = append(a.store.d.Sessions, MemberSession{Hash: "x", Member: m.ID, Created: old, Seen: old})
+	a.store.mu.Unlock()
+	if got := a.store.LastSeen(m.ID); !got.Equal(old) {
+		t.Errorf("a device's Seen should count: %v", got)
+	}
+}

@@ -204,6 +204,26 @@ func (s *Store) startSession(member int, session string, now time.Time) {
 		s.d.Sessions = append(s.d.Sessions[:j], s.d.Sessions[j+1:]...)
 	}
 	s.d.Sessions = append(s.d.Sessions, MemberSession{Hash: codeHash(session), Member: member, Created: now.UTC(), Seen: now.UTC()})
+	if m := s.byID(member); m != nil {
+		m.LastSeen = now.UTC()
+	}
+}
+
+// LastSeen is the last time a member was on the site signed in: kept on
+// their record, or a device's Seen from before it was.
+func (s *Store) LastSeen(member int) time.Time {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var t time.Time
+	if m := s.byID(member); m != nil {
+		t = m.LastSeen
+	}
+	for _, se := range s.d.Sessions {
+		if se.Member == member && se.Seen.After(t) {
+			t = se.Seen
+		}
+	}
+	return t
 }
 
 // SessionMember finds the member a cookie's code signs in.
@@ -230,6 +250,7 @@ func (s *Store) sessionSeen(code string) (Member, bool, bool) {
 		renewed := false
 		if now.Sub(se.Seen) > 24*time.Hour {
 			se.Seen = now.UTC()
+			m.LastSeen = se.Seen
 			s.save()
 			renewed = true
 		}
