@@ -415,8 +415,8 @@ func TestSignedInMark(t *testing.T) {
 	if c == nil || mark == nil || mark.Value != "KK%7CKarl" || mark.HttpOnly || mark.Path != "/" {
 		t.Fatalf("signing in should set the initials: %+v", mark)
 	}
-	if p := do(t, h, nil, "GET", "/", "", nil).Body.String(); !strings.Contains(p, `class="me"`) {
-		t.Error("every page has the circle, filled in by site.js")
+	if p := do(t, h, nil, "GET", "/", "", nil).Body.String(); strings.Contains(p, `class="me"`) {
+		t.Error("the header has no signed-in circle (Karl, 2026-12-10: the home page's card shows it)")
 	} else if !strings.Contains(p, `pv_in=[^;]/.test(document.cookie))r.classList.add('signed-in')`) || !strings.Contains(p, `class="nav-join join-link"`) || !strings.Contains(p, `<li class="join-link"><a href="/join">`) {
 		t.Error("signed in, the Join button and footer link hide (the head script marks <html>)")
 	} else if strings.Contains(p, `nav-admin`) || !strings.Contains(p, `<a class="ftr-admin" href="/admin" rel="nofollow">Admin</a>`) {

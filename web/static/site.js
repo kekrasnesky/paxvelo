@@ -5,17 +5,10 @@
   // listens for touches.
   d.addEventListener('touchstart',function(){},{passive:true});
 
-  // Signed in: their initials in the top bar (signin.go sets the cookie:
-  // "KK|Karl", then "|ph=<file>" for their photo, which shows in place of the
-  // initials, and "|dark" for the dark look, which layout.html reads). The
-  // home page stays the same for everyone.
-  var me=d.querySelector('.hdr .me'),mark=d.cookie.match(/(?:^|; )pv_in=([^;]+)/);
-  if(mark){try{
-    var v=decodeURIComponent(mark[1].replace(/\+/g,' ')).split('|'),ini=v[0].slice(0,3);
-    var ph=v.filter(function(x){return /^ph=[0-9a-f]{16}\.jpg$/.test(x)})[0];
-    if(me&&ini){me.textContent=ini;me.classList.add('on')}
-    if(me&&ph){var im=d.createElement('img');im.alt='';im.src='/membership/photo/'+ph.slice(3);im.onload=function(){me.textContent='';me.appendChild(im);me.classList.add('has-photo')};}
-  }catch(e){}}
+  // Signed in (signin.go sets pv_in: "KK|Karl", "|ph=<file>", "|dark"):
+  // the home page's My Membership card goes by it. The header shows nothing
+  // extra; the home page stays the same for everyone.
+  var mark=d.cookie.match(/(?:^|; )pv_in=([^;]+)/);
 
   // Phone menu. It covers the page, so while it's open everything behind it is
   // inert (keyboard and screen readers stay in the menu) and focus starts on
