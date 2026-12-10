@@ -68,7 +68,8 @@ type weekStats struct {
 	Visitors int                   `json:"visitors"`
 	Phones   int                   `json:"phones"` // visitors on a phone
 	Pages    map[string]*pageStats `json:"pages"`
-	From     map[string]int        `json:"from,omitempty"` // views of people who came from another site, by site
+	From     map[string]int        `json:"from,omitempty"`     // views of people who came from another site, by site
+	CardIns  int                   `json:"card_ins,omitempty"` // I'm ins from the next ride card that added a rider (nextride.go)
 }
 
 type pageStats struct {
@@ -234,13 +235,22 @@ func (s *Stats) View(page, from, ip, ua string, now time.Time) {
 	s.dirty = true
 }
 
+// CardIn counts an I'm in from the home page's next ride card: a number for
+// the week, never who or which device.
+func (s *Stats) CardIn(now time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.week(now).CardIns++
+	s.dirty = true
+}
+
 // Weeks returns a copy of every week's totals, by the Monday it starts.
 func (s *Stats) Weeks() map[string]weekStats {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := make(map[string]weekStats, len(s.d.Weeks))
 	for id, w := range s.d.Weeks {
-		c := weekStats{Views: w.Views, Visitors: w.Visitors, Phones: w.Phones, Pages: map[string]*pageStats{}, From: map[string]int{}}
+		c := weekStats{Views: w.Views, Visitors: w.Visitors, Phones: w.Phones, CardIns: w.CardIns, Pages: map[string]*pageStats{}, From: map[string]int{}}
 		for k, p := range w.Pages {
 			pc := *p
 			c.Pages[k] = &pc
@@ -516,6 +526,8 @@ type statsView struct {
 	Firsts   int
 	ImInChg  statsChange
 	FirstChg statsChange
+	CardIns  int // of the I'm ins, from the next ride card
+	CardChg  statsChange
 	Rides    []rideStatsRow
 	Pages    []statsRow // most viewed first
 	From     []statsRow
@@ -709,6 +721,7 @@ func (a *App) statsView(week string, now time.Time) statsView {
 		}
 	}
 	v.ImInChg, v.FirstChg = changeOf(v.ImIns, prevIns), changeOf(v.Firsts, prevFirsts)
+	v.CardIns, v.CardChg = ws.CardIns, changeOf(ws.CardIns, prev.CardIns)
 
 	// Rides of the week and the one after, with how many looked at each
 	// one's page (all weeks added up) and said I'm in.
@@ -762,6 +775,7 @@ func (a *App) statsLong(now time.Time) statsView {
 		visits[m] += ws.Visitors
 		views[m] += ws.Views
 		looked[m] += joinVisitors(ws)
+		v.CardIns += ws.CardIns
 		shown = append(shown, ws)
 	}
 	ins, firsts, filled, paid := map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}

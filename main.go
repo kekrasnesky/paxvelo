@@ -231,6 +231,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /calendar", a.calendarPage)
 	mux.HandleFunc("GET /calendar/feed.ics", a.calendarFeed)
 	mux.HandleFunc("GET /calendar/subscribe", a.subscribePage)
+	mux.HandleFunc("GET /calendar/next", a.nextRide) // nextride.go
 	mux.HandleFunc("GET /calendar/new", a.newRidePage)
 	mux.HandleFunc("POST /calendar/new", a.addRide)
 	mux.HandleFunc("GET /calendar/ride/{key}", a.ridePage)
@@ -458,6 +459,7 @@ func (a *App) routes() http.Handler {
 	mux.Handle("GET /admin/gallery/{id}", a.auth(a.albumAdminPage))
 	mux.Handle("POST /admin/gallery/{id}", a.auth(a.albumAction))
 	mux.Handle("GET /admin/rides", a.auth(a.ridesAdmin))
+	mux.Handle("POST /admin/rides/next-ride", a.auth(a.saveNextRideCard)) // nextride.go
 	mux.Handle("POST /admin/strava/connect", a.president(connectionsPage, a.stravaConnect))
 	mux.Handle("GET /admin/strava/callback", a.president(connectionsPage, a.stravaConnectCallback))
 	mux.Handle("POST /admin/strava/disconnect", a.president(connectionsPage, a.stravaDisconnect))

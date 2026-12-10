@@ -24,6 +24,7 @@ func (a *App) ridesAdmin(w http.ResponseWriter, r *http.Request) {
 	}
 	v.APIEnabled = a.cfg.CalendarAPIKey != ""
 	v.Held = a.store.HeldRides()
+	v.NextRideCard = a.store.NextRideCard()
 	v.Flash, v.Error = flashFrom(r)
 	a.renderAdmin(w, r, http.StatusOK, "rides", v)
 }

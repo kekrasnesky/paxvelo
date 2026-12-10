@@ -1,0 +1,20 @@
+{{/* The next ride card (nextride.go): GET /calendar/next, which site.js slides up on the home page for a signed-in member. */}}
+{{define "next-ride"}}{{$r := .Ride}}<aside class="next-ride{{if .In}} is-in{{end}}" data-key="{{$r.Key}}" aria-label="Next ride">
+  <div class="nr-top">
+    <span class="nr-badge"><s>{{.Badge.Mon}}</s><b>{{.Badge.Day}}</b></span>
+    <div class="nr-who"><b><a href="/calendar/ride/{{$r.Key}}">{{if .In}}You’re in{{with .InAs}} · {{.}}{{end}}{{else}}{{$r.Name}}{{end}}</a></b>{{with .When}}<span>{{.}}</span>{{end}}</div>
+    <button type="button" class="nr-x" aria-label="Close" title="Close">×</button>
+  </div>
+  <div class="nr-foot">
+    {{with .Faces}}<span class="in-faces" aria-hidden="true">{{range .}}{{if .Photo}}<img src="{{.Photo}}" alt="">{{else}}<span>{{.Initials}}</span>{{end}}{{end}}</span>{{end}}
+    {{with .Going}}<span class="nr-count">{{.}} going</span>{{end}}
+    {{with .Level}}<span class="tag nr-level" title="{{.}}">{{if $.LvMPH}}<span class="nr-lv">{{$.LvName}} · </span>{{$.LvMPH}}{{else}}{{.}}{{end}}</span>{{end}}
+    {{if .In}}<a class="nr-change" href="/calendar/ride/{{$r.Key}}#going">Change</a>
+    {{else if .Waiver}}<a class="btn nr-waiver" href="/ride-waiver">Sign the ride waiver</a>
+    {{else}}<form class="nr-form" method="post" action="/calendar/ride/{{$r.Key}}/in">
+      <input type="hidden" name="ft" value="{{.Token}}">{{with .Group}}<input type="hidden" name="group" value="{{.}}">{{end}}<input type="hidden" name="from" value="card">
+      <span class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></span>
+      <button class="btn">I’m in</button>
+    </form>{{end}}
+  </div>
+</aside>{{end}}

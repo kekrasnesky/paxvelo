@@ -299,6 +299,7 @@ type storeData struct {
 	RoutesChecked   *time.Time           `json:"strava_routes_checked,omitempty"`
 	History         map[string]*PastRide `json:"ride_history,omitempty"`          // the club's Strava events, by event ID
 	HistoryImported string               `json:"ride_history_imported,omitempty"` // the last past day put on the calendar
+	NextRideCard    string               `json:"next_ride_card,omitempty"`        // who gets the home page's next ride card: "", "board" or "all" (nextride.go)
 
 	// Pages and board members edited in the admin
 	PageEdits   map[string]PageEdit `json:"page_edits,omitempty"`

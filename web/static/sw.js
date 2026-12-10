@@ -10,7 +10,7 @@
 var V='__V__',PAGES='pages-'+V,FILES='files-'+V,OFFLINE='/offline',MAX_PAGES=40;
 
 // Pages never saved: personal, forms, or only for admins.
-var PRIVATE=/^\/(admin|membership|signin|signout|my-routes|rsvp|kit|unsubscribe|request-answer|e\/|strava|join|share-photos|ride-waiver|loaner|calendar\/new|calendar\/ride\/[^/]+\/loaner|minutes|files\/)/;
+var PRIVATE=/^\/(admin|membership|signin|signout|my-routes|rsvp|kit|unsubscribe|request-answer|e\/|strava|join|share-photos|ride-waiver|loaner|calendar\/new|calendar\/next|calendar\/ride\/[^/]+\/loaner|minutes|files\/)/;
 
 self.addEventListener('install',function(e){
   e.waitUntil(caches.open(PAGES).then(function(c){return c.add(new Request(OFFLINE,{cache:'reload'}))}).then(function(){return self.skipWaiting()}));
@@ -105,6 +105,9 @@ self.addEventListener('pushsubscriptionchange',function(e){
 self.addEventListener('fetch',function(e){
   var r=e.request,url=new URL(r.url);
   if(r.method!=='GET'||url.origin!==location.origin)return;
+  // A member's next ride (site.js, nextride.html): always from the site, never
+  // kept; with no signal it just fails (no offline page)
+  if(url.pathname==='/calendar/next'){e.respondWith(fetch(r,{cache:'no-store'}));return}
 
   if(r.mode==='navigate'){
     var keep=keepable(url);

@@ -126,6 +126,7 @@ func seedDemo(s *Store, loc *time.Location) error {
 		}
 	}
 	s.d.Demo = true
+	s.d.NextRideCard = nextRideAll // the home page's next ride card shows in a preview (nextride.go)
 	err := s.save()
 	s.mu.Unlock()
 	if err != nil {
@@ -588,6 +589,9 @@ func seedDemoStats(st *Stats, s *Store, now time.Time) {
 			if n := visitors * f.share / 100 * (3 + (i+j)%3) / 4; n > 0 {
 				w.From[f.site] = n
 			}
+		}
+		if i < 12 { // I'm ins from the next ride card, since it came in
+			w.CardIns = (i*7)%5 + 1
 		}
 		st.d.Weeks[id] = w
 	}

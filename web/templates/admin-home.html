@@ -89,6 +89,7 @@
   <ul class="wrap-row tiles">
     <li><strong>{{.ImIns}}</strong> I’m ins {{template "stats-chg" .ImInChg}}</li>
     <li><strong>{{.Firsts}}</strong> first club {{if eq .Firsts 1}}ride{{else}}rides{{end}} {{template "stats-chg" .FirstChg}}</li>
+    <li title="I’m in on the home page’s next ride card"><strong>{{.CardIns}}</strong> from the card {{template "stats-chg" .CardChg}}</li>
   </ul>
 </section>
 </div>
@@ -120,6 +121,7 @@
   <ul class="wrap-row tiles">
     <li><strong>{{.ImIns}}</strong> I’m ins</li>
     <li><strong>{{.Firsts}}</strong> first club {{if eq .Firsts 1}}ride{{else}}rides{{end}}</li>
+    <li title="I’m in on the home page’s next ride card"><strong>{{.CardIns}}</strong> from the card</li>
     <li><strong>{{.Joined}}</strong> joined and paid</li>
   </ul>
   {{template "stats-bars" .ImIn}}

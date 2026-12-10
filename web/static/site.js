@@ -1028,4 +1028,58 @@
         .catch(function(){f.submit()});
     });
   }
+
+  // Next ride (nextride.html): the home page is the same cached page for
+  // everyone, so a signed-in device asks for its next club ride here and
+  // slides it up from the bottom. × or Esc hides that ride on this device
+  // (pv_nr_closed = its key); I'm in sends without leaving the page and the
+  // card turns green (?after= keeps showing the ride just joined). Anything
+  // unexpected sends the form the old way.
+  if(mark&&location.pathname==='/'&&window.fetch&&window.DOMParser&&!d.querySelector('.in-dock')){
+    var nr=null;
+    var nrGet=function(q){
+      return fetch('/calendar/next'+q,{credentials:'same-origin',cache:'no-store'}).then(function(r){
+        if(r.status!==200)return null;
+        return r.text().then(function(h){return new DOMParser().parseFromString(h,'text/html').querySelector('aside.next-ride')});
+      });
+    };
+    var nrClose=function(){
+      if(!nr)return;
+      var el=nr,gone=function(){el.remove()};nr=null;
+      try{localStorage.setItem('pv_nr_closed',el.getAttribute('data-key')||'')}catch(e){}
+      el.classList.remove('nr-show');
+      el.addEventListener('transitionend',gone);setTimeout(gone,400);
+    };
+    nrGet('').then(function(el){
+      if(!el)return;
+      var closed=null;
+      try{closed=localStorage.getItem('pv_nr_closed')}catch(e){}
+      if(closed!==null&&closed===el.getAttribute('data-key'))return;
+      nr=d.importNode(el,true);d.body.appendChild(nr);
+      requestAnimationFrame(function(){requestAnimationFrame(function(){if(nr)nr.classList.add('nr-show')})});
+    }).catch(function(){});
+    d.addEventListener('click',function(e){if(nr&&e.target.closest('.next-ride .nr-x'))nrClose()});
+    // Capture: runs before the menu's Esc, so an Esc that shuts the menu or Info leaves the card alone
+    d.addEventListener('keydown',function(e){
+      if(e.key==='Escape'&&nr&&!root.classList.contains('menu-open')&&!(dd&&dd.classList.contains('open')))nrClose();
+    },true);
+    d.addEventListener('submit',function(e){
+      var f=e.target;
+      if(e.defaultPrevented||!nr||!f.matches('.nr-form')||!nr.contains(f))return;
+      e.preventDefault();
+      var btn=f.querySelector('button,[type=submit]');if(btn)btn.disabled=true;
+      var key=nr.getAttribute('data-key')||'',landed='';
+      fetch(f.action,{method:'POST',body:new URLSearchParams(new FormData(f)),credentials:'same-origin'})
+        .then(function(r){if(!r.ok)throw new Error(r.status);landed=r.url;return r.text()})
+        .then(function(html){
+          // the ride page with an error on it: send the form the old way, so it shows
+          if(new DOMParser().parseFromString(html,'text/html').querySelector('.cal-err'))throw new Error('err');
+          return nrGet('?after='+encodeURIComponent(key)).then(function(el){
+            if(!el||!nr)throw new Error('gone');
+            var n=d.importNode(el,true);n.classList.add('nr-show');nr.replaceWith(n);nr=n;
+          }).catch(function(){location.assign(landed)}); // they're in: don't send it twice, show where it landed
+        })
+        .catch(function(){f.submit()});
+    });
+  }
 })();

@@ -157,6 +157,17 @@ func (a *App) canJoin(c CalRide) bool {
 	return c.IsRide() && !c.Cancelled && !c.Held && c.Date >= a.today().Format("2006-01-02")
 }
 
+// riderToken checks I'm in's form token. A signed-in member's genuine token
+// counts at any age (the next ride card's I'm in is often tapped within the
+// two seconds a bot gets caught by); anyone else's must be two seconds old.
+func (a *App) riderToken(tok string, member bool) bool {
+	if !member {
+		return a.validFormToken(tok)
+	}
+	_, ok := a.formTokenAge(tok)
+	return ok
+}
+
 // imIn adds (or updates) this browser's rider on a ride.
 func (a *App) imIn(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("key")
@@ -164,12 +175,12 @@ func (a *App) imIn(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Blocked a request from another website.", http.StatusForbidden)
 		return
 	}
-	if r.FormValue("website") != "" || !a.validFormToken(r.FormValue("ft")) {
+	// Signed in: their name, and their member email for changes.
+	m, member := a.signedIn(r)
+	if r.FormValue("website") != "" || !a.riderToken(r.FormValue("ft"), member) {
 		rideBack(w, r, key, "err=expired#going")
 		return
 	}
-	// Signed in: their name, and their member email for changes.
-	m, member := a.signedIn(r)
 	name, email := m.Name, m.Email
 	if !member {
 		name = cleanName(r.FormValue("rider_name"))
@@ -194,7 +205,7 @@ func (a *App) imIn(w http.ResponseWriter, r *http.Request) {
 	if o, ok := a.store.Ride(key); ok && !o.AsksWaiver() {
 		first = false // no club waiver to sign for a virtual or community ride
 	}
-	tell := false
+	tell, added := false, false
 	o, err := a.store.UpdateRide(key, func(c *CalRide) error {
 		if !a.canJoin(*c) {
 			return errClosed
@@ -212,7 +223,7 @@ func (a *App) imIn(w http.ResponseWriter, r *http.Request) {
 		if len(c.Riders) >= maxRiders {
 			return errRideFull
 		}
-		tell = c.tell(device, m.ID)
+		tell, added = c.tell(device, m.ID), true
 		c.Riders = append(c.Riders, RideRider{ID: randHex(6), Name: name, Email: email, Group: group, First: first, Device: device, Member: m.ID, Added: time.Now().UTC()})
 		return nil
 	})
@@ -226,6 +237,9 @@ func (a *App) imIn(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		rideBack(w, r, key, "err="+or(rideErrCode(err), "noride")+"#going")
 		return
+	}
+	if added && r.FormValue("from") == "card" && a.stats != nil { // the next ride card (nextride.go): a count, nothing else
+		a.stats.CardIn(time.Now())
 	}
 	if tell { // once per person per ride, however often they change their mind
 		a.alertRiderIn(o, name, first)

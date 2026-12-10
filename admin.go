@@ -128,10 +128,11 @@ type adminView struct {
 	Hero          HeroPhoto
 	Video         *heroVideoAdmin // Home photos → Top video (herovideo.go)
 	// Rides tab
-	Series   []RideSeries
-	Upcoming []RideOcc
-	Weekdays []monthOption
-	Held     []RideOcc // rides added on the website, waiting for approval
+	Series       []RideSeries
+	Upcoming     []RideOcc
+	Weekdays     []monthOption
+	Held         []RideOcc // rides added on the website, waiting for approval
+	NextRideCard string    // who gets the home page's next ride card (nextride.go)
 	// Rides → Start maps (startpinadmin.go)
 	StartsNone, StartsPinned []startRow
 	StravaReady              bool
@@ -383,6 +384,7 @@ var flashText = map[string]string{
 	"restored":             "Ride is back on the calendar.",
 	"on":                   "Marked as on.",
 	"rider-removed":        "Removed from the ride.",
+	"next-ride-saved":      "Saved.",
 	"setup":                "You’re logged in with the setup password. Add yourself and the other admins below: each gets an email to choose their own password, and from then on everyone logs in with their email.",
 	"invited":              "Added. They’ve been emailed a link to choose their password.",
 	"link-sent":            "A new password link is on its way.",
