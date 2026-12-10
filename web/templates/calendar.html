@@ -41,10 +41,10 @@
             {{if .Unofficial}}<span class="cal-pop-where">Community {{.Noun}} · not PaxVelo</span>{{end}}
             {{with .HostedBy}}<span class="cal-pop-where">Hosted by {{.}}</span>{{end}}
             {{with .Place}}<span class="cal-pop-where">{{.}}</span>{{end}}
-            {{with .Levels}}<span class="cal-pop-lvls">{{range .}}<span><span class="lvl lvl-{{.Key}}">{{.Name}}</span> {{.MPH}}</span>{{end}}</span>{{end}}
+            {{if .Levels}}<span class="cal-pop-lvls">{{.Pace}}<span>{{.PaceMPH}}</span></span>{{end}}
             {{if .Cancelled}}<span class="cal-pop-off">This {{.Noun}} is cancelled.{{with .StatusNote}} {{.}}{{end}}</span>{{else if .RSVP}}{{template "cal-pop-rsvp" .RSVP}}{{else if not .IsRide}}<span class="cal-pop-off">{{.LeaderSummary}}</span>{{else if .LedBy}}<ul class="cal-pop-slots">{{range .Slots}}{{$g := .Group}}{{with .Leader}}<li>{{with $g}}<span class="cal-pop-group">{{.}}</span> {{end}}{{.Name}}</li>{{end}}{{end}}</ul>{{end}}
             {{with .Meta}}<span class="cal-meta">{{.}}</span>{{end}}
-            <div class="cal-pop-foot">{{if .Joinable}}<a class="rc-in" href="/calendar/ride/{{.Key}}#going" data-key="{{.Key}}">{{icon "check"}}<span>I’m in</span></a>{{end}}
+            <div class="cal-pop-foot">{{if .Joinable}}<a class="rc-in" href="/calendar/ride/{{.Key}}#going" data-key="{{.Key}}">{{icon "check"}}<span>Join ride</span></a>{{end}}
             <a class="cal-pop-go" href="/calendar/ride/{{.Key}}{{if .RSVP}}#rsvp{{end}}">{{if and .RSVP .RSVP.Open}}View event or RSVP{{else if not .IsRide}}View event{{else if or (eq .Status "open") (eq .Status "partial")}}View ride or sign up to lead{{else}}View ride{{end}} →</a></div>
           </div>
         </div>{{end}}
@@ -59,7 +59,7 @@
       {{range .Rides}}<a class="cal-ride {{.Status}}" href="/calendar/ride/{{.Key}}">
         {{if .IsVirtual}}{{template "virtual-badge" .}} {{end}}{{template "bike-badge" .}}<span class="cal-time">{{.TimeLabel}}</span> {{.Name}}{{if not .IsRide}} {{template "kind-badge" .}}{{end}}{{if .Unofficial}} {{template "community-badge"}}{{end}}
         {{with .Place}}<span class="cal-place">{{.}}</span>{{end}}
-        <span class="lvls">{{range .Levels}}<span class="lvl lvl-{{.Key}}">{{.Name}}</span>{{end}}</span>
+        {{.Pace}}
         {{template "cal-lead" .}}
         {{with .Meta}}<span class="cal-meta">{{.}}</span>{{end}}
       </a>{{end}}
