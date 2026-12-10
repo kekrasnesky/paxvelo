@@ -8,12 +8,12 @@
     {{if .Open}}<p class="kit-status open"><strong>Open now</strong> <span>{{with .Shop.ClosesLabel}}Until {{.}}. {{end}}Members pay the club price.</span>{{with .OrderingLabel}} <span class="kit-count">{{.}}</span>{{end}}</p>
     {{else}}<p class="kit-status"><strong>Closed right now</strong></p>{{end}}
 
-    {{if .Test}}<p class="kit-note">That was a test email, so this link isn’t anyone’s.</p>
-    {{else if .Invalid}}<p class="kit-note">That link doesn’t work any more. Open the newest kit email, or get your link from <a href="/membership">My Membership</a>.</p>
+    {{if .Test}}<p class="kit-note">That was a test email, so this link doesn’t belong to anyone.</p>
+    {{else if .Invalid}}<p class="kit-note">That link has expired. Try the newest kit email, or grab a fresh link from <a href="/membership">My Membership</a>.</p>
     {{else if .Member}}
-      {{if .Lapsed}}<p class="kit-note">Hi {{.Member.FirstName}}! Your membership has run out, so the club price isn’t open to you right now. <a href="{{.MyLink}}">Renew on your membership page</a>, then come back here.</p>
+      {{if .Lapsed}}<p class="kit-note">Hi {{.Member.FirstName}}! Your membership has lapsed, so the club price is on hold for now. <a href="{{.MyLink}}">Renew</a> and come right back to order.</p>
       {{else if .Open}}<p class="kit-hi">Hi {{.Member.FirstName}}!</p>{{end}}
-    {{else if .Open}}<p class="kit-note">Members: open the link in the kit email we sent you, or find it on <a href="/membership">My Membership</a>. Not a member yet? <a href="/join">Join</a> to get the club price.</p>{{end}}
+    {{else if .Open}}<p class="kit-note">Already a member? Your order link is in the kit email, or on <a href="/membership">My Membership</a>. Not a member yet? <a href="/join">Join</a> and you’ll get the club price too.</p>{{end}}
 
     {{if .AskSurvey}}<p class="kit-survey"><a href="{{.Survey.Path}}">{{.Survey.Title}} survey</a> <strong>{{money .SurveyOff}} off</strong> for answering</p>
     {{else if .SurveyApplied}}<p class="kit-survey kit-survey-done"><span>Thanks for the survey response, {{.Member.FirstName}}!</span> <strong>{{money .SurveyOff}} discount applied</strong></p>{{end}}
@@ -67,6 +67,6 @@
   </section>
 
   {{with .Page}}{{.Body}}{{end}}
-  {{with .StoreURL}}<p class="kit-store">Need something between bulk orders? <a href="{{.}}" target="_blank" rel="noopener">Order any time from the team store</a> at the regular price.</p>{{end}}
+  {{with .StoreURL}}<p class="kit-store">Missed the order, or need something sooner? <a href="{{.}}" target="_blank" rel="noopener">The team store is open all year</a>, at the regular price.</p>{{end}}
 </article>
 {{end}}{{end}}

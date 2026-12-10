@@ -520,7 +520,13 @@ func (r *mdRenderer) list(kind string, items []string, people bool) (string, err
 		b.WriteString("<ul class=\"board\">\n")
 		for _, it := range items {
 			m := personRE.FindStringSubmatch(it)
-			avatar := `<span class="avatar" aria-hidden="true"></span>`
+			plain := strings.Map(func(r rune) rune {
+				if strings.ContainsRune("*_[]`", r) {
+					return -1
+				}
+				return r
+			}, m[2])
+			avatar := `<span class="avatar" aria-hidden="true">` + html.EscapeString(initials(plain)) + `</span>`
 			if m[1] != "" {
 				src, err := r.url(m[1])
 				if err != nil {

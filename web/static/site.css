@@ -311,6 +311,7 @@ strong{font-weight:600}
 .prose .board{gap:1.25rem;margin-top:2.5rem}
 .prose .board li{flex:0 1 clamp(150px,22vw,250px);gap:.2rem;padding:1.25rem 1.1rem 1.4rem;border-radius:var(--radius);background:var(--card);box-shadow:var(--shadow-1)}
 .prose .board .avatar{width:min(100%,11rem);margin-bottom:.9rem}
+.board span.avatar{display:grid;place-items:center;color:var(--muted);font:700 clamp(2.2rem,5vw,3.4rem)/1 var(--display);letter-spacing:.02em}
 .prose .board strong{font:700 var(--fs-h3)/1.1 var(--display);color:var(--ink)}
 .prose .board span:not(.avatar){color:var(--muted);font-size:.95rem}
 @media (max-width:480px){.prose .board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}.prose .board li{padding:1rem .75rem 1.1rem}.prose .board strong{font-size:1.15rem}}

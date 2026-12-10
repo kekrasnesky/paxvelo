@@ -98,7 +98,7 @@ func TestKitPage(t *testing.T) {
 		t.Fatalf("/kit: %d", w.Code)
 	}
 	got := w.Body.String()
-	for _, want := range []string{"<h1>Club Kit</h1>", `href="https://example.com/kit"`, "Order any time from the team store", `<a href="/kit" aria-current="page">Club Kit</a>`} {
+	for _, want := range []string{"<h1>Club Kit</h1>", `href="https://example.com/kit"`, "The team store is open all year", `<a href="/kit" aria-current="page">Club Kit</a>`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the kit page is missing %q", want)
 		}
