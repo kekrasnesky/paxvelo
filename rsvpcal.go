@@ -137,7 +137,7 @@ func (a *App) calRSVP(r *http.Request, o RideOcc) *rsvpView {
 
 // rsvpPublicAnswer saves an answer from anyone on a public invitation's
 // calendar event: honeypot, form token and 20 an hour per connection, like
-// I'm in.
+// Join ride.
 func (a *App) rsvpPublicAnswer(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
 	key := r.PathValue("key")

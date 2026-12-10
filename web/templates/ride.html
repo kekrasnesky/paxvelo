@@ -51,7 +51,7 @@
   {{$levels := $r.Levels}}{{$route := $r.RouteStats}}
   {{if or $levels $route (not $r.IsRide)}}<dl class="ride-stats-row">
     {{if not $r.IsRide}}<div><dt>What</dt><dd>{{template "kind-icon" $r}}{{$r.KindName}}{{if .Series}}, every week{{end}}</dd></div>{{end}}
-    {{with $levels}}{{if eq (len .) 1}}{{range .}}<div><dt>Level</dt><dd><span class="lvl lvl-{{.Key}}">{{.Name}}</span><span class="lvl-mph">{{.MPH}}</span></dd></div>{{end}}{{else}}<div class="lvl-row"><dt>Levels</dt><dd><ul class="lvl-list">{{range .}}<li><span class="lvl lvl-{{.Key}}">{{.Name}}</span> {{.MPH}}</li>{{end}}</ul></dd></div>{{end}}{{end}}
+    {{with $levels}}<div class="lvl-row"><dt>{{if eq (len .) 1}}Level{{else}}Levels{{end}}</dt><dd>{{$r.Pace}}<span class="lvl-mph">{{$r.PaceMPH}}</span></dd></div>{{end}}
     {{if $route}}<div><dt>Distance</dt><dd>{{$r.Route.Miles}}</dd></div><div><dt>Climbing</dt><dd>{{$r.Route.Feet}}</dd></div>{{end}}
   </dl>{{end}}
 
@@ -123,7 +123,7 @@
       {{if and .First $r.AsksWaiver}}<a class="btn" href="/ride-waiver">Sign the ride waiver</a>{{end}}
       {{if .First}}<a class="btn btn-quiet join-link" href="/join">Join PaxVelo</a>{{end}}
     </div>
-    {{else}}{{if .CanJoin}}<form class="in-form" id="in-form" method="post" action="/calendar/ride/{{$r.Key}}/in" aria-label="I’m in: {{$r.Name}}">
+    {{else}}{{if .CanJoin}}<form class="in-form" id="in-form" method="post" action="/calendar/ride/{{$r.Key}}/in" aria-label="Join ride: {{$r.Name}}">
       <div class="in-head"><span><strong>{{$r.Name}}</strong>{{$r.ShortDate}}{{with $r.Time}} · {{timeLabel .}}{{end}}</span><button type="button" class="in-close" aria-label="Close">{{icon "x"}}</button></div>
       <input type="hidden" name="ft" value="{{$d.Token}}">
       <span class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></span>
@@ -131,7 +131,7 @@
       {{if gt (len $r.Groups) 1}}<fieldset class="in-groups"><legend>Group</legend>{{range $r.Groups}}<label><input type="radio" name="group" value="{{.}}"><span>{{.}}</span></label>{{end}}<label><input type="radio" name="group" value="" checked><span>Not sure</span></label></fieldset>{{end}}
       {{if not .SignedName}}<label><span>Email <span class="opt">for changes</span></span> <input type="email" name="email" maxlength="254" autocomplete="email"></label>{{end}}
       {{if $r.AsksWaiver}}<label class="in-first"><input type="checkbox" name="first" value="1"> First club ride</label>{{end}}
-      <button type="submit" class="btn">{{icon "check"}}I’m in</button>
+      <button type="submit" class="btn">Join ride</button>
     </form>{{end}}{{end}}
   </section>{{end}}
   {{template "ride-host" .}}
@@ -152,7 +152,7 @@
     {{with .Me}}{{if and .First $r.AsksWaiver}}<a class="btn btn-sm btn-quiet" href="/ride-waiver">Sign the ride waiver</a>{{else}}<div class="in-dock-who"><b>You’re in{{with .Group}} · {{.}}{{end}}</b><span>{{$r.AllGoing}} going</span></div>{{end}}
     {{template "in-toggle" $r}}
     {{else}}<div class="in-dock-who">{{with $r.AllGoing}}<b>{{.}} going</b>{{with $r.Riders}}<span class="in-faces" aria-hidden="true">{{range $i, $x := .}}{{if lt $i 4}}{{if $x.Photo}}<img src="{{$x.Photo}}" alt="">{{else}}<span>{{$x.Initials}}</span>{{end}}{{end}}{{end}}</span>{{end}}{{else}}<b>{{$r.ShortDate}}{{with $r.Time}} · {{timeLabel .}}{{end}}</b>{{end}}</div>
-    <a class="btn" href="#going" data-sheet>{{icon "check"}}I’m in</a>{{end}}
+    <a class="btn" href="#going" data-sheet>Join ride</a>{{end}}
   </div>{{end}}
 </article>
 {{end}}{{end}}
@@ -222,5 +222,5 @@
     {{with $r.Leaders}}<ul class="spots"><li class="spot led"><div class="spot-who"><strong>{{(index . 0).Name}}</strong><span class="spot-role">{{$r.HostLabel}}</span></div></li></ul>{{end}}{{end}}
     {{if .Past}}<p class="cal-note">This event has already happened.</p>{{end}}
   </section>{{end}}{{end}}
-{{/* "I'm in", pressed: tapping it again takes this browser's rider off the ride (imin.go). */}}
-{{define "in-toggle"}}<form class="out-form" method="post" action="/calendar/ride/{{.Key}}/out"><button type="submit" class="btn in-toggle" aria-pressed="true" aria-label="I’m in" title="Can’t make it">{{icon "check"}}I’m in</button></form>{{end}}
+{{/* Join ride, pressed ("You’re in"): tapping it again takes this browser's rider off the ride (imin.go). */}}
+{{define "in-toggle"}}<form class="out-form" method="post" action="/calendar/ride/{{.Key}}/out"><button type="submit" class="btn in-toggle" aria-pressed="true" title="Can’t make it">{{icon "check"}}You’re in</button></form>{{end}}

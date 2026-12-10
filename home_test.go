@@ -71,9 +71,9 @@ func TestComingUp(t *testing.T) {
 	home := do(t, h, nil, "GET", "/", "", nil).Body.String()
 	for _, want := range []string{
 		`<a class="cu-ride" href="/calendar/ride/` + spin.Key + `">`, `<span class="cu-place">Virtual</span>`, `6:00<small>pm</small>`, `<span class="cu-virtual">Zwift</span>`,
-		`<span class="cu-bar" title="Social 16–18 mph, Intermediate 18–20 mph, Elite 20&#43; mph"><i class="lv-social on"></i><i class="lv-intermediate on"></i><i class="lv-elite on"></i></span><span class="cu-level">All levels</span>`,
+		`<span class="cu-pace"><span class="pace" title="Social 16–18 mph, Intermediate 18–20 mph, Elite 20+ mph">`, `<span class="pace-name">All levels</span>`,
 		`<a class="cu-ride cu-off" href="/calendar/ride/` + off.Key + `">`, `<span class="cu-flag">Cancelled</span>`,
-		`<i class="lv-social"></i><i class="lv-intermediate"></i><i class="lv-elite on"></i></span><span class="cu-level">Elite</span>`,
+		`<i class="lvl-social"></i><i class="lvl-intermediate"></i><i class="lvl-elite on"></i></span><span class="pace-name">Elite</span>`,
 	} {
 		if !strings.Contains(home, want) {
 			t.Errorf("Coming up is missing %q", want)
@@ -85,7 +85,7 @@ func TestComingUp(t *testing.T) {
 
 	// An event that isn't a ride has no pace bar.
 	o := RideOcc{CalRide: CalRide{Date: day(2), Name: "Board Meeting", Kind: "meeting"}}
-	if got := string(comingUpWidget([]RideOcc{o}, "")); !strings.Contains(got, `<span class="cu-level">Club meeting</span>`) || strings.Contains(got, "cu-bar") {
+	if got := string(comingUpWidget([]RideOcc{o}, "")); !strings.Contains(got, `<span class="cu-kind">Club meeting</span>`) || strings.Contains(got, "pace-bar") {
 		t.Errorf("an event: %s", got)
 	}
 	if got := string(comingUpWidget(nil, "No rides until March.")); !strings.Contains(got, `<p class="cal-none">No rides until March.</p>`) || !strings.Contains(got, "Full calendar") {

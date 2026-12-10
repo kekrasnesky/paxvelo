@@ -11,7 +11,7 @@ import (
 // Anyone can ask for ride alerts by email in the Ride alerts panel. Nothing
 // comes until they press Confirm (opening the link changes nothing);
 // then a cancellation or a put-back emails them with a Stop link, except
-// a rider who said "I'm in" with that address (they get the rider email).
+// a rider who tapped Join ride with that address (they get the rider email).
 func TestRideAlertEmails(t *testing.T) {
 	a, h, _ := rideApp(t)
 	var mu sync.Mutex

@@ -403,7 +403,7 @@ func (a *App) sendRideMail(key string) string {
 }
 
 // rideMailText is the email: the ride's route map, name, when and where,
-// level, distance and forecast, the leader's message, and I'm in.
+// level, distance and forecast, the leader's message, and Join ride.
 func (a *App) rideMailText(o RideOcc) (subject, body string) {
 	m := o.ClubMail
 	when := o.ShortDate()
@@ -454,7 +454,7 @@ func (a *App) rideMailText(o RideOcc) (subject, body string) {
 		line("*" + mailLiteral(m.By) + ", ride leader*\n")
 	}
 	if a.canJoin(o.CalRide) {
-		line("[[I’m in](" + link + "#going)]\n")
+		line("[[Join ride](" + link + "#going)]\n")
 	}
 	foot := "[Route and details](" + link + ")"
 	if n := len(o.Riders); n > 0 {

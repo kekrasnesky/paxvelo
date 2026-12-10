@@ -50,8 +50,8 @@ type calView struct {
 	Loaners    []bikeChoice  // ready loaner bikes, while the ride takes requests (loaners.go)
 	RSVP       *rsvpView     // the event's invitation, when it has one (rsvpcal.go)
 	Directions string        // the event's Directions button, with an invitation
-	CanJoin    bool          // the ride takes "I'm in" (imin.go)
-	Me         *RideRider    // this browser's "I'm in", if any
+	CanJoin    bool          // the ride takes "Join ride" (imin.go)
+	Me         *RideRider    // this browser's "Join ride", if any
 	RiderName  string        // the name it used last time, for the form
 	ClubRoutes []Route       // the Route box's list (rideroute.go)
 	Starts     string        // Add to the Calendar's starting values by weekday (ridestarts.go)
@@ -356,7 +356,7 @@ const comingUpRides = 2
 // comingUpTpl is the home page's Coming up, wherever a page says
 // {coming-up}: Full calendar, then the next two rides as rows of a board
 // (day, name and start, time, weather, pace), each a link to its ride.
-var comingUpTpl = template.Must(template.New("").Funcs(template.FuncMap{"pace": paceBarOf, "wxWord": wxWord}).Parse(`<p class="coming-more"><a href="/calendar">Full calendar</a></p>
+var comingUpTpl = template.Must(template.New("").Funcs(template.FuncMap{"wxWord": wxWord}).Parse(`<p class="coming-more"><a href="/calendar">Full calendar</a></p>
 {{if .Rides}}<ol class="coming">
 {{range .Rides}}<li><a class="cu-ride{{if .Cancelled}} cu-off{{end}}" href="/calendar/ride/{{.Key}}">
 <span class="cu-day"><span>{{.Badge.Wday}}</span><b>{{.Badge.Day}}</b></span>
@@ -364,7 +364,7 @@ var comingUpTpl = template.Must(template.New("").Funcs(template.FuncMap{"pace": 
 <span class="cu-place">{{with .Place}}{{.}}{{else}}{{if .IsVirtual}}Virtual{{end}}{{end}}</span>{{if .IsOn}}{{with .StatusNote}}<span class="cu-note">{{.}}</span>{{end}}{{end}}</span>
 <span class="cu-time">{{if .Time}}{{.StartClock}}<small>{{.StartAMPM}}</small>{{end}}</span>
 <span class="cu-wx">{{with .Weather}}<span title="{{.Line}}">{{.Temp}}°<em>{{wxWord .Forecast}}</em></span>{{else}}{{if and .IsVirtual .OnZwift}}<span class="cu-virtual">Zwift</span>{{end}}{{end}}</span>
-<span class="cu-pace">{{with pace .}}<span class="cu-bar" title="{{.Title}}">{{range .Segs}}<i class="lv-{{.Key}}{{if .On}} on{{end}}"></i>{{end}}</span><span class="cu-level">{{.Name}}</span>{{else}}<span class="cu-level">{{.KindName}}</span>{{end}}</span>
+<span class="cu-pace">{{with .Pace}}{{.}}{{else}}<span class="cu-kind">{{.KindName}}</span>{{end}}</span>
 </a></li>
 {{end}}</ol>{{else}}<p class="cal-none">{{.Note}}</p>{{end}}`))
 
@@ -377,43 +377,6 @@ func comingUpWidget(rides []RideOcc, note string) template.HTML {
 		log.Printf("drawing Coming up: %v", err)
 	}
 	return template.HTML(b.String())
-}
-
-// ridePace is a ride's levels as a pace bar: a segment for each level, the
-// ride's lit, and what to call them ("Social", "All levels").
-type ridePace struct {
-	Segs        []paceSeg
-	Name, Title string
-}
-
-type paceSeg struct {
-	Key string
-	On  bool
-}
-
-// paceBarOf is the ride’s pace bar, nil for an event that isn't a ride.
-func paceBarOf(o RideOcc) *ridePace {
-	lv := o.Levels()
-	if len(lv) == 0 {
-		return nil
-	}
-	p := &ridePace{}
-	var names, titles []string
-	for _, l := range rideLevels {
-		on := false
-		for _, x := range lv {
-			on = on || x.Key == l.Key
-		}
-		p.Segs = append(p.Segs, paceSeg{l.Key, on})
-		if on {
-			names, titles = append(names, l.Name), append(titles, l.Name+" "+l.MPH)
-		}
-	}
-	p.Name, p.Title = strings.Join(names, " or "), strings.Join(titles, ", ")
-	if len(names) == len(rideLevels) {
-		p.Name = "All levels"
-	}
-	return p
 }
 
 // wxWord is the forecast in a word or two, under the temperature.

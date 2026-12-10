@@ -10,11 +10,12 @@ import (
 	"strings"
 )
 
-// Ride cards: the home page's Next Rides and the calendar's Coming up. Each
-// card has the date and name, the route's shape top right (an event's icon,
-// or the Zwift logo, when there's no route), a row of Start · Distance ·
-// Weather, then the levels and how many are going. A cell with nothing to
-// show (no time, no known distance, no forecast) is left out.
+// Ride cards: the home page's Next Rides and the calendar's Coming up, as
+// rows of a ride board. Each has the day (Sat over 12) down the left, the
+// name and start, what it is top right (an event's icon, the Zwift logo or
+// the bike), a line of Start · Distance · Weather, then the pace bar, how
+// many are going and Join ride. A cell with nothing to show (no time, no
+// known distance, no forecast) is left out.
 
 // cardIcon is one of cardIcons as an inline SVG.
 func cardIcon(name string) template.HTML {
@@ -71,7 +72,7 @@ func (o RideOcc) MilesRounded() int {
 }
 
 // GoingCount is how many are coming: the RSVP's head count on an event that
-// has one, else who said "I'm in" here, else who joined on Strava.
+// has one, else who tapped Join ride here, else who joined on Strava.
 func (o RideOcc) GoingCount() int {
 	switch {
 	case o.Cancelled:
@@ -92,7 +93,7 @@ func (o RideOcc) Faces() []RideRider {
 	return o.Riders[:min(len(o.Riders), 4)]
 }
 
-// AllGoing is how many are riding: who said I'm in here and who joined the
+// AllGoing is how many are riding: who tapped Join ride here and who joined the
 // Strava event, counting someone who did both once (matched by first name
 // and last initial, or first name alone when that's all they typed).
 func (o RideOcc) AllGoing() int {
@@ -114,7 +115,7 @@ func (o RideOcc) AllGoing() int {
 	return n + max(strava, 0)
 }
 
-// sameRider reports whether a name typed for I'm in is the Strava rider
+// sameRider reports whether a name typed for Join ride is the Strava rider
 // shown as "Pat R.".
 func sameRider(typed, strava string) bool {
 	t, s := strings.Fields(strings.ToLower(typed)), strings.Fields(strings.ToLower(strava))
@@ -201,24 +202,25 @@ func (f Forecast) Note() string {
 }
 
 var rideCardTpl = template.Must(template.New("card").Funcs(template.FuncMap{"cardIcon": cardIcon, "icon": icon}).Parse(`<div class="ride-card {{.Status}}">
-<span class="rc-top"><span class="rc-head">
-<span class="rc-when">{{.ShortDate}}{{if .Cancelled}} <span class="rc-off">{{.LeaderSummary}}</span>{{else if .IsOn}} <span class="rc-on">On</span>{{end}}</span>
+{{with .Badge}}<span class="rc-day" aria-hidden="true"><span>{{.Wday}}</span><b>{{.Day}}</b></span>{{end}}
+<span class="rc-head">
+<span class="rc-when"><span class="sr">{{.ShortDate}}</span>{{if .Cancelled}} <span class="rc-off">{{.LeaderSummary}}</span>{{else if .IsOn}} <span class="rc-on">On</span>{{end}}</span>
 <span class="rc-name"><a class="rc-link" href="/calendar/ride/{{.Key}}">{{.Name}}</a>{{if .Unofficial}} <span class="community-tag" title="Not a PaxVelo event: no club waiver or insurance">Community</span>{{end}}</span>
 {{with .Place}}<span class="rc-place">{{.}}</span>{{else}}{{if .IsVirtual}}<span class="rc-place">Virtual</span>{{end}}{{end}}
 {{if .IsOn}}{{with .StatusNote}}<span class="rc-status">{{.}}</span>{{end}}{{end}}
-</span>{{.Mark}}</span>
+</span>{{.Mark}}
 {{if or .Time .MilesRounded .Weather}}<span class="rc-nums">
 {{if .Time}}<span class="rc-num"><span class="rc-k">Start</span><span class="rc-v">{{.StartClock}}<small>{{.StartAMPM}}</small></span></span>{{end}}
 {{with .MilesRounded}}<span class="rc-num"><span class="rc-k">Distance</span><span class="rc-v">{{.}}<small>mi</small></span></span>{{end}}
 {{with .Weather}}<span class="rc-num rc-wx wx-{{.Kind}}{{if .Night}} wx-night{{end}}{{if .Rainy}} wx-wet{{end}}" title="{{.Line}}"><span class="rc-k">Weather</span><span class="rc-v">{{.Icon}}{{.Temp}}°</span>{{with .CardFlag}}<span class="rc-sub rc-flag flag-{{.Level}}">{{.Text}}</span>{{else}}{{with .Note}}<span class="rc-sub">{{if not $.Weather.Rainy}}{{cardIcon "wind"}}{{end}}{{.}}</span>{{end}}{{end}}</span>{{end}}
 </span>{{end}}
-<span class="rc-foot"><span class="lvls">{{range .Levels}}<span class="lvl lvl-{{.Key}}">{{.Name}}</span>{{end}}</span>{{if and .Joinable (not .RSVP)}}<span class="rc-going" data-in{{if not .GoingCount}} hidden{{end}}>{{template "who" .}}{{.GoingCount}} going</span>{{else}}{{with .GoingCount}}<span class="rc-going">{{template "who" $}}{{.}} going</span>{{end}}{{end}}{{with .CommentCount}}<span class="rc-count" title="{{.}} {{if eq . 1}}comment{{else}}comments{{end}}">{{icon "message"}}{{.}}</span>{{end}}{{if .Joinable}}{{template "rc-in" .}}{{end}}</span>
+<span class="rc-foot">{{.Pace}}{{if and .Joinable (not .RSVP)}}<span class="rc-going" data-in{{if not .GoingCount}} hidden{{end}}>{{template "who" .}}{{.GoingCount}} going</span>{{else}}{{with .GoingCount}}<span class="rc-going">{{template "who" $}}{{.}} going</span>{{end}}{{end}}{{with .CommentCount}}<span class="rc-count" title="{{.}} {{if eq . 1}}comment{{else}}comments{{end}}">{{icon "message"}}{{.}}</span>{{end}}</span>{{if .Joinable}}{{template "rc-in" .}}{{end}}
 </div>
 {{- define "who"}}{{with .Faces}}<span class="rc-faces" aria-hidden="true">{{range .}}{{if .Photo}}<img src="{{.Photo}}" alt="">{{else}}<span>{{.Initials}}</span>{{end}}{{end}}</span>{{else}}{{cardIcon "users"}}{{end}}{{end}}
-{{- define "rc-in"}}<a class="rc-in" href="/calendar/ride/{{.Key}}#going" data-key="{{.Key}}">{{icon "check"}}<span>I’m in</span></a>{{end}}`))
+{{- define "rc-in"}}<a class="rc-in" href="/calendar/ride/{{.Key}}#going" data-key="{{.Key}}">{{icon "check"}}<span>Join ride</span></a>{{end}}`))
 
 // rideCard is the {{rideCard .}} template function. The card isn't one
-// link: its name is (stretched over the card by site.css), so the I'm in
+// link: its name is (stretched over the card by site.css), so the Join ride
 // button beside it can be a link of its own (cardin.go).
 func rideCard(o RideOcc) template.HTML {
 	var b bytes.Buffer
@@ -226,4 +228,69 @@ func rideCard(o RideOcc) template.HTML {
 		log.Printf("drawing the card for ride %s: %v", o.Key, err)
 	}
 	return template.HTML(b.String())
+}
+
+// Pace is the ride's levels as a pace bar: three segments, Social ·
+// Intermediate · Elite, the ride's own lit in their colours, and its name
+// beside them ("Social", "Intermediate–Elite", "All levels"); each level's
+// speed in the tooltip. Empty for an event.
+func (o RideOcc) Pace() template.HTML { return paceBar(o.Levels()) }
+
+func paceBar(lv []rideLevel) template.HTML {
+	if len(lv) == 0 {
+		return ""
+	}
+	var tips []string
+	for _, l := range lv {
+		tips = append(tips, l.Name+" "+l.MPH)
+	}
+	var b strings.Builder
+	b.WriteString(`<span class="pace" title="` + template.HTMLEscapeString(strings.Join(tips, ", ")) + `"><span class="pace-bar" aria-hidden="true">`)
+	for _, l := range rideLevels {
+		on := ""
+		if slices.ContainsFunc(lv, func(x rideLevel) bool { return x.Key == l.Key }) {
+			on = " on"
+		}
+		b.WriteString(`<i class="lvl-` + l.Key + on + `"></i>`)
+	}
+	b.WriteString(`</span><span class="pace-name">` + template.HTMLEscapeString(paceName(lv)) + `</span></span>`)
+	return template.HTML(b.String())
+}
+
+// paceName names a ride's levels in a few words: one level's name, all
+// three as "All levels", two side by side as "Intermediate–Elite".
+func paceName(lv []rideLevel) string {
+	idx := func(key string) int {
+		return slices.IndexFunc(rideLevels, func(l rideLevel) bool { return l.Key == key })
+	}
+	switch {
+	case len(lv) == len(rideLevels):
+		return "All levels"
+	case len(lv) == 2 && idx(lv[1].Key)-idx(lv[0].Key) == 1:
+		return lv[0].Name + "–" + lv[1].Name
+	}
+	var names []string
+	for _, l := range lv {
+		names = append(names, l.Name)
+	}
+	return strings.Join(names, ", ")
+}
+
+// PaceMPH is the speed the ride's levels cover, from the slowest one's low
+// end to the fastest one's top: "16–20 mph" for Social–Intermediate, "18+
+// mph" for Intermediate–Elite.
+func (o RideOcc) PaceMPH() string {
+	lv := o.Levels()
+	switch len(lv) {
+	case 0:
+		return ""
+	case 1:
+		return lv[0].MPH
+	}
+	low, _, _ := strings.Cut(strings.TrimSuffix(lv[0].MPH, " mph"), "–")
+	low = strings.TrimSuffix(low, "+")
+	if _, high, ok := strings.Cut(strings.TrimSuffix(lv[len(lv)-1].MPH, " mph"), "–"); ok {
+		return low + "–" + high + " mph"
+	}
+	return low + "+ mph"
 }

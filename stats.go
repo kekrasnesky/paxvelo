@@ -69,7 +69,7 @@ type weekStats struct {
 	Phones   int                   `json:"phones"` // visitors on a phone
 	Pages    map[string]*pageStats `json:"pages"`
 	From     map[string]int        `json:"from,omitempty"`     // views of people who came from another site, by site
-	CardIns  int                   `json:"card_ins,omitempty"` // I'm ins from the next ride card that added a rider (nextride.go)
+	CardIns  int                   `json:"card_ins,omitempty"` // ride joins from the next ride card that added a rider (nextride.go)
 	Comments int                   `json:"comments,omitempty"` // ride comments written (ridecomments.go)
 }
 
@@ -236,7 +236,7 @@ func (s *Stats) View(page, from, ip, ua string, now time.Time) {
 	s.dirty = true
 }
 
-// CardIn counts an I'm in from the home page's next ride card: a number for
+// CardIn counts a Join ride from the home page's next ride card: a number for
 // the week, never who or which device.
 func (s *Stats) CardIn(now time.Time) {
 	s.mu.Lock()
@@ -513,8 +513,8 @@ func siteHost(host string) string {
 
 // The screen shows one finished week at a time, next to the week before:
 // are more people visiting, how many who look at Join go on to join and
-// pay, and how many say I'm in (and come for their first club ride).
-// "Last 12 months" shows the same by month. Joins and I'm ins are counted
+// pay, and how many join a ride (and come for their first club ride).
+// "Last 12 months" shows the same by month. Joins and ride joins are counted
 // from the club's own records, never tied to a visit.
 
 type statsView struct {
@@ -536,7 +536,7 @@ type statsView struct {
 	Firsts   int
 	ImInChg  statsChange
 	FirstChg statsChange
-	CardIns  int // of the I'm ins, from the next ride card
+	CardIns  int // of the ride joins, from the next ride card
 	CardChg  statsChange
 	Comments int // ride comments written (ridecomments.go)
 	ComChg   statsChange
@@ -712,7 +712,7 @@ func (a *App) statsView(week string, now time.Time) statsView {
 		v.Join.Steps = append(v.Join.Steps, st)
 	}
 
-	// I'm in: by the week each rider said so. Rides are looked up from
+	// Join ride: by the week each rider said so. Rides are looked up from
 	// before the week to well after today, as people sign up ahead.
 	rides := a.store.Rides(start.AddDate(0, 0, -14), now.AddDate(0, 6, 0))
 	var prevIns, prevFirsts int
@@ -737,7 +737,7 @@ func (a *App) statsView(week string, now time.Time) statsView {
 	v.Comments, v.ComChg = ws.Comments, changeOf(ws.Comments, prev.Comments)
 
 	// Rides of the week and the one after, with how many looked at each
-	// one's page (all weeks added up) and said I'm in.
+	// one's page (all weeks added up) and joined.
 	looks := map[string]int{}
 	for _, w := range weeks {
 		for path, p := range w.Pages {
@@ -814,7 +814,7 @@ func (a *App) statsLong(now time.Time) statsView {
 		}
 	}
 
-	v.Visits, v.ImIn = statsChart{Unit: "visitors"}, statsChart{Unit: "I’m ins"}
+	v.Visits, v.ImIn = statsChart{Unit: "visitors"}, statsChart{Unit: "ride joins"}
 	for i := range statsMonths {
 		t := first.AddDate(0, i, 0)
 		m, name := month(t), t.Format("January 2006")
