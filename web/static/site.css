@@ -1198,6 +1198,9 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 :root.mm-open .mm{left:0;right:0;bottom:0;height:calc(100dvh - 2.75rem);border-radius:28px 28px 0 0}
 .mm-scrim{position:fixed;inset:0;z-index:39;background:var(--scrim);opacity:0;pointer-events:none;transition:opacity .3s}
 :root.mm-open .mm-scrim{opacity:1;pointer-events:auto}
+/* dragged to the top or flicked: the card fills the screen, then /membership opens (site.js mmToPage) */
+.mm.mm-go{left:0;right:0;bottom:0;width:auto;height:100dvh;border-radius:0;transition:height .26s var(--mm-ease),left .26s var(--mm-ease),right .26s var(--mm-ease),bottom .26s var(--mm-ease),border-radius .26s var(--mm-ease)}
+:root.mm-going .mm-scrim{opacity:1}
 :root.mm-open{overflow:hidden}
 .mm-scroll{height:100%;overflow:hidden}
 :root.mm-open .mm-scroll{overflow-y:auto;overscroll-behavior:contain}

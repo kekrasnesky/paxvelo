@@ -1105,9 +1105,18 @@
         drag.on=true;mm.style.transition='none';mm.classList.add('mm-drag');
       }
       e.preventDefault();drag.dy=dy;
+      var now=Date.now();drag.v=(drag.ly!==undefined&&now>drag.lt)?(e.touches[0].clientY-drag.ly)/(now-drag.lt):0;drag.ly=e.touches[0].clientY;drag.lt=now;
       if(drag.open)mm.style.transform='translateY('+Math.max(0,dy)+'px)';
       else mm.style.height=Math.min(innerHeight-44,drag.h-dy)+'px';
     },{passive:false});
+    var mmToPage=function(){
+      if(mmPushed)history.replaceState(null,'',mmFrom);
+      var go=function(){location.assign('/membership')};
+      if(matchMedia('(prefers-reduced-motion: reduce)').matches){go();return}
+      mm.style.height='';mm.classList.add('mm-go');root.classList.add('mm-going');
+      setTimeout(go,260);
+    };
+    addEventListener('pageshow',function(e){if(e.persisted&&mm){mm.classList.remove('mm-go');root.classList.remove('mm-going');mmFit()}}); // back from the page
     var dragDone=function(){
       if(!drag)return;
       var g=drag;drag=null;
@@ -1116,7 +1125,12 @@
       var fast=Math.abs(g.dy)/Math.max(1,dragEnd-g.t)>.5;
       mm.style.transition='';mm.classList.remove('mm-drag');void mm.offsetHeight;
       if(g.open){mm.style.transform='';if(g.dy>100||(fast&&g.dy>30))mmClose()}
-      else{mm.style.height='';if(-g.dy>70||(fast&&-g.dy>25))mmOpen()}
+      else{
+        // all the way up, or a quick flick: the card becomes the My Membership page
+        var top=g.h-g.dy>=innerHeight-44-24,flick=g.v<-.9&&-g.dy>40;
+        if(top||flick){mmToPage();return}
+        mm.style.height='';if(-g.dy>70||(fast&&-g.dy>25))mmOpen()
+      }
     };
     d.addEventListener('touchend',dragDone);
     d.addEventListener('touchcancel',dragDone);
