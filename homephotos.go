@@ -30,9 +30,11 @@ type HomePhoto struct {
 
 func defaultHomePhotos() []HomePhoto {
 	return []HomePhoto{
-		{Photo: "/photos/shop-ride.webp", Alt: "PaxVelo riders lined up outside Old Line Cycles at dusk"},
-		{Photo: "/photos/ice-cream.webp", Alt: "Riders with ice cream after a club ride"},
 		{Photo: "/photos/club-kit.webp", Alt: "Four riders in the blue PaxVelo kit"},
+		{Photo: "/photos/ice-cream.webp", Alt: "Riders with ice cream after a club ride", Focus: "59% 45% 1.29"},
+		{Photo: "/photos/team-photo.webp", Alt: "PaxVelo riders in club kit lined up by the road"},
+		{Photo: "/photos/road-ride.webp", Alt: "A group ride, seen from the front"},
+		{Photo: "/photos/ride-start.webp", Alt: "Riders with their bikes in a parking lot"},
 	}
 }
 

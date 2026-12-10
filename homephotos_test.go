@@ -32,29 +32,31 @@ func homePhotosForm(t *testing.T, rows [][4]string, files int) (string, *bytes.B
 	return mw.FormDataContentType(), &buf
 }
 
-// The home page starts with the club's three photos, and an admin can
+// The home page starts with the club's five photos, and an admin can
 // describe, reorder, remove and add them.
 func TestHomePhotos(t *testing.T) {
 	a, h, admin := testApp(t)
 	a.rebuildContent() // main does this at startup, with the saved photos
-	if home := do(t, h, nil, "GET", "/", "", nil).Body.String(); !strings.Contains(home, `src="/photos/shop-ride.webp"`) || strings.Contains(home, `class="strip-btn`) {
-		t.Fatal("the home page should start with the three club photos, and no arrows")
+	if home := do(t, h, nil, "GET", "/", "", nil).Body.String(); !strings.Contains(home, `src="/photos/team-photo.webp"`) || !strings.Contains(home, `class="strip-btn next"`) {
+		t.Fatal("the home page should start with the five club photos, with arrows")
 	}
 	if w := do(t, h, admin, "GET", "/admin/home-photos", "", nil); w.Code != http.StatusOK {
 		t.Fatalf("admin tab: %d", w.Code)
 	}
 
-	// Put ice cream first, drop the kit photo, and add two new ones.
+	// Put ice cream first, drop three, and add two new ones.
 	ct, body := homePhotosForm(t, [][4]string{
-		{"/photos/shop-ride.webp", "At the shop", "2", ""},
-		{"/photos/ice-cream.webp", "Ice cream stop", "1", ""},
 		{"/photos/club-kit.webp", "", "3", "remove"},
+		{"/photos/ice-cream.webp", "Ice cream stop", "1", ""},
+		{"/photos/team-photo.webp", "Team photo", "2", ""},
+		{"/photos/road-ride.webp", "", "4", "remove"},
+		{"/photos/ride-start.webp", "", "5", "remove"},
 	}, 2)
 	if w := do(t, h, admin, "POST", "/admin/home-photos", ct, body); w.Code != http.StatusSeeOther {
 		t.Fatalf("save: %d %s", w.Code, w.Body.String())
 	}
 	got := a.store.HomePhotos()
-	if len(got) != 4 || got[0].Alt != "Ice cream stop" || got[1].Photo != "/photos/shop-ride.webp" || !strings.HasPrefix(got[2].Photo, "/media/") {
+	if len(got) != 4 || got[0].Alt != "Ice cream stop" || got[1].Photo != "/photos/team-photo.webp" || !strings.HasPrefix(got[2].Photo, "/media/") {
 		t.Fatalf("home photos: %+v", got)
 	}
 	home := do(t, h, nil, "GET", "/", "", nil).Body.String()
