@@ -54,7 +54,7 @@ type sentEmail struct {
 	To       string    `json:"to"`
 	Name     string    `json:"name,omitempty"`
 	Subject  string    `json:"subject"`
-	Result   string    `json:"result"` // "sent", "failed", or "test mode" (logged on the server, not sent)
+	Result   string    `json:"result"` // "sent", "failed", "test mode" (logged on the server, not sent) or "held" (a confirm email over mailguard.go's limits)
 	Error    string    `json:"error,omitempty"`
 }
 

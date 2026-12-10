@@ -473,7 +473,8 @@ func openStore(dir string) (*Store, error) {
 	s.seedPayNudge()
 	s.seedMemberAutos()
 	s.seedKitAutos()
-	s.tidyRiders(time.Now()) // imin.go
+	s.tidyRiders(time.Now())          // imin.go
+	s.tidyUnconfirmedNews(time.Now()) // mailguard.go
 	s.linkBoard()
 	return s, s.save()
 }

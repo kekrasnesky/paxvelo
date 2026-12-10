@@ -49,13 +49,14 @@ type adminView struct {
 	PhotoJS                           template.JS // photos.js (photos shrink before they upload) and ridestarts.js
 	Year                              int
 	// Members tab
-	Q, Dues       string // search text; standing filter: "", "paid", "unpaid", "list" (memberstanding.go)
+	Q, Dues       string // search text; standing filter: "", "paid", "unpaid", "list" (memberstanding.go), "unconfirmed"
 	Members       []Member
 	MemberPage    *memberView  // one member's page
 	Signed        map[int]bool // members who signed their own waiver for Year
 	Active, Unsub int          // Email tab: on the email list / unsubscribed
 	Paid, Unpaid  int          // members paid for Year / paid before or joined, not paid yet
 	List, Total   int          // Members tab: never paid; everyone on the list
+	Unconfirmed   int          // Members tab: email not confirmed yet
 	Allowance     emailAllowance
 	// Waivers tab: Year's signed waivers, and who hasn't signed: active
 	// members and the adults on their Family plans
@@ -647,26 +648,36 @@ func (a *App) membersPage(w http.ResponseWriter, r *http.Request) {
 	}
 	lq := strings.ToLower(q)
 	for _, m := range a.store.Members() {
-		st := m.Standing()
-		v.Total++
-		switch st {
-		case standPaid:
-			v.Paid++
-		case standUnpaid:
-			v.Unpaid++
-		default:
-			v.List++
+		st, pending := m.Standing(), m.pendingNews()
+		if m.Unconfirmed {
+			v.Unconfirmed++
 		}
-		if !m.Active() {
-			v.Unsub++
+		if !pending { // the other tabs' counts leave out newsletter signups never confirmed
+			v.Total++
+			switch st {
+			case standPaid:
+				v.Paid++
+			case standUnpaid:
+				v.Unpaid++
+			default:
+				v.List++
+			}
+			if !m.Active() {
+				v.Unsub++
+			}
 		}
 		if lq != "" && !m.matches(lq) {
 			continue
 		}
-		if dues != "" && dues != st {
-			continue
+		// A newsletter signup never confirmed (often a bot's) shows only under
+		// Not confirmed, or in a search, until tidyUnconfirmedNews drops it.
+		show := (dues == "" || dues == st) && (!pending || lq != "")
+		if dues == "unconfirmed" {
+			show = m.Unconfirmed
 		}
-		v.Members = append(v.Members, m)
+		if show {
+			v.Members = append(v.Members, m)
+		}
 	}
 	a.renderAdmin(w, r, http.StatusOK, "members", v)
 }

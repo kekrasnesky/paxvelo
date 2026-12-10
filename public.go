@@ -574,10 +574,21 @@ func newLimiter() *Limiter { return &Limiter{hits: map[string][]time.Time{}} }
 func (l *Limiter) Allow(key string, n int, window time.Duration) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if len(l.hits) > 10000 {
-		l.hits = map[string][]time.Time{} // never grows without bound
-	}
 	now := time.Now()
+	if len(l.hits) > 10000 {
+		// Never grows without bound: first drop keys idle for a day (no
+		// window here is longer), and only if that isn't enough start over.
+		// Wiping everything at once would let a bot that sends many
+		// addresses reset every limit, sign-in tries included.
+		for k, ts := range l.hits {
+			if len(ts) == 0 || now.Sub(ts[len(ts)-1]) > 24*time.Hour {
+				delete(l.hits, k)
+			}
+		}
+		if len(l.hits) > 50000 {
+			l.hits = map[string][]time.Time{}
+		}
+	}
 	recent := l.hits[key][:0]
 	for _, t := range l.hits[key] {
 		if now.Sub(t) < window {

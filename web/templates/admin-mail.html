@@ -74,7 +74,7 @@
       <td data-label="Kind">{{.Kind}}</td>
       <td class="lead email" data-label="To">{{with .Name}}{{.}}<br>{{end}}<span class="muted small">{{.To}}</span></td>
       <td data-label="Subject">{{.Subject}}</td>
-      <td data-label="Result">{{if .Failed}}<strong class="err-text">Failed</strong>{{with .Error}}<br><span class="muted small">{{.}}</span>{{end}}{{else if eq .Result "sent"}}<span class="paid">Sent</span>{{else}}<span class="muted">Test mode, not sent</span>{{end}}</td>
+      <td data-label="Result">{{if .Failed}}<strong class="err-text">Failed</strong>{{with .Error}}<br><span class="muted small">{{.}}</span>{{end}}{{else if eq .Result "sent"}}<span class="paid">Sent</span>{{else if eq .Result "held"}}<span class="muted" title="Too many to this address or to unconfirmed addresses today">Held, not sent</span>{{else}}<span class="muted">Test mode, not sent</span>{{end}}</td>
     </tr>
     {{else}}<tr><td colspan="5" class="empty">{{if or .Q .Kind .Result}}No emails match that.{{else}}No emails logged yet.{{end}}</td></tr>
     {{end}}

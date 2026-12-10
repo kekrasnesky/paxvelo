@@ -18,6 +18,7 @@
   <a href="/admin/members?dues=unpaid{{with .Q}}&q={{.}}{{end}}"{{if eq .Dues "unpaid"}} aria-current="page"{{end}} title="Expired, or joined online and unpaid">Not paid yet ({{.Unpaid}})</a>
   <a href="/admin/members?dues=list{{with .Q}}&q={{.}}{{end}}"{{if eq .Dues "list"}} aria-current="page"{{end}} title="Never paid dues">Email list only ({{.List}})</a>
   <a href="/admin/members{{with .Q}}?q={{.}}{{end}}"{{if eq .Dues ""}} aria-current="page"{{end}}>Everyone ({{.Total}})</a>
+  {{if .Unconfirmed}}<a href="/admin/members?dues=unconfirmed{{with .Q}}&q={{.}}{{end}}"{{if eq .Dues "unconfirmed"}} aria-current="page"{{end}} title="Email not confirmed yet; newsletter signups wait here until they confirm">Not confirmed ({{.Unconfirmed}})</a>{{end}}
 </nav>
 {{if .IsBoard}}<form id="bulk" class="wrap-row bulk-bar" method="post" action="/admin/members/paid" hidden>
   <input type="hidden" name="return" value="/admin/members?q={{.Q}}&dues={{.Dues}}">

@@ -25,8 +25,9 @@ func TestSentLog(t *testing.T) {
 		t.Errorf("test email entry: %+v", sent[1])
 	}
 
+	a.mailer.log.Add(sentEmail{Time: time.Now().UTC(), Kind: mailConfirm, To: "stranger@example.com", Name: "Test", Subject: "Confirm your PaxVelo newsletter", Result: "held"})
 	page := do(t, h, c, "GET", "/admin/email/log", "", nil).Body.String()
-	for _, want := range []string{"Sent log", "Pat Rider", "pat@example.com", "Your PaxVelo membership link", "November news", "550 mailbox unavailable", "Test mode, not sent", `class="log-fail"`} {
+	for _, want := range []string{"Sent log", "Pat Rider", "pat@example.com", "Your PaxVelo membership link", "November news", "550 mailbox unavailable", "Test mode, not sent", `class="log-fail"`, "Held, not sent"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("sent log page is missing %q", want)
 		}

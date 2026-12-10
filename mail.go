@@ -30,6 +30,10 @@ type Mailer struct {
 	wake  chan struct{}
 	bg    sync.WaitGroup // emails sent in the background (Go), so tests can wait for them
 
+	unverified unverifiedGate // confirm emails to addresses nobody has shown are theirs (mailguard.go)
+	asked      *Limiter       // emails asked for to a member's own address, per inbox a day (mailguard.go)
+	askedOnce  sync.Once
+
 	onNotify func(to, subject, body string) // lets tests see notices
 	onSend   func(to, subject, body string) // lets tests see every email
 }
@@ -291,6 +295,11 @@ type memberLinks struct {
 // Each one, sent or not, goes in the sent log (emaillog.go).
 func (m *Mailer) send(kind string, campaign int, toName, toEmail, subject, text string, links memberLinks) error {
 	entry := sentEmail{Time: time.Now().UTC(), Kind: kind, Campaign: campaign, To: toEmail, Name: toName, Subject: hideSigninCode(subject), Result: "sent"}
+	if (unverifiedKinds[kind] && !m.mayMailUnverified(toEmail)) || (askedKinds[kind] && !m.mayMailAsked(toEmail)) {
+		entry.Result = "held" // too many to this inbox, or to unconfirmed addresses today (mailguard.go)
+		m.log.Add(entry)
+		return nil
+	}
 	htmlBody, err := m.site.renderEmail(subject, text, links, m.cfg.SiteURL)
 	if err != nil {
 		entry.Result, entry.Error = "failed", err.Error()
