@@ -1384,6 +1384,21 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .mm-form[open]>summary{margin-bottom:.6rem}
 .mm-page .confirm-box{margin:0}
 .mm-page .cal-msg{margin:.6rem 0 0!important}
+/* Computers: the page in two columns under the top: the next ride and To do
+   on the left, Club, Membership and Account (.mm-side) on the right. .mm-more
+   steps aside so its parts sit in the page's grid; the last (1fr) row takes
+   the right column's extra height, so the left rows keep theirs. The card
+   (.mm) keeps one column. */
+.mm-side{display:contents}
+@media (min-width:1100px){
+  .page-narrow.mm-page{max-width:calc(var(--max) + 2 * var(--pad));display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:repeat(4,auto) minmax(0,1fr);column-gap:2.5rem;align-items:start}
+  .mm-page>.mm-bar{grid-column:1/-1}
+  .mm-page>.mm-more{display:contents}
+  :root .mm-page>.mm-ride,.mm-page>.mm-more>:not(.mm-side){grid-column:1;margin:0 0 1.6rem}
+  .mm-page>.mm-more>.mm-allset{justify-self:start}
+  .mm-page .mm-side{display:grid;grid-column:2;grid-row:2/-1;gap:1.6rem;min-width:0}
+}
+@media (min-width:1280px){.mm-page .mm-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}} /* Club: one row of tiles */
 /* A QR code to scan (signs.go): as big as the screen allows */
 .qr-page{text-align:center}
 .qr-page h1{font-size:var(--fs-display);line-height:1}
@@ -2034,26 +2049,29 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
 @media (min-width:1900px){html{font-size:112.5%}:root{--max:1320px}}
 
 /* ---------- Computers: page layouts. Phones keep the one column. ---------- */
-/* A ride or event: one column. Who's going (or the RSVP) comes right under
-   the date, as a wide card with Join ride on its right, so it shows without
-   scrolling; then levels, details, about and route; Hosted by and loaner
-   bikes last. ride-a, ride-side and ride-b step aside (display:contents) so
-   their parts can be ordered; phones keep the template's order. */
+/* A ride or event: two columns. The main one is the template's order (map,
+   title and date, the numbers, Details, About, Route, Comments); the rail
+   (.ride-rail: Who's going or the RSVP with Join ride, Hosted by, loaner
+   bikes) sits beside it and stays in view while the main column scrolls.
+   Phones and tablets: the rail is display:contents, one column. */
+.ride-rail{display:contents}
 @media (min-width:1100px){
-  .ride-page{max-width:calc(880px + 2 * var(--pad))}
-  .ride-cols{display:grid;grid-template-columns:minmax(0,1fr)}
-  .ride-cols>:is(.ride-a,.ride-side,.ride-b){display:contents}
-  .ride-cols :is(.going-act,.rsvp-cal){order:1;margin-top:0}
-  .ride-cols :is(.ride-stats-row,.ride-sec,.ride-comments){order:2}
-  .ride-cols :is(.lead-act,.loaner-act){order:3}
+  .ride-page{max-width:calc(var(--max) + 2 * var(--pad))} /* the header's width */
+  .ride-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,23rem);column-gap:clamp(2rem,3vw,3rem);align-items:start}
+  .ride-rail{position:sticky;top:calc(4rem + 1rem);display:grid;align-content:start;gap:1rem;min-width:0;max-height:calc(100svh - 4rem - 2rem);margin:1.6rem -.5rem 0;padding:.5rem;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin} /* taller than the window: it scrolls inside (the padding keeps the cards' shadows) */
+  .ride-rail>:is(.ride-side,.ride-b){display:contents}
+  .ride-rail .cal-act{margin:0}
+  .ride-cols:not(:has(.ride-rail .cal-act)){grid-template-columns:minmax(0,880px)} /* nothing for the rail: the old single column */
+  .ride-rail:not(:has(.cal-act)){display:none}
+  .ride-rail:has(details[open]){position:static;max-height:none;overflow:visible} /* the leader's tools open: the page scrolls it */
   .ride-page .ride-banner{aspect-ratio:auto;height:clamp(10rem,25svh,20rem)} /* the column's full width */
-  /* Who's going: the names, then Join ride in a row across the card */
-  .going-act .in-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.75rem 1rem;margin-top:1rem}
-  .going-act .in-form>label,.going-act .in-form>.ride-manage-who{flex:1 1 12rem;min-width:0;margin:0}
-  .going-act .in-form>.btn{flex:1 1 10rem}
-  .going-act .in-form>:is(.in-groups,.in-err){flex-basis:100%;order:-1}
-  .going-act .in-form>.in-first{flex-basis:100%;order:1}
+  .ride-page .wx-hours{max-width:none} /* the hours share the row */
+  .ride-rail .in-form{grid-template-columns:minmax(0,1fr);gap:.75rem;margin-top:1rem} /* Join ride: name, email, button down the card */
+  .ride-rail .in-form>:is(label,.ride-manage-who){min-width:0;margin:0}
+  .ride-rail .in-form .btn{justify-self:stretch}
+  .ride-rail .loaner-bike{display:block;margin-top:.15rem;line-height:1.35}
 }
+@media (min-width:1100px) and (max-height:44rem){.ride-rail{position:static;max-height:none;overflow:visible}} /* a short window: the rail scrolls with the page */
 
 /* A folding page (Our Rides): its sections listed down the left, the one on
    screen marked (site.js) */

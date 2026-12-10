@@ -107,6 +107,7 @@
     </form>{{else}}<a class="btn btn-quiet btn-sm rc-signin" href="/signin?next=/calendar/ride/{{$r.Key}}%23comments">Sign in to comment</a>{{end}}{{end}}
   </section>{{end}}
   </div>
+  <div class="ride-rail">
   {{if or .RSVP .CanJoin $r.Riders}}<aside class="ride-side">
   {{if .RSVP}}
   <section class="cal-act rsvp-cal" id="rsvp">
@@ -146,6 +147,7 @@
   </section>{{end}}
 
   {{if not (or .RSVP .CanJoin .Ride.Riders)}}{{template "ride-host" .}}{{end}}
+  </div>
   </div>
   </div>
   {{if .CanJoin}}<div class="in-dock{{if .Me}} is-in{{end}}">
