@@ -294,7 +294,48 @@ func TestSurveysOnMyMembership(t *testing.T) {
 	a.store.AnswerSurvey(kit, pat, "", SurveyAnswer{Picks: map[int][]string{1: {"Navy"}}}, time.Now())
 
 	page := do(t, h, nil, "GET", "/membership?t="+pat.Token, "", nil).Body.String()
-	if !strings.Contains(page, `href="/survey/2">Answer</a>`) || !strings.Contains(page, `<a href="/survey/2"><svg`) || !strings.Contains(page, "1 open") || strings.Contains(page, "Kit vote</b>") || strings.Contains(page, "Old poll") {
+	if !strings.Contains(page, `href="/survey/2">Answer</a>`) || !strings.Contains(page, `<a href="/surveys"><svg`) || !strings.Contains(page, "1 open") || strings.Contains(page, "Kit vote</b>") || strings.Contains(page, "Old poll") {
 		t.Errorf("My Membership's surveys: %s", page)
+	}
+}
+
+// An ended survey shows its results to signed-in members (choice questions
+// only; typed answers stay with the admins), and /surveys lists it.
+func TestEndedSurveyResults(t *testing.T) {
+	a, h, _ := testApp(t)
+	a.store.Import([]Member{{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual", PaidYears: []int{a.cfg.ThisYear()}}})
+	pat, _ := a.store.MemberByEmail("pat@example.com")
+	q := []SurveyQuestion{{Kind: qOne, Text: "Jersey", Options: []string{"Red", "Navy"}}, {Kind: qLong, Text: "Anything else?"}}
+	id, _ := a.store.SaveSurvey(Survey{Title: "Kit vote", Questions: q})
+	a.store.AnswerSurvey(id, pat, "", SurveyAnswer{Picks: map[int][]string{1: {"Navy"}, 2: {"a secret note"}}}, time.Now())
+	a.store.AnswerSurvey(id, Member{}, "dev1", SurveyAnswer{Picks: map[int][]string{1: {"Red"}}}, time.Now())
+	empty, _ := a.store.SaveSurvey(Survey{Title: "Nobody answered", Questions: q})
+	a.store.SetSurveyClosed(empty, true)
+
+	// Still open: no results for anyone.
+	c := signIn(t, a, h, pat, "/")
+	if p := do(t, h, c, "GET", "/survey/1", "", nil).Body.String(); strings.Contains(p, `class="survey-results"`) {
+		t.Error("an open survey shows no results")
+	}
+	a.store.SetSurveyClosed(id, true)
+	p := do(t, h, c, "GET", "/survey/1", "", nil).Body.String()
+	if !strings.Contains(p, `class="survey-results"`) || !strings.Contains(p, "2 answers") || !strings.Contains(p, `class="mine"`) || !strings.Contains(p, "width:50%") {
+		t.Errorf("a member should see the results, their pick marked: %s", p)
+	}
+	if strings.Contains(p, "a secret note") || strings.Contains(p, "Anything else?") {
+		t.Error("typed answers stay with the admins")
+	}
+	if p := do(t, h, nil, "GET", "/survey/1", "", nil).Body.String(); strings.Contains(p, `class="survey-results"`) || !strings.Contains(p, "Sign in to see the results") {
+		t.Error("not signed in: a sign-in button, no results")
+	}
+	list := do(t, h, c, "GET", "/surveys", "", nil).Body.String()
+	if !strings.Contains(list, `href="/survey/1">Results</a>`) || strings.Contains(list, "Nobody answered") {
+		t.Errorf("/surveys lists the ended survey (not one nobody answered): %s", list)
+	}
+	if w := do(t, h, nil, "GET", "/surveys", "", nil); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/signin?next=/surveys" {
+		t.Errorf("/surveys asks to sign in: %d %s", w.Code, w.Header().Get("Location"))
+	}
+	if page := do(t, h, nil, "GET", "/membership?t="+pat.Token, "", nil).Body.String(); !strings.Contains(page, `<a href="/surveys"><svg`) || !strings.Contains(page, "<small>Results</small>") {
+		t.Errorf("My Membership keeps a Surveys tile for the results: %s", page)
 	}
 }

@@ -208,6 +208,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /rsvp/{id}/directions", a.rsvpDirections)
 	mux.HandleFunc("POST /rsvp/{id}/link", a.rsvpSendLink)
 	// Surveys and polls (surveypage.go).
+	mux.HandleFunc("GET /surveys", a.surveysPage)
 	mux.HandleFunc("GET /survey/{id}", a.surveyPage)
 	mux.HandleFunc("POST /survey/{id}", a.surveyAnswer)
 	mux.Handle("GET /strava", http.RedirectHandler(a.cfg.StravaURL, http.StatusFound))

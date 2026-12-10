@@ -14,7 +14,20 @@
     {{if not .Member}}<a class="btn btn-quiet join-link" href="/join">Join PaxVelo</a>{{end}}
   </div>{{end}}
 
-  {{if not .Open}}<p class="cal-note">{{if .Survey.Ready}}This survey is closed.{{else}}This survey isn’t ready yet.{{end}}</p>
+  {{if and (not .Open) .Ended}}{{if .Member}}<section class="survey-results" aria-label="Results">
+    <h2>Results <span class="survey-n">{{surveyCount (len .Survey.Answers)}}</span></h2>
+    {{range .Results}}<div class="survey-result">
+      <h3>{{.Q.Text}}</h3>
+      {{with .Average}}<p class="survey-avg">Average <strong>{{.}}</strong> of 5</p>{{end}}
+      <ul class="survey-bars">{{$q := .Q}}{{range .Bars}}<li{{if $v.Picked $q .Label}} class="mine" title="Your answer"{{end}}>
+        {{with .Photo}}<img src="{{.}}" alt="" width="40" height="40" loading="lazy">{{end}}<span class="survey-bar-label">{{.Label}}{{if $v.Picked $q .Label}} {{icon "check"}}{{end}}</span>
+        <span class="survey-meter"><span style="width:{{.Pct}}%"></span></span><span class="survey-bar-n">{{.Pct}}%</span>
+      </li>{{end}}</ul>
+    </div>{{end}}
+  </section>
+  {{else}}<p class="cal-note">This survey is closed.</p>
+  <p><a class="btn" href="/signin?next=/survey/{{.Survey.ID}}">Sign in to see the results</a></p>{{end}}
+  {{else if not .Open}}<p class="cal-note">{{if .Survey.Ready}}This survey is closed.{{else}}This survey isn’t ready yet.{{end}}</p>
   {{else if not .CanAnswer}}<div class="survey-signin">
     <p><a class="btn" href="/signin?next=/survey/{{.Survey.ID}}">Sign in to answer</a> <a class="btn btn-quiet join-link" href="/join">Join PaxVelo</a></p>
   </div>

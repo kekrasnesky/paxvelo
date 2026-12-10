@@ -80,6 +80,7 @@ type membershipData struct {
 	KitStatus    string // the kit tile's line: their order, or open until, or closed
 	SurveyOpen   int    // open surveys not answered yet
 	SurveyPath   string // the Surveys tile's link: the first unanswered, else the first
+	SurveyEnded  int    // ended surveys: their results are on /surveys
 	TodoCount    int    // things on the To do list
 	Missing      string // the details not on file yet: "Phone · Riding"
 	PlanLine     string // under the title: "Karl K., Family plan"
@@ -130,6 +131,8 @@ func (a *App) membershipView(m Member, token string) membershipData {
 			if sv.IsOpen(now) {
 				_, answered := sv.AnswerByMember(m.ID)
 				d.Surveys = append(d.Surveys, mySurvey{Title: sv.Title, Path: sv.Path(), Closes: sv.ClosesLabel(), Answered: answered})
+			} else if sv.Ended(now) {
+				d.SurveyEnded++
 			}
 		}
 	}

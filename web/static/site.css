@@ -1093,6 +1093,32 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .survey-as,.survey-by{margin:0!important;color:var(--muted);font-size:.92rem}
 .survey-change{margin-top:1rem}
 .survey-change>.join{margin-top:1rem}
+/* An ended survey's results, for members (survey.html) */
+.survey-results{display:grid;gap:1rem;margin-top:1.5rem}
+.survey-results h2{display:flex;align-items:baseline;gap:.6rem;flex-wrap:wrap}
+.survey-n{font:500 .95rem var(--font);color:var(--muted)}
+.survey-result{padding:1.1rem 1.2rem;border:1px solid var(--edge);border-radius:calc(var(--radius) * 1.6);background:var(--card);box-shadow:var(--shadow-1)}
+.survey-result h3{margin:0 0 .6rem;font-size:var(--fs-h3,1.25rem)}
+.survey-avg{margin:0 0 .6rem;color:var(--muted)}
+.survey-avg strong{color:var(--ink)}
+.survey-bars{display:grid;gap:.55rem;margin:0;padding:0;list-style:none}
+.survey-bars li{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.3fr) 3rem;align-items:center;column-gap:.7rem}
+.survey-bars li:not(:has(img)){grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 3rem}
+.survey-bars img{width:2.5rem;height:2.5rem;border-radius:var(--r-sm);object-fit:cover;background:var(--tint)}
+.survey-bar-label{display:inline-flex;align-items:center;gap:.35rem;min-width:0;font-weight:600;overflow-wrap:anywhere}
+.survey-bar-label .ic{width:1rem;height:1rem;color:var(--ok)}
+.survey-meter{height:.6rem;border-radius:var(--pill);background:var(--tint-2);overflow:hidden}
+.survey-meter>span{display:block;height:100%;border-radius:inherit;background:var(--muted)}
+.survey-bars .mine .survey-meter>span{background:var(--red-fill)}
+.survey-bar-n{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+/* /surveys (surveys.html) */
+.surveys-h{margin:1.6rem 0 .6rem;font-size:var(--fs-h3,1.25rem)}
+.survey-list{margin:0;padding:0;list-style:none;border:1px solid var(--edge);border-radius:calc(var(--radius) * 1.6);background:var(--card);box-shadow:var(--shadow-1)}
+.survey-list li{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.85rem 1.1rem}
+.survey-list li+li{border-top:1px solid var(--line)}
+.survey-list span{display:grid;min-width:0}
+.survey-list small{color:var(--muted)}
+.survey-list small.ok{color:var(--ok)}
 .cal-buttons{display:flex;flex-wrap:wrap;gap:.8rem}
 .page .spots{margin:.8rem 0;padding:0;list-style:none}
 .spot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem 1.2rem;margin-bottom:.5rem;padding:.6rem .9rem;border-left:4px solid var(--c);border-radius:0 var(--r-md) var(--r-md) 0;background:var(--tint)}

@@ -1,0 +1,13 @@
+{{/* /surveys (surveypage.go surveysPage): a signed-in member's open surveys and the ended ones with their results. */}}
+{{define "head"}}<meta name="robots" content="noindex">{{end}}
+{{define "content"}}{{with .Data}}
+<article class="page page-narrow surveys-page">
+  <p class="cal-back"><a href="/membership">← My Membership</a></p>
+  <h1>Surveys</h1>
+  {{with .Open}}<h2 class="surveys-h">Open</h2>
+  <ul class="survey-list">{{range .}}<li><span><b>{{.Title}}</b>{{if .Answered}}<small class="ok">Answered</small>{{else}}{{with .Closes}}<small>Until {{.}}</small>{{end}}{{end}}</span><a class="btn btn-sm{{if .Answered}} btn-quiet{{end}}" href="{{.Path}}">{{if .Answered}}Change{{else}}Answer{{end}}</a></li>{{end}}</ul>{{end}}
+  {{with .Ended}}<h2 class="surveys-h">Results</h2>
+  <ul class="survey-list">{{range .}}<li><span><b>{{.Title}}</b><small>{{surveyCount .N}}</small></span><a class="btn btn-sm btn-quiet" href="{{.Path}}">Results</a></li>{{end}}</ul>{{end}}
+  {{if not (or .Open .Ended)}}<p class="empty">No surveys yet.</p>{{end}}
+</article>
+{{end}}{{end}}

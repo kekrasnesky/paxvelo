@@ -25,8 +25,10 @@ type surveyView struct {
 	Saved     bool
 	Message   string
 	FormToken string
-	Path      string // this page, for Sign in's way back
-	KitOff    int64  // members who answer get this off their kit order
+	Path      string         // this page, for Sign in's way back
+	KitOff    int64          // members who answer get this off their kit order
+	Ended     bool           // took answers and stopped: members see the results
+	Results   []surveyResult // for a signed-in member, once it has ended
 }
 
 // CanAnswer says the form shows: open, and signed in if it's members only.
@@ -89,6 +91,9 @@ func (a *App) surveyView(r *http.Request, id int) (surveyView, bool) {
 	}
 	if found {
 		v.Answer, v.Picks, v.Name = &ans, ans.Picks, ans.Name
+	}
+	if v.Ended = sv.Ended(time.Now()); v.Ended && v.Member != nil {
+		v.Results = sv.MemberResults()
 	}
 	return v, true
 }
@@ -172,4 +177,39 @@ func (a *App) surveyAnswer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, v.Survey.Path()+"?saved=1#answer", http.StatusSeeOther)
+}
+
+// surveysView is /surveys: a member's open surveys and the ended ones,
+// whose results they can see.
+type surveysView struct {
+	Open  []mySurvey
+	Ended []endedSurvey
+}
+
+type endedSurvey struct {
+	Title, Path string
+	N           int
+}
+
+// surveysPage lists the surveys for a signed-in member: open ones to answer
+// and ended ones with their results.
+func (a *App) surveysPage(w http.ResponseWriter, r *http.Request) {
+	m, ok := a.signedIn(r)
+	if !ok {
+		http.Redirect(w, r, "/signin?next=/surveys", http.StatusSeeOther)
+		return
+	}
+	now := time.Now()
+	var v surveysView
+	for _, sv := range a.store.Surveys() {
+		switch {
+		case sv.IsOpen(now):
+			_, answered := sv.AnswerByMember(m.ID)
+			v.Open = append(v.Open, mySurvey{Title: sv.Title, Path: sv.Path(), Closes: sv.ClosesLabel(), Answered: answered})
+		case sv.Ended(now):
+			v.Ended = append(v.Ended, endedSurvey{Title: sv.Title, Path: sv.Path(), N: len(sv.Answers)})
+		}
+	}
+	w.Header().Set("X-Robots-Tag", "noindex")
+	a.site.render(w, http.StatusOK, "surveys", "/surveys", "Surveys — "+siteName, v)
 }

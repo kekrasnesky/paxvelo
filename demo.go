@@ -353,6 +353,25 @@ func seedDemo(s *Store, loc *time.Location) error {
 		}
 	}
 
+	// An ended survey, so members see its results (/surveys).
+	past, err := s.SaveSurvey(Survey{Title: "Winter ride day", Questions: []SurveyQuestion{
+		{Kind: qOne, Text: "Which day suits a winter ride?", Options: []string{"Saturday", "Sunday", "Either"}, Required: true},
+		{Kind: qRating, Text: "How was the 2026 season?"},
+	}})
+	if err != nil {
+		return err
+	}
+	for _, x := range []struct{ email, day, rating string }{{mail("jordan.okafor"), "Sunday", "5"}, {mail("priya"), "Saturday", "4"}, {mail("avery"), "Sunday", "5"}, {mail("sam"), "Either", "4"}} {
+		if m, ok := s.MemberByEmail(x.email); ok {
+			if err := s.AnswerSurvey(past, m, "", SurveyAnswer{Picks: map[int][]string{1: {x.day}, 2: {x.rating}}}, now); err != nil {
+				return err
+			}
+		}
+	}
+	if err := s.SetSurveyClosed(past, true); err != nil {
+		return err
+	}
+
 	// Treasurer: a few lines, and a spending request waiting for answers.
 	for _, e := range []LedgerEntry{
 		{Kind: "expense", Date: day(-12), Cents: 18450, Category: "Club Rides & Promotional Items", What: "Water bottles for the century rest stop", Who: "Avery Lindqvist"},

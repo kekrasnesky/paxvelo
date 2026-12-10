@@ -186,6 +186,22 @@ func (s Survey) ClosesLabel() string {
 	return t.Format("Monday, January 2")
 }
 
+// Ended says it took answers and has stopped: members can see its results
+// (Karl, 2026-12-10).
+func (s Survey) Ended(now time.Time) bool { return s.Ready() && !s.IsOpen(now) && len(s.Answers) > 0 }
+
+// MemberResults are the results members see once it has ended: each
+// choice question added up. Typed answers stay with the admins.
+func (s Survey) MemberResults() []surveyResult {
+	var out []surveyResult
+	for _, r := range s.Results() {
+		if r.Q.Kind != qShort && r.Q.Kind != qLong {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
 // Path is the survey's public address.
 func (s Survey) Path() string { return "/survey/" + strconv.Itoa(s.ID) }
 

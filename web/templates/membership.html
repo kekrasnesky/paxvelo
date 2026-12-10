@@ -92,7 +92,7 @@ page's messages. */}}
     <h2 class="mm-h">Club</h2>
     <div class="mm-tiles">
       {{if .KitShow}}<a href="/kit?t={{.Token}}">{{icon "shirt"}}<b>Club kit</b><small>{{.KitStatus}}</small></a>{{end}}
-      {{with .Surveys}}<a href="{{$d.SurveyPath}}">{{icon "clipboard"}}<b>Surveys</b>{{if $d.SurveyOpen}}<small>{{$d.SurveyOpen}} open</small>{{else}}<small class="ok">All answered</small>{{end}}</a>{{end}}
+      {{if or .Surveys .SurveyEnded}}<a href="/surveys">{{icon "clipboard"}}<b>Surveys</b>{{if .SurveyOpen}}<small>{{.SurveyOpen}} open</small>{{else if .Surveys}}<small class="ok">All answered</small>{{else}}<small>Results</small>{{end}}</a>{{end}}
       <a href="/my-routes?back=%2Fmembership">{{icon "pin"}}<b>My routes</b><small>Strava, Ride with GPS</small></a>
       <a href="/calendar/subscribe?from=membership">{{icon "calendar"}}<b>Calendar</b><small>Add to my phone</small></a>
     </div>
