@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -23,9 +24,17 @@ func joinForm(a *App, vals url.Values) (string, *strings.Reader) {
 			vals.Set(k, v)
 		}
 	}
-	ts := strconv.FormatInt(time.Now().Add(-10*time.Second).Unix(), 10)
-	vals.Set("ft", ts+"."+sign(a.formKey(), ts)[:24])
+	vals.Set("ft", freshToken(a))
 	return "application/x-www-form-urlencoded", strings.NewReader(vals.Encode())
+}
+
+// freshToken is a form token from the page loaded a little while ago, a
+// different one each call, since a join or newsletter signup spends its token.
+var tokensMade atomic.Int64
+
+func freshToken(a *App) string {
+	ts := strconv.FormatInt(time.Now().Add(-10*time.Second-time.Duration(tokensMade.Add(1))*time.Second).Unix(), 10)
+	return ts + "." + sign(a.formKey(), ts)[:24]
 }
 
 func TestCleanPhone(t *testing.T) {

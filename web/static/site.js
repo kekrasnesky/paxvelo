@@ -643,6 +643,14 @@
     sig.addEventListener('input',function(){follow=sig.value===''||sig.value===full()});
   })();
 
+  // Join and newsletter forms: the form token goes in once someone focuses,
+  // taps or types in the form (noScript in public.go), so bots posting the
+  // page's fields get nowhere.
+  d.querySelectorAll('input[name=ft][data-ft]').forEach(function(ft){
+    var arm=function(){ft.value=ft.getAttribute('data-ft')};
+    ['focusin','pointerdown','keydown','input'].forEach(function(t){ft.form.addEventListener(t,arm)});
+  });
+
   // Join form: submit in the background and swap in the result
   var form=d.querySelector('form.join[action="/join"]');
   if(form&&window.fetch)form.addEventListener('submit',function(e){

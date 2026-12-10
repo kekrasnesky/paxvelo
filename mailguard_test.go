@@ -13,7 +13,7 @@ import (
 // newsSignupFrom sends the newsletter form from one connection.
 func newsSignupFrom(t *testing.T, a *App, h http.Handler, ip, name, email string) *httptest.ResponseRecorder {
 	t.Helper()
-	r := httptest.NewRequest("POST", "/newsletter/subscribe", strings.NewReader(url.Values{"name": {name}, "email": {email}, "ft": {oldToken(a)}}.Encode()))
+	r := httptest.NewRequest("POST", "/newsletter/subscribe", strings.NewReader(url.Values{"name": {name}, "email": {email}, "ft": {freshToken(a)}}.Encode()))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	r.RemoteAddr = ip + ":4000"
 	w := httptest.NewRecorder()

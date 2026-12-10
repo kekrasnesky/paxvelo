@@ -29,6 +29,8 @@ func (a *App) newsSignup(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.FormValue("website") != "": // the honeypot: looks done, does nothing
 		v.Signup = "sent"
+	case r.FormValue("ft") == "":
+		v.SignupError = noScript
 	case !a.validFormToken(r.FormValue("ft")):
 		v.SignupError = "This page expired. Try again."
 	case v.SignupName == "":
@@ -37,6 +39,8 @@ func (a *App) newsSignup(w http.ResponseWriter, r *http.Request) {
 		v.SignupError = "That doesn’t look like an email address."
 	case !a.limit.Allow("news-signup:"+clientIP(r), 5, time.Hour) || !a.limit.Allow("news-signup:"+email, 3, time.Hour):
 		v.SignupError = "Too many tries. Try again in an hour."
+	case !a.spendFormToken(r.FormValue("ft")):
+		v.SignupError = "This was sent already. Try again."
 	default:
 		m, send, err := a.store.SubscribeNews(v.SignupName, email)
 		if err != nil {

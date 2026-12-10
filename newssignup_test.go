@@ -3,10 +3,8 @@ package main
 import (
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"testing"
-	"time"
 )
 
 // Name and email on the newsletter page put a new address on the email list
@@ -19,10 +17,8 @@ func TestNewsletterSignup(t *testing.T) {
 	if page := do(t, h, nil, "GET", "/newsletter", "", nil).Body.String(); !strings.Contains(page, `action="/newsletter/subscribe"`) || !strings.Contains(page, `name="ft" value="`) {
 		t.Fatal("the newsletter page should have the signup form")
 	}
-	ts := strconv.FormatInt(time.Now().Add(-10*time.Second).Unix(), 10)
-	ft := ts + "." + sign(a.formKey(), ts)[:24]
 	signup := func(name, email string, extra url.Values) (int, string) {
-		v := url.Values{"name": {name}, "email": {email}, "ft": {ft}}
+		v := url.Values{"name": {name}, "email": {email}, "ft": {freshToken(a)}}
 		for k, vs := range extra {
 			v[k] = vs
 		}

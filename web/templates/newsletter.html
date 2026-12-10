@@ -147,7 +147,7 @@
 {{/* Name and email for the newsletter (newssignup.go), with a way to join the club instead */}}
 {{define "nl-signup"}}<form class="nl-signup" id="signup" method="post" action="/newsletter/subscribe">
   {{with .SignupError}}<p class="msg err" role="alert">{{.}}</p>{{end}}
-  <input type="hidden" name="ft" value="{{.Token}}">
+  <input type="hidden" name="ft" value="" data-ft="{{.Token}}">
   <div class="hp" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></div>
   <label>Name <input name="name" maxlength="80" autocomplete="name" required value="{{.SignupName}}"></label>
   <label>Email <input type="email" name="email" maxlength="254" autocomplete="email" required value="{{.SignupEmail}}"></label>

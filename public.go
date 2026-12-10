@@ -217,14 +217,20 @@ func (a *App) join(w http.ResponseWriter, r *http.Request) {
 	}
 	fail := func(status int, msg string) { reply(status, joinData{Message: msg}) }
 
-	// Spam checks: a hidden field only bots fill in, a signed timestamp that
-	// proves the form was loaded at least a couple of seconds ago, and (below)
-	// a cap on signups per connection. No CAPTCHA needed.
+	// Spam checks: a hidden field only bots fill in; a signed timestamp the
+	// page's script puts in once someone touches the form (humanToken), at
+	// least 5 seconds old and good for one signup; and (below) a cap on
+	// signups per connection. No CAPTCHA needed.
 	if r.FormValue("website") != "" {
 		reply(http.StatusOK, joinData{OK: true, Message: "Thanks!"})
 		return
 	}
-	if !a.validFormToken(r.FormValue("ft")) {
+	ft := r.FormValue("ft")
+	if ft == "" {
+		fail(http.StatusBadRequest, noScript)
+		return
+	}
+	if age, ok := a.formTokenAge(ft); !ok || age < 5*time.Second {
 		fail(http.StatusBadRequest, "This form expired. Reload the page and try again.")
 		return
 	}
@@ -246,6 +252,10 @@ func (a *App) join(w http.ResponseWriter, r *http.Request) {
 	// stop bots, so the cap is generous.
 	if !a.limit.Allow("join:"+clientIP(r), 20, time.Hour) {
 		fail(http.StatusTooManyRequests, "Too many signups from your connection. Wait a bit and try again.")
+		return
+	}
+	if !a.spendFormToken(ft) {
+		fail(http.StatusBadRequest, "This form was sent already. Reload the page to send it again.")
 		return
 	}
 
@@ -485,17 +495,36 @@ func (a *App) formToken() string {
 }
 
 func (a *App) validFormToken(tok string) bool {
+	age, ok := a.formTokenAge(tok)
+	return ok && age >= 2*time.Second
+}
+
+// formTokenAge reports how long ago a form token was handed out, and
+// whether it is genuine and under a week old.
+func (a *App) formTokenAge(tok string) (time.Duration, bool) {
 	ts, sig, ok := strings.Cut(tok, ".")
 	if !ok || !hmac.Equal([]byte(sig), []byte(sign(a.formKey(), ts)[:24])) {
-		return false
+		return 0, false
 	}
 	n, err := strconv.ParseInt(ts, 10, 64)
 	if err != nil {
-		return false
+		return 0, false
 	}
 	age := time.Since(time.Unix(n, 0))
-	return age >= 2*time.Second && age <= 7*24*time.Hour
+	return age, age <= 7*24*time.Hour
 }
+
+// spendFormToken lets one form token make one signup (join, newsletter), so
+// a bot can't load the page once and post it again and again.
+func (a *App) spendFormToken(tok string) bool {
+	return a.limit.Allow("ft:"+tok, 1, 7*24*time.Hour)
+}
+
+// The forms that put someone on the member list (join, newsletter) leave
+// the token out of the page: the site's script puts it in once someone
+// focuses, taps or types in the form (data-ft, site.js), which scripts that
+// just post the page's fields never do.
+const noScript = "Turn on JavaScript in your browser to send this form."
 
 func sign(key []byte, msg string) string {
 	m := hmac.New(sha256.New, key)
