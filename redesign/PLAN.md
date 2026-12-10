@@ -25,17 +25,9 @@ The mock-up's CSS is a sketch. Some old rules (`.next-ride`, mhome) are left in 
 
 Karl: waiver signing and the other "to do" items (pay dues, add details, surveys, household waivers) must be **as easy and seamless as possible** for the member. Design the redesign so these can become one-tap / inline later. Don't build that flow now unless it falls out naturally.
 
-## To do (Karl, 2026-12-10, for later tasks)
+## To do (later tasks)
 
-Move this list somewhere that stays (an issue, or docs/) before `redesign/` is deleted.
-
-- **Admin portal redesign** (its own task): layout and look to match the new site. Already done here: tokens (colours) and the Barlow font. Still old: the admin app's top bar and dark home screen use `img/tarmac.jpg`; admin page titles are red.
-- **Email banner** `web/static/img/email-header.png` was drawn with Poppins; redraw with Barlow (Semi Condensed) to match.
-- **Home photos tab**: the home mosaic shows only the first three; drop the tab to 3, change its "Photo row" preview to the mosaic shapes, and put shop-ride first on the live site?
-- **Waivers and to-dos one-tap** (see Later): the My Membership To do rows carry `data-todo` for it.
-- **Push alert to admins** still reads "Name is in: Ride".
-- **Red links on grey fills** (`--tint-2`, `--band`) are a little under 4.5:1 contrast.
-- **`tools/runoff.js`** takes over 15 minutes in headless Chrome; a faster runner would help.
+Moved to GitHub issue #7 (https://github.com/kekrasnesky/paxvelo/issues/7): admin portal redesign and the other follow-ups.
 
 ## Already on this branch
 
