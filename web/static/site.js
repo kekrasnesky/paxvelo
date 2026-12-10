@@ -1010,7 +1010,7 @@
   // the closed card's height: its top and the ride (site.css animates to and from it)
   var mmFit=function(){
     if(!mm||mmIsOpen())return;
-    var b=mm.querySelector('.mm-bar'),r=mm.querySelector('.mm-ride');
+    var b=mm.querySelector('.mm-bar'),r=mm.classList.contains('mm-min')?null:mm.querySelector('.mm-ride');
     root.style.setProperty('--mm-h',(b.offsetHeight+(r?r.offsetHeight:0)+2)+'px');
   };
   var mmBehind=function(on){[d.querySelector('.skip'),d.querySelector('.hdr'),d.getElementById('main'),d.querySelector('.ftr')].forEach(function(el){if(el)el.inert=on})};
@@ -1041,23 +1041,21 @@
     mmFit();
     if(t)t.focus({preventScroll:true});
   };
+  // × shrinks the card to its strip (photo, title, to-do count) until a new
+  // ride or to-do changes its key; the strip still opens My Membership.
   var mmDismiss=function(){
     if(!mm)return;
-    var el=mm,gone=function(){el.remove()};
-    try{localStorage.setItem('pv_nr_closed',el.getAttribute('data-key')||'')}catch(e){}
+    try{localStorage.setItem('pv_nr_closed',mm.getAttribute('data-key')||'')}catch(e){}
     if(mmIsOpen())mmClose(true);
-    mm=null;
-    el.classList.remove('mm-show');
-    el.addEventListener('transitionend',gone);setTimeout(gone,400);
-    if(mmScrim){mmScrim.remove();mmScrim=null}
-    setTimeout(function(){root.style.removeProperty('--mm-h')},400);
+    mm.classList.add('mm-min');mmFit();
+    var t=mm.querySelector('.mm-tap');if(t)t.focus({preventScroll:true});
   };
   if(mark&&location.pathname==='/'&&window.fetch&&window.DOMParser&&!d.querySelector('.in-dock')){
     mmGet('').then(function(el){
       if(!el)return;
       var closed=null;
       try{closed=localStorage.getItem('pv_nr_closed')}catch(e){}
-      if(closed!==null&&closed===el.getAttribute('data-key'))return;
+      if(closed!==null&&closed===el.getAttribute('data-key'))el.classList.add('mm-min');
       mmScrim=d.createElement('div');mmScrim.className='mm-scrim';d.body.appendChild(mmScrim);
       mm=d.importNode(el,true);d.body.appendChild(mm);
       mm.querySelectorAll('form[data-photo]').forEach(myPhoto);

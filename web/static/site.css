@@ -1201,7 +1201,8 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 :root.mm-open{overflow:hidden}
 .mm-scroll{height:100%;overflow:hidden}
 :root.mm-open .mm-scroll{overflow-y:auto;overscroll-behavior:contain}
-:root:not(.mm-open) .mm:not(.mm-drag) .mm-more{visibility:hidden} /* below the fold of the closed card: not tabbable */
+:root:not(.mm-open) .mm:not(.mm-drag) .mm-more{visibility:hidden}
+:root:not(.mm-open) .mm.mm-min:not(.mm-drag) .mm-ride,:root:not(.mm-open) .mm.mm-min .mm-x{visibility:hidden} /* after ×: just the strip */ /* below the fold of the closed card: not tabbable */
 @media (max-width:767px){
   body:has(>.mm){padding-bottom:calc(var(--mm-h,9rem) + 1.5rem)}
   /* the card floats over the hero's foot: lift its words and buttons above it, with the card */
