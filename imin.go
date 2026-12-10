@@ -124,6 +124,47 @@ func (c *CalRide) tell(device string, member int) bool {
 	return fresh
 }
 
+// joinAlertWait: a new rider's admin alert and first-ride email wait this
+// long, so a tap taken back at once (Can't make it) tells no one.
+const joinAlertWait = 30 * time.Second
+
+// tellJoined sends a new rider's alerts after a.joinWait, if they're still
+// on the ride then, with what their entry says by then. Gone by then, they
+// are forgotten from Told, so joining again later tells the admins.
+func (a *App) tellJoined(key, device string, member int) {
+	send := func() {
+		o, ok := a.store.Ride(key)
+		if !ok {
+			return
+		}
+		r := riderOf(o.CalRide, device, member)
+		if r == nil {
+			a.store.UpdateRide(key, func(c *CalRide) error {
+				keys := toldKeys(device, member)
+				c.Told = slices.DeleteFunc(slices.Clone(c.Told), func(k string) bool { return slices.Contains(keys, k) })
+				return nil
+			})
+			return
+		}
+		a.alertRiderIn(o, r.Name, r.First)
+		if r.First {
+			body := fmt.Sprintf("**%s** said they're coming to %s, their first club ride.", r.Name, rideWhen(o))
+			if r.Group != "" {
+				body += "\n\n- **Group:** " + r.Group
+			}
+			if r.Email != "" {
+				body += "\n- **Email:** " + r.Email
+			}
+			a.notifyRide("First ride: "+r.Name+" on "+o.Name+", "+shortDate(o.Date), body, o, "", false)
+		}
+	}
+	if a.joinWait <= 0 {
+		send()
+		return
+	}
+	time.AfterFunc(a.joinWait, send)
+}
+
 // riderOf is this device's entry on a ride, if any.
 func riderOf(c CalRide, device string, member int) *RideRider {
 	for i := range c.Riders {
@@ -225,7 +266,7 @@ func (a *App) imIn(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	tell, added := false, false
-	o, err := a.store.UpdateRide(key, func(c *CalRide) error {
+	_, err := a.store.UpdateRide(key, func(c *CalRide) error {
 		if !a.canJoin(*c) {
 			return errClosed
 		}
@@ -261,17 +302,7 @@ func (a *App) imIn(w http.ResponseWriter, r *http.Request) {
 		a.stats.CardIn(time.Now())
 	}
 	if tell { // once per person per ride, however often they change their mind
-		a.alertRiderIn(o, name, first)
-	}
-	if tell && first {
-		body := fmt.Sprintf("**%s** said they're coming to %s, their first club ride.", name, rideWhen(o))
-		if group != "" {
-			body += "\n\n- **Group:** " + group
-		}
-		if email != "" {
-			body += "\n- **Email:** " + email
-		}
-		a.notifyRide("First ride: "+name+" on "+o.Name+", "+shortDate(o.Date), body, o, "", false)
+		a.tellJoined(key, device, m.ID)
 	}
 	if first {
 		rideBack(w, r, key, "ok=infirst#going")

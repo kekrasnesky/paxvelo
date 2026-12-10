@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Admins turn alerts on from the admin app: the phone is tied to them, only
@@ -236,5 +237,48 @@ func TestAdminAlertsRidersAndWaivers(t *testing.T) {
 	in(nil, "Lee Rider")
 	if n := len(sent(beaPhone)); n != 3 {
 		t.Errorf("riders switched off, still got %d", n)
+	}
+}
+
+// A new rider's alert waits (joinAlertWait), so a tap taken back at once
+// tells no one, and joining again later still does.
+func TestJoinAlertWait(t *testing.T) {
+	a, h, _ := testApp(t)
+	adminLevels(t, a)
+	bea, _ := a.store.AdminByEmail("bea@example.com")
+	phone := newFakePhone(t, http.StatusCreated)
+	a.store.AddAdminPush(bea.ID, phone.sub())
+	a.store.AdminPushKinds(bea.ID, phone.sub().Endpoint, []string{"riders"})
+	a.joinWait = 60 * time.Millisecond
+	o, _ := a.store.AddRide(CalRide{Date: a.today().AddDate(0, 0, 2).Format("2006-01-02"), Time: "08:00", Name: "Coffee Spin"})
+	settle := func() []pushMsg { time.Sleep(200 * time.Millisecond); a.push.wg.Wait(); return phone.messages() }
+
+	ct, body := form(url.Values{"ft": {oldToken(a)}, "rider_name": {"Kim Rider"}})
+	w := do(t, h, nil, "POST", "/calendar/ride/"+o.Key+"/in", ct, body)
+	var kim *http.Cookie
+	for _, k := range w.Result().Cookies() {
+		if k.Name == riderCookie {
+			kim = k
+		}
+	}
+	if kim == nil {
+		t.Fatal("no rider cookie")
+	}
+	if got := phone.messages(); len(got) != 0 {
+		t.Fatalf("alert sent at once: %+v", got)
+	}
+	ct, body = form(url.Values{})
+	do(t, h, kim, "POST", "/calendar/ride/"+o.Key+"/out", ct, body)
+	if got := settle(); len(got) != 0 {
+		t.Fatalf("taken back in time, still alerted: %+v", got)
+	}
+	if r, _ := a.store.Ride(o.Key); len(r.Told) != 0 {
+		t.Errorf("Told kept a rider who left in time: %q", r.Told)
+	}
+
+	ct, body = form(url.Values{"ft": {oldToken(a)}, "rider_name": {"Kim Rider"}})
+	do(t, h, kim, "POST", "/calendar/ride/"+o.Key+"/in", ct, body)
+	if got := settle(); len(got) != 1 || got[0].Title != "Kim Rider is in: Coffee Spin" {
+		t.Fatalf("joining again: %+v", got)
 	}
 }
