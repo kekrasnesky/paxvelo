@@ -282,8 +282,8 @@ func (a *App) join(w http.ResponseWriter, r *http.Request) {
 
 	d := joinData{OK: true, Form: memberDetails{Email: m.Email}} // the email, for "Email me my membership page link"
 	dues := a.cfg.Dues(m.Plan)
-	d.Message = fmt.Sprintf("Thanks, %s! Two last steps.", m.FirstName())
-	d.Detail = fmt.Sprintf("Pay your $%d %s dues for %d to finish joining.", dues, strings.ToLower(m.PlanName()), year)
+	d.Message = fmt.Sprintf("Thanks, %s!", m.FirstName())
+	d.Detail = fmt.Sprintf("Last step: your $%d %s dues for %d.", dues, strings.ToLower(m.PlanName()), year)
 	if link := a.payLink(m); link != "" {
 		d.PayURL, d.PayLabel = link, a.payLabel(m.Plan)
 		if card, _ := payWays(a.cfg, a.store, m.Plan); card { // on to the card payment page, which comes back to a welcome
@@ -296,22 +296,21 @@ func (a *App) join(w http.ResponseWriter, r *http.Request) {
 		d.Detail += " We’ll email you how to pay."
 	}
 	if len(signedFor) > 0 {
-		d.Detail += " You signed the waiver for " + andList(signedFor) + " too."
+		d.Detail += " Waiver signed for " + andList(signedFor) + " too."
 	}
 	if len(emailed) > 0 {
-		d.Detail += " We emailed " + andList(emailed) + " a link to sign their own waiver."
+		d.Detail += " " + andList(emailed) + " got a link to sign their own waiver."
 	} else if len(added) > 0 {
 		var names []string
 		for _, h := range added {
 			names = append(names, h.FirstName())
 		}
-		d.Detail += " Once your dues are paid, we’ll email " + andList(names) + " a link to sign their own waiver."
+		d.Detail += " " + andList(names) + " get a waiver link once dues are paid."
 	}
 	// Club emails wait until they confirm the address from their inbox,
 	// since anyone could type it. Paying doesn't wait.
 	if m.Unconfirmed {
-		d.Detail += " Please also confirm your email: we’ve sent a link to " + m.Email +
-			". Not there in a few minutes? Check spam, or press “Email me my membership page link” below."
+		d.Detail += " Then confirm your email from the link we sent to " + m.Email + "."
 	}
 	reply(http.StatusOK, d)
 }

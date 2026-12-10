@@ -182,7 +182,7 @@ func TestConfirmEmail(t *testing.T) {
 	ct, body := joinForm(a, url.Values{"plan": {"individual"}, "first": {"Jo"}, "last": {"Rider"}, "email": {"jo@example.com"},
 		"phone": {"301-555-0123"}, "emergency_name": {"Sam Rider"}, "emergency_phone": {"240-555-0199"}, "level": {"new"}})
 	page := do(t, h, nil, "POST", "/join", ct, body).Body.String()
-	if !strings.Contains(page, "paypal.example/one") || !strings.Contains(page, "confirm your email: we’ve sent a link to jo@example.com") {
+	if !strings.Contains(page, "paypal.example/one") || !strings.Contains(page, "confirm your email from the link we sent to jo@example.com") {
 		t.Errorf("the join page should show the pay link and explain the email: %s", page)
 	}
 	c := confirmFor("jo@example.com")
