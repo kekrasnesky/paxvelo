@@ -3,51 +3,43 @@ title: PaxVelo · Group Rides in Southern Maryland
 description: PaxVelo is a nonprofit cycling club in St. Mary’s County, Maryland. Weekly group rides, the St. Mary’s Century, and all riders welcome.
 ---
 
-# Welcome to PaxVelo
+# PaxVelo
 
 Southern Maryland’s Premier Cycling Club
 
-[See upcoming rides](/calendar)
+[Find a ride](/calendar) [Join the club](/join)
 
 {social-links}
 
-^^ On the calendar
-## Next Rides
+## All riders welcome
 
-{upcoming-rides}
-
-^^ About the club
-## All Riders Welcome
-
-PaxVelo is a 501(c)(3) nonprofit cycling club. We’re here for great roads, good company, and the community we ride through.
+A 501(c)(3) nonprofit cycling club. Great roads, good company, and the community we ride through.
 
 {home-photos}
 
-### Ride With Us
+### Ride with us
 
-![PaxVelo riders in club kit gathering for a group ride](photos/ride.webp)
+![PaxVelo riders in club kit on a group ride](photos/ride.webp)
 
-PaxVelo riders come from all backgrounds and every experience level, and there’s a ride here for every one of them. Southern Maryland has endless roads to explore, lots of them with wide shoulders, and the loop at Pax River NAS is the safest place to ride in the area. Grab your bike and come ride with us!
+Riders of every background and experience level, and a ride for each of them. Endless roads, many with wide shoulders, and the loop at Pax River NAS, the safest place to ride in the area.
 
 [About our rides](rides.md) [Find a ride on Strava]({strava})
 
-### Giving Back
+### Giving back
 
-![PaxVelo members supporting a local cause](photos/giving.webp)
+![PaxVelo members presenting a donation to a local cause](photos/giving.webp)
 
-As a nonprofit, PaxVelo exists to enrich the community we ride in. Each year we host the St. Mary’s Century, bringing riders from across the region to Southern Maryland, and proceeds support local causes chosen by our members.
+Each year we host the St. Mary’s Century, bringing riders from across the region to Southern Maryland. Proceeds support local causes chosen by our members.
 
 <!-- This link only appears once DONATE_URL is set in the server settings. -->
-[Support the club]({donate}) 
+[Support the club]({donate})
 
-^^ Follow along
-## On Instagram
+## Coming up
 
-{instagram}
+{coming-up}
 
-^^ Join us
-## Become a Member
+## Become a member
 
-Membership runs January through December and supports club rides, events, and our work in the community.
+January through December. Supports club rides, events and our work in the community.
 
 {membership-plans}

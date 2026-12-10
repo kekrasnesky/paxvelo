@@ -32,36 +32,35 @@ func homePhotosForm(t *testing.T, rows [][4]string, files int) (string, *bytes.B
 	return mw.FormDataContentType(), &buf
 }
 
-// The home page starts with the club's five photos, and an admin can
-// describe, reorder, remove and add them.
+// The home page starts with the club's three photos in the mosaic, and an
+// admin can describe, reorder, remove and add them; the mosaic shows the
+// first three.
 func TestHomePhotos(t *testing.T) {
 	a, h, admin := testApp(t)
 	a.rebuildContent() // main does this at startup, with the saved photos
-	if home := do(t, h, nil, "GET", "/", "", nil).Body.String(); !strings.Contains(home, `src="/photos/team-photo.webp"`) || !strings.Contains(home, `class="strip-btn next"`) {
-		t.Fatal("the home page should start with the five club photos, with arrows")
+	if home := do(t, h, nil, "GET", "/", "", nil).Body.String(); !strings.Contains(home, `src="/photos/shop-ride.webp"`) || !strings.Contains(home, `class="mosaic mosaic-3"`) {
+		t.Fatal("the home page should start with the three club photos in the mosaic")
 	}
 	if w := do(t, h, admin, "GET", "/admin/home-photos", "", nil); w.Code != http.StatusOK {
 		t.Fatalf("admin tab: %d", w.Code)
 	}
 
-	// Put ice cream first, drop three, and add two new ones.
+	// Put ice cream first, drop one, and add two new ones.
 	ct, body := homePhotosForm(t, [][4]string{
-		{"/photos/club-kit.webp", "", "3", "remove"},
+		{"/photos/shop-ride.webp", "", "3", "remove"},
 		{"/photos/ice-cream.webp", "Ice cream stop", "1", ""},
-		{"/photos/team-photo.webp", "Team photo", "2", ""},
-		{"/photos/road-ride.webp", "", "4", "remove"},
-		{"/photos/ride-start.webp", "", "5", "remove"},
+		{"/photos/club-kit.webp", "Club kit", "2", ""},
 	}, 2)
 	if w := do(t, h, admin, "POST", "/admin/home-photos", ct, body); w.Code != http.StatusSeeOther {
 		t.Fatalf("save: %d %s", w.Code, w.Body.String())
 	}
 	got := a.store.HomePhotos()
-	if len(got) != 4 || got[0].Alt != "Ice cream stop" || got[1].Photo != "/photos/team-photo.webp" || !strings.HasPrefix(got[2].Photo, "/media/") {
+	if len(got) != 4 || got[0].Alt != "Ice cream stop" || got[1].Photo != "/photos/club-kit.webp" || !strings.HasPrefix(got[2].Photo, "/media/") {
 		t.Fatalf("home photos: %+v", got)
 	}
 	home := do(t, h, nil, "GET", "/", "", nil).Body.String()
-	if !strings.Contains(home, `alt="Ice cream stop"`) || strings.Contains(home, "club-kit") || !strings.Contains(home, `class="strip-btn next"`) {
-		t.Error("the home page should show the new row, with arrows for more than three")
+	if !strings.Contains(home, `alt="Ice cream stop"`) || strings.Contains(home, "shop-ride") || !strings.Contains(home, `src="`+got[2].Photo+`"`) || strings.Contains(home, `src="`+got[3].Photo+`"`) {
+		t.Error("the home page should show the first three of the new photos")
 	}
 
 	// The row holds 15: extra photos are turned away with a note.

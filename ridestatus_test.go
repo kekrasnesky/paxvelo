@@ -54,8 +54,8 @@ func TestRideStatus(t *testing.T) {
 	if err := a.rebuildContent(); err != nil {
 		t.Fatal(err)
 	}
-	if home := do(t, h, nil, "GET", "/", "", nil).Body.String(); !strings.Contains(home, `<span class="rc-on">On</span>`) || !strings.Contains(home, `<span class="rc-status">Meet at the back lot</span>`) {
-		t.Error("the home page's next rides should show the ride is on")
+	if home := do(t, h, nil, "GET", "/", "", nil).Body.String(); !strings.Contains(home, `<span class="cu-flag cu-on">On</span>`) || !strings.Contains(home, `<span class="cu-note">Meet at the back lot</span>`) {
+		t.Error("the home page’s Coming up should show the ride is on")
 	}
 	if feed := do(t, h, nil, "GET", "/calendar/feed.ics", "", nil).Body.String(); !strings.Contains(strings.ReplaceAll(feed, "\r\n ", ""), "It's on: Meet at the back lot") {
 		t.Error("the calendar feed should say it's on")

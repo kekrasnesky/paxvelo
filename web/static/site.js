@@ -5,18 +5,16 @@
   // listens for touches.
   d.addEventListener('touchstart',function(){},{passive:true});
 
-  // Signed in: their initials in the top bar, and on the home page the small
-  // label over the heading says Glad you're here, Karl (signin.go sets the
-  // cookie: "KK|Karl", then "|ph=<file>" for their photo, which shows in
-  // place of the initials, and "|dark" for the dark look, which layout.html reads)
+  // Signed in: their initials in the top bar (signin.go sets the cookie:
+  // "KK|Karl", then "|ph=<file>" for their photo, which shows in place of the
+  // initials, and "|dark" for the dark look, which layout.html reads). The
+  // home page stays the same for everyone.
   var me=d.querySelector('.hdr .me'),mark=d.cookie.match(/(?:^|; )pv_in=([^;]+)/);
   if(mark){try{
-    var v=decodeURIComponent(mark[1].replace(/\+/g,' ')).split('|'),ini=v[0].slice(0,3),name=v[1]||'';
+    var v=decodeURIComponent(mark[1].replace(/\+/g,' ')).split('|'),ini=v[0].slice(0,3);
     var ph=v.filter(function(x){return /^ph=[0-9a-f]{16}\.jpg$/.test(x)})[0];
     if(me&&ini){me.textContent=ini;me.classList.add('on')}
     if(me&&ph){var im=d.createElement('img');im.alt='';im.src='/membership/photo/'+ph.slice(3);im.onload=function(){me.textContent='';me.appendChild(im);me.classList.add('has-photo')};}
-    var est=location.pathname==='/'&&d.querySelector('.hero .hero-est');
-    if(est&&name)est.textContent='Glad you’re here, '+name;
   }catch(e){}}
 
   // Phone menu. It covers the page, so while it's open everything behind it is
@@ -122,67 +120,6 @@
       insta.forEach(function(el){seen.observe(el)});
     }else loadInsta();
   }
-
-  // Home page photo row: arrows step through it three at a time (a row plus
-  // its 10px gap), and hide
-  // at either end (wider screens only; phones swipe).
-  d.querySelectorAll('.photo-strip.many').forEach(function(strip){
-    var row=strip.querySelector('.photos'),prev=strip.querySelector('.prev'),next=strip.querySelector('.next');
-    function update(){
-      var end=row.scrollWidth-row.clientWidth;
-      prev.hidden=row.scrollLeft<=2;
-      next.hidden=end<=2||row.scrollLeft>=end-2;
-    }
-    prev.addEventListener('click',function(){row.scrollBy({left:-(row.clientWidth+10)})});
-    next.addEventListener('click',function(){row.scrollBy({left:row.clientWidth+10})});
-    row.addEventListener('scroll',update,{passive:true});
-    window.addEventListener('resize',update);
-    update();
-  });
-
-  // Phones: the home photo row shows one photo at a time, with a dot for
-  // each under it: the current one red, a tap goes to that photo.
-  d.querySelectorAll('.band .photo-strip').forEach(function(strip){
-    var row=strip.querySelector('.photos'),items=row.children;
-    if(items.length<2)return;
-    var dots=d.createElement('div');dots.className='strip-dots';
-    Array.prototype.forEach.call(items,function(it,i){
-      var b=d.createElement('button');b.type='button';b.setAttribute('aria-label','Photo '+(i+1)+' of '+items.length);
-      b.addEventListener('click',function(){row.scrollTo({left:it.offsetLeft-row.offsetLeft,behavior:'smooth'})});
-      dots.appendChild(b);
-    });
-    strip.appendChild(dots);
-    function update(){
-      var w=items[0].getBoundingClientRect().width+8,n=Math.round(row.scrollLeft/(w||1));
-      Array.prototype.forEach.call(dots.children,function(b,i){b.setAttribute('aria-current',i===n?'true':'false')});
-    }
-    row.addEventListener('scroll',update,{passive:true});
-    window.addEventListener('resize',update);
-    update();
-  });
-
-  // With more than 6 photos the row is a slideshow on wider screens: it moves
-  // on a screenful every 5 seconds and starts over at the end. Phones just
-  // swipe. It waits while someone's pointing at it, touching it, or has it
-  // focused, and while it's off screen; not at all for people who prefer less
-  // motion.
-  d.querySelectorAll('.photo-strip.slides').forEach(function(strip){
-    if(!window.matchMedia||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-    var row=strip.querySelector('.photos'),wide=matchMedia('(min-width:700px)'),hover=false,focus=false,seen=true,until=0;
-    function advance(){
-      var end=row.scrollWidth-row.clientWidth;if(end<=2)return;
-      if(row.scrollLeft>=end-2){row.scrollTo({left:0,behavior:'smooth'});return}
-      row.scrollBy({left:row.clientWidth+10,behavior:'smooth'});
-    }
-    function step(){if(wide.matches&&!hover&&!focus&&seen&&!d.hidden&&Date.now()>=until)advance()}
-    strip.addEventListener('mouseenter',function(){hover=true});
-    strip.addEventListener('mouseleave',function(){hover=false});
-    strip.addEventListener('focusin',function(){focus=true});
-    strip.addEventListener('focusout',function(){focus=false});
-    strip.addEventListener('pointerdown',function(){until=Date.now()+15000});
-    if('IntersectionObserver' in window)new IntersectionObserver(function(es){seen=es[0].isIntersecting}).observe(strip);
-    setInterval(step,5000);
-  });
 
   // Ride calendar: on touch screens the first tap on a ride in the month grid
   // opens its details card (hover does it elsewhere), and a second tap, or the

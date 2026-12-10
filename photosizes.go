@@ -37,14 +37,10 @@ const photoSizesLone = "(min-width:1100px) 1100px, 100vw"
 // the home band's column on a very wide screen.
 const photoSizesInsta = "(min-width:1100px) 25vw, 340px"
 
-// photoRowSizes is a photo in a row of n (a page's photo row, or the home
-// photos when strip): most of a phone's width while it swipes, then a share
-// of the row. The home photos show three at a time past 3, four on
-// computers.
-func photoRowSizes(n int, strip bool) string {
-	if strip && n > 3 {
-		return "(min-width:1100px) 25vw, (min-width:700px) 34vw, 85vw"
-	}
+// photoRowSizes is a photo in a page's row of n: most of a phone's width
+// while it swipes, then a share of the row. (The home photos' mosaic has
+// mosaicSizes.)
+func photoRowSizes(n int) string {
 	if n < 1 {
 		n = 1
 	}

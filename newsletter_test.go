@@ -197,7 +197,8 @@ func TestInstagramLinks(t *testing.T) {
 }
 
 func TestInstagramOnHomePage(t *testing.T) {
-	_, h, admin := testApp(t)
+	a, h, admin := testApp(t)
+	pieceOnHome(t, a, "{instagram}") // the home page itself has no Instagram posts; a page with {instagram} does
 	ct, body := form(url.Values{"posts": {"https://www.instagram.com/p/ABC123/"}})
 	if w := do(t, h, admin, "POST", "/admin/instagram", ct, body); !strings.Contains(w.Header().Get("Location"), "ok=instagram") {
 		t.Fatalf("save: %d %s", w.Code, w.Body.String())

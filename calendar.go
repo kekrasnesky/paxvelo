@@ -331,9 +331,9 @@ func (a *App) upcomingRides() ([]RideOcc, string) {
 	return nil, "No rides are scheduled yet."
 }
 
-// upcomingTpl is the home page's next rides, wherever a page says
-// {upcoming-rides}: the same ride cards as the calendar's Coming up
-// (ridecard.go). Phones show three (site.css).
+// upcomingTpl is the next rides wherever a page says {upcoming-rides}: the
+// same ride cards as the calendar's Coming up (ridecard.go). Phones show
+// three (site.css). The home page has {coming-up} instead.
 var upcomingTpl = template.Must(template.New("").Funcs(template.FuncMap{"rideCard": rideCard}).Parse(`<div class="next-rides">
 {{if .Rides}}<ul class="ride-cards">
 {{range .Rides}}<li>{{rideCard .}}</li>
@@ -350,10 +350,61 @@ func upcomingWidget(rides []RideOcc, note string) template.HTML {
 	return template.HTML(b.String())
 }
 
-// upcomingLoop keeps the home page's next rides current. The content pages
-// are drawn ahead of time, so once a minute it draws them again if the list
-// has changed: a ride added or cancelled, a leader signed up, a ride
-// rolled out, or a new day (the top photo's card is today's ride only).
+// comingUpRides is how many rides the home page's Coming up shows.
+const comingUpRides = 2
+
+// comingUpTpl is the home page's Coming up, wherever a page says
+// {coming-up}: Full calendar, then the next two rides as rows of a board
+// (day, name and start, time, weather, pace), each a link to its ride.
+var comingUpTpl = template.Must(template.New("").Funcs(template.FuncMap{"wxWord": wxWord}).Parse(`<p class="coming-more"><a href="/calendar">Full calendar</a></p>
+{{if .Rides}}<ol class="coming">
+{{range .Rides}}<li><a class="cu-ride{{if .Cancelled}} cu-off{{end}}" href="/calendar/ride/{{.Key}}">
+<span class="cu-day"><span>{{.Badge.Wday}}</span><b>{{.Badge.Day}}</b></span>
+<span class="cu-main"><span class="cu-name">{{.Name}}</span>{{if .Cancelled}} <span class="cu-flag">Cancelled</span>{{else if .IsOn}} <span class="cu-flag cu-on">On</span>{{end}}
+<span class="cu-place">{{with .Place}}{{.}}{{else}}{{if .IsVirtual}}Virtual{{end}}{{end}}</span>{{if .IsOn}}{{with .StatusNote}}<span class="cu-note">{{.}}</span>{{end}}{{end}}</span>
+<span class="cu-time">{{if .Time}}{{.StartClock}}<small>{{.StartAMPM}}</small>{{end}}</span>
+<span class="cu-wx">{{with .Weather}}<span title="{{.Line}}">{{.Temp}}°<em>{{wxWord .Forecast}}</em></span>{{else}}{{if and .IsVirtual .OnZwift}}<span class="cu-virtual">Zwift</span>{{end}}{{end}}</span>
+<span class="cu-pace">{{with .Pace}}{{.}}{{else}}<span class="cu-kind">{{.KindName}}</span>{{end}}</span>
+</a></li>
+{{end}}</ol>{{else}}<p class="cal-none">{{.Note}}</p>{{end}}`))
+
+func comingUpWidget(rides []RideOcc, note string) template.HTML {
+	var b bytes.Buffer
+	if err := comingUpTpl.Execute(&b, struct {
+		Rides []RideOcc
+		Note  string
+	}{rides[:min(len(rides), comingUpRides)], note}); err != nil {
+		log.Printf("drawing Coming up: %v", err)
+	}
+	return template.HTML(b.String())
+}
+
+// wxWord is the forecast in a word or two, under the temperature.
+func wxWord(f Forecast) string {
+	switch f.Kind() {
+	case "storm":
+		return "Storms"
+	case "snow":
+		return "Snow"
+	case "rain":
+		return "Rain"
+	case "fog":
+		return "Fog"
+	case "cloud":
+		return "Cloudy"
+	case "clear":
+		if f.Night {
+			return "Clear"
+		}
+		return "Sunny"
+	}
+	return "Partly cloudy"
+}
+
+// upcomingLoop keeps the home page's Coming up (and any {upcoming-rides})
+// current. The content pages are drawn ahead of time, so once a minute it
+// draws them again if the list has changed: a ride added or cancelled, a
+// leader signed up, a ride rolled out, a new forecast, or a new day.
 func (a *App) upcomingLoop(ctx context.Context) {
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
