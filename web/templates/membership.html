@@ -117,7 +117,7 @@ page's messages. */}}
         <a href="{{$to}}#minor-sign" data-open>Sign for a rider under 18</a></dd></div>
     </dl>
     {{if not .Card}}
-    {{if .WaiverSigned}}<p class="cal-msg" role="status">Thanks, your {{.Year}} waiver is signed.</p>{{end}}
+    {{if .WaiverSigned}}<p class="cal-msg" id="waiver" role="status">Thanks, your {{.Year}} waiver is signed.</p>{{end}}
     {{if .MinorSigned}}<p class="cal-msg" role="status">Thanks, that rider’s waiver is signed.</p>{{end}}
     {{with .HouseholdDone}}<p class="cal-msg" role="status">{{if eq . "added"}}Added. We emailed them a link to sign their waiver.{{else if eq . "added-later"}}Added. We’ll email them a link once your dues are paid.{{else if eq . "sent"}}Sent. Their link is on its way.{{else if eq . "removed"}}Removed. Waivers they signed stay on the club’s record.{{end}}</p>{{end}}
     {{if and .HouseholdMessage (not .HouseholdRoom)}}<p class="msg err" role="status">{{.HouseholdMessage}}</p>{{end}}

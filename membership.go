@@ -319,6 +319,7 @@ func (a *App) membershipPage(w http.ResponseWriter, r *http.Request) {
 	v.Renewed = q.Get("renewed") != "" && !v.Member.RenewalWaiting()
 	v.EmailsBack = q.Get("emails") == "on" && v.Member.Emailable()
 	v.TopicsSaved = q.Get("emails") == "saved"
+	v.Saved = q.Get("saved") != ""
 	v.RenewOff = q.Get("ok") == "autorenew" && v.Member.StripeSub == "" && v.Member.RenewStop == nil
 	switch p := q.Get("photo"); p { // back from the photo form (memberphoto.go)
 	case "saved", "removed":
@@ -389,9 +390,9 @@ func (a *App) saveMembership(w http.ResponseWriter, r *http.Request) {
 		a.renderMembership(w, http.StatusInternalServerError, v)
 		return
 	}
-	v := a.membershipView(m, t)
-	v.Saved = true
-	a.renderMembership(w, http.StatusOK, v)
+	// Back to the page at the message, like the other forms: the form folds
+	// away, "saved" is in view, and reloading doesn't send it again.
+	http.Redirect(w, r, "/membership?t="+url.QueryEscape(t)+"&saved=1#saved", http.StatusSeeOther)
 }
 
 // resubscribe turns club emails back on for someone who unsubscribed, or

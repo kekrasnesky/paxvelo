@@ -36,9 +36,15 @@ func TestMembershipPage(t *testing.T) {
 	}
 
 	// Saving with the boxes blank keeps what's on file.
+	// Saving goes back to the page at its message, so a reload doesn't send
+	// the form again and "saved" is in view, not above the open form.
 	ct, body := form(url.Values{"t": {m.Token}, "level": {"experienced"}})
-	if w := do(t, h, nil, "POST", "/membership", ct, body); !strings.Contains(w.Body.String(), "Your details are saved.") {
-		t.Errorf("saving just the riding answer should work: %d", w.Code)
+	w := do(t, h, nil, "POST", "/membership", ct, body)
+	if loc := w.Header().Get("Location"); w.Code != http.StatusSeeOther || loc != "/membership?t="+m.Token+"&saved=1#saved" {
+		t.Fatalf("saving just the riding answer should work and go back to the page: %d %q", w.Code, loc)
+	}
+	if page := do(t, h, nil, "GET", w.Header().Get("Location"), "", nil).Body.String(); !strings.Contains(page, `id="saved"`) || !strings.Contains(page, "Your details are saved.") || strings.Contains(page, `id="details" open`) {
+		t.Error("back on the page it should say saved, with the form folded")
 	}
 	if got, _ := a.store.MemberByToken(m.Token); got.Phone != "301-555-0177" || got.EmergencyName != "Sam Rider" || got.EmergencyPhone != "240-555-0199" || got.Level != "experienced" {
 		t.Errorf("blank boxes should keep what's on file: %+v", got)
@@ -55,8 +61,8 @@ func TestMembershipPage(t *testing.T) {
 		t.Errorf("a bad phone should be refused: %d", w.Code)
 	}
 	ct, body = form(url.Values{"t": {m.Token}, "phone": {"3015550000"}, "emergency_name": {"Lee Rider"}, "emergency_phone": {"240 555 0100"}, "level": {"racer"}})
-	if w := do(t, h, nil, "POST", "/membership", ct, body); !strings.Contains(w.Body.String(), "Your details are saved.") {
-		t.Errorf("saving should say so: %d", w.Code)
+	if w := do(t, h, nil, "POST", "/membership", ct, body); w.Code != http.StatusSeeOther {
+		t.Errorf("saving should go back to the page: %d", w.Code)
 	}
 	got, _ := a.store.MemberByToken(m.Token)
 	if got.Phone != "301-555-0000" || got.EmergencyName != "Lee Rider" || got.EmergencyPhone != "240-555-0100" || got.Level != "racer" {

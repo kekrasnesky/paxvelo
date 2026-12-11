@@ -469,12 +469,20 @@
     var t=id&&d.getElementById(id);
     if(t&&t.tagName==='DETAILS'){t.open=true;t.scrollIntoView({block:'start'})}
   }
+  // Back from a form with a mistake: its message is under the form, so go
+  // to it once the page has loaded and the browser has gone to the #address
+  // (on a phone the waiver text alone fills the screen).
+  function toMistake(){
+    var p=[].filter.call(d.querySelectorAll('details.mm-form[open] .msg.err'),function(p){return p.textContent.trim()})[0];
+    if(p)p.scrollIntoView({block:'center'});
+  }
   d.addEventListener('click',function(e){
     var a=e.target.closest&&e.target.closest('a[data-open]'),id=a&&a.hash.slice(1);
     if(!id||a.closest('.mm')||!d.getElementById(id))return;
     e.preventDefault();openAt(id);history.replaceState(null,'','#'+id);
   });
   if(location.hash)openAt(location.hash.slice(1));
+  if(d.readyState==='complete')toMistake();else addEventListener('load',toMistake);
 
   // My Membership's photo: picking one opens a round crop (drag to move,
   // slider to zoom), and Save sends that square as a JPG. Without scripts
