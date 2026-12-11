@@ -51,6 +51,13 @@ func TestPlaceLink(t *testing.T) {
 			t.Errorf("%q: %q %q", c.in, place, link)
 		}
 	}
+	// The pin draws its map in the background: no real tiles, and done
+	// before the next test changes tileBase.
+	tiles := httptest.NewServer(http.NotFoundHandler())
+	defer tiles.Close()
+	old := tileBase
+	tileBase = tiles.URL
+	defer func() { mapsDrawing.Wait(); tileBase = old }()
 	a, _, _ := testApp(t)
 	a.pinFromLink(t.Context(), "Salem lot 1", "https://maps.google.com/?q=38.29,-76.63")
 	if p, ok := a.store.StartPin("salem lot 1"); !ok || p.Lat != 38.29 || p.Lng != -76.63 {
@@ -83,6 +90,7 @@ func TestStartPinMap(t *testing.T) {
 		w.Write(tile.Bytes())
 	}))
 	defer srv.Close()
+	mapsDrawing.Wait() // nothing earlier still reading tileBase
 	old := tileBase
 	tileBase = srv.URL
 	defer func() { mapsDrawing.Wait(); tileBase = old }() // maps drawn in the background still read it
