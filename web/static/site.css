@@ -1370,23 +1370,27 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .mr-faces span{display:grid;place-items:center;background:var(--tint-2);color:var(--ink);font-size:.6rem;font-weight:700}
 .mr-faces .mr-plus{background:var(--ink);color:var(--card)}
 .mr-count{flex:none}
-.mr-pill{display:inline-flex;flex:none;align-items:center;justify-content:center;gap:.3rem;min-width:2.25rem;height:2.25rem;box-sizing:border-box;padding:0 .8rem 0 .65rem;border-radius:var(--pill);background:var(--tint-2);color:var(--ink);font:600 .9rem/1 var(--font);font-variant-numeric:tabular-nums;text-decoration:none;transition:background .15s}
+.mr-pill{display:inline-flex;flex:none;align-items:center;justify-content:center;gap:.3rem;min-width:2.5rem;height:2.5rem;box-sizing:border-box;padding:0 .8rem 0 .65rem;border-radius:var(--pill);background:var(--tint-2);color:var(--ink);font:600 .9rem/1 var(--font);font-variant-numeric:tabular-nums;text-decoration:none;transition:background .15s}
 .mr-pill:not(:has(span)){padding:0}
 .mr-pill svg{flex:none;width:1.15rem;height:1.15rem;margin:0}
 .mr-wbtn svg{color:var(--wx)}
 .mr-wbtn.wx-clear:not(.wx-night) svg,.mr-wbtn.wx-part svg{color:var(--warn)}
 @media (hover:hover){.mr-pill:hover{background:var(--band)}}
 .mr-pill:focus-visible{outline:0;box-shadow:var(--ring)}
-.mr-foot>a:first-of-type,.mr-join{margin-left:auto}
-.mr-foot>a~.mr-join{margin-left:0}
+/* faces and count at their size, then the pills share what's left of the
+   row (never narrower than what's in them), and Join ride (or Sign waiver,
+   You're in) at the right */
+.mr-foot>.mr-pill{flex:1 1 0;min-width:max-content}
+.mr-foot>:is(.mr-join,.mr-waiver,.mr-going){margin-left:auto}
 .mr-join{flex:none;margin-block:0}
-.mr-act{flex:none;padding:.6rem 1.05rem;font-size:.95rem;white-space:nowrap}
+/* every button in the ride's rows is one height, so each row lines up */
+.mr-act{flex:none;height:2.5rem;box-sizing:border-box;padding:0 1.05rem;font-size:.95rem;white-space:nowrap}
 .mm-show .mr-join .btn{animation:mm-pulse 1.3s ease-out 1.2s 2} /* Join ride rings twice once the card lands */
 @keyframes mm-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--red-fill) 55%,transparent)}100%{box-shadow:0 0 0 .75rem color-mix(in srgb,var(--red-fill) 0%,transparent)}}
-.mr-going{display:inline-flex;flex:0 1 auto;align-items:center;gap:.3rem;min-width:0;height:2.25rem;box-sizing:border-box;padding:0 .9rem;overflow:hidden;border-radius:var(--pill);background:var(--ok-bg);color:var(--ok-ink);font-weight:700;text-decoration:none;text-overflow:ellipsis}
+.mr-going{display:inline-flex;flex:0 1 auto;align-items:center;gap:.3rem;min-width:0;height:2.5rem;box-sizing:border-box;padding:0 .9rem;overflow:hidden;border-radius:var(--pill);background:var(--ok-bg);color:var(--ok-ink);font-weight:700;text-decoration:none;text-overflow:ellipsis}
 .mr-going .ic{stroke-width:3}
 @media (max-width:429px){.mr-count{display:none}}
-@media (max-width:389px){.mr-foot{gap:.4rem}.mr-act{padding:.6rem .9rem}.mr-pill{padding:0 .65rem 0 .5rem}}
+@media (max-width:389px){.mr-foot{gap:.4rem}.mr-act{padding:0 .9rem}.mr-pill{padding:0 .65rem 0 .5rem}}
 @media (max-width:359px){.mr-faces{display:none}}
 .mr-more{display:none}
 :is(.mm-page,.mm-open .mm) .mr-more{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
@@ -1395,6 +1399,7 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 :root.dark .mr-map img{filter:brightness(.82)}
 .mr-map span{position:absolute;right:.5rem;bottom:.5rem;padding:.45rem .85rem;border-radius:var(--pill);background:var(--card);color:var(--ink);font:600 .85rem/1 var(--font);box-shadow:var(--shadow-2)}
 .mr-links{display:flex;flex-wrap:wrap;gap:.5rem;margin:0}
+.mr-links>.mr-pill{flex:1 1 0} /* halves across the box, its edges in line with the row above */
 .mr-dir,.mr-cal{padding:0 1rem 0 .8rem}
 .mr-sec{scroll-margin-top:6rem}
 .mr-sec h3{display:flex;align-items:center;gap:.45rem;margin:0 0 .55rem;color:var(--ink);font:700 1.05rem/1.1 var(--display)}
