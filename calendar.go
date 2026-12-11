@@ -35,6 +35,7 @@ type calView struct {
 	ClubURL                string
 	PINOn                  bool   // the club PIN is set
 	SignedName             string // the member signed in on this device (signin.go)
+	GarminOn               bool   // the Garmin app is set up: the route has Send to Garmin (garmin.go)
 	Trusted                bool   // signed in with dues paid: rides they add skip review
 	LeadAs                 string // the name they lead this ride under, signed in
 	RWGPSConnect           bool   // signed in, and could connect Ride with GPS (rwgpsconnect.go)
@@ -94,6 +95,7 @@ var calFlash = map[string]string{
 	"rsvplink":    "If that email is on our list, your RSVP link is on its way.",
 	"commented":   "Comment posted.",
 	"uncommented": "Comment deleted.",
+	"garmin":      "Sent to Garmin. It’s in Courses once your device syncs.",
 }
 
 var calError = map[string]string{
@@ -133,8 +135,16 @@ var calError = map[string]string{
 	"commenttext":    "Type a comment.",
 	"commentlimit":   "Too many comments. Wait a bit and try again.",
 	"commentclosed":  "Comments are closed on this ride.",
-	"commentfull":    "This ride has too many comments.",
-	"commentgone":    "That comment isn’t there anymore.",
+	// Send to Garmin (garmin.go).
+	"garmin-route":  "This ride has no route to send.",
+	"garmin-gpx":    "Couldn’t get the route’s file. Try again later.",
+	"garmin-long":   "This route is too long for a Garmin course.",
+	"garmin-perm":   "Garmin didn’t allow courses. Send it again and tick Courses on Garmin’s page.",
+	"garmin-no":     "Not connected to Garmin.",
+	"garmin-failed": "Garmin didn’t take it. Try again.",
+	"garmin-limit":  "Too many sent. Try again in an hour.",
+	"commentfull":   "This ride has too many comments.",
+	"commentgone":   "That comment isn’t there anymore.",
 }
 
 func (a *App) calBase(r *http.Request) calView {
@@ -450,6 +460,7 @@ func (a *App) ridePage(w http.ResponseWriter, r *http.Request) {
 		v.Forecast = &f
 	}
 	v.StartMap = a.startMapFor(o)
+	v.GarminOn = a.garminOn()
 	if v.CanJoin = a.takesImIn(o); v.CanJoin || len(o.Riders) > 0 { // imin.go
 		device := a.riderDevice(r)
 		m, _ := a.signedIn(r)

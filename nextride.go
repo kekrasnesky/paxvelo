@@ -88,6 +88,7 @@ type nextRideView struct {
 	Weather    *RideWeather // the forecast over the ride, when there is one (the Weather pill)
 	Map        string       // the start's map picture (startpin.go), once drawn
 	Directions string
+	Garmin     string // Send to Garmin's address, for a route that shows (garmin.go)
 }
 
 // recentComments is how many of a ride's comments the open card shows.
@@ -157,6 +158,9 @@ func (a *App) nextRideOf(r *http.Request, m Member, after string) *nextRideView 
 	}
 	if lat, lng, spot := o.Spot(); spot && !o.IsVirtual() && a.startMapReady(lat, lng) {
 		v.Map = "/calendar/ride/" + url.PathEscape(o.Key) + "/map"
+	}
+	if a.garminOn() && o.RouteGPX() != "" {
+		v.Garmin = "/calendar/ride/" + url.PathEscape(o.Key) + "/garmin"
 	}
 	v.Faces = a.ridersWithPhotos(r, o.Riders)
 	v.Faces = v.Faces[:min(len(v.Faces), 3)]

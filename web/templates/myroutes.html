@@ -12,6 +12,11 @@
   {{else}}<div class="route-conn"><span>{{template "rwgps-logo"}}Ride with GPS{{if not .Read.IsZero}} · {{.Routes}} public routes{{end}}</span>
     <form method="post" action="/my-routes/rwgps/disconnect"><button class="link-button" type="submit" data-confirm="Disconnect Ride with GPS? Its routes leave My routes, except ones on rides.">Disconnect</button></form></div>{{end}}
   {{else}}{{if .RWGPSOn}}<form class="route-conn" method="post" action="/my-routes/rwgps"><button class="btn btn-quiet" type="submit">{{template "rwgps-logo"}}Connect Ride with GPS</button></form>{{end}}{{end}}
+  {{if .GarminOn}}{{with .Garmin}}{{if or .Broken .NoCourses}}<p class="cal-msg cal-err" role="alert">{{if .Broken}}Garmin stopped accepting the connection.{{else}}Garmin didn’t allow courses.{{end}}</p>
+  <form class="route-conn" method="post" action="/my-routes/garmin"><button class="btn btn-quiet" type="submit">{{icon "send"}}Reconnect Garmin</button></form>
+  {{else}}<div class="route-conn"><span>{{icon "send"}}Garmin</span>
+    <form method="post" action="/my-routes/garmin/disconnect"><button class="link-button" type="submit" data-confirm="Disconnect Garmin?">Disconnect</button></form></div>{{end}}
+  {{else}}<form class="route-conn" method="post" action="/my-routes/garmin"><button class="btn btn-quiet" type="submit">{{icon "send"}}Connect Garmin</button></form>{{end}}{{end}}
   <form class="join route-add" method="post" action="/my-routes">{{with .Back}}<input type="hidden" name="back" value="{{.}}">{{end}}
     <label><span>Route link</span> <input name="route" value="{{.Link}}" required inputmode="url" autocomplete="off" placeholder="Strava or Ride with GPS link"></label>
     <button class="btn" type="submit">{{icon "plus"}}Add route</button>

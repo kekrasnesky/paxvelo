@@ -117,6 +117,7 @@ func (s *Store) DeleteMembers(ids []int) (int, error) {
 	if n == 0 {
 		return 0, nil
 	}
+	s.dropGarmin(ids)
 	s.linkRideWaivers()
 	return n, s.save()
 }

@@ -79,10 +79,10 @@
     {{with $r.Notes}}<p class="ride-about">{{.}}</p>{{end}}
   </section>{{end}}
 
-  {{if or $route $r.RouteOnStrava}}<section class="ride-sec">
+  {{if or $route $r.RouteOnStrava}}<section class="ride-sec" id="route">
     <h2>Route</h2>
     {{with $r.Route}}{{if .Shown}}<p><a href="{{.URL}}" target="_blank" rel="noopener">{{.Name}}</a>, {{.Stats}}{{with .TimeLabel}}, about {{.}} of riding{{end}}</p>{{end}}{{end}}
-    {{with $r.RouteGPX}}<p><a class="btn btn-sm btn-quiet" href="{{.}}" download title="For a bike computer">{{icon "download"}}GPX</a></p>{{end}}
+    {{with $r.RouteGPX}}<div class="ride-tools"><a class="btn btn-sm btn-quiet" href="{{.}}" download title="For a bike computer">{{icon "download"}}GPX</a>{{if $d.GarminOn}}<form class="garmin-send" method="post" action="/calendar/ride/{{$r.Key}}/garmin"><button class="btn btn-sm btn-quiet" type="submit">{{icon "send"}}Send to Garmin</button></form>{{end}}</div>{{end}}
     {{with $r.RouteOnStrava}}<p><a href="{{.}}" target="_blank" rel="noopener">The route on {{$r.RouteSite}}</a></p>{{end}}
   </section>{{end}}
 

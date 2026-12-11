@@ -50,7 +50,7 @@ func publicCSP(hashes []string) string {
 		"connect-src 'self'",
 		"object-src 'none'",
 		"base-uri 'self'",
-		"form-action 'self' https://checkout.stripe.com", // the Pay button goes on to Stripe (stripe.go)
+		"form-action 'self' https://checkout.stripe.com https://connect.garmin.com", // the Pay button goes on to Stripe (stripe.go), Send to Garmin to Garmin's sign-in (garmin.go)
 		"frame-ancestors 'none'",
 	}, "; ")
 }

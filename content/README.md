@@ -12,6 +12,7 @@ Every page of the PaxVelo website is a text file in this folder. Change the text
 | Contact Us | `contact.md` |
 | Executive Board Members | `committee.md` |
 | Club Kit (Club menu → **Club Kit**) | `kit.md` |
+| Privacy (footer → **Privacy**) | `privacy.md` |
 
 ## Changing a page
 

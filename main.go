@@ -264,6 +264,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /calendar/ride/{key}/mail/preview", a.previewRideMail)
 	mux.HandleFunc("POST /calendar/ride/{key}/rsvp", a.rsvpPublicAnswer) // rsvpcal.go
 	mux.HandleFunc("POST /calendar/ride/{key}/comment", a.postComment)   // ridecomments.go
+	mux.HandleFunc("POST /calendar/ride/{key}/garmin", a.sendGarmin)     // garmin.go
 	mux.HandleFunc("POST /calendar/ride/{key}/comment/{id}/delete", a.deleteComment)
 	mux.HandleFunc("GET /calendar/ride/{key}/comments/stop", a.commentStopPage)
 	mux.HandleFunc("POST /calendar/ride/{key}/comments/stop", a.commentStopPost)
@@ -289,6 +290,9 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /my-routes/rwgps", a.connectRWGPS) // rwgpsconnect.go
 	mux.HandleFunc("GET /my-routes/rwgps/back", a.rwgpsBack)
 	mux.HandleFunc("POST /my-routes/rwgps/disconnect", a.disconnectRWGPS)
+	mux.HandleFunc("POST /my-routes/garmin", a.connectGarmin) // garmin.go
+	mux.HandleFunc("GET /my-routes/garmin/back", a.garminBack)
+	mux.HandleFunc("POST /my-routes/garmin/disconnect", a.disconnectGarmin)
 	mux.HandleFunc("GET /membership", a.membershipPage)
 	mux.HandleFunc("POST /membership", a.saveMembership)
 	mux.HandleFunc("POST /membership/emails", a.resubscribe)
@@ -479,7 +483,8 @@ func (a *App) routes() http.Handler {
 	mux.Handle("GET /admin/strava/callback", a.president(connectionsPage, a.stravaConnectCallback))
 	mux.Handle("POST /admin/strava/disconnect", a.president(connectionsPage, a.stravaDisconnect))
 	mux.Handle("POST /admin/rwgps", a.president(connectionsPage, a.saveRWGPS))
-	mux.Handle("POST /admin/rwgps/app", a.president(connectionsPage, a.saveRWGPSApp)) // rwgpsconnect.go
+	mux.Handle("POST /admin/rwgps/app", a.president(connectionsPage, a.saveRWGPSApp))   // rwgpsconnect.go
+	mux.Handle("POST /admin/garmin/app", a.president(connectionsPage, a.saveGarminApp)) // garmin.go
 	mux.Handle("POST /admin/strava/sync", a.auth(a.stravaSyncNow))
 	mux.Handle("GET /admin/strava/preview", a.auth(a.stravaPreviewJSON))
 

@@ -138,6 +138,7 @@ type adminView struct {
 	StravaReady              bool
 	StravaLink               *StravaLink
 	RWGPS                    *rwgpsAdminView  // the Ride with GPS keys (rwgpsadmin.go)
+	Garmin                   *garminAdminView // the Garmin app (garmin.go)
 	Connections              *connectionsView // Security → Connections (connections.go)
 	PaySetup                 *paySetupView    // Stripe and PayPal, on Connections
 	APIEnabled               bool
@@ -412,6 +413,7 @@ var flashText = map[string]string{
 	"rwgps":                "Saved.",
 	"strava-app":           "Saved.",
 	"rwgps-app":            "Saved.",
+	"garmin-app":           "Saved.",
 	"minutes-added":        "Minutes uploaded.",
 	"minutes-converted":    "Uploaded, and turned into a PDF so anyone can read it in their browser. The Word file is kept too.",
 	"minutes-word":         "Uploaded as a Word file: the server can’t turn it into a PDF yet, so people need Word to open it.",
@@ -443,6 +445,7 @@ var errorText = map[string]string{
 	"rwgps-both":        "Enter both the API key and the auth token.",
 	"strava-app":        "Enter the Client ID (a number) and the Client Secret.",
 	"rwgps-app":         "Enter the Client ID and the Client Secret.",
+	"garmin-app":        "Enter the Client ID and the Client Secret.",
 	"rwgps-no":          "Ride with GPS didn’t accept that key and token.",
 	"rwgps-blocked":     "Ride with GPS is turning the server away. Ask developers@ridewithgps.com to allow it.",
 	"rwgps-down":        "Ride with GPS didn’t answer. Try again in a few minutes.",

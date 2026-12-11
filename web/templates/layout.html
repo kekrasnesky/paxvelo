@@ -98,7 +98,8 @@
     </ul></div>
     <div><p class="ftr-head">Club</p><ul>
       {{range infoLinks}}<li><a href="{{.Path}}">{{.Label}}</a></li>
-      {{end}}</ul></div>
+      {{end}}<li><a href="/privacy">Privacy</a></li>
+    </ul></div>
     <div><p class="ftr-head">Members</p><ul>
       <li class="join-link"><a href="/join">Join</a></li>
       <li><a href="/membership">My Membership</a></li>
@@ -152,7 +153,7 @@
     <h3>First ride</h3>
     <p class="dues-price">Free</p>
     <p class="dues-per">{{if loanersReady}}loaner bikes available{{else}}bring your own bike{{end}}</p>
-    <a class="btn btn-line" href="/ride-waiver">Sign the waiver</a>
+    <a class="btn btn-line waiver-link" href="/ride-waiver">Sign the waiver</a>
   </div>
 </div>{{end}}
 

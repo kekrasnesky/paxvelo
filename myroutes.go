@@ -197,17 +197,19 @@ func (c routeChoice) Shape() template.HTML {
 // ---- Pages ----
 
 type myRoutesData struct {
-	Name    string
-	RWGPSOn bool         // the club's Ride with GPS app is set up: Connect shows
-	RWGPS   *RWGPSMember // their connection
-	Flash   string
-	Error   string
-	Routes  []routeChoice
-	Link    string // the box, typed again after a problem
-	Message string
-	Added   bool
-	Removed bool
-	Back    string // the form that sent them here (the Route box's My routes link), to go back to
+	Name     string
+	RWGPSOn  bool          // the club's Ride with GPS app is set up: Connect shows
+	RWGPS    *RWGPSMember  // their connection
+	GarminOn bool          // the club's Garmin app is set up (garmin.go)
+	Garmin   *GarminMember // their Garmin connection
+	Flash    string
+	Error    string
+	Routes   []routeChoice
+	Link     string // the box, typed again after a problem
+	Message  string
+	Added    bool
+	Removed  bool
+	Back     string // the form that sent them here (the Route box's My routes link), to go back to
 }
 
 // myRoutesBack is the page My routes was opened from, when it's one of
@@ -271,13 +273,17 @@ func (a *App) myRoutesPage(w http.ResponseWriter, r *http.Request) {
 }
 
 var myRoutesFlash = map[string]string{
-	"rwgps":     "Ride with GPS connected. Your public routes are coming in.",
-	"rwgps-off": "Ride with GPS disconnected.",
+	"rwgps":      "Ride with GPS connected. Your public routes are coming in.",
+	"rwgps-off":  "Ride with GPS disconnected.",
+	"garmin":     "Garmin connected.",
+	"garmin-off": "Garmin disconnected.",
 }
 
 var myRoutesError = map[string]string{
-	"rwgps-no":     "Not connected.",
-	"rwgps-failed": "Ride with GPS didn’t connect. Try again.",
+	"rwgps-no":      "Not connected.",
+	"rwgps-failed":  "Ride with GPS didn’t connect. Try again.",
+	"garmin-no":     "Not connected to Garmin.",
+	"garmin-failed": "Garmin didn’t connect. Try again.",
 }
 
 // rwgpsView adds the member's Ride with GPS connection, and reads their
@@ -285,6 +291,11 @@ var myRoutesError = map[string]string{
 func (a *App) rwgpsView(d *myRoutesData, m Member) {
 	id, _ := a.rwgpsOAuth()
 	d.RWGPSOn = id != ""
+	if d.GarminOn = a.garminOn(); d.GarminOn {
+		if l, ok := a.store.GarminMember(m.ID); ok {
+			d.Garmin = &l
+		}
+	}
 	if l, ok := a.store.RWGPSMember(m.ID); ok {
 		d.RWGPS = &l
 		if !l.Broken && time.Since(l.Read) > rwgpsResync {

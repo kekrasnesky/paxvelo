@@ -290,7 +290,7 @@ The closed card shows the top and foot; open, .mr-more too. */}}
     </form>{{end}}
   </div>
   <div class="mr-more">
-    <p class="mr-links"><a class="mr-pill mr-cal" href="/calendar">{{icon "calendar"}}<span>Full calendar</span></a>{{if not .Map}}{{with .Directions}}<a class="mr-pill mr-dir" href="{{.}}" target="_blank" rel="noopener">{{icon "pin"}}<span>Directions</span></a>{{end}}{{end}}</p>
+    <div class="mr-links"><a class="mr-pill mr-cal" href="/calendar">{{icon "calendar"}}<span>Full calendar</span></a>{{if not .Map}}{{with .Directions}}<a class="mr-pill mr-dir" href="{{.}}" target="_blank" rel="noopener">{{icon "pin"}}<span>Directions</span></a>{{end}}{{end}}{{with .Garmin}}<form class="garmin-send" method="post" action="{{.}}"><button class="mr-pill mr-garmin" type="submit">{{icon "send"}}<span>Send to Garmin</span></button></form>{{end}}</div>
     {{with .Map}}<a class="mr-map" href="{{$.Directions}}" target="_blank" rel="noopener"><img src="{{.}}" alt="Map of the start{{with $r.Place}}: {{.}}{{end}}" loading="lazy"><span>Directions</span></a>{{end}}
     {{with .Weather}}<div class="mr-sec" id="mr-weather">{{/* the same hours as the ride page's forecast (ride.html) */}}
       {{with .Flags}}<p class="wx-flags">{{range .}}<span class="wx-flag flag-{{.Level}}" title="{{.Title}}">{{icon .Icon}}{{.Text}}</span>{{end}}</p>{{end}}

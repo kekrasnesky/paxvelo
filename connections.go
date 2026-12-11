@@ -73,7 +73,7 @@ func (a *App) connectionsPage(w http.ResponseWriter, r *http.Request) {
 	if i := strings.IndexAny(c.StravaHook, ":/"); i >= 0 {
 		c.StravaHook = c.StravaHook[:i]
 	}
-	v := adminView{Title: "Connections", Tab: "connections", Connections: c, StravaReady: a.stravaReady(), RWGPS: a.rwgpsAdminView()}
+	v := adminView{Title: "Connections", Tab: "connections", Connections: c, StravaReady: a.stravaReady(), RWGPS: a.rwgpsAdminView(), Garmin: a.garminAdminView()}
 	if l, ok := a.store.StravaLink(); ok {
 		v.StravaLink = &l
 	}

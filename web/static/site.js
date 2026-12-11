@@ -1243,6 +1243,26 @@
       .catch(function(){failed()});
   });
 
+  // Send to Garmin (garmin.go), on the ride page and the My Membership card:
+  // sent without leaving the page, the answer as a toast; signed out or not
+  // connected yet, it goes on to Sign in or to Garmin (and the course goes
+  // once they're back).
+  d.addEventListener('submit',function(e){
+    var f=e.target;
+    if(e.defaultPrevented||!f.matches||!f.matches('form.garmin-send')||!window.fetch)return;
+    e.preventDefault();
+    var b=f.querySelector('button');
+    if(b){if(b.disabled)return;b.disabled=true}
+    fetch(f.action,{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json'}})
+      .then(function(r){return r.json()})
+      .then(function(a){
+        if(a.go){location.assign(a.go);return}
+        if(b)b.disabled=false;
+        toast(a.msg,!!a.err);
+      })
+      .catch(function(){if(b)b.disabled=false;toast('That didn\u2019t go through. Try again.',true)});
+  });
+
   // Join ride on ride cards (cardin.go): Next Rides, Coming up and the
   // calendar's pop-up cards are the same page for everyone. A signed-in
   // device, or one that has joined a ride before (its pv_rider cookie can't be

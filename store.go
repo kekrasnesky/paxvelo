@@ -274,16 +274,19 @@ type storeData struct {
 	// Members' saved routes (myroutes.go).
 	SavedRoutes []SavedRoute `json:"saved_routes,omitempty"`
 	// Members' connected Ride with GPS accounts, and the OAuth client (rwgpsconnect.go).
-	RWGPSMembers []RWGPSMember   `json:"rwgps_members,omitempty"`
-	RWGPSApp     RWGPSApp        `json:"rwgps_app,omitzero"`
-	PushKey      string          `json:"push_key,omitempty"`     // the site's key for phone notifications (push.go)
-	PushSubs     []PushSub       `json:"push_subs,omitempty"`    // phones with ride alerts on
-	AdminPush    []AdminPushSub  `json:"admin_push,omitempty"`   // admins' phones with admin alerts on (adminpush.go)
-	AlertEmails  []AlertEmail    `json:"alert_emails,omitempty"` // addresses with ride alerts on (alertmail.go)
-	NextAlbum    int             `json:"next_album_id,omitempty"`
-	Albums       []*Album        `json:"albums,omitempty"`
-	NextGallery  int             `json:"next_gallery_id,omitempty"`
-	Gallery      []*GalleryPhoto `json:"gallery,omitempty"`
+	RWGPSMembers []RWGPSMember `json:"rwgps_members,omitempty"`
+	RWGPSApp     RWGPSApp      `json:"rwgps_app,omitzero"`
+	// Members' connected Garmin accounts, and the Garmin app (garmin.go).
+	GarminMembers []GarminMember  `json:"garmin_members,omitempty"`
+	GarminApp     GarminApp       `json:"garmin_app,omitzero"`
+	PushKey       string          `json:"push_key,omitempty"`     // the site's key for phone notifications (push.go)
+	PushSubs      []PushSub       `json:"push_subs,omitempty"`    // phones with ride alerts on
+	AdminPush     []AdminPushSub  `json:"admin_push,omitempty"`   // admins' phones with admin alerts on (adminpush.go)
+	AlertEmails   []AlertEmail    `json:"alert_emails,omitempty"` // addresses with ride alerts on (alertmail.go)
+	NextAlbum     int             `json:"next_album_id,omitempty"`
+	Albums        []*Album        `json:"albums,omitempty"`
+	NextGallery   int             `json:"next_gallery_id,omitempty"`
+	Gallery       []*GalleryPhoto `json:"gallery,omitempty"`
 	// Photos an admin removed, kept rejectKeep for Undo (galleryremove.go).
 	RemovedGallery []*RemovedPhoto `json:"removed_gallery,omitempty"`
 	// Alerts the board sent to phones with Club news on (pushalerts.go).
@@ -744,6 +747,7 @@ func (s *Store) DeleteMember(id int) error {
 		return nil
 	}
 	s.d.Members = slices.DeleteFunc(s.d.Members, func(m *Member) bool { return slices.Contains(ids, m.ID) })
+	s.dropGarmin(ids)
 	s.linkRideWaivers()
 	return s.save()
 }
