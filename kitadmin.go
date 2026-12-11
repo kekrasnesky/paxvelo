@@ -1,10 +1,6 @@
 package main
 
 import (
-	"bytes"
-	"encoding/csv"
-	"fmt"
-	"log"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -110,6 +106,12 @@ func (a *App) saveKitShop(w http.ResponseWriter, r *http.Request) {
 	if err := a.store.SetKitShop(name, open, closes, pay, on, survey, off); err != nil {
 		back(w, r, "/admin/kit?err=save")
 		return
+	}
+	if _, sent := r.Form["pickup"]; sent {
+		if err := a.store.SetKitPickup(cleanLine(r.FormValue("pickup"), 80)); err != nil {
+			back(w, r, "/admin/kit?err=save")
+			return
+		}
 	}
 	back(w, r, "/admin/kit?ok=kit-saved")
 }
@@ -309,38 +311,11 @@ func (a *App) kitEmail(w http.ResponseWriter, r *http.Request) {
 	} else if shop.PayURL != "" {
 		b.WriteString("Once you’ve reserved, the page has a button to pay with PayPal. Your order goes in once it’s paid.\n\n")
 	}
+	b.WriteString("Once the kit arrives, pick it up at " + shop.PickupPlace() + ". We’ll email you when it’s ready.\n\n")
 	b.WriteString("Not sure of your size? Ask on Discord: plenty of members have been through it.\n\nSee you on the road!\nPaxVelo")
 	if err := a.store.SetDraft(EmailDraft{Subject: name + " is open", Body: b.String()}); err != nil {
 		back(w, r, "/admin/email?err=save")
 		return
 	}
 	back(w, r, "/admin/email?ok=kit-drafted")
-}
-
-// kitCSV is a round's orders as a spreadsheet: one row per piece and size.
-func (a *App) kitCSV(w http.ResponseWriter, r *http.Request) {
-	shop := a.store.Kit()
-	round := shop.Round
-	if n, err := strconv.Atoi(r.URL.Query().Get("round")); err == nil && n > 0 {
-		round = n
-	}
-	var buf bytes.Buffer
-	cw := csv.NewWriter(&buf)
-	cw.Write([]string{"Name", "Email", "Item", "Options", "Size", "Qty", "Each", "Line total", "Survey off", "Order total", "Paid on", "Paid by card", "Card fee kept by Stripe", "Note"})
-	for _, o := range shop.RoundOrders(round) {
-		card, fee := "", ""
-		if in, fees := o.CardCents(); len(o.Cards) > 0 {
-			card, fee = moneyInput(in), moneyInput(fees)
-		}
-		for _, l := range o.Lines {
-			cw.Write([]string{o.Name, o.Email, l.Name, l.Opts, l.Size, strconv.Itoa(l.Qty), moneyInput(l.Each), moneyInput(l.LineTotal()), moneyInput(o.Discount()), moneyInput(o.Total()), o.PaidOn, card, fee, o.Note})
-		}
-	}
-	cw.Flush()
-	if err := cw.Error(); err != nil {
-		log.Printf("kit csv: %v", err)
-	}
-	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="kit-orders-%d.csv"`, round))
-	w.Write(buf.Bytes())
 }

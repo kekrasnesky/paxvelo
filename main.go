@@ -63,6 +63,9 @@ func main() {
 		log.Fatal(err)
 	}
 	if *demo {
+		if cfg.Location != nil {
+			clubTZ = cfg.Location // the demo's paid days are club days, as newSite sets it later
+		}
 		if err := seedDemo(store, cfg.Location); err != nil {
 			log.Fatal(err)
 		}
@@ -549,7 +552,7 @@ func (a *App) routes() http.Handler {
 	mux.Handle("POST /admin/surveys/{id}/answers/remove", a.auth(a.dropSurveyAnswers))
 	mux.Handle("POST /admin/surveys/{id}/answers/restore", a.auth(a.restoreSurveyAnswers))
 	mux.Handle("GET /admin/kit", a.boardOnly(a.kitAdmin))
-	mux.Handle("GET /admin/kit/orders.csv", a.boardOnly(a.kitCSV))
+	mux.Handle("GET /admin/kit/orders.xlsx", a.boardOnly(a.kitSheet))
 	mux.Handle("POST /admin/kit/shop", a.boardOnly(a.saveKitShop))
 	mux.Handle("POST /admin/kit/round", a.boardOnly(a.newKitRound))
 	mux.Handle("POST /admin/kit/email", a.boardOnly(a.kitEmail))

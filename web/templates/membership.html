@@ -81,6 +81,7 @@ page's messages. */}}
         {{with .PayURL}}<a class="btn btn-sm" href="{{.}}">{{$d.PayLabel}}</a>{{else}}<a class="btn btn-quiet btn-sm" href="mailto:PaxVeloClub@gmail.com">Ask how to pay</a>{{end}}</li>{{end}}
       {{if not .Waiver}}<li data-todo="waiver"><span><b>Sign your {{.Year}} waiver</b></span><a class="btn btn-sm" href="{{$to}}#waiver" data-open>Sign</a></li>{{end}}
       {{if not .DetailsDone}}<li data-todo="details"><span><b>Add your details</b><small>{{.Missing}}</small></span><a class="btn btn-sm" href="{{$to}}#details" data-open>Add</a></li>{{end}}
+      {{if .KitToPay}}<li data-todo="kit"><span><b>Pay for your club kit</b><small>{{money .KitOrder.Due}}{{with .KitCloses}} · until {{.}}{{end}}</small></span><a class="btn btn-sm" href="/kit/checkout?t={{.Token}}">Pay</a></li>{{end}}
       {{range .Surveys}}{{if not .Answered}}<li data-todo="survey"><span><b>{{.Title}}</b>{{with .Closes}}<small>Until {{.}}</small>{{end}}</span><a class="btn btn-sm" href="{{.Path}}">Answer</a></li>{{end}}{{end}}
       {{if .Paid}}{{range .Household}}{{if not .Waiver}}<li data-todo="household"><span><b>{{.Adult.Name}}’s waiver</b><small>{{$d.Year}} waiver not signed</small></span>
         <form method="post" action="/membership/household#household"><input type="hidden" name="t" value="{{$d.Token}}"><input type="hidden" name="do" value="send"><input type="hidden" name="email" value="{{.Adult.Email}}"><button class="btn btn-quiet btn-sm" type="submit">Email their link</button></form></li>{{end}}{{end}}{{end}}

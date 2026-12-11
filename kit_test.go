@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -135,8 +136,13 @@ func TestKitOrder(t *testing.T) {
 	if page := do(t, h, admin, "GET", "/admin/kit", "", nil).Body.String(); !strings.Contains(page, "Pat Rider") || !strings.Contains(page, "Mark paid") || !strings.Contains(page, "$0.00</strong> <span class=\"muted\">of $230.00") {
 		t.Errorf("the admin page: %s", page)
 	}
-	if csv := do(t, h, admin, "GET", "/admin/kit/orders.csv", "", nil).Body.String(); !strings.Contains(csv, "Pat Rider,pat@example.com,Bib shorts,,L,2,80.00,160.00,0.00,230.00,,,,Long legs") {
-		t.Errorf("csv: %s", csv)
+	if w := do(t, h, admin, "GET", "/admin/kit/orders.xlsx", "", nil); w.Code != http.StatusOK {
+		t.Errorf("spreadsheet: %d", w.Code)
+	} else {
+		_, sheets := readXLSX(t, w.Body.Bytes())
+		if !slices.Contains(sheets["Jakroo order"], "Bib shorts|L|0|2") || !slices.Contains(sheets["Orders"], "1|Pat Rider|pat@example.com||3|Club jersey M; Bib shorts L ×2|230|0|230|85|No||||Long legs") || len(sheets["Pickup"]) != 1 {
+			t.Errorf("spreadsheet: %q", sheets)
+		}
 	}
 	tally := a.store.Kit().Tally(a.store.Kit().RoundOrders(1))
 	if len(tally) != 2 || tally[0].Item != "Club jersey" || tally[1].Total != 2 || tally[1].Cols[0] != "L" || len(tally[1].Rows) != 1 {

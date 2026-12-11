@@ -60,6 +60,7 @@ var autoTriggers = []autoTrigger{
 	{"expired", "a member’s dues ran out", "if they haven’t renewed", false, "For members whose dues lapsed.", "Members who haven’t renewed (on a Family plan, only the one who pays)"},
 	{"kit_closing", "the kit order closes", "if they haven’t ordered", true, "A last call before the last day to order: it’s skipped once they’ve ordered.", "Paid-up members who haven’t ordered kit"},
 	{"kit_joined", "a new member is marked paid while the kit order is open", "if they haven’t ordered", false, "For members who joined after the kit email went out.", "New members who haven’t ordered kit"},
+	{"kit_unpaid", "the kit order closes", "if their order isn’t paid", true, "A reminder to pay: only paid orders go to Jakroo. It’s skipped once the order is paid.", "Paid-up members with a kit order not paid yet"},
 }
 
 // kitTrigger: it only sends while the kit order is open.
@@ -162,6 +163,15 @@ func (a *App) autoDue(au Automation, m Member) (due time.Time, occ string, ok bo
 			return
 		}
 		base = m.DuesExpire()
+	case "kit_unpaid":
+		shop := a.store.KitWindow()
+		if !shop.Open || !m.Paid() {
+			return
+		}
+		if o, has := a.store.KitOrderFor(m.ID); !has || o.Paid() || o.Due() <= 0 {
+			return
+		}
+		base, _ = time.ParseInLocation("2006-01-02", shop.Closes, loc)
 	case "kit_closing", "kit_joined":
 		shop := a.store.KitWindow()
 		if !shop.Open || !m.Paid() {
@@ -542,6 +552,16 @@ The club kit order closes in a few days, and we haven’t seen yours yet. Member
 See you on the road!
 PaxVelo`
 
+	kitUnpaidSubject = "Your club kit isn’t paid yet, {first_name}"
+	kitUnpaidBody    = `Hi {first_name},
+
+You’ve reserved club kit, but it isn’t paid yet. The order closes in a few days, and only paid orders go to Jakroo.
+
+[[Pay for my kit]({kit_link})]
+
+See you on the road!
+PaxVelo`
+
 	kitJoinedSubject = "Club kit for you, {first_name}"
 	kitJoinedBody    = `Hi {first_name},
 
@@ -567,6 +587,18 @@ func (s *Store) seedKitAutos() {
 		s.d.Automations = append(s.d.Automations, &au)
 	}
 	s.d.KitAutosSeeded = true
+}
+
+// seedKitUnpaidAuto adds, once (KitUnpaidSeeded), a reminder a few days
+// before the kit order closes to members whose order isn't paid: reserved
+// pieces that aren't paid don't go to Jakroo.
+func (s *Store) seedKitUnpaidAuto() {
+	if s.d.KitUnpaidSeeded {
+		return
+	}
+	s.d.NextAuto++
+	s.d.Automations = append(s.d.Automations, &Automation{ID: s.d.NextAuto, Created: time.Now().UTC(), Name: "Kit not paid yet", Trigger: "kit_unpaid", Days: 3, Subject: kitUnpaidSubject, Body: kitUnpaidBody})
+	s.d.KitUnpaidSeeded = true
 }
 
 // MarkAutoSent records that an automation is going to a member for a day,

@@ -115,7 +115,7 @@ func (a *App) kitPay(w http.ResponseWriter, r *http.Request) {
 		v.Message = "That link doesn’t work any more. Open the newest kit email, or get a new link from My Membership."
 		a.renderKit(w, http.StatusBadRequest, v)
 		return
-	case v.Order == nil || v.Order.Paid() || !a.kitCardOn() || v.Order.Due() <= 0:
+	case v.Order == nil || v.Order.Paid() || !a.kitCardOn() || v.Order.Due() <= 0 || !v.Open:
 		http.Redirect(w, r, v.U("/kit/cart"), http.StatusSeeOther)
 		return
 	}
@@ -242,6 +242,9 @@ func (s *Store) PayKitOrder(id, member int, c KitCard, now time.Time) (bool, err
 			s.kitOff(o) // the thank-you as it stands, kept from now on
 			if o.CardPaid() >= o.Total() {
 				o.PaidOn = now.In(clubTZ).Format("2006-01-02")
+				if over := o.CardPaid() - o.Total(); over > 0 { // pieces taken out while the card page was open
+					o.Cards[len(o.Cards)-1].Note = strings.TrimSpace(c.Note + " " + money(over) + " more than the order")
+				}
 			} else {
 				o.Cards[len(o.Cards)-1].Note = strings.TrimSpace(c.Note + " " + money(o.Due()) + " still to pay")
 			}

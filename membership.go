@@ -27,6 +27,7 @@ type membershipData struct {
 	// The club kit order, while it's open (kit.go): their order, if any.
 	KitShow     bool // the kit line, open or closed
 	KitOpen     bool
+	KitCloses   string // the last day to order, "Tuesday, December 22"
 	KitName     string
 	KitOrder    *KitOrder
 	Surveys     []mySurvey // open surveys (survey.go), newest first
@@ -115,7 +116,7 @@ func (a *App) membershipView(m Member, token string) membershipData {
 		case !shop.IsOpen(time.Now()):
 			d.KitName += " is closed right now"
 		case shop.ClosesLabel() != "":
-			d.KitOpen = true
+			d.KitOpen, d.KitCloses = true, shop.ClosesLabel()
 			d.KitName += " is open until " + shop.ClosesLabel()
 		default:
 			d.KitOpen = true
@@ -208,8 +209,17 @@ func (a *App) membershipView(m Member, token string) membershipData {
 				}
 			}
 		}
+		if d.KitToPay() {
+			d.TodoCount++
+		}
 	}
 	return d
+}
+
+// KitToPay: they've reserved kit that isn't paid, and the order is still
+// open: it only goes to Jakroo once it's paid.
+func (d membershipData) KitToPay() bool {
+	return d.Paid && d.KitOpen && d.KitOrder != nil && !d.KitOrder.Paid() && d.KitOrder.Due() > 0
 }
 
 // mySurvey is an open survey on a member's page, and whether they've

@@ -15,6 +15,7 @@
       <label>Name <input name="name" maxlength="80" value="{{$s.Name}}" placeholder="2027 club kit order"></label>
       <label>Last day to order <input type="date" name="closes" value="{{$s.Closes}}"></label>
     </div>
+    <label>Pick up at <input name="pickup" maxlength="80" value="{{$s.PickupPlace}}" placeholder="Old Line Cycles"></label>
     {{if not $k.Card}}<label title="PayPal.me link: totals fill in">PayPal link for payments <input type="url" name="pay_url" value="{{$s.PayURL}}" placeholder="https://paypal.me/paxvelo"></label>{{end}}
   </div>
   <div class="kit-part kit-perk">
@@ -66,24 +67,24 @@
   <div class="title-row">
     <h2>Orders</h2>
     {{if gt (len $s.Rounds) 1}}<form method="get" class="inline"><select name="round" aria-label="Which order" onchange="this.form.submit()">{{range $s.Rounds}}<option value="{{.}}"{{if eq . $k.Round}} selected{{end}}>{{if eq . $s.Round}}{{or $s.Name "This year"}}{{else}}Order {{.}}{{end}}</option>{{end}}</select><noscript><button class="ghost mini">Show</button></noscript></form>{{end}}
-    {{if $k.Orders}}<a class="btn ghost mini" href="/admin/kit/orders.csv?round={{$k.Round}}">{{icon "download"}}Spreadsheet</a>{{end}}
+    {{if $k.Orders}}<a class="btn ghost mini" href="/admin/kit/orders.xlsx?round={{$k.Round}}" title="Jakroo order, pickup list and payments">{{icon "download"}}Spreadsheet</a>{{end}}
   </div>
   {{if $k.Orders}}
   <p class="wrap-row kit-sums"><span><strong>{{len $k.Orders}}</strong> <span class="muted">{{if eq (len $k.Orders) 1}}order{{else}}orders{{end}}</span></span> <span><strong>{{$k.Paid}}</strong> <span class="muted">paid</span></span> <span><strong>{{money $k.PaidTotal}}</strong> <span class="muted">of {{money $k.Total}} in</span></span>{{if $k.Subsidy}} <span><strong>{{money $k.Subsidy}}</strong> <span class="muted">club pays</span></span>{{end}}{{if $k.CardIn}} <span title="Card fees included; Stripe kept {{money $k.CardFees}}"><strong>{{money $k.CardIn}}</strong> <span class="muted">by card</span></span>{{end}}</p>
-  <div class="wrap-row kit-tally">{{range $k.Tally}}<div><h3>{{.Item}} <span class="muted small">{{.Total}}</span></h3>
+  <div class="wrap-row kit-tally">{{range $k.Tally}}<div><h3 title="{{.Paid}} paid{{with .Unpaid}}, {{.}} not paid yet{{end}}">{{.Item}} <span class="muted small">{{.Paid}}{{with .Unpaid}} +{{.}}{{end}}</span></h3>
     {{$fits := gt (len .Rows) 1}}{{if not $fits}}{{with index .Rows 0}}{{if .Opts}}{{$fits = true}}{{end}}{{end}}{{end}}
     <table class="tight"><thead><tr>{{if $fits}}<td></td>{{end}}{{range .Cols}}<th>{{.}}</th>{{end}}</tr></thead>
-    <tbody>{{range .Rows}}<tr>{{if $fits}}<th>{{.Opts}}</th>{{end}}{{range .Cells}}<td title="{{.Paid}} paid">{{if .Qty}}{{.Qty}}{{if lt .Paid .Qty}} <span class="muted small">({{.Paid}})</span>{{end}}{{end}}</td>{{end}}</tr>{{end}}</tbody></table></div>{{end}}</div>
-  <div class="table-wrap"><table>
+    <tbody>{{range .Rows}}<tr>{{if $fits}}<th>{{.Opts}}</th>{{end}}{{range .Cells}}<td{{if .Qty}} title="{{.Paid}} paid{{with .Unpaid}}, {{.}} not paid yet{{end}}"{{end}}>{{if .Paid}}{{.Paid}}{{end}}{{with .Unpaid}} <span class="muted small">+{{.}}</span>{{end}}</td>{{end}}</tr>{{end}}</tbody></table></div>{{end}}</div>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Member</th><th>Order</th><th class="right">Total</th><th>Paid</th></tr></thead>
     <tbody>{{range $k.Orders}}<tr id="o{{.ID}}">
-      <td><strong>{{.Name}}</strong><br><span class="muted small">{{.Email}}</span></td>
-      <td>{{.Summary}}{{with .Note}}<br><span class="muted small">“{{.}}”</span>{{end}}</td>
+      <td class="lead"><strong>{{.Name}}</strong><br><span class="muted small">{{.Email}}</span></td>
+      <td class="kit-picks">{{range .Picks}}{{.Name}} {{.Choice}}{{if gt .Qty 1}} ×{{.Qty}}{{end}}<br>{{end}}{{with .Note}}<span class="muted small">“{{.}}”</span>{{end}}</td>
       <td class="right nowrap">{{money .Total}}{{with .Discount}}<br><span class="muted small" title="Survey thank-you">−{{money .}}</span>{{end}}</td>
-      <td class="nowrap"><form method="post" action="/admin/kit/orders/{{.ID}}/paid" class="inline">
+      <td class="nowrap acts-cell"><form method="post" action="/admin/kit/orders/{{.ID}}/paid" class="inline">
         {{if .Paid}}<span class="tag tag-ok">{{mdy .PaidOn}}</span>{{range .Cards}} <span class="tag{{if .Note}} tag-warn{{end}}" title="{{money .Cents}} by card{{with .Note}}: {{.}}{{end}}">Card{{if .Mode}} (test){{end}}</span>{{end}} <input type="hidden" name="paid" value="0"><button class="link" title="Mark as not paid">{{icon "undo"}}<span class="sr">Undo</span></button>
         {{else}}{{range .Cards}}<span class="tag tag-warn" title="{{money .Cents}} by card{{with .Note}}: {{.}}{{end}}">Card{{if .Mode}} (test){{end}}</span> {{end}}<input type="hidden" name="paid" value="1"><button class="mini">{{icon "check"}}Mark paid</button>{{end}}
-      </form>{{range .Cards}}{{if $.CanRefund}}{{template "card-refund" .}}{{else}}{{with .Refund.Status}} Refund: {{.}}{{end}}{{end}}{{end}}</td>
+      </form>{{range .Cards}}{{with .Note}}<br><span class="muted small">Card: {{.}}</span>{{end}}{{end}}{{range .Cards}}{{if $.CanRefund}}{{template "card-refund" .}}{{else}}{{with .Refund.Status}} Refund: {{.}}{{end}}{{end}}{{end}}</td>
     </tr>{{end}}</tbody>
   </table></div>
   {{else}}<p class="empty">No orders yet.</p>{{end}}

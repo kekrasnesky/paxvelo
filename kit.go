@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"slices"
 	"strings"
@@ -42,7 +43,17 @@ type KitShop struct {
 	SurveyOn  bool  `json:"survey_on,omitempty"`
 	SurveyID  int   `json:"survey_id,omitempty"`
 	SurveyOff int64 `json:"survey_off,omitempty"`
+	// Pickup is where members collect their kit once it arrives ("" =
+	// kitPickup): the checkout, the paid order, the kit email and the
+	// pickup sheet say it.
+	Pickup string `json:"pickup,omitempty"`
 }
+
+// kitPickup is where kit is picked up unless the board says otherwise.
+const kitPickup = "Old Line Cycles"
+
+// PickupPlace is where members pick up their kit.
+func (k KitShop) PickupPlace() string { return or(k.Pickup, kitPickup) }
 
 type KitItem struct {
 	ID          int         `json:"id"`
@@ -361,11 +372,15 @@ func (k KitShop) PayLink(total int64) string {
 // round's orders add up to: the bulk order for Jakroo. Cols are the sizes
 // ordered; Rows, one per mix ordered (one with none for most items).
 type KitTally struct {
-	Item  string
-	Cols  []string
-	Rows  []KitTallyRow
-	Total int
-	Paid  int // pieces in paid orders
+	ItemID int
+	Item   string
+	// Options are the item's option names (Gender, Fit), for splitting a
+	// row's Opts into columns; none for an item no longer in the store.
+	Options []string
+	Cols    []string
+	Rows    []KitTallyRow
+	Total   int
+	Paid    int // pieces in paid orders
 }
 
 type KitTallyRow struct {
@@ -376,6 +391,25 @@ type KitTallyRow struct {
 type KitCount struct {
 	Size      string
 	Qty, Paid int
+}
+
+// Unpaid is how many are in orders not paid yet.
+func (c KitCount) Unpaid() int { return c.Qty - c.Paid }
+
+// Unpaid is how many of the item are in orders not paid yet.
+func (t KitTally) Unpaid() int { return t.Total - t.Paid }
+
+// OptionCells splits a row's options ("Men, Slim") into one per option name,
+// or keeps them whole when the item's options have changed since.
+func (t KitTally) OptionCells(opts string) []string {
+	if opts == "" {
+		return nil
+	}
+	parts := strings.Split(opts, ", ")
+	if len(parts) != len(t.Options) {
+		return []string{opts}
+	}
+	return parts
 }
 
 // ---- Store ----
@@ -458,6 +492,17 @@ func (s *Store) SetKitShop(name string, open bool, closes, payURL string, survey
 	}
 	k.Name, k.Open, k.Closes, k.PayURL = name, open, closes, payURL
 	k.SurveyOn, k.SurveyID, k.SurveyOff = surveyOn, surveyID, max(0, surveyOff)
+	return s.save()
+}
+
+// SetKitPickup saves where members pick up their kit ("" = kitPickup).
+func (s *Store) SetKitPickup(place string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if place == kitPickup {
+		place = ""
+	}
+	s.d.Kit.Pickup = place
 	return s.save()
 }
 
@@ -628,14 +673,39 @@ func (s *Store) placeKitOrder(m Member, want map[int]map[string]int, note string
 		return KitOrder{}, errKitClosed
 	}
 	var lines []KitLine
+	priced := map[int]map[string]bool{}
 	for _, it := range k.Items {
 		if it.Shown() {
-			lines = append(lines, it.priced(want[it.ID])...)
+			ls := it.priced(want[it.ID])
+			for _, l := range ls {
+				if priced[l.Item] == nil {
+					priced[l.Item] = map[string]bool{}
+				}
+				priced[l.Item][kitKey(l.Opts, l.Size)] = true
+			}
+			lines = append(lines, ls...)
 		}
 	}
 	i := slices.IndexFunc(k.Orders, func(o *KitOrder) bool { return o.Member == m.ID && o.Round == k.Round })
 	if i >= 0 && k.Orders[i].Paid() {
 		return *k.Orders[i], errKitPaid
+	}
+	if i >= 0 { // pieces the store no longer offers as ordered (hidden, removed, a size or option changed) stay as they were, fewer if asked
+		left := map[int]map[string]int{}
+		for id, w := range want {
+			left[id] = maps.Clone(w)
+		}
+		for _, l := range k.Orders[i].Lines {
+			key := kitKey(l.Opts, l.Size)
+			if priced[l.Item][key] {
+				continue
+			}
+			if q := min(l.Qty, left[l.Item][key]); q > 0 {
+				l.Qty = q
+				left[l.Item][key] -= q
+				lines = append(lines, l)
+			}
+		}
 	}
 	if len(lines) == 0 && (i < 0 || len(k.Orders[i].Cards) == 0) { // one with card payments stays, for the treasurer
 		if i >= 0 {
@@ -655,6 +725,10 @@ func (s *Store) placeKitOrder(m Member, want map[int]map[string]int, note string
 		s.kitOff(o)
 		if o.Total() > 0 && o.CardPaid() >= o.Total() {
 			o.PaidOn = now.In(clubTZ).Format("2006-01-02")
+			if over := o.CardPaid() - o.Total(); over > 0 { // they took pieces out after paying for them
+				last := &o.Cards[len(o.Cards)-1]
+				last.Note = strings.TrimSpace(last.Note + " " + money(over) + " more than the order")
+			}
 		}
 	}
 	c := *o
@@ -706,41 +780,52 @@ func (k KitShop) Rounds() []int {
 }
 
 // Tally adds up orders by item and size, in the store's order of items and
-// sizes, with anything no longer in the store at the end.
+// sizes, with anything no longer in the store at the end. Items go by
+// their number, so a piece renamed while orders are open stays one item
+// (under its name now).
 func (k KitShop) Tally(orders []KitOrder) []KitTally {
-	type key struct{ name, fit, size string }
+	type key struct {
+		item      int
+		fit, size string
+	}
 	qty, paid := map[key]int{}, map[key]int{}
-	var names []string
-	fits, sizes := map[string][]string{}, map[string][]string{}
+	var ids []int
+	names, opts := map[int]string{}, map[int][]string{}
+	fits, sizes := map[int][]string{}, map[int][]string{}
 	for _, it := range k.Items { // store order first, then anything since removed
-		names = append(names, it.Name)
-		fits[it.Name] = append(fits[it.Name], it.Variants()...)
-		sizes[it.Name] = append(sizes[it.Name], it.Sizes...)
+		ids = append(ids, it.ID)
+		names[it.ID] = it.Name
+		for _, o := range it.Options {
+			opts[it.ID] = append(opts[it.ID], o.Name)
+		}
+		fits[it.ID] = append(fits[it.ID], it.Variants()...)
+		sizes[it.ID] = append(sizes[it.ID], it.Sizes...)
 	}
 	for _, o := range orders {
 		for _, l := range o.Lines {
-			if !slices.Contains(names, l.Name) {
-				names = append(names, l.Name)
+			if !slices.Contains(ids, l.Item) {
+				ids = append(ids, l.Item)
+				names[l.Item] = l.Name
 			}
-			if !slices.Contains(fits[l.Name], l.Opts) {
-				fits[l.Name] = append(fits[l.Name], l.Opts)
+			if !slices.Contains(fits[l.Item], l.Opts) {
+				fits[l.Item] = append(fits[l.Item], l.Opts)
 			}
-			if !slices.Contains(sizes[l.Name], l.Size) {
-				sizes[l.Name] = append(sizes[l.Name], l.Size)
+			if !slices.Contains(sizes[l.Item], l.Size) {
+				sizes[l.Item] = append(sizes[l.Item], l.Size)
 			}
-			qty[key{l.Name, l.Opts, l.Size}] += l.Qty
+			qty[key{l.Item, l.Opts, l.Size}] += l.Qty
 			if o.Paid() {
-				paid[key{l.Name, l.Opts, l.Size}] += l.Qty
+				paid[key{l.Item, l.Opts, l.Size}] += l.Qty
 			}
 		}
 	}
 	var out []KitTally
-	for _, n := range names {
-		t := KitTally{Item: n}
-		rowFits := fits[n]
-		for _, sz := range sizes[n] {
+	for _, id := range ids {
+		t := KitTally{ItemID: id, Item: names[id], Options: opts[id]}
+		rowFits := fits[id]
+		for _, sz := range sizes[id] {
 			for _, f := range rowFits {
-				if qty[key{n, f, sz}] > 0 {
+				if qty[key{id, f, sz}] > 0 {
 					t.Cols = append(t.Cols, sz)
 					break
 				}
@@ -749,7 +834,7 @@ func (k KitShop) Tally(orders []KitOrder) []KitTally {
 		for _, f := range rowFits {
 			row := KitTallyRow{Opts: f}
 			for _, sz := range t.Cols {
-				c := KitCount{Size: sz, Qty: qty[key{n, f, sz}], Paid: paid[key{n, f, sz}]}
+				c := KitCount{Size: sz, Qty: qty[key{id, f, sz}], Paid: paid[key{id, f, sz}]}
 				row.Cells = append(row.Cells, c)
 				t.Total += c.Qty
 				t.Paid += c.Paid

@@ -19,6 +19,9 @@
 {{else if .Member}}{{if .Lapsed}}<p class="kit-note">Hi {{.Member.FirstName}}! Your membership has lapsed, so the club price is on hold for now. <a href="{{.MyLink}}">Renew</a> and come right back to order.</p>{{end}}
 {{else if .Open}}<p class="kit-note"><a href="{{.SignInURL}}">Sign in</a> to order at the club price. Not a member yet? <a href="/join">Join</a></p>{{end}}{{end}}
 
+{{/* Reserved but not paid when the order closed: it didn't go to Jakroo. */}}
+{{define "kit-missed"}}{{if .Missed}}<p class="cal-msg cal-err" role="alert"><span>Not paid before the order closed, so it isn’t in this order. <a href="/contact">Contact us</a></span></p>{{end}}{{end}}
+
 {{define "kit-survey"}}{{if .AskSurvey}}<p class="kit-survey"><a href="{{.Survey.Path}}">{{.Survey.Title}} survey</a> <strong>{{money .SurveyOff}} off</strong> for answering</p>
 {{else if .SurveyApplied}}<p class="kit-survey kit-survey-done"><span>Thanks for the survey response, {{.Member.FirstName}}!</span> <strong>{{money .SurveyOff}} discount applied</strong></p>{{end}}{{end}}
 
@@ -38,8 +41,9 @@
     {{if and .Member .Open (not .Lapsed)}}<p class="kit-hi">Hi {{.Member.FirstName}}!</p>{{end}}
     {{template "kit-who" .}}
     {{template "kit-survey" .}}
-    {{with .Message}}<p class="kit-msg err" role="alert">{{.}}</p>{{end}}
+    {{with .Message}}<p class="cal-msg cal-err" role="alert">{{.}}</p>{{end}}
     {{if and .Order .Order.Paid}}<p class="kit-placed-line"><span class="kit-paid">Paid</span> Your order is in. <a href="{{$v.U "/kit/checkout"}}">See my order</a></p>{{end}}
+    {{template "kit-missed" .}}
 
     {{if .Items}}
     <ul class="kit-grid">
@@ -72,7 +76,7 @@
       {{template "kit-price" ($v.Piece $it)}}
       {{template "kit-survey" .}}
       {{template "kit-who" .}}
-      {{with .Message}}<p class="kit-msg err" role="alert">{{.}}</p>{{end}}
+      {{with .Message}}<p class="cal-msg cal-err" role="alert">{{.}}</p>{{end}}
       {{with $v.InOrder $it.ID}}<p class="kit-in">✓ {{.}} in your cart</p>{{end}}
 
       {{if .CanOrder}}
@@ -145,9 +149,10 @@
   {{template "kit-bar" .}}
   <h1>Your cart</h1>
   {{template "kit-who" .}}
-  {{with .Message}}<p class="kit-msg err" role="alert">{{.}}</p>{{end}}
+  {{with .Message}}<p class="cal-msg cal-err" role="alert">{{.}}</p>{{end}}
   {{if .Saved}}<p class="cal-msg">Cart updated</p>{{end}}
   {{if and .Order .Order.Paid}}<p class="kit-placed-line"><span class="kit-paid">Paid</span> Your order is in. <a href="{{.U "/kit/checkout"}}">See my order</a></p>{{end}}
+  {{template "kit-missed" .}}
 
   {{if and .Order .Order.Lines}}
   <div class="kit-cart-grid">
@@ -194,20 +199,20 @@
 {{/* ---- The checkout: /kit/checkout ---- */}}
 {{define "kit-checkout"}}{{$o := .Order}}
 <article class="page kit kit-co">
-  <div class="kit-co-grid">
+  <p class="kit-co-brand"><a href="{{.U "/kit"}}">{{or .Shop.Name "Club Kit"}}</a></p>
+  <ol class="kit-steps" aria-label="Checkout steps"><li><a href="{{.U "/kit/cart"}}">Cart</a></li><li aria-current="step">Checkout</li><li>Paid</li></ol>
+  <h1 class="sr">Checkout</h1>
+  {{with .Message}}<p class="cal-msg cal-err" role="alert">{{.}}</p>{{end}}
+  <div class="kit-co-grid kit-co-pay">
     <div class="kit-co-main">
-      <p class="kit-co-brand"><a href="{{.U "/kit"}}">{{or .Shop.Name "Club Kit"}}</a></p>
-      <ol class="kit-steps" aria-label="Checkout steps"><li><a href="{{.U "/kit/cart"}}">Cart</a></li><li aria-current="step">Checkout</li><li>Paid</li></ol>
-      <h1 class="sr">Checkout</h1>
-      {{with .Message}}<p class="kit-msg err" role="alert">{{.}}</p>{{end}}
 
       <section class="kit-co-box">
         <h2>Contact</h2>
         <p><strong>{{.Member.Name}}</strong>{{with .Member.Email}}<br><span class="muted">{{.}}</span>{{end}}</p>
       </section>
       <section class="kit-co-box">
-        <h2>Delivery</h2>
-        <p>With the club’s bulk order{{with .Shop.ClosesLabel}}<br><span class="muted">Order closes {{.}}</span>{{end}}</p>
+        <h2>Pickup</h2>
+        <p>{{.Shop.PickupPlace}}<br><span class="muted">When the club’s order arrives{{with .Shop.ClosesLabel}} · order closes {{.}}{{end}}</span></p>
       </section>
       <section class="kit-co-box">
         <h2>Payment</h2>
@@ -241,7 +246,7 @@
       <div class="kit-thanks"><span class="kit-thanks-ic">{{icon "check"}}</span><div><p class="kit-small">Order #{{$o.ID}}</p><h1>Thank you, {{.Member.FirstName}}!</h1></div></div>
       <section class="kit-co-box">
         <h2>Your order is in <span class="kit-paid">Paid</span></h2>
-        <p>We’ll let you know when the kit arrives.</p>
+        <p>We’ll email you when it’s ready to pick up at {{.Shop.PickupPlace}}.</p>
       </section>
       <section class="kit-co-box">
         <h2>Contact</h2>

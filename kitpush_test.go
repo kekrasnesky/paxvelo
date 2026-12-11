@@ -6,6 +6,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -147,8 +148,9 @@ func TestKitAutomations(t *testing.T) {
 	if !strings.Contains(s, "pat@example.com|Last call for club kit, Pat") || !strings.Contains(s, "nia@example.com|Club kit for you, Nia") {
 		t.Errorf("sent: %s", s)
 	}
-	if strings.Contains(s, "oli@") || strings.Contains(s, "una@") || strings.Count(s, "nia@") != 2 {
-		// Nia hasn't ordered either, so she gets the last call too.
+	if strings.Count(s, "oli@") != 1 || !strings.Contains(s, "oli@example.com|Your club kit isn’t paid yet, Oli") || strings.Contains(s, "una@") || strings.Count(s, "nia@") != 2 {
+		// Nia hasn't ordered either, so she gets the last call too; Oli
+		// ordered but hasn't paid, so only the reminder to pay.
 		t.Errorf("who got it: %s", s)
 	}
 	a.runAutomations(nine.Add(time.Hour))
@@ -204,8 +206,8 @@ func TestKitOptions(t *testing.T) {
 	if page := do(t, h, admin, "GET", "/admin/kit", "", nil).Body.String(); !strings.Contains(page, "<th>Women, Relaxed</th>") {
 		t.Errorf("admin totals by option: %s", page)
 	}
-	if csv := do(t, h, admin, "GET", "/admin/kit/orders.csv", "", nil).Body.String(); !strings.Contains(csv, `Pat Rider,pat@example.com,Classic jersey,"Women, Relaxed",L,2,110.00`) {
-		t.Errorf("csv: %s", csv)
+	if _, sheets := readXLSX(t, do(t, h, admin, "GET", "/admin/kit/orders.xlsx", "", nil).Body.Bytes()); !slices.Contains(sheets["Jakroo order"], "Item|Gender|Fit|Size|To order (paid)|Not paid yet") || !slices.Contains(sheets["Jakroo order"], "Classic jersey|Women|Relaxed|L|0|2") {
+		t.Errorf("spreadsheet: %q", sheets)
 	}
 
 	// Taking out the Men's jersey: the member price moves to a Women's one.

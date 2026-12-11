@@ -161,9 +161,16 @@ func (v kitView) OGImage() string {
 	return ""
 }
 
-// CanCheckout: there's something in the cart still to pay.
+// CanCheckout: there's something in the cart still to pay, while the order
+// is open. Once it closes the board orders from Jakroo, so a payment then
+// would be for kit that isn't coming.
 func (v kitView) CanCheckout() bool {
-	return v.Member != nil && !v.Lapsed && v.Order != nil && len(v.Order.Lines) > 0 && !v.Order.Paid()
+	return v.Open && v.Member != nil && !v.Lapsed && v.Order != nil && len(v.Order.Lines) > 0 && !v.Order.Paid()
+}
+
+// Missed: they reserved kit but didn't pay before the order closed.
+func (v kitView) Missed() bool {
+	return !v.Open && v.Order != nil && len(v.Order.Lines) > 0 && !v.Order.Paid()
 }
 
 // AskSurvey: the survey thank-you is on offer and they haven't had it yet.
@@ -192,7 +199,7 @@ func (v kitView) CanOrder() bool {
 
 // PayLink is where they pay their order's total.
 func (v kitView) PayLink() string {
-	if v.Order == nil || v.Order.Paid() || v.Card {
+	if v.Order == nil || v.Order.Paid() || v.Card || !v.Open {
 		return ""
 	}
 	return v.Shop.PayLink(v.Order.Total())
@@ -338,7 +345,7 @@ func (a *App) kitCheckout(w http.ResponseWriter, r *http.Request) {
 	}
 	v := a.kitView(t)
 	v.View = "checkout"
-	if v.Member == nil || v.Order == nil || len(v.Order.Lines) == 0 || (v.Lapsed && !v.Order.Paid()) {
+	if v.Member == nil || v.Order == nil || len(v.Order.Lines) == 0 || (!v.Order.Paid() && (v.Lapsed || !v.Open)) {
 		http.Redirect(w, r, v.U("/kit/cart"), http.StatusSeeOther)
 		return
 	}

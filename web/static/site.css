@@ -2014,7 +2014,7 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
 .kit-count{display:inline-block;padding:.05rem .6rem;border-radius:var(--pill);background:var(--tint-2);font-size:.9rem;font-weight:600;white-space:nowrap}
 .kit-note,.kit-hi{margin:0 0 1.2rem;padding:.9rem 1.1rem;border-radius:var(--radius);background:var(--card);box-shadow:var(--shadow-1)}
 .kit-hi{padding:0;background:none;box-shadow:none;font-weight:600}
-.kit-msg{margin:0 0 1rem;padding:.6rem .9rem;border-left:4px solid var(--err);border-radius:0 var(--r-md) var(--r-md) 0;background:var(--err-bg);color:var(--err-ink);font-weight:600}
+.kit .cal-msg{margin:0 0 1rem!important}
 .kit-paid{display:inline-block;padding:.05rem .55rem;border-radius:var(--pill);background:var(--ok-bg);color:var(--ok-ink);font-size:.85rem;font-weight:700}
 .kit-placed-line{margin:0 0 1.2rem}
 .kit-survey,.survey-perk{margin:0 0 1rem;padding:.6rem 1rem;border-radius:var(--radius);background:var(--ok-bg);color:var(--ok-ink)}
@@ -2161,6 +2161,17 @@ a.kit-line-name:hover{text-decoration:underline}
 .kit-thanks-ic{display:grid;place-items:center;flex:none;width:3rem;height:3rem;border:2px solid var(--ok);border-radius:50%;color:var(--ok)}
 .kit-thanks-ic .ic{margin:0}
 @media (min-width:860px){.kit-co-grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:3rem}.kit-co-side{position:sticky;top:5rem}}
+/* Phones: the checkout shows what's being bought before Pay */
+@media (max-width:859px){.kit-co-pay .kit-co-side{order:-1}}
+/* Phones: the store's name and Cart share the top row; a line's price and × go under its name, so the name and choice keep their width */
+@media (max-width:599px){
+  .kit-bar{display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .kit-bar .kit-cart-btn{grid-column:2;grid-row:1/span 2;align-self:center}
+  .kit-bar .kit-status{grid-column:1}
+  .kit-dlines li{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:.9rem;row-gap:.35rem}
+  .kit-dlines .kit-thumb{grid-row:span 2}
+  .kit-dline-end{margin-left:0;justify-content:space-between}
+}
 
 /* Success messages on every public form (signed, joined, shared, saved…):
    green, with a check that pops in as the message slides into place. Errors
@@ -2185,7 +2196,7 @@ a.kit-line-name:hover{text-decoration:underline}
   .prose.kit>.kit-shop{margin-top:1rem}
   .prose.kit>.section:not(.kit-shop){margin-top:3rem}
   .kit .lead{max-width:46rem}
-  .kit-shop :is(.kit-note,.kit-survey,.kit-msg){max-width:46rem}
+  .kit-shop :is(.kit-note,.kit-survey,.cal-msg){max-width:46rem}
   .kit-shop .kit-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr))}
   .kit .rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(1.5rem,2.5vw,2.5rem);margin-top:1.2rem;border-bottom:1px solid var(--line)}
   .kit .rules li:last-child{border-bottom:0}

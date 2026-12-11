@@ -348,6 +348,7 @@ type storeData struct {
 	// (seedKitAutos).
 	MemberAutosSeeded bool `json:"member_autos_seeded,omitempty"`
 	KitAutosSeeded    bool `json:"kit_autos_seeded,omitempty"`
+	KitUnpaidSeeded   bool `json:"kit_unpaid_seeded,omitempty"` // the Kit not paid yet automation (seedKitUnpaidAuto)
 }
 
 type Store struct {
@@ -477,6 +478,7 @@ func openStore(dir string) (*Store, error) {
 	s.seedPayNudge()
 	s.seedMemberAutos()
 	s.seedKitAutos()
+	s.seedKitUnpaidAuto()
 	s.tidyRiders(time.Now())          // imin.go
 	s.tidyUnconfirmedNews(time.Now()) // mailguard.go
 	s.linkBoard()

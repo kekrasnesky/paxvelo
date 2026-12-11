@@ -1570,6 +1570,8 @@ body.app-home{--app-card:rgba(34,30,28,.78);--app-card-press:rgba(52,46,43,.9);-
   .stack td.lead br+.muted,.stack td.lead br+.small{margin-left:0;font-weight:300}
   .stack td.acts-cell{flex:1 0 100%;display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:.4rem 1rem;margin-top:.35rem}
   .stack td.empty{flex:1 0 100%;padding:1.5rem 0;text-align:center}
+  .stack td.kit-picks{flex:1 0 100%}
+  .stack td.kit-picks br{display:initial}
   .stack td.leaders:has(>.muted:only-child){display:none}
   .stack .leader-line{display:inline;white-space:normal}
   .stack .leader-line+.leader-line::before{content:" · "}
