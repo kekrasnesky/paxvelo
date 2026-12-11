@@ -20,7 +20,7 @@ func TestMembershipPage(t *testing.T) {
 		Phone: "301-555-0177", EmergencyName: "Sam Rider", EmergencyPhone: "240-555-0199", Level: "some"}, a.cfg.ThisYear())
 
 	page := do(t, h, nil, "GET", "/membership?t="+m.Token, "", nil).Body.String()
-	for _, want := range []string{"Pat R., Individual plan", "pat@example.com", "Not paid", "https://paypal.example/one", "···0177", "Sam R., ···0199", "Update my details", `value="some" required checked`} {
+	for _, want := range []string{"Pat R., Individual plan", "pat@example.com", "Not paid", "https://paypal.example/one", "···0177", "Sam R., ···0199", "Update my details", `<h2 class="mm-h">My details</h2>`, `<h2 class="mm-h">Settings</h2>`, `href="#details" data-open>Update my details</a>`, `value="some" required checked`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("membership page should show %q", want)
 		}

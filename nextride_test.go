@@ -186,12 +186,12 @@ func TestNextRideCommunity(t *testing.T) {
 	trail, _ := a.store.AddRide(CalRide{Date: day(1), Time: "18:30", Name: "Trail Night", Unofficial: true})
 	w := do(t, h, in, "GET", "/calendar/next", "", nil)
 	body := w.Body.String()
-	if w.Code != http.StatusOK || !strings.Contains(body, "Trail Night") || !strings.Contains(body, `class="mr-label">Community ride<`) || !strings.Contains(body, `class="mr-join"`) || strings.Contains(body, "Sign the ride waiver") {
+	if w.Code != http.StatusOK || !strings.Contains(body, "Trail Night") || !strings.Contains(body, `class="mr-label"><span class="mr-kind">Community ride<`) || !strings.Contains(body, `<h2 class="mm-h mr-h">Next ride</h2>`) || !strings.Contains(body, `class="mr-join"`) || strings.Contains(body, "Sign the ride waiver") {
 		t.Errorf("community ride card: %d %s", w.Code, body)
 	}
 	a.store.AddRide(CalRide{Date: day(2), Time: "08:00", Name: "Club Spin"})
 	a.store.UpdateRide(trail.Key, func(c *CalRide) error { c.Date = day(3); return nil })
-	if body := do(t, h, in, "GET", "/calendar/next", "", nil).Body.String(); !strings.Contains(body, `class="mr-label">Next ride<`) {
+	if body := do(t, h, in, "GET", "/calendar/next", "", nil).Body.String(); !strings.Contains(body, `class="mr-label"><span class="mr-kind same">Next ride<`) {
 		t.Errorf("a club ride's label: %s", body)
 	}
 }
@@ -222,11 +222,11 @@ func TestNextRideEvent(t *testing.T) {
 	a, h, _, in, day := nextRideApp(t)
 	party, _ := a.store.AddRide(CalRide{Date: day(1), Time: "18:00", Name: "Holiday Party", Kind: "social"})
 	body := do(t, h, in, "GET", "/calendar/next", "", nil).Body.String()
-	if !strings.Contains(body, "Holiday Party") || !strings.Contains(body, `class="mr-label">Next event<`) || !strings.Contains(body, `class="mr-join"`) || strings.Contains(body, "Sign the ride waiver") {
+	if !strings.Contains(body, "Holiday Party") || !strings.Contains(body, `class="mr-label"><span class="mr-kind same">Next event<`) || !strings.Contains(body, `<h2 class="mm-h mr-h">Next event</h2>`) || !strings.Contains(body, `class="mr-join"`) || strings.Contains(body, "Sign the ride waiver") {
 		t.Errorf("event card:\n%s", body)
 	}
 	a.store.UpdateRide(party.Key, func(c *CalRide) error { c.Unofficial = true; return nil })
-	if body := do(t, h, in, "GET", "/calendar/next", "", nil).Body.String(); !strings.Contains(body, `class="mr-label">Community event<`) || strings.Contains(body, "Sign the ride waiver") {
+	if body := do(t, h, in, "GET", "/calendar/next", "", nil).Body.String(); !strings.Contains(body, `class="mr-label"><span class="mr-kind">Community event<`) || strings.Contains(body, "Sign the ride waiver") {
 		t.Errorf("community event card:\n%s", body)
 	}
 }

@@ -56,7 +56,7 @@ page's messages. */}}
   {{if .Card}}<button type="button" class="mm-x" aria-label="Close" title="Close">{{icon "x"}}</button>
   <button type="button" class="mm-down" aria-label="Smaller" title="Smaller">{{icon "down"}}</button>{{end}}
 </header>
-{{with .Next}}{{template "mm-ride" .}}{{end}}
+{{with .Next}}<h2 class="mm-h mr-h">Next {{.Ride.Noun}}</h2>{{template "mm-ride" .}}{{end}}
 <div class="mm-more">
   {{if not .Card}}
   {{if $m.Unconfirmed}}<form class="confirm-box" id="confirm" method="post" action="/membership/confirm"{{if .AutoConfirm}} data-auto{{end}}>
@@ -107,7 +107,7 @@ page's messages. */}}
         {{if and $m.StripeSub (not $m.RenewStop)}}<form method="post" action="/membership/autorenew"><input type="hidden" name="t" value="{{$d.Token}}"><small>Renews automatically each year. <button class="link-button" type="submit">Turn off auto-renew</button></small></form>{{else if .RenewOff}}<small role="status">Auto-renew is off.</small>{{end}}
         {{else}}<span class="todo">Not paid</span><small>{{$m.PlanName}} plan</small>{{end}}
         {{if $m.RenewStop}}<form method="post" action="/membership/autorenew"><input type="hidden" name="t" value="{{$d.Token}}"><p class="msg err" role="alert">Auto-renew isn’t off yet. You may still be charged. <button class="link-button" type="submit">Try again</button></p></form>{{end}}</dd></div>
-      <div><dt>Waiver</dt><dd>{{with .Waiver}}<span class="ok">{{$d.Year}} signed</span><small>As {{.Signature}}, {{date .Signed}}</small>{{else}}<span class="todo">{{.Year}} not signed</span>{{end}}</dd></div>
+      <div><dt>Waiver</dt><dd>{{with .Waiver}}<span class="ok">{{$d.Year}} signed</span><small>As {{.Signature}}, {{date .Signed}}</small>{{else}}<span class="todo">{{.Year}} not signed</span>{{if not .Card}}<a href="#waiver" data-open>Sign the waiver</a>{{end}}{{end}}</dd></div>
       {{if or .HouseholdRoom .Household}}<div id="household"><dt>Other adults</dt><dd>
         {{with .Household}}<ul class="mm-people">{{range .}}<li><span>{{.Adult.Name}}<small>{{.Adult.Email}}</small>{{if .Waiver}}<small class="ok">{{.Waiver.Year}} waiver signed {{date .Waiver.Signed}}</small>{{else}}<small class="todo">{{$d.Year}} waiver not signed</small>{{end}}</span>
           <form method="post" action="/membership/household#household"><input type="hidden" name="t" value="{{$d.Token}}"><input type="hidden" name="do" value="remove"><input type="hidden" name="email" value="{{.Adult.Email}}"><button class="link-button" type="submit">Remove<span class="sr"> {{.Adult.Name}}</span></button></form></li>{{end}}</ul>{{end}}
@@ -184,12 +184,11 @@ page's messages. */}}
   {{end}}
 
   <section class="mm-sec" id="account">
-    <h2 class="mm-h">Account</h2>
+    <h2 class="mm-h">My details</h2>
     {{if not .Card}}
     {{with .PhotoMessage}}<p class="msg err" role="alert">{{.}}</p>{{end}}
     {{with .PhotoSaved}}<p class="cal-msg" role="status">{{if eq . "saved"}}Your photo is saved.{{else}}Your photo is removed.{{end}}</p>{{end}}
     {{if .Saved}}<p class="cal-msg" id="saved" role="status">Your details are saved.</p>{{end}}
-    {{if .EmailsBack}}<p class="cal-msg" id="emails" role="status">Club emails are back on.</p>{{else if .TopicsSaved}}<p class="cal-msg" id="emails" role="status">Saved.</p>{{end}}
     {{end}}
     <dl class="mm-box mm-facts">
       {{if not .NewsOnly}}<div class="mm-photo"><dt>Photo</dt><dd>
@@ -205,8 +204,16 @@ page's messages. */}}
       {{if not .NewsOnly}}
       <div><dt>Phone</dt><dd>{{with .PhoneOnFile}}···{{.}}{{else}}<span class="todo">Not given</span>{{end}}</dd></div>
       <div><dt>Emergency</dt><dd>{{with .EmergencyOnFile}}{{.}}{{else}}<span class="todo">Not given</span>{{end}}</dd></div>
-      <div><dt>Riding</dt><dd>{{with .LevelName}}{{.}}{{else}}<span class="todo">Not given</span>{{end}}{{if .Card}}<a href="/membership#details" data-open>{{if .DetailsDone}}Update my details{{else}}Add my details{{end}}</a>{{end}}</dd></div>
+      <div><dt>Riding</dt><dd>{{with .LevelName}}{{.}}{{else}}<span class="todo">Not given</span>{{end}}{{if not .NewsOnly}}<a href="{{$to}}#details" data-open>{{if .DetailsDone}}Update my details{{else}}Add my details{{end}}</a>{{end}}</dd></div>
       {{end}}
+    </dl>
+    {{if and (not .Card) (not .NewsOnly)}}{{template "mm-details" .}}{{end}}
+  </section>
+
+  <section class="mm-sec" id="settings">
+    <h2 class="mm-h">Settings</h2>
+    {{if not .Card}}{{if .EmailsBack}}<p class="cal-msg" id="emails" role="status">Club emails are back on.</p>{{else if .TopicsSaved}}<p class="cal-msg" id="emails" role="status">Saved.</p>{{end}}{{end}}
+    <dl class="mm-box mm-facts">
       <div class="mm-switches"><dt>Emails</dt><dd>
         {{if $m.Active}}<form class="email-prefs" method="post" action="/membership/emails#emails" data-autosave>
           <input type="hidden" name="t" value="{{.Token}}"><input type="hidden" name="do" value="topics">
@@ -224,7 +231,16 @@ page's messages. */}}
         </form>
       </dd></div>
     </dl>
-    {{if and (not .Card) (not .NewsOnly)}}<details class="mm-form" id="details"{{if .Message}} open{{end}}>
+    <div class="mm-acts">
+      {{if $m.Active}}<form method="post" action="/unsubscribe"><input type="hidden" name="t" value="{{.Token}}"><input type="hidden" name="what" value="all"><button class="link-button unsub-all" type="submit">Unsubscribe from everything</button></form>{{end}}
+      <form class="my-signout" method="post" action="/membership/forget"><button class="link-button" type="submit">Sign out of this device</button></form>
+    </div>
+  </section>
+  </div>
+</div>{{end}}
+
+{{/* Your details' form, folded under My details */}}
+{{define "mm-details"}}{{$d := .}}<details class="mm-form" id="details"{{if .Message}} open{{end}}>
         <summary>{{if .DetailsDone}}Update my details{{else}}Add my details{{end}}</summary>
         <form class="join" method="post" action="/membership#details">
           <input type="hidden" name="t" value="{{.Token}}">
@@ -245,13 +261,6 @@ page's messages. */}}
           <p class="msg{{if .Message}} err{{end}}" role="status">{{.Message}}</p>
         </form>
       </details>{{end}}
-    <div class="mm-acts">
-      {{if $m.Active}}<form method="post" action="/unsubscribe"><input type="hidden" name="t" value="{{.Token}}"><input type="hidden" name="what" value="all"><button class="link-button unsub-all" type="submit">Unsubscribe from everything</button></form>{{end}}
-      <form class="my-signout" method="post" action="/membership/forget"><button class="link-button" type="submit">Sign out of this device</button></form>
-    </div>
-  </section>
-  </div>
-</div>{{end}}
 
 {{/* Their next ride, on the card and the page (nextride.go nextRideView).
 The closed card shows the top and foot; open, .mr-more too. */}}
@@ -259,7 +268,7 @@ The closed card shows the top and foot; open, .mr-more too. */}}
   <div class="mr-top">
     <span class="mr-day"><span>{{.Badge.Wday}}</span><b>{{.Badge.Day}}</b></span>
     <div class="mr-who">
-      <span class="mr-label">{{.Label}}{{with .Pace}}<span class="mr-pace" title="{{$.Level}}"><span class="mr-bar" aria-hidden="true">{{range .}}<i{{with .}} class="{{.}}"{{end}}></i>{{end}}</span>{{$.PaceName}}</span>{{end}}</span>
+      <span class="mr-label"><span class="mr-kind{{if not $r.Unofficial}} same{{end}}">{{.Label}}</span>{{with .Pace}}<span class="mr-pace" title="{{$.Level}}"><span class="mr-bar" aria-hidden="true">{{range .}}<i{{with .}} class="{{.}}"{{end}}></i>{{end}}</span>{{$.PaceName}}</span>{{end}}</span>
       <a class="mr-name" href="/calendar/ride/{{$r.Key}}">{{$r.Name}}</a>
       {{with .When}}<span class="mr-when">{{.}}</span>{{end}}
     </div>
