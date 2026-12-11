@@ -141,11 +141,13 @@ func (s *Store) upsertExternal(x ExternalRide, matchSeries bool) (RideOcc, strin
 		if r.External == x.External {
 			// Added from Strava before the same event was made on the website
 			// (the website one usually has an RSVP): fold this copy into it,
-			// unless riders or leaders signed up on it.
-			if matchSeries && r.AddedBy == "Strava" && r.SeriesID == 0 && len(r.Riders) == 0 && !r.hasOwnLeaders() {
+			// riders who joined the copy moving over, unless leaders signed up
+			// on it or it has comments.
+			if matchSeries && r.AddedBy == "Strava" && r.SeriesID == 0 && !r.hasOwnLeaders() && len(r.Comments) == 0 {
 				for _, w := range s.d.CalRides {
 					if w != r && sameOneOff(w, x) {
 						s.d.CalRides = slices.Delete(s.d.CalRides, i, i+1)
+						w.takeRiders(r)
 						link(w)
 						w.Linked = true
 						return occOf(w), "linked"
@@ -221,6 +223,27 @@ func sameOneOff(r *CalRide, x ExternalRide) bool {
 		return kind == r.Kind
 	default:
 		return kind == "" && x.Time != "" && r.Time == x.Time
+	}
+}
+
+// takeRiders moves the riders on a copy of r (a Strava import folded into
+// it) onto r, each once: someone already on r by the same device or member
+// stays as they are. A pace group r doesn't have becomes "Not sure"; who was
+// already announced isn't announced again (Told).
+func (r *CalRide) takeRiders(dup *CalRide) {
+	for _, x := range dup.Riders {
+		if slices.ContainsFunc(r.Riders, func(y RideRider) bool { return x.isMe(y.Device, y.Member) }) {
+			continue
+		}
+		if !slices.Contains(r.Groups, x.Group) {
+			x.Group = ""
+		}
+		r.Riders = append(r.Riders, x)
+	}
+	for _, t := range dup.Told {
+		if !slices.Contains(r.Told, t) {
+			r.Told = append(r.Told, t)
+		}
 	}
 }
 

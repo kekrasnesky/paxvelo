@@ -166,6 +166,54 @@ func (a *App) savePin(r *http.Request, place string) string {
 	return ""
 }
 
+var placeLinkRE = regexp.MustCompile(`(?i)\bhttps?://\S+`)
+
+// splitPlaceLink takes a link pasted into a ride's Start box (a leader's
+// Google Maps share link after the name) off the name: the name, cleaned,
+// and the first link. A box holding only a link is kept as it is.
+func splitPlaceLink(typed string) (place, link string) {
+	link = placeLinkRE.FindString(typed)
+	if link == "" {
+		return cleanName(typed), ""
+	}
+	place = strings.TrimRight(cleanName(placeLinkRE.ReplaceAllString(typed, " ")), " ,;:-–—·(")
+	if place == "" {
+		return cleanName(typed), ""
+	}
+	return place, link
+}
+
+// placeFromForm is a ride form's Start box with any pasted link taken off;
+// the link goes in the Map pin box when that's empty, so savePin reads it.
+func placeFromForm(r *http.Request) string {
+	place, link := splitPlaceLink(r.FormValue("place"))
+	if link != "" && strings.TrimSpace(r.FormValue("map_pin")) == "" {
+		r.Form.Set("map_pin", link)
+	}
+	return place
+}
+
+// pinFromLink pins a start place from a link pasted with it, when the place
+// has no pin yet (the public Add a ride form, which has no Map pin box). A
+// link that isn't Google Maps' is just dropped.
+func (a *App) pinFromLink(ctx context.Context, place, link string) {
+	if link == "" || placeKey(place) == "" {
+		return
+	}
+	if _, had := a.store.StartPin(place); had {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	p, err := resolvePin(ctx, link)
+	if err != nil {
+		return
+	}
+	if a.store.SetStartPin(place, &p) == nil {
+		a.startMapLater(p.Lat, p.Lng)
+	}
+}
+
 // pinTo is where a ride form goes after saving: to, or with the map pin's
 // problem instead of its "saved" when the pin couldn't be read (the ride
 // itself is saved either way).

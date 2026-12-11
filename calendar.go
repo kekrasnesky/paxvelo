@@ -712,9 +712,10 @@ func (a *App) addRide(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name, code := a.signupPost(r)
+	place, placeLink := splitPlaceLink(r.FormValue("place")) // startpin.go
 	c := CalRide{
 		Date: strings.TrimSpace(r.FormValue("date")), Time: strings.TrimSpace(r.FormValue("time")),
-		Name: cleanName(r.FormValue("name")), Place: cleanName(r.FormValue("place")),
+		Name: cleanName(r.FormValue("name")), Place: place,
 		Details: cleanName(r.FormValue("details")), StravaURL: strings.TrimSpace(r.FormValue("strava_url")), AddedBy: name,
 		Groups: groupsFor(r.FormValue("pace"), nil), Kind: kindFor(r.FormValue("kind")), Bike: cleanBike(r.FormValue("bike")),
 		Virtual: r.FormValue("virtual_set"), ZwiftLogo: r.FormValue("zwift_set"),
@@ -790,6 +791,9 @@ func (a *App) addRide(w http.ResponseWriter, r *http.Request) {
 		c.setLeader(c.groupNames()[0], &Leader{Name: name, Member: me.ID, Since: time.Now().UTC()})
 	}
 	o, err := a.store.AddRide(c)
+	if err == nil && !o.Held { // an approved one only: a visitor's guess shouldn't pin a start for every ride from there
+		a.pinFromLink(r.Context(), o.Place, placeLink)
+	}
 	a.readRouteSoon(c.RouteID)
 	a.useRoute(r, c.RouteID) // on their shelf (myroutes.go)
 	if err != nil {

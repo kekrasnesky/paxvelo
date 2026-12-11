@@ -739,7 +739,7 @@ strong{font-weight:600}
 .rc-on::before{content:"";width:.45rem;height:.45rem;border-radius:50%;background:var(--ok)}
 .rc-off{padding:.05rem .5rem;border-radius:var(--pill);background:var(--tint-2);color:var(--muted);font-size:.72rem;font-weight:600}
 .rc-name{font-family:var(--display);font-size:1.3rem;font-weight:700;line-height:1.12;overflow-wrap:anywhere}
-.rc-place{margin-top:.15rem;color:var(--muted);font-size:.9rem;line-height:1.35}
+.rc-place{margin-top:.15rem;color:var(--muted);font-size:.9rem;line-height:1.35;overflow-wrap:anywhere}
 .rc-status{margin-top:.2rem;color:var(--ok-ink);font-size:.82rem;font-weight:600;line-height:1.35}
 .rc-mark{grid-area:mark;display:flex;align-items:center;justify-content:center;align-self:start;width:2.6rem;height:2.6rem;border-radius:var(--r-md);background:var(--tint-2)}
 .rc-shape{display:block;width:100%;height:100%}
@@ -819,7 +819,7 @@ strong{font-weight:600}
 .muted,.empty{color:var(--muted)}
 .empty{margin:1.2rem 0!important;padding:1.4rem 1rem;border:1px dashed var(--field);border-radius:var(--radius);text-align:center}
 .tag{display:inline-block;padding:.05rem .5rem;border-radius:var(--pill);background:var(--tint-2);color:var(--muted);font-size:.75rem;font-weight:600;letter-spacing:.02em;vertical-align:.1em}
-.cal-place{display:block;color:var(--muted);font-size:.85rem;font-weight:400}
+.cal-place{display:block;color:var(--muted);font-size:.85rem;font-weight:400;overflow-wrap:anywhere}
 /* A virtual ride's Zwift badge. In the calendar's day boxes only the Z shows. */
 .zwift{display:inline-flex;align-items:center;gap:.25em;vertical-align:-.2em;font-weight:600;color:#c4500f;white-space:nowrap}
 :root.dark .zwift{color:#fa6618} /* the logo's own orange: the darker one is too dim on charcoal */
@@ -908,6 +908,7 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .cal-pop>span,.cal-pop>strong{display:block}
 .cal-pop-name{font-family:var(--display);font-size:1.2rem;font-weight:700;line-height:1.15}
 .cal-pop-when,.cal-pop-where{color:var(--muted)}
+.cal-pop-where{overflow-wrap:anywhere}
 .cal-pop-lvls{display:flex!important;flex-wrap:wrap;align-items:flex-end;gap:.3rem .8rem;margin:.55rem 0;color:var(--muted);font-size:.8rem}
 .cal-pop-lvls .pace-bar{width:6rem}
 .cal-pop-slots{margin:.4rem 0 .3rem;padding:0;list-style:none}
@@ -1014,10 +1015,10 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .ride-sec{margin-top:2rem}
 .ride-sec h2{margin:0 0 .8rem;padding-top:.7rem;border-top:2px solid var(--ink);font-size:var(--fs-h3)}
 .ride-sec>p{margin:0 0 .5rem}
-.ride-details{display:grid;gap:.75rem;margin:0;padding:0;list-style:none}
+.ride-details{display:grid;grid-template-columns:minmax(0,1fr);gap:.75rem;margin:0;padding:0;list-style:none}
 .ride-details li{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .75rem;margin:0}
 .ride-details li>.ic{width:1.3rem;height:1.3rem;margin:0;color:var(--muted)}
-.ride-details li>span{flex:1 1 12rem;min-width:0}
+.ride-details li>span{flex:1 1 12rem;min-width:0;overflow-wrap:anywhere}
 .ride-details li>.btn{margin-left:auto}
 /* The forecast over the ride (rideweather.go): warning chips, then each
    hour from the start to the likely finish: icon, temperature, chance of

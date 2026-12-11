@@ -154,7 +154,7 @@ func (a *App) newRideAdminPage(w http.ResponseWriter, r *http.Request) {
 func readRide(r *http.Request, c *CalRide, dateEditable bool) string {
 	c.Name = cleanName(r.FormValue("name"))
 	c.Time = strings.TrimSpace(r.FormValue("time"))
-	c.Place, c.Details = cleanName(r.FormValue("place")), cleanText(r.FormValue("details"))
+	c.Place, c.Details = placeFromForm(r), cleanText(r.FormValue("details")) // startpin.go
 	c.StravaURL = strings.TrimSpace(r.FormValue("strava_url"))
 	route, routeOK := parseRoute(r.FormValue("route")) // rideroute.go
 	if routeOK {
@@ -416,7 +416,7 @@ func (a *App) deleteRideAdmin(w http.ResponseWriter, r *http.Request) {
 func readSeries(r *http.Request, se *RideSeries) string {
 	wd, err := strconv.Atoi(r.FormValue("weekday"))
 	se.Name, se.Weekday, se.Time = cleanName(r.FormValue("name")), wd, strings.TrimSpace(r.FormValue("time"))
-	se.Place, se.Details = cleanName(r.FormValue("place")), cleanText(r.FormValue("details"))
+	se.Place, se.Details = placeFromForm(r), cleanText(r.FormValue("details")) // startpin.go
 	se.StravaURL = strings.TrimSpace(r.FormValue("strava_url"))
 	route, routeOK := parseRoute(r.FormValue("route")) // rideroute.go
 	if !routeOK {

@@ -1087,6 +1087,52 @@ func TestStravaCopyFoldsIntoLaterWebsiteEvent(t *testing.T) {
 	}
 }
 
+// A Strava ride someone joined, then the same ride added on the website by
+// its leader (SaMR, Dec 2026): the next sync still folds the copy in, and its
+// riders move over, each once.
+func TestStravaCopyWithRidersFolds(t *testing.T) {
+	a, _, _ := rideApp(t)
+	today := a.today().Format("2006-01-02")
+	day := nextWeekday(a, time.Saturday)
+	to := a.today().Add(importWindow).Format("2006-01-02")
+	x := ExternalRide{External: "strava:7:" + day, Date: day, Time: "09:00", Name: "SaMR - IHRT(+)", Strava: &StravaInfo{Organizer: "Tim H."}}
+	if _, err := a.store.ImportStrava([]ExternalRide{x}, today, to); err != nil {
+		t.Fatal(err)
+	}
+	var dup RideOcc
+	for _, o := range a.store.Rides(a.today(), a.today().AddDate(0, 0, 10)) {
+		if o.External == x.External {
+			dup = o
+		}
+	}
+	a.store.UpdateRide(dup.Key, func(r *CalRide) error {
+		r.Riders = append(r.Riders, RideRider{ID: "k", Name: "Karl K", Member: 7, Group: "A group"}, RideRider{ID: "p", Name: "Pat R", Device: "d1"})
+		r.Told = []string{"m7", "d1"}
+		return nil
+	})
+	web, _ := a.store.AddRide(CalRide{Date: day, Time: "09:00", Name: "SaMR - IHRT(+)", Groups: []string{"A group", "B group"}, AddedBy: "Tim Herman",
+		Riders: []RideRider{{ID: "k2", Name: "Karl K", Member: 7, Group: "B group"}}})
+	if _, err := a.store.ImportStrava([]ExternalRide{x}, today, to); err != nil {
+		t.Fatal(err)
+	}
+	var keys []string
+	for _, o := range a.store.Rides(a.today(), a.today().AddDate(0, 0, 10)) {
+		if o.Date == day {
+			keys = append(keys, o.Key)
+		}
+	}
+	if len(keys) != 1 || keys[0] != web.Key {
+		t.Fatalf("want only the website ride that day, got %v", keys)
+	}
+	o, _ := a.store.Ride(web.Key)
+	if o.External != x.External || len(o.Riders) != 2 || o.Riders[0].Group != "B group" || o.Riders[1].Name != "Pat R" || o.Riders[1].Group != "" {
+		t.Errorf("riders should move over once, Karl keeping his own entry: %+v", o.Riders)
+	}
+	if len(o.Told) != 2 {
+		t.Errorf("told: %v", o.Told)
+	}
+}
+
 // On phones the month's day list sits under Coming up, so this month's list
 // leaves out the rides Coming up already shows; other months are whole.
 func TestPhoneListSkipsComingUp(t *testing.T) {

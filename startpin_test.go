@@ -38,6 +38,35 @@ func TestPinFromLink(t *testing.T) {
 	}
 }
 
+// A Google Maps link pasted after the start's name in Start is taken off the
+// name and becomes the start's pin (on a public form, an approved ride only).
+func TestPlaceLink(t *testing.T) {
+	for _, c := range []struct{ in, place, link string }{
+		{"Indian Head Rail Trail Parking, White Plains https://maps.app.goo.gl/n3m4HNKfVWqNMVS66?g_st=ac", "Indian Head Rail Trail Parking, White Plains", "https://maps.app.goo.gl/n3m4HNKfVWqNMVS66?g_st=ac"},
+		{"Salem lot 1 (https://maps.google.com/?q=38.29,-76.63)", "Salem lot 1", "https://maps.google.com/?q=38.29,-76.63)"},
+		{"  Leonardtown   Square ", "Leonardtown Square", ""},
+		{"https://maps.app.goo.gl/abc", "https://maps.app.goo.gl/abc", ""},
+	} {
+		if place, link := splitPlaceLink(c.in); place != c.place || link != c.link {
+			t.Errorf("%q: %q %q", c.in, place, link)
+		}
+	}
+	a, _, _ := testApp(t)
+	a.pinFromLink(t.Context(), "Salem lot 1", "https://maps.google.com/?q=38.29,-76.63")
+	if p, ok := a.store.StartPin("salem lot 1"); !ok || p.Lat != 38.29 || p.Lng != -76.63 {
+		t.Errorf("pin from the link: %+v %v", p, ok)
+	}
+	a.pinFromLink(t.Context(), "Salem lot 1", "https://maps.google.com/?q=1,1") // a pin already there stays
+	if p, _ := a.store.StartPin("Salem lot 1"); p.Lat != 38.29 {
+		t.Errorf("kept pin: %+v", p)
+	}
+	r, _ := http.NewRequest("POST", "/", strings.NewReader(url.Values{"place": {"Salem lot 1 https://maps.google.com/?q=38.3,-76.6"}, "map_pin": {""}}.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if place := placeFromForm(r); place != "Salem lot 1" || r.FormValue("map_pin") != "https://maps.google.com/?q=38.3,-76.6" {
+		t.Errorf("admin form: %q, map pin %q", place, r.FormValue("map_pin"))
+	}
+}
+
 // An admin's Map pin on a weekly ride is kept for its start place, so every
 // ride from there (any case or spacing) gets Directions to it and, with no
 // route, a map of the start drawn from the tiles.
