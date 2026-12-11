@@ -228,3 +228,53 @@ func multipartForm(t *testing.T, fields map[string]string) (string, io.Reader) {
 	mw.Close()
 	return mw.FormDataContentType(), &buf
 }
+
+// A women's jersey of its own shares the club jersey's member price: one of
+// either at the member price, whichever is ordered, and one limit to set.
+func TestKitSharedLimit(t *testing.T) {
+	a, h, admin := testApp(t)
+	a.store.Import([]Member{{Name: "Pat Rider", Email: "pat@example.com", PaidYears: []int{a.cfg.ThisYear()}, Joined: time.Now().AddDate(-1, 0, 0)}})
+	pat, _ := a.store.MemberByEmail("pat@example.com")
+	jersey := *a.store.Kit().Items[0]
+	jersey.MemberPrice, jersey.Price, jersey.Limit = 5000, 12000, 1
+	a.store.SaveKitItem(jersey)
+
+	page := do(t, h, admin, "GET", "/admin/kit", "", nil).Body.String()
+	if !strings.Contains(page, `<select name="shares"><option value="0">Just this piece</option><option value="1">Club jersey</option>`) {
+		t.Fatalf("the new piece's Counts with: %s", page)
+	}
+	// Added with no limit typed: it takes the club jersey's.
+	ct, body := multipartForm(t, map[string]string{"name": "Women’s jersey", "sizes": "XS, S, M, L, XL", "member_price": "50", "price": "120", "shares": "1"})
+	if w := do(t, h, admin, "POST", "/admin/kit/items", ct, body); !strings.Contains(w.Header().Get("Location"), "ok=kit-item") {
+		t.Fatalf("saving: %s", w.Header().Get("Location"))
+	}
+	shop := a.store.Kit()
+	women := *shop.Items[2]
+	if women.Shares != jersey.ID || women.Limit != 1 || shop.SharedWith(jersey) != "Women’s jersey" {
+		t.Fatalf("the women's jersey: %+v, shared %q", women, shop.SharedWith(jersey))
+	}
+	// One limit: changing it on either changes both.
+	women.Limit = 2
+	a.store.SaveKitItem(women)
+	if l := a.store.Kit().Items[0].Limit; l != 2 {
+		t.Errorf("the club jersey's limit after the women's changed: %d", l)
+	}
+	women.Limit = 1
+	a.store.SaveKitItem(women)
+
+	a.store.SetKitShop("Kit", true, time.Now().In(clubTZ).AddDate(0, 0, 7).Format("2006-01-02"), "", false, 0, 0)
+	if page := do(t, h, nil, "GET", "/kit?t="+pat.Token, "", nil).Body.String(); !strings.Contains(page, `title="Counts with Women’s jersey">Save $70.00 on your first`) {
+		t.Errorf("the store's saving: %s", page)
+	}
+	if o, _ := a.store.PlaceKitOrder(pat, map[int]map[string]int{women.ID: {"S": 1}}, "", time.Now()); o.Total() != 5000 {
+		t.Errorf("just the women's: %d", o.Total())
+	}
+	if o, _ := a.store.PlaceKitOrder(pat, map[int]map[string]int{jersey.ID: {"M": 1}, women.ID: {"S": 1}}, "", time.Now()); o.Total() != 5000+12000 {
+		t.Errorf("one of each: %d %+v", o.Total(), o.Lines)
+	}
+	// Without the club jersey, the women's has its own count again.
+	a.store.RemoveKitItem(jersey.ID)
+	if o, _ := a.store.PlaceKitOrder(pat, map[int]map[string]int{women.ID: {"S": 2}}, "", time.Now()); o.Total() != 5000+12000 {
+		t.Errorf("after the club jersey went: %d", o.Total())
+	}
+}

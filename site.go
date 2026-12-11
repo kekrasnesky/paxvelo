@@ -230,7 +230,6 @@ func newSite(cfg Config) (*Site, error) {
 		"moneyInput":      moneyInput,
 		"mdy":             mdy,
 		"blankRow":        func() budgetRow { return budgetRow{} },
-		"blankKitItem":    func() KitItem { return KitItem{} },
 		"surveyBlank":     func() Survey { return Survey{} },
 		"surveyCount":     surveyCount,
 		"nextKitName":     func() string { return strconv.Itoa(time.Now().In(clubTZ).Year()+1) + " club kit order" },

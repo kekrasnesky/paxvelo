@@ -27,7 +27,7 @@
 
 {{/* A piece's price: the member price (less the survey thank-you on the first piece), the regular price struck through, and the saving. */}}
 {{define "kit-price"}}{{$v := .V}}{{$it := .It}}<p class="kit-price">{{if and $v.SurveyApplied ($v.First $it)}}<strong>{{money ($v.SurveyPrice $it)}}</strong> <span class="muted">for you</span>{{else}}<strong>{{money $it.MemberPrice}}</strong> <span class="muted">members</span>{{end}}{{if $it.Saving}} <s title="Regular price">{{money $it.Price}}</s>{{end}}</p>
-{{if $it.Saving}}<p class="kit-save-row"><span class="kit-save">Save {{money $it.Saving}}{{with $it.LimitLabel}} {{.}}{{end}}</span>{{if and $v.SurveyApplied ($v.First $it)}} <span class="kit-save kit-save-survey">Save {{money $v.SurveyOff}} from Survey</span>{{end}}</p>{{end}}{{end}}
+{{if $it.Saving}}<p class="kit-save-row"><span class="kit-save"{{if $it.LimitLabel}}{{with $v.Shop.SharedWith $it}} title="Counts with {{.}}"{{end}}{{end}}>Save {{money $it.Saving}}{{with $it.LimitLabel}} {{.}}{{end}}</span>{{if and $v.SurveyApplied ($v.First $it)}} <span class="kit-save kit-save-survey">Save {{money $v.SurveyOff}} from Survey</span>{{end}}</p>{{end}}{{end}}
 
 {{/* ---- The storefront: /kit ---- */}}
 {{define "kit-store"}}{{$v := .}}

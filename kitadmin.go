@@ -30,6 +30,27 @@ type kitAdminView struct {
 	CardFees  int64    // what Stripe kept of that
 }
 
+// kitItemForm is an item's edit box: the item, and the pieces it can share
+// its member-price limit with.
+type kitItemForm struct {
+	KitItem
+	ShareWith []KitItem
+}
+
+// Form is the edit box for an item, or for a new one (nil).
+func (v kitAdminView) Form(it *KitItem) kitItemForm {
+	var f kitItemForm
+	if it != nil {
+		f.KitItem = *it
+	}
+	for _, o := range v.Shop.Items {
+		if o.ID != f.ID && (o.Shares == 0 || o.ID == f.Shares) {
+			f.ShareWith = append(f.ShareWith, *o)
+		}
+	}
+	return f
+}
+
 func (a *App) kitAdmin(w http.ResponseWriter, r *http.Request) {
 	shop := a.store.Kit()
 	v := kitAdminView{Shop: shop, Round: shop.Round, Open: shop.IsOpen(time.Now())}
@@ -163,6 +184,7 @@ func (a *App) saveKitItem(w http.ResponseWriter, r *http.Request) {
 	}
 	it.Limit, _ = strconv.Atoi(strings.TrimSpace(r.FormValue("limit")))
 	it.Limit = max(0, min(it.Limit, maxKitQty))
+	it.Shares, _ = strconv.Atoi(r.FormValue("shares"))
 	it.Sizes = nil
 	for _, s := range strings.Split(r.FormValue("sizes"), ",") {
 		if s = cleanLine(s, 12); s != "" && !containsFold(it.Sizes, s) {

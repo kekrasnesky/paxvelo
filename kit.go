@@ -66,6 +66,7 @@ type KitItem struct {
 	Sizes       []string    `json:"sizes"`
 	Options     []KitOption `json:"options,omitempty"` // like Gender (Men, Women, Youth) and Fit (Standard, Relaxed, Slim), picked with the size
 	Hidden      bool        `json:"hidden,omitempty"`
+	Shares      int         `json:"shares,omitempty"` // another piece's ID: their member-price limit is one count between them (a women's jersey with the club jersey)
 }
 
 // Saving is how much the club's subsidy takes off the regular price.
@@ -293,8 +294,14 @@ func (i KitItem) LimitLabel() string {
 // and size (kitKey) into lines: up to the item's limit at the member price,
 // whatever the options, and the rest at the regular price.
 func (i KitItem) priced(want map[string]int) []KitLine {
-	var lines []KitLine
 	left := i.Limit
+	return i.pricedFrom(want, &left)
+}
+
+// pricedFrom is priced with the member-price count left shared with the
+// pieces it shares a limit with (Shares), used up in the store's order.
+func (i KitItem) pricedFrom(want map[string]int, left *int) []KitLine {
+	var lines []KitLine
 	limited := i.Limit > 0 && i.Price > i.MemberPrice
 	for _, v := range i.Variants() {
 		for _, size := range i.Sizes {
@@ -304,8 +311,8 @@ func (i KitItem) priced(want map[string]int) []KitLine {
 			}
 			at := q
 			if limited {
-				at = min(q, left)
-				left -= at
+				at = min(q, *left)
+				*left -= at
 			}
 			l := KitLine{Item: i.ID, Name: i.Name, Opts: v, Size: size, Reg: i.Price}
 			if at > 0 {
@@ -319,6 +326,34 @@ func (i KitItem) priced(want map[string]int) []KitLine {
 		}
 	}
 	return lines
+}
+
+// group is the piece whose member-price limit an item counts against: the
+// one it shares with (following a chain, safe from loops), or itself.
+func (k KitShop) group(id int) int {
+	seen := map[int]bool{}
+	for !seen[id] {
+		seen[id] = true
+		i := slices.IndexFunc(k.Items, func(it *KitItem) bool { return it.ID == id })
+		if i < 0 || k.Items[i].Shares == 0 || !slices.ContainsFunc(k.Items, func(it *KitItem) bool { return it.ID == k.Items[i].Shares }) {
+			break
+		}
+		id = k.Items[i].Shares
+	}
+	return id
+}
+
+// SharedWith names the other pieces on show that share an item's
+// member-price limit, for the tooltip on its saving.
+func (k KitShop) SharedWith(it KitItem) string {
+	var names []string
+	g := k.group(it.ID)
+	for _, o := range k.Items {
+		if o.ID != it.ID && o.Shown() && k.group(o.ID) == g {
+			names = append(names, o.Name)
+		}
+	}
+	return strings.Join(names, ", ")
 }
 
 // Ordering is how many members have ordered in the current round.
@@ -557,19 +592,37 @@ func (s *Store) SaveKitItem(it KitItem) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	k := &s.d.Kit
-	if it.ID == 0 {
+	i := slices.IndexFunc(k.Items, func(old *KitItem) bool { return old.ID == it.ID })
+	if it.ID != 0 && i < 0 {
+		return 0, errNotFound
+	}
+	if it.Shares == it.ID || !slices.ContainsFunc(k.Items, func(o *KitItem) bool { return o.ID == it.Shares }) {
+		it.Shares = 0
+	}
+	joined := it.Shares != 0 && (i < 0 || k.Items[i].Shares != it.Shares)
+	if i < 0 {
 		k.NextItem++
 		it.ID = k.NextItem
 		k.Items = append(k.Items, &it)
-		return it.ID, s.save()
+	} else {
+		*k.Items[i] = it
 	}
-	for _, old := range k.Items {
-		if old.ID == it.ID {
-			*old = it
-			return it.ID, s.save()
+	// A shared limit is one number: a piece joining a group takes the
+	// group's; otherwise the one just saved goes to the whole group.
+	g := k.group(it.ID)
+	if joined {
+		for _, o := range k.Items {
+			if o.ID == g {
+				it.Limit = o.Limit
+			}
 		}
 	}
-	return 0, errNotFound
+	for _, o := range k.Items {
+		if k.group(o.ID) == g {
+			o.Limit = it.Limit
+		}
+	}
+	return it.ID, s.save()
 }
 
 // MoveKitItem moves an item one place up (-1) or down (+1).
@@ -674,9 +727,15 @@ func (s *Store) placeKitOrder(m Member, want map[int]map[string]int, note string
 	}
 	var lines []KitLine
 	priced := map[int]map[string]bool{}
+	left := map[int]*int{} // member-price count left, by group
 	for _, it := range k.Items {
 		if it.Shown() {
-			ls := it.priced(want[it.ID])
+			g := k.group(it.ID)
+			if left[g] == nil {
+				n := it.Limit
+				left[g] = &n
+			}
+			ls := it.pricedFrom(want[it.ID], left[g])
 			for _, l := range ls {
 				if priced[l.Item] == nil {
 					priced[l.Item] = map[string]bool{}
