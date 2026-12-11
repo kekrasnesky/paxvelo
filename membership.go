@@ -30,6 +30,7 @@ type membershipData struct {
 	KitCloses   string // the last day to order, "Tuesday, December 22"
 	KitName     string
 	KitOrder    *KitOrder
+	KitPickup   string     // where paid kit is picked up
 	Surveys     []mySurvey // open surveys (survey.go), newest first
 	Year        int
 	Paid        bool
@@ -78,7 +79,8 @@ type membershipData struct {
 	PhotoURL     string // their photo (memberphoto.go), or "" for the initials
 	PhotoSaved   string // "saved" or "removed", just now
 	PhotoMessage string // a problem with the photo they sent
-	KitStatus    string // the kit tile's line: their order, or open until, or closed
+	KitStatus    string // the kit tile's line: paid, in the cart, or open until, or closed
+	KitPaid      bool   // their order is paid: the tile's line is green
 	SurveyOpen   int    // open surveys not answered yet
 	SurveyPath   string // the Surveys tile's link: the first unanswered, else the first
 	SurveyEnded  int    // ended surveys: their results are on /surveys
@@ -111,7 +113,7 @@ func (a *App) membershipView(m Member, token string) membershipData {
 	d.LevelName = m.LevelName()
 	if shop := a.store.Kit(); d.Paid && len(shop.Items) > 0 {
 		// Shown closed too, so members know where the order will be.
-		d.KitShow, d.KitName = true, or(shop.Name, "The club kit order")
+		d.KitShow, d.KitName, d.KitPickup = true, or(shop.Name, "The club kit order"), shop.PickupPlace()
 		switch {
 		case !shop.IsOpen(time.Now()):
 			d.KitName += " is closed right now"
@@ -170,11 +172,10 @@ func (a *App) membershipView(m Member, token string) membershipData {
 	if d.KitShow {
 		shop := a.store.Kit()
 		switch {
-		case d.KitOrder != nil:
-			d.KitStatus = "Your order: " + d.KitOrder.Summary()
-			if d.KitOrder.Paid() {
-				d.KitStatus += ", paid"
-			}
+		case d.KitOrder != nil && d.KitOrder.Paid():
+			d.KitStatus, d.KitPaid = "Paid · pick up at "+shop.PickupPlace(), true
+		case d.KitOrder != nil && d.KitOpen:
+			d.KitStatus = "In your cart · " + money(d.KitOrder.Due())
 		case !d.KitOpen:
 			d.KitStatus = "Closed right now"
 		case shop.ClosesLabel() != "":

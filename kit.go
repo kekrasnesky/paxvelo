@@ -60,6 +60,9 @@ type KitItem struct {
 	Name        string      `json:"name"`
 	Desc        string      `json:"desc,omitempty"`
 	Photo       string      `json:"photo,omitempty"`
+	Back        string      `json:"back,omitempty"`  // its back: store cards fade to it under the pointer
+	Model       string      `json:"model,omitempty"` // a 3D model (.glb) for the 3D view (kit3d.go)
+	Print       string      `json:"print,omitempty"` // the flat print file the model wears, made square (kit3d.go)
 	MemberPrice int64       `json:"member_price"`    // cents: what a member pays in the bulk order
 	Price       int64       `json:"price"`           // cents: the regular price (the team store)
 	Limit       int         `json:"limit,omitempty"` // how many each member gets at the member price; more are at the regular price. 0 = no limit
@@ -76,6 +79,9 @@ func (i KitItem) Saving() int64 {
 	}
 	return 0
 }
+
+// Has3D says whether its page offers the 3D view: it needs both files.
+func (i KitItem) Has3D() bool { return i.Model != "" && i.Print != "" }
 
 // Shown says whether members see it: not hidden, and priced.
 func (i KitItem) Shown() bool { return !i.Hidden && i.MemberPrice > 0 }
@@ -148,6 +154,7 @@ type KitOrder struct {
 	// where one was kept before, moved into Cards when the data loads.
 	Cards   []KitCard `json:"cards,omitempty"`
 	OldCard *KitCard  `json:"card,omitempty"`
+	Receipt string    `json:"receipt,omitempty"` // 2006-01-02, when the receipt email went (kitmail.go)
 }
 
 // KitLine is one piece in one size. Name and Each are kept as they were

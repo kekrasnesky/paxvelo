@@ -487,6 +487,8 @@ var errorText = map[string]string{
 	"kit-survey":        "Pick a survey and an amount for the survey thank-you.",
 	"kit-amount":        "Enter prices in dollars, like 70 or 69.50.",
 	"kit-photo":         "That photo couldn’t be used. Try a JPG or PNG.",
+	"kit-model":         "That 3D model couldn’t be used. Upload the .glb file.",
+	"kit-print":         "That print file couldn’t be used. Try a PNG or JPG under 20 MB.",
 	"reuse-draft":       "There’s already an unsent email here, so the old one didn’t replace it. Send it, or press Discard draft, then try again.",
 	"kit-draft":         "There’s already an unsent email here, so the kit email didn’t replace it. Send it, or press Discard draft, then try again.",
 	"test-to":           "Type the email address to send the test to.",

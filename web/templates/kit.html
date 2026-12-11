@@ -49,7 +49,7 @@
     <ul class="kit-grid">
       {{range .Items}}<li class="kit-card" id="item-{{.ID}}">
         <a class="kit-card-link" href="{{$v.U (printf "/kit/p/%d" .ID)}}">
-          <span class="kit-media">{{with .Photo}}<img src="{{.}}" alt="" loading="lazy" decoding="async">{{end}}{{if .Saving}}<span class="kit-badge">Save {{money .Saving}}</span>{{end}}</span>
+          <span class="kit-media">{{with .Photo}}<img src="{{.}}" alt="" loading="lazy" decoding="async">{{end}}{{if and .Photo .Back}}<img class="kit-alt" src="{{.Back}}" alt="" loading="lazy" decoding="async">{{end}}{{if .Saving}}<span class="kit-badge">Save {{money .Saving}}</span>{{end}}</span>
           <span class="kit-card-name">{{.Name}}</span>
         </a>
         {{template "kit-price" ($v.Piece .)}}
@@ -70,7 +70,7 @@
   {{template "kit-bar" .}}
   <nav class="kit-crumbs" aria-label="Breadcrumb"><a href="{{.U "/kit"}}">Club Kit</a> <span aria-hidden="true">/</span> <span aria-current="page">{{$it.Name}}</span></nav>
   <div class="kit-pdp-grid">
-    <div class="kit-media kit-pdp-media">{{with $it.Photo}}<img src="{{.}}" alt="{{$it.Name}}" decoding="async">{{end}}{{if $it.Saving}}<span class="kit-badge">Save {{money $it.Saving}}</span>{{end}}</div>
+    <div class="kit-media kit-pdp-media">{{with $it.Photo}}<img src="{{.}}" alt="{{$it.Name}}" decoding="async">{{end}}{{if $it.Saving}}<span class="kit-badge">Save {{money $it.Saving}}</span>{{end}}{{if $it.Has3D}}<button type="button" class="kit-3d-btn" data-kit3d="{{$it.Model}}" data-print="{{$it.Print}}" aria-pressed="false" title="Turn it around">3D</button>{{end}}</div>
     <div class="kit-pdp-info">
       <h1>{{$it.Name}}</h1>
       {{template "kit-price" ($v.Piece $it)}}
@@ -105,7 +105,7 @@
   {{with .Others}}<section class="kit-more">
     <h2>More club kit</h2>
     <ul class="kit-grid kit-grid-sm">{{range .}}<li class="kit-card">
-      <a class="kit-card-link" href="{{$v.U (printf "/kit/p/%d" .ID)}}"><span class="kit-media">{{with .Photo}}<img src="{{.}}" alt="" loading="lazy" decoding="async">{{end}}</span><span class="kit-card-name">{{.Name}}</span></a>
+      <a class="kit-card-link" href="{{$v.U (printf "/kit/p/%d" .ID)}}"><span class="kit-media">{{with .Photo}}<img src="{{.}}" alt="" loading="lazy" decoding="async">{{end}}{{if and .Photo .Back}}<img class="kit-alt" src="{{.Back}}" alt="" loading="lazy" decoding="async">{{end}}</span><span class="kit-card-name">{{.Name}}</span></a>
       {{template "kit-price" ($v.Piece .)}}
     </li>{{end}}</ul>
   </section>{{end}}
@@ -247,13 +247,14 @@
       <section class="kit-co-box">
         <h2>Your order is in <span class="kit-paid">Paid</span></h2>
         <p>We’ll email you when it’s ready to pick up at {{.Shop.PickupPlace}}.</p>
+        {{with .Member.Email}}<p class="kit-small">{{icon "mail"}} Receipt sent to {{.}}</p>{{end}}
       </section>
       <section class="kit-co-box">
         <h2>Contact</h2>
         <p><strong>{{.Member.Name}}</strong>{{with .Member.Email}}<br><span class="muted">{{.}}</span>{{end}}</p>
       </section>
       {{with $o.Note}}<section class="kit-co-box"><h2>Note</h2><p>{{.}}</p></section>{{end}}
-      <p class="kit-co-acts"><a class="btn" href="{{.U "/kit"}}">Back to the shop</a> <a class="btn btn-quiet" href="/membership">My Membership</a></p>
+      <p class="kit-co-acts"><a class="btn" href="{{.U "/kit"}}">Back to the shop</a> <a class="btn btn-quiet" href="/membership#kit">My Membership</a></p>
     </div>
     <aside class="kit-co-side" aria-label="Order summary">
       {{template "kit-co-lines" .}}

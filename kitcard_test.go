@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -220,5 +221,86 @@ func TestKitCardMovesOldCard(t *testing.T) {
 	got, _ := again.KitOrderFor(pat.ID)
 	if got.OldCard != nil || len(got.Cards) != 1 || got.Cards[0].Session != "cs_old" || got.Cards[0].Credit != 4000 || got.Due() != 0 {
 		t.Errorf("moved: %+v %+v", got.OldCard, got.Cards)
+	}
+}
+
+// Paying by card emails one receipt (the return and the webhook both hear
+// of it), the thank-you page says so, and My Membership shows it paid.
+func TestKitReceipt(t *testing.T) {
+	a, h, _, f, pat, _ := kitCardApp(t)
+	var mu sync.Mutex
+	var got []string
+	a.mailer.onSend = func(to, subject, body string) { mu.Lock(); got = append(got, to+"|"+subject+"|"+body); mu.Unlock() }
+	kitPayStart(t, h, pat)
+	f.pay("cs_test_1")
+	page := do(t, h, nil, "GET", "/kit/checkout?t="+pat.Token+"&session=cs_test_1", "", nil).Body.String()
+	if !strings.Contains(page, "Receipt sent to pat@example.com") || !strings.Contains(page, `href="/membership#kit"`) {
+		t.Errorf("the thank-you page: %s", page)
+	}
+	kitWebhook(t, h, pat, "cs_test_1")
+	a.mailer.bg.Wait()
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) != 1 || !strings.HasPrefix(got[0], "pat@example.com|Your club kit order #1|Hi Pat,") ||
+		!strings.Contains(got[0], "- **Club jersey** M: $40.00") || !strings.Contains(got[0], "**Total: $40.00**") ||
+		!strings.Contains(got[0], "Paid by card: $41.51, card fee included") || !strings.Contains(got[0], "Pick it up at **Old Line Cycles**") ||
+		!strings.Contains(got[0], "[[See my order](https://www.paxvelo.club/kit/checkout?t="+pat.Token+")]") {
+		t.Fatalf("receipts: %q", got)
+	}
+	if o, _ := a.store.KitOrderFor(pat.ID); o.Receipt == "" {
+		t.Error("the receipt wasn't noted on the order")
+	}
+	page = do(t, h, nil, "GET", "/membership?t="+pat.Token, "", nil).Body.String()
+	for _, want := range []string{
+		`<small class="ok">Paid · pick up at Old Line Cycles</small>`,
+		`<div id="kit"><dt>Club kit</dt><dd><span class="ok">Paid</span><small>Order #1: Club jersey M</small><small>Pick up at Old Line Cycles when it arrives</small>`,
+		`href="/kit/checkout?t=` + pat.Token + `">See my order</a>`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("My Membership should have %s", want)
+		}
+	}
+	if strings.Contains(page, `data-todo="kit"`) {
+		t.Error("Pay for your club kit is still on the To do list")
+	}
+}
+
+// Mark paid (PayPal, cash) sends the receipt too, once: undoing and marking
+// it paid again doesn't send another.
+func TestKitReceiptMarkPaid(t *testing.T) {
+	a, h, admin, _, pat, _ := kitCardApp(t)
+	var mu sync.Mutex
+	n := 0
+	a.mailer.onSend = func(to, subject, body string) {
+		if strings.HasPrefix(subject, "Your club kit order") {
+			mu.Lock()
+			n++
+			mu.Unlock()
+		}
+	}
+	o, _ := a.store.KitOrderFor(pat.ID)
+	for _, paid := range []string{"1", "0", "1"} {
+		ct, body := form(url.Values{"paid": {paid}})
+		do(t, h, admin, "POST", "/admin/kit/orders/"+strconv.Itoa(o.ID)+"/paid", ct, body)
+	}
+	a.mailer.bg.Wait()
+	mu.Lock()
+	defer mu.Unlock()
+	if n != 1 {
+		t.Errorf("receipts sent: %d", n)
+	}
+}
+
+// A piece with a back photo shows it under the pointer in the store; one
+// without doesn't.
+func TestKitBackPhoto(t *testing.T) {
+	a, h, _, _, pat, jersey := kitCardApp(t)
+	if page := do(t, h, nil, "GET", "/kit?t="+pat.Token, "", nil).Body.String(); strings.Contains(page, `<img class="kit-alt"`) {
+		t.Errorf("a piece with no back photo: %s", page)
+	}
+	jersey.Back = "/photos/kit-bibs.webp"
+	a.store.SaveKitItem(jersey)
+	if page := do(t, h, nil, "GET", "/kit?t="+pat.Token, "", nil).Body.String(); !strings.Contains(page, `<img class="kit-alt" src="/photos/kit-bibs.webp"`) {
+		t.Errorf("the store card's back photo: %s", page)
 	}
 }

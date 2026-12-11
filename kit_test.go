@@ -119,7 +119,7 @@ func TestKitOrder(t *testing.T) {
 	}
 	ct, body = form(url.Values{"t": {pat.Token}, "item": {"2"}, "size": {"L"}, "qty": {"2"}})
 	do(t, h, nil, "POST", "/kit/qty", ct, body)
-	if page := do(t, h, nil, "GET", "/membership?t="+pat.Token, "", nil).Body.String(); !strings.Contains(page, "Your order: ") || !strings.Contains(page, `href="/kit?t=`+pat.Token+`"`) {
+	if page := do(t, h, nil, "GET", "/membership?t="+pat.Token, "", nil).Body.String(); !strings.Contains(page, "In your cart · $") || !strings.Contains(page, `href="/kit?t=`+pat.Token+`"`) || !strings.Contains(page, `<dt>Club kit</dt><dd><span class="todo">Not paid</span>`) || !strings.Contains(page, `href="/kit/checkout?t=`+pat.Token+`">Check out</a>`) {
 		t.Errorf("their membership page should point to the order: %s", page)
 	}
 

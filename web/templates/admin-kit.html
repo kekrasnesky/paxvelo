@@ -117,6 +117,15 @@
     {{with .Photo}}<img src="{{.}}" alt="" width="80" height="80"><label class="check"><input type="checkbox" name="photo_remove" value="1"> Remove photo</label>{{end}}
     <label>{{if .Photo}}New photo{{else}}Photo{{end}} <input type="file" name="photo" accept="image/*"></label>
   </div>
+  <div class="wrap-row kit-photo-row">
+    {{with .Back}}<img src="{{.}}" alt="" width="80" height="80"><label class="check"><input type="checkbox" name="back_remove" value="1"> Remove back</label>{{end}}
+    <label title="Shows when the pointer is on it in the store">{{if .Back}}New back photo{{else}}Back photo{{end}} <input type="file" name="back" accept="image/*"></label>
+  </div>
+  <div class="wrap-row kit-photo-row">
+    {{with .Print}}<img src="{{.}}" alt="" width="80" height="80">{{end}}{{if or .Model .Print}}<label class="check"><input type="checkbox" name="3d_remove" value="1"> Remove 3D</label>{{end}}
+    <label title="The maker’s blank 3D model (.glb)">{{if .Model}}New 3D model{{else}}3D model{{end}} <input type="file" name="model" accept=".glb"></label>
+    <label title="The flat print file the 3D model wears">{{if .Print}}New print file{{else}}Print file{{end}} <input type="file" name="print" accept="image/png,image/jpeg" data-full></label>
+  </div>
   <label class="check"><input type="checkbox" name="hidden" value="1"{{if .Hidden}} checked{{end}}> Hidden</label>
   <div class="row-acts">
     <button>{{icon "save"}}Save</button>

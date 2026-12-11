@@ -77,6 +77,16 @@
   d.querySelectorAll('.kit-qty').forEach(function(q){var n=q.querySelector('input');
     q.addEventListener('click',function(e){var b=e.target.closest('[data-step]');if(!b)return;
       n.value=Math.max(+n.min,Math.min(+n.max,(parseInt(n.value,10)||1)+(+b.dataset.step)))})});
+  // A kit piece's 3D button (kit3d.go): the first press loads kit3d.js and
+  // the model, then it switches between the 3D view and the photo.
+  d.querySelectorAll('[data-kit3d]').forEach(function(b){b.addEventListener('click',function(){
+    var box=b.parentNode,on=b.getAttribute('aria-pressed')!=='true';
+    b.setAttribute('aria-pressed',on);box.classList.toggle('kit-3d-on',on);
+    if(!on||b._v)return;
+    var fail=function(){box.classList.remove('kit-3d-on');b.remove()};
+    b._v=new Promise(function(ok,no){if(window.kit3d)return ok();
+      var s=d.createElement('script');s.src='/static/kit3d.js?v=__V__';s.onload=ok;s.onerror=no;d.head.appendChild(s)})
+      .then(function(){return window.kit3d(box,b.dataset.kit3d,b.dataset.print)}).catch(fail)})});
   // The cart page: a new number in How many saves it, without the Update button.
   d.querySelectorAll('.kit-qty-form input[name=n]').forEach(function(n){
     function save(){if(n.form.requestSubmit)n.form.requestSubmit();else n.form.submit()}

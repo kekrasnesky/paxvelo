@@ -37,12 +37,13 @@ window.shrinkPhoto = function (file, side) {
 
 // shrinkPicked makes the photos picked in any upload box on the page smaller
 // before anything else sees them: it holds back the box's "change", swaps in
-// the smaller photos, then lets it go on. Boxes of other files are left alone.
+// the smaller photos, then lets it go on. Boxes of other files, and boxes
+// marked data-full (a kit print file, kit3d.go), are left alone.
 window.shrinkPicked = function () {
   function big(f) { return (/^image\//.test(f.type) && f.size >= 1.5e6) || /\.hei[cf]$/i.test(f.name) }
   document.addEventListener('change', function (e) {
     var inp = e.target;
-    if (!inp || inp.type !== 'file' || inp._shrunk || !window.DataTransfer || !inp.files || ![].some.call(inp.files, big)) return;
+    if (!inp || inp.type !== 'file' || inp._shrunk || inp.hasAttribute('data-full') || !window.DataTransfer || !inp.files || ![].some.call(inp.files, big)) return;
     e.stopImmediatePropagation();
     var label = inp.closest('label'); if (label) label.setAttribute('aria-busy', 'true');
     Promise.all([].map.call(inp.files, function (f) { return shrinkPhoto(f) })).then(function (out) {

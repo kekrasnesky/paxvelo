@@ -30,6 +30,7 @@
   --tint-2:#ececea;   /* a little deeper: days outside the month, map placeholders, round grey buttons */
   --band:#e9e9e6;     /* every other home section, chips */
   --ph:#e4e4e1;       /* photo placeholders while they load */
+  --photo-bg:#fff;    /* behind kit product photos: white in every look, as they're shot */
   /* On the black bar, footer and dark bands (the same in both looks) */
   --bar-muted:rgba(245,245,243,.72); /* secondary text */
   --bar-line:rgba(245,245,243,.16);  /* dividers */

@@ -2061,8 +2061,11 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
 .kit-card-name{font-size:1.05rem;font-weight:600;line-height:1.25}
 .kit-card-link:hover .kit-card-name{text-decoration:underline}
 .kit-media{position:relative;display:block;overflow:hidden;aspect-ratio:1;border-radius:var(--radius);background:var(--ph)}
-.kit-media img{display:block;width:100%;height:100%;object-fit:contain;background:#fff;padding:8%;transition:transform .35s cubic-bezier(.2,.8,.3,1)}
+.kit-media img{display:block;width:100%;height:100%;object-fit:contain;background:var(--photo-bg);padding:8%;transition:transform .35s cubic-bezier(.2,.8,.3,1)}
 @media (hover:hover) and (prefers-reduced-motion:no-preference){.kit-card-link:hover .kit-media img{transform:scale(1.04)}}
+/* A card with a back photo shows it under the pointer */
+.kit-media .kit-alt{position:absolute;inset:0;opacity:0;transition:opacity .35s ease,transform .35s cubic-bezier(.2,.8,.3,1)}
+@media (hover:hover){.kit-card-link:hover .kit-alt{opacity:1}}
 .kit-badge{position:absolute;top:.6rem;left:.6rem;padding:.15rem .55rem;border-radius:var(--pill);background:var(--red-fill);color:var(--paper);font-size:.78rem;font-weight:700}
 .kit-price{margin:0;font-size:1.05rem}
 .kit-price s{margin-left:.3rem;color:var(--muted)}
@@ -2088,6 +2091,15 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
 .kit-desc h2{margin:0 0 .4rem;font-size:.78rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
 .kit-more{margin-top:3rem;padding-top:1.5rem;border-top:1px solid var(--line)}
 .kit-more h2{margin:0;font-size:var(--fs-h3)}
+/* The 3D view (kit3d.js): a canvas over the photo, and the 3D button in the corner */
+.kit-gl{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:pan-y;outline:none}
+.kit-gl:active{cursor:grabbing}
+.kit-gl:focus-visible{outline:3px solid var(--red);outline-offset:-3px}
+.kit-media .kit-gl,.kit-media img{transition:opacity .2s}
+.kit-3d-on img,.kit-media:not(.kit-3d-on) .kit-gl{opacity:0;pointer-events:none}
+.kit-3d-btn{position:absolute;right:.6rem;bottom:.6rem;min-width:2.75rem;min-height:2.75rem;padding:0 .8rem;border:1px solid var(--line);border-radius:var(--pill);background:var(--card);color:var(--ink);font:inherit;font-size:.85rem;font-weight:700;box-shadow:var(--shadow-1);cursor:pointer}
+.kit-3d-btn[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--card)}
+.kit-media[aria-busy=true] .kit-3d-btn{opacity:.6;cursor:progress}
 @media (min-width:760px){.kit-pdp-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}.kit-pdp-media{position:sticky;top:5rem}}
 /* A piece's choices: boxes in a grid, the picked one outlined */
 .kit-buy{display:grid;gap:.9rem;margin:.6rem 0 0}

@@ -46,6 +46,7 @@ const (
 	mailAlertConfirm = "Ride alert confirm"
 	mailRSVPReminder = "RSVP reminder"
 	mailRSVPLink     = "RSVP link"
+	mailKitReceipt   = "Kit receipt"
 )
 
 type sentEmail struct {

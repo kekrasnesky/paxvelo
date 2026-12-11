@@ -96,6 +96,7 @@ func init() {
 	mime.AddExtensionType(".woff2", "font/woff2")
 	mime.AddExtensionType(".webp", "image/webp")
 	mime.AddExtensionType(".mp4", "video/mp4")
+	mime.AddExtensionType(".glb", "model/gltf-binary") // kit 3D models (kit3d.go)
 }
 
 func newSite(cfg Config) (*Site, error) {

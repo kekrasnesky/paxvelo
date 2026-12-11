@@ -151,9 +151,9 @@ func (a *App) newKitRound(w http.ResponseWriter, r *http.Request) {
 	back(w, r, "/admin/kit?ok=kit-round")
 }
 
-// saveKitItem adds or changes one item, with its photo.
+// saveKitItem adds or changes one item, with its photos (front and back) and 3D files.
 func (a *App) saveKitItem(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, maxPhoto+(1<<20))
+	r.Body = http.MaxBytesReader(w, r.Body, 3*maxPhoto+maxKitModel+(1<<20)) // photo, back photo, print file and 3D model
 	allowSlowUpload(w)
 	if err := r.ParseMultipartForm(4 << 20); err != nil {
 		back(w, r, "/admin/kit?err=save")
@@ -203,6 +203,30 @@ func (a *App) saveKitItem(w http.ResponseWriter, r *http.Request) {
 		return
 	} else if src != "" {
 		it.Photo = src
+	}
+	if r.FormValue("back_remove") != "" {
+		it.Back = ""
+	}
+	if src, err := a.savePhoto(r, "back"); err != nil {
+		back(w, r, "/admin/kit?err=kit-photo#items")
+		return
+	} else if src != "" {
+		it.Back = src
+	}
+	if r.FormValue("3d_remove") != "" {
+		it.Model, it.Print = "", ""
+	}
+	if src, err := a.saveKitModel(r, "model"); err != nil {
+		back(w, r, "/admin/kit?err=kit-model&item="+strconv.Itoa(id)+"#items")
+		return
+	} else if src != "" {
+		it.Model = src
+	}
+	if src, err := a.saveKitPrint(r, "print"); err != nil {
+		back(w, r, "/admin/kit?err=kit-print&item="+strconv.Itoa(id)+"#items")
+		return
+	} else if src != "" {
+		it.Print = src
 	}
 	saved, err := a.store.SaveKitItem(it)
 	if err != nil {
@@ -288,7 +312,9 @@ func (a *App) kitPaid(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	code := "kit-paid"
-	if !paid {
+	if paid {
+		a.sendKitReceipt(id)
+	} else {
 		code = "kit-unpaid"
 	}
 	back(w, r, "/admin/kit?ok="+code+"#o"+strconv.Itoa(id))

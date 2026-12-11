@@ -205,6 +205,7 @@ func (a *App) checkKitSession(id string, want int) (bool, error) {
 	if isNew {
 		log.Printf("stripe: %s paid $%s for kit order %d", s.ID, moneyInput(s.AmountTotal), order)
 	}
+	a.sendKitReceipt(order) // once it's paid in full
 	return true, nil
 }
 
