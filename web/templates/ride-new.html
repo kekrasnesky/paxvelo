@@ -36,14 +36,12 @@
       <label><span>Route</span> <input name="route" value="{{.Form.RouteURL}}" list="club-routes" inputmode="url" autocomplete="off" placeholder="Strava or Ride with GPS link"></label>
       {{template "route-picker" .}}{{template "club-routes" .ClubRoutes}}
     </div>
-    <label data-more="strava"><span>Strava event link</span> <input type="url" name="strava_url" value="{{.Form.StravaURL}}" placeholder="https://www.strava.com/clubs/10197/group_events/…"></label>
     <label class="community-only" data-more="host"><span>Hosted by</span> <input name="hosted_by" value="{{.Form.HostedBy}}" maxlength="80" placeholder="Southern Maryland Gran Fondo"></label>
     <label class="community-only" data-more="site"><span>Event website</span> <input name="event_url" value="{{.Form.EventURL}}" maxlength="400" inputmode="url" autocomplete="off" placeholder="https://…"></label>
     {{if and .PINOn (not .Trusted)}}<label data-more="pin" title="With the PIN, it goes on the calendar right away. Without it, an admin approves it first."><span>Club PIN</span> <input name="pin" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     {{end}}<p class="more-row" hidden>
       <button type="button" class="btn btn-quiet btn-sm" data-more-for="details">{{icon "plus"}}<span class="ride-word">Pace or distance</span><span class="event-word">Description</span></button>
       <button type="button" class="btn btn-quiet btn-sm in-person" data-more-for="route">{{icon "plus"}}Route</button>
-      <button type="button" class="btn btn-quiet btn-sm" data-more-for="strava">{{icon "plus"}}Strava event</button>
       <button type="button" class="btn btn-quiet btn-sm community-only" data-more-for="host">{{icon "plus"}}Hosted by</button>
       <button type="button" class="btn btn-quiet btn-sm community-only" data-more-for="site">{{icon "plus"}}Event website</button>
       {{if and .PINOn (not .Trusted)}}<button type="button" class="btn btn-quiet btn-sm" data-more-for="pin">{{icon "plus"}}Club PIN</button>{{end}}

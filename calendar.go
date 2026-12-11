@@ -716,7 +716,9 @@ func (a *App) addRide(w http.ResponseWriter, r *http.Request) {
 	c := CalRide{
 		Date: strings.TrimSpace(r.FormValue("date")), Time: strings.TrimSpace(r.FormValue("time")),
 		Name: cleanName(r.FormValue("name")), Place: place,
-		Details: cleanName(r.FormValue("details")), StravaURL: strings.TrimSpace(r.FormValue("strava_url")), AddedBy: name,
+		// No Strava event box (Karl, 2026-12-11: it made people post on Strava
+		// first): the hourly import links a matching Strava event by itself.
+		Details: cleanName(r.FormValue("details")), AddedBy: name,
 		Groups: groupsFor(r.FormValue("pace"), nil), Kind: kindFor(r.FormValue("kind")), Bike: cleanBike(r.FormValue("bike")),
 		Virtual: r.FormValue("virtual_set"), ZwiftLogo: r.FormValue("zwift_set"),
 		Unofficial: r.FormValue("official") == "no", HostedBy: cleanHost(r.FormValue("hosted_by")),

@@ -138,3 +138,33 @@ func TestAddRideDropsHiddenBoxes(t *testing.T) {
 		t.Errorf("a virtual ride has no start or route: %+v", c)
 	}
 }
+
+// Add to the Calendar has no Strava event box (it made leaders post on Strava
+// first; the hourly import links a matching event), and a strava_url sent
+// anyway is ignored.
+func TestAddRideNoStravaEvent(t *testing.T) {
+	a, h, _ := testApp(t)
+	a.store.SetClubPIN("8356")
+	if body := do(t, h, nil, "GET", "/calendar/new", "", nil).Body.String(); strings.Contains(body, "strava_url") || strings.Contains(body, "Strava event") {
+		t.Error("the form still asks for a Strava event")
+	}
+	v := url.Values{"date": {a.today().AddDate(0, 0, 5).Format(time.DateOnly)}, "time": {"07:30"}, "name": {"Coffee Spin"}, "official": {"yes"},
+		"leader_name": {"Pat Rider"}, "pin": {"8356"}, "ft": {oldToken(a)}, "place": {"Leonardtown Square"},
+		"strava_url": {"https://www.strava.com/clubs/10197/group_events/9"}}
+	ct, body := form(v)
+	if w := do(t, h, nil, "POST", "/calendar/new", ct, body); w.Code != http.StatusSeeOther {
+		t.Fatalf("add: %d", w.Code)
+	}
+	found := false
+	for _, r := range a.store.Rides(a.today(), a.today().AddDate(0, 0, 7)) {
+		if r.Name == "Coffee Spin" {
+			found = true
+			if r.StravaURL != "" {
+				t.Errorf("strava_url kept: %q", r.StravaURL)
+			}
+		}
+	}
+	if !found {
+		t.Error("the ride wasn't added")
+	}
+}
