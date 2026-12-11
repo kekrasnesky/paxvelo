@@ -939,10 +939,10 @@
   // the bar are swapped for the new ones and its message shows as a toast.
   // Anything unexpected sends the form the old way.
   // A short message at the top that slides away (Join ride, comments)
-  var toast=function(text){
+  var toast=function(text,bad){ // bad: a problem (a ! instead of the check)
     var t=d.createElement('div');
-    t.className='toast';t.setAttribute('role','status');
-    t.innerHTML='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+    t.className=bad?'toast bad':'toast';t.setAttribute('role',bad?'alert':'status');
+    t.innerHTML='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="'+(bad?'M12 7v6M12 17h.01':'M20 6 9 17l-5-5')+'"/></svg>';
     t.appendChild(d.createTextNode(text));
     d.body.appendChild(t);
     requestAnimationFrame(function(){requestAnimationFrame(function(){t.classList.add('show')})});
@@ -1164,30 +1164,34 @@
       if(!root.classList.contains('menu-open')&&!(dd&&dd.classList.contains('open')))mmDismiss();
     },true);
   }
-  // Join ride and comments on the ride part (the card, and /membership): sent
-  // without leaving the page, then the ride is drawn again (?after=). A
-  // .cal-err answer or a failure sends the form the old way; once it went
-  // through, a failure to redraw shows the page it landed on (never a second post).
+  // Join ride, You're in (tap again: off the ride) and comments on the ride
+  // part (the card, and /membership): sent without leaving the page, then the
+  // ride is drawn again (?after=). It never goes to the ride's page (all of it is here): a .cal-err answer (ride full,
+  // closed) or a failure shows as a toast and the button works again; once it
+  // went through, a failure to redraw reloads this page (never a second post).
   d.addEventListener('submit',function(e){
     var f=e.target,ride=f.closest&&f.closest('.mm-ride');
-    if(e.defaultPrevented||!ride||!(f.matches('.mr-join')||f.matches('.mr-cform'))||!window.fetch||!window.DOMParser)return;
+    if(e.defaultPrevented||!ride||!f.matches('.mr-join,.mr-out,.mr-cform')||!window.fetch||!window.DOMParser)return;
     e.preventDefault();
     var btn=f.querySelector('button,[type=submit]');
     if(btn&&btn.disabled)return; // already sending
     if(btn)btn.disabled=true;
-    var key=ride.getAttribute('data-key')||'',landed='',said=f.matches('.mr-cform');
+    var key=ride.getAttribute('data-key')||'',said=f.matches('.mr-cform'),out=f.matches('.mr-out');
+    var failed=function(text){if(btn)btn.disabled=false;toast(text||'That didn\u2019t go through. Try again.',true)};
     fetch(f.action,{method:'POST',body:new URLSearchParams(new FormData(f)),credentials:'same-origin'})
-      .then(function(r){if(!r.ok)throw new Error(r.status);landed=r.url;return r.text()})
-      .then(function(html){
-        if(new DOMParser().parseFromString(html,'text/html').querySelector('.cal-err'))throw new Error('err');
+      .then(function(r){return r.text().then(function(html){return {ok:r.ok,html:html}})})
+      .then(function(a){
+        var err=new DOMParser().parseFromString(a.html,'text/html').querySelector('.cal-err');
+        if(err||!a.ok){failed(err&&err.textContent.trim());return}
         return mmGet('?after='+encodeURIComponent(key)).then(function(el){
           var n=el&&el.querySelector('.mm-ride');
           if(!n||!d.contains(ride))throw new Error('gone');
           n=d.importNode(n,true);ride.replaceWith(n);mmFit();
           if(said){var c=n.querySelector('#mr-comments');if(c)c.scrollIntoView({block:'nearest'});toast('Comment posted')}
-        }).catch(function(){location.assign(landed)});
+          if(out)toast('Got it. You\u2019re off the list.');
+        }).catch(function(){location.reload()});
       })
-      .catch(function(){f.submit()});
+      .catch(function(){failed()});
   });
 
   // Join ride on ride cards (cardin.go): Next Rides, Coming up and the

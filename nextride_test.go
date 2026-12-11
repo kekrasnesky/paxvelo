@@ -97,8 +97,20 @@ func TestNextRideCard(t *testing.T) {
 	}
 	code, body = get(in, "?after="+o.Key)
 	if code != http.StatusOK || !strings.Contains(body, `class="mm-ride is-in"`) || !strings.Contains(body, "You’re in") ||
-		!strings.Contains(body, `class="mr-going"`) || strings.Contains(body, "mr-join") || !strings.Contains(body, "1 going") || !strings.Contains(body, `class="mr-cform"`) {
+		!strings.Contains(body, `<form class="mr-out" method="post" action="/calendar/ride/`+o.Key+`/out"><button class="mr-going"`) || strings.Contains(body, "mr-join") || !strings.Contains(body, "1 going") || !strings.Contains(body, `class="mr-cform"`) {
 		t.Errorf("after Join ride: %d\n%s", code, body)
+	}
+
+	// You're in, tapped: off the ride, and the card offers Join ride again.
+	ct, b = form(url.Values{})
+	if loc := do(t, h, in, "POST", "/calendar/ride/"+o.Key+"/out", ct, b).Header().Get("Location"); !strings.Contains(loc, "ok=out") {
+		t.Fatalf("You're in from the card: %q", loc)
+	}
+	if got, _ := a.store.Ride(o.Key); len(got.Riders) != 0 {
+		t.Fatalf("still on it: %+v", got.Riders)
+	}
+	if code, body = get(in, "?after="+o.Key); code != http.StatusOK || !strings.Contains(body, `class="mr-join"`) || strings.Contains(body, "mr-going") {
+		t.Errorf("after You're in: %d\n%s", code, body)
 	}
 
 	// A signed-out visitor's fresh token is still refused.

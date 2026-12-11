@@ -269,7 +269,7 @@ The closed card shows the top and foot; open, .mr-more too. */}}
     {{with .Going}}<span class="mr-count">{{.}} going</span>{{end}}
     {{with .Weather}}<a class="mr-pill mr-wbtn wx-{{.Kind}}{{if .Night}} wx-night{{end}}" href="#mr-weather" title="{{.Line}}">{{.Icon}}<span>{{.Temp}}°</span></a>{{end}}
     {{if or .Comments .CanComment}}<a class="mr-pill mr-cbtn" href="#mr-comments" title="Comments">{{icon "message"}}{{with .Comments}}<span>{{.}}</span>{{end}}</a>{{end}}
-    {{if .In}}<a class="mr-going" href="/calendar/ride/{{$r.Key}}#going" title="Can’t make it? Change">{{icon "check"}}You’re in{{with .InAs}} · {{.}}{{end}}</a>
+    {{if .In}}<form class="mr-out" method="post" action="/calendar/ride/{{$r.Key}}/out"><button class="mr-going" title="Can’t make it" aria-pressed="true">{{icon "check"}}You’re in{{with .InAs}} · {{.}}{{end}}</button></form>
     {{else if .Waiver}}<a class="btn mr-act mr-waiver" href="/ride-waiver" title="Sign the ride waiver">Sign waiver</a>
     {{else}}<form class="mr-join" method="post" action="/calendar/ride/{{$r.Key}}/in">
       <input type="hidden" name="ft" value="{{.Token}}">{{with .Group}}<input type="hidden" name="group" value="{{.}}">{{end}}<input type="hidden" name="from" value="card">

@@ -1238,6 +1238,7 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 /* "You're in", without leaving the page (site.js) */
 .toast{position:fixed;left:1rem;right:1rem;top:calc(.8rem + env(safe-area-inset-top,0px));z-index:60;display:flex;align-items:center;gap:.45rem;width:max-content;max-width:calc(100% - 2rem);margin-inline:auto;padding:.55rem 1rem .55rem .65rem;border-radius:var(--pill);background:var(--card);box-shadow:var(--shadow-pop);color:var(--ok-ink);font-size:.92rem;font-weight:600;transform:translateY(-180%);transition:transform .25s ease}
 .toast.show{transform:none}
+.toast.bad .ic{background:var(--err-bg);color:var(--err)}
 .toast .ic{flex:none;width:1.25rem;height:1.25rem;padding:.15rem;border-radius:50%;background:var(--ok-bg);color:var(--ok);stroke-width:3;margin:0}
 /* Phones and tablets: Join ride sits in a bar along the bottom, and its form
    slides up as a sheet. Computers keep it in the Who's going card under the date. */
@@ -1381,17 +1382,32 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
    row (never narrower than what's in them), and Join ride (or Sign waiver,
    You're in) at the right */
 .mr-foot>.mr-pill{flex:1 1 0;min-width:max-content}
-.mr-foot>:is(.mr-join,.mr-waiver,.mr-going){margin-left:auto}
+/* Weather and Comments are for the closed card, which has neither; open, and
+   on /membership, they're right under it */
+:is(.mm-page,.mm-open .mm) :is(.mr-wbtn,.mr-cbtn){display:none}
+.mr-foot>:is(.mr-join,.mr-waiver,.mr-out){margin-left:auto}
 .mr-join{flex:none;margin-block:0}
+.mr-out{display:flex;flex:0 1 auto;min-width:0;margin-block:0}
 /* every button in the ride's rows is one height, so each row lines up */
 .mr-act{flex:none;height:2.5rem;box-sizing:border-box;padding:0 1.05rem;font-size:.95rem;white-space:nowrap}
 .mm-show .mr-join .btn{animation:mm-pulse 1.3s ease-out 1.2s 2} /* Join ride rings twice once the card lands */
 @keyframes mm-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--red-fill) 55%,transparent)}100%{box-shadow:0 0 0 .75rem color-mix(in srgb,var(--red-fill) 0%,transparent)}}
-.mr-going{display:inline-flex;flex:0 1 auto;align-items:center;gap:.3rem;min-width:0;height:2.5rem;box-sizing:border-box;padding:0 .9rem;overflow:hidden;border-radius:var(--pill);background:var(--ok-bg);color:var(--ok-ink);font-weight:700;text-decoration:none;text-overflow:ellipsis}
+.mr-going{display:inline-flex;flex:0 1 auto;align-items:center;gap:.3rem;min-width:0;height:2.5rem;box-sizing:border-box;padding:0 .9rem;overflow:hidden;border:0;border-radius:var(--pill);background:var(--ok-bg);color:var(--ok-ink);font:inherit;font-weight:700;text-decoration:none;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
 .mr-going .ic{stroke-width:3}
 @media (max-width:429px){.mr-count{display:none}}
 @media (max-width:389px){.mr-foot{gap:.4rem}.mr-act{padding:0 .9rem}.mr-pill{padding:0 .65rem 0 .5rem}}
 @media (max-width:359px){.mr-faces{display:none}}
+/* open, and on /membership (no Weather or Comments in the row): the faces and
+   "4 going" (as on the ride page's Join bar) on one line, then Join ride (Sign
+   waiver, You're in) across the box */
+:is(.mm-page,.mm-open .mm) .mr-foot{flex-wrap:wrap;row-gap:.75rem}
+:is(.mm-page,.mm-open .mm) .mr-count{display:inline}
+:is(.mm-page,.mm-open .mm) .mr-faces{display:flex;flex:none}
+:is(.mm-page,.mm-open .mm) .mr-faces>*{width:2.25rem;height:2.25rem;margin-left:-.5rem}
+:is(.mm-page,.mm-open .mm) .mr-faces span{font-size:.72rem}
+:is(.mm-page,.mm-open .mm) .mr-faces>:first-child{margin-left:0}
+:is(.mm-page,.mm-open .mm) .mr-foot>:is(.mr-join,.mr-waiver,.mr-out){flex:1 0 100%;margin-left:0}
+:is(.mm-page,.mm-open .mm) :is(.mr-join .mr-act,.mr-waiver,.mr-going){width:100%;height:3rem;justify-content:center;font-size:1rem}
 .mr-more{display:none}
 :is(.mm-page,.mm-open .mm) .mr-more{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
 .mr-map{position:relative;display:block;overflow:hidden;aspect-ratio:2.6/1;border-radius:14px;background:var(--ph)}
@@ -1399,7 +1415,7 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 :root.dark .mr-map img{filter:brightness(.82)}
 .mr-map span{position:absolute;right:.5rem;bottom:.5rem;padding:.45rem .85rem;border-radius:var(--pill);background:var(--card);color:var(--ink);font:600 .85rem/1 var(--font);box-shadow:var(--shadow-2)}
 .mr-links{display:flex;flex-wrap:wrap;gap:.5rem;margin:0}
-.mr-links>.mr-pill{flex:1 1 0} /* halves across the box, its edges in line with the row above */
+.mr-links>.mr-pill{flex:1 1 auto;white-space:nowrap} /* halves across the box, its edges in line with the row above */
 .mr-dir,.mr-cal{padding:0 1rem 0 .8rem}
 .mr-sec{scroll-margin-top:6rem}
 .mr-sec h3{display:flex;align-items:center;gap:.45rem;margin:0 0 .55rem;color:var(--ink);font:700 1.05rem/1.1 var(--display)}
