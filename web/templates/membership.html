@@ -56,7 +56,7 @@ page's messages. */}}
   {{if .Card}}<button type="button" class="mm-x" aria-label="Close" title="Close">{{icon "x"}}</button>
   <button type="button" class="mm-down" aria-label="Smaller" title="Smaller">{{icon "down"}}</button>{{end}}
 </header>
-{{with .Next}}<h2 class="mm-h mr-h">Next {{.Ride.Noun}}</h2>{{template "mm-ride" .}}{{end}}
+{{with .Next}}<h2 class="mm-h mr-h">Next {{.Ride.Noun}}</h2>{{template "mm-ride" .}}{{if $d.Card}}<button type="button" class="mm-rest" title="All of My Membership">{{icon "up"}}More</button>{{end}}{{end}}
 <div class="mm-more">
   {{if not .Card}}
   {{if $m.Unconfirmed}}<form class="confirm-box" id="confirm" method="post" action="/membership/confirm"{{if .AutoConfirm}} data-auto{{end}}>
@@ -280,7 +280,6 @@ The closed card shows the top and foot; open, .mr-more too. */}}
   <div class="mr-foot">
     {{with .Faces}}<span class="mr-faces" aria-hidden="true">{{range .}}{{if .Photo}}<img src="{{.Photo}}" alt="">{{else}}<span>{{.Initials}}</span>{{end}}{{end}}{{with $.More}}<span class="mr-plus">+{{.}}</span>{{end}}</span>{{end}}
     {{with .Going}}<span class="mr-count">{{.}} going</span>{{end}}
-    {{with .Weather}}<a class="mr-pill mr-wbtn wx-{{.Kind}}{{if .Night}} wx-night{{end}}" href="#mr-weather" title="{{.Line}}">{{.Icon}}<span>{{.Temp}}°</span></a>{{end}}
     {{if or .Comments .CanComment}}<a class="mr-pill mr-cbtn" href="#mr-comments" title="Comments">{{icon "message"}}{{with .Comments}}<span>{{.}}</span>{{end}}</a>{{end}}
     {{if .In}}<form class="mr-out" method="post" action="/calendar/ride/{{$r.Key}}/out"><button class="mr-going" title="Can’t make it" aria-pressed="true">{{icon "check"}}You’re in{{with .InAs}} · {{.}}{{end}}</button></form>
     {{else if .Waiver}}<a class="btn mr-act mr-waiver" href="/ride-waiver" title="Sign the ride waiver">Sign waiver</a>

@@ -1044,10 +1044,32 @@
     var b=mm.querySelector('.mm-bar'),r=mm.classList.contains('mm-min')?null:mm.querySelector('.mm-ride');
     root.style.setProperty('--mm-h',(b.offsetHeight+(r?r.offsetHeight:0)+2)+'px');
   };
+  // Comments on the closed card: the sheet opens to just the ride
+  // (.mm-ride-only, as tall as the ride and More: --mm-peek), the comments
+  // lit up a moment; More, a tap on the title, or pulling on past the ride's
+  // end shows the rest of My Membership.
+  var mmRideOnly=function(){return !!(mm&&mm.classList.contains('mm-ride-only'))};
+  var mmPeek=function(){
+    if(!mmRideOnly())return;
+    var r=mm.querySelector('.mm-rest')||mm.querySelector('.mm-ride');
+    if(r)mm.style.setProperty('--mm-peek',Math.ceil(r.offsetTop+r.offsetHeight+parseFloat(getComputedStyle(r).marginBottom||0))+'px');
+  };
+  var mmAll=function(){
+    if(!mmRideOnly())return;
+    mm.classList.remove('mm-ride-only');
+    var sc=mm.querySelector('.mm-scroll'),r=mm.querySelector('.mm-more');
+    if(r)requestAnimationFrame(function(){sc.scrollTo({top:Math.max(sc.scrollTop,r.offsetTop-sc.clientHeight*.55),behavior:'smooth'})});
+  };
+  var mmFlash=function(s){
+    s.classList.remove('mr-flash');void s.offsetWidth;s.classList.add('mr-flash');
+    s.addEventListener('animationend',function(){s.classList.remove('mr-flash')},{once:true});
+  };
   var mmBehind=function(on){[d.querySelector('.skip'),d.querySelector('.hdr'),d.getElementById('main'),d.querySelector('.ftr')].forEach(function(el){if(el)el.inert=on})};
   var mmOpen=function(to,push){
     if(!mm)return;
-    if(!mmIsOpen()){
+    var s=to&&mm.querySelector(to),was=mmIsOpen();
+    if(!was){
+      if(s)mm.classList.add('mm-ride-only');
       mm.classList.add('is-open');root.classList.add('mm-open');
       mm.setAttribute('role','dialog');mm.setAttribute('aria-modal','true');
       var t=mm.querySelector('.mm-tap');if(t)t.setAttribute('aria-expanded','true');
@@ -1055,15 +1077,16 @@
       if(push!==false&&location.pathname!=='/membership'){mmFrom=location.href;history.pushState({mm:1},'','/membership');mmPushed=true}
       d.title='My Membership — PaxVelo';
       var dn=mm.querySelector('.mm-down');if(dn)dn.focus({preventScroll:true});
+      mmPeek();
     }
-    var s=to&&mm.querySelector(to);
-    if(s)requestAnimationFrame(function(){s.scrollIntoView({block:'start'})});
+    // once it has grown (.45s): measured again at its open width, then the part asked for in view and lit
+    if(s)setTimeout(function(){if(!mmIsOpen())return;mmPeek();s.scrollIntoView({block:'nearest',behavior:'smooth'});mmFlash(s)},was?0:460);
   };
   var mmClose=function(fromBack){
     if(!mmIsOpen())return;
     if(mmPushed&&!fromBack){history.back();return} // popstate shrinks it
     mmPushed=false;
-    mm.classList.remove('is-open');root.classList.remove('mm-open');
+    mm.classList.remove('is-open','mm-ride-only');root.classList.remove('mm-open');
     mm.removeAttribute('role');mm.removeAttribute('aria-modal');
     var t=mm.querySelector('.mm-tap');if(t)t.setAttribute('aria-expanded','false');
     mmBehind(false);
@@ -1093,7 +1116,7 @@
       mmFit();
       requestAnimationFrame(function(){requestAnimationFrame(function(){if(mm)mm.classList.add('mm-show')})});
     }).catch(function(){});
-    addEventListener('resize',mmFit);
+    addEventListener('resize',function(){mmFit();mmPeek()});
     addEventListener('popstate',function(){
       if(!mm)return;
       if(location.pathname==='/membership'){if(!mmIsOpen()){mmOpen(null,false);mmPushed=true}}
@@ -1106,9 +1129,10 @@
       var t=e.target;
       if(t.closest('.mm-x')){mmDismiss();return}
       if(t.closest('.mm-down')){mmClose();return}
-      if(t.closest('.mm-tap')){if(mmIsOpen())mmClose();else mmOpen();return}
+      if(t.closest('.mm-rest')){mmAll();return}
+      if(t.closest('.mm-tap')){if(mmRideOnly())mmAll();else if(mmIsOpen())mmClose();else mmOpen();return}
       var a=t.closest('a[href]');
-      if(a&&/^#mr-/.test(a.getAttribute('href'))){e.preventDefault();mmOpen(a.getAttribute('href'));return} // Weather, Comments
+      if(a&&/^#mr-/.test(a.getAttribute('href'))){e.preventDefault();mmOpen(a.getAttribute('href'));return} // Comments
       if(a&&a.pathname==='/membership'&&a.hash&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){ // a To do button: the page, at its form
         e.preventDefault();
         if(mmPushed)history.replaceState(null,'',mmFrom);
@@ -1163,6 +1187,21 @@
         mm.style.height='';if(-g.dy>70||(fast&&-g.dy>25))mmOpen()
       }
     };
+    // Just the ride (mmRideOnly): pulling up 40px more once its end is in
+    // view, or scrolling on with a wheel, shows the rest.
+    var more=null,wheel=0,atEnd=function(sc){return sc.scrollTop+sc.clientHeight>=sc.scrollHeight-2};
+    d.addEventListener('touchstart',function(e){more=mmRideOnly()&&e.touches.length===1&&mm.contains(e.target)?{y:null}:null},{passive:true});
+    d.addEventListener('touchmove',function(e){
+      if(!more||!mmRideOnly())return;
+      var y=e.touches[0].clientY;
+      if(!atEnd(mm.querySelector('.mm-scroll'))){more.y=null;return}
+      if(more.y===null||y>more.y)more.y=y;
+      else if(more.y-y>40){more=null;mmAll()}
+    },{passive:true});
+    d.addEventListener('wheel',function(e){
+      if(!mmRideOnly()||!mm.contains(e.target)||e.deltaY<=0||!atEnd(mm.querySelector('.mm-scroll'))){wheel=0;return}
+      wheel+=e.deltaY;if(wheel>150){wheel=0;mmAll()}
+    },{passive:true});
     d.addEventListener('touchend',dragDone);
     d.addEventListener('touchcancel',dragDone);
     d.addEventListener('click',function(e){if(Date.now()-dragEnd<400&&mm&&mm.contains(e.target)){e.preventDefault();e.stopPropagation()}},true);
@@ -1196,7 +1235,7 @@
         return mmGet('?after='+encodeURIComponent(key)).then(function(el){
           var n=el&&el.querySelector('.mm-ride');
           if(!n||!d.contains(ride))throw new Error('gone');
-          n=d.importNode(n,true);ride.replaceWith(n);mmFit();
+          n=d.importNode(n,true);ride.replaceWith(n);mmFit();mmPeek();
           if(said){var c=n.querySelector('#mr-comments');if(c)c.scrollIntoView({block:'nearest'});toast('Comment posted')}
           if(out)toast('Got it. You\u2019re off the list.');
         }).catch(function(){location.reload()});

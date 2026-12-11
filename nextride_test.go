@@ -205,8 +205,8 @@ func TestNextRideCommunity(t *testing.T) {
 	}
 }
 
-// With a forecast, the card has a Weather button (the start's temperature)
-// and the ride page's hours, hidden until it's pressed; without one, neither.
+// With a forecast, the opened card has the ride page's hours (no Weather
+// button on the closed card: Comments has the room); without one, no hours.
 func TestNextRideWeather(t *testing.T) {
 	a, h, m, in, day := nextRideApp(t)
 	o, _ := a.store.AddRide(CalRide{Date: day(2), Time: "08:00", Name: "Coffee Spin"})
@@ -220,8 +220,8 @@ func TestNextRideWeather(t *testing.T) {
 	a.weather.Base = srv.URL
 	a.readWeather(context.Background())
 	c := card()
-	if !strings.Contains(c, `class="mr-pill mr-wbtn`) || !strings.Contains(c, `<span>61°</span>`) || !strings.Contains(c, `<div class="mr-sec" id="mr-weather">`) || !strings.Contains(c, `<span class="wx-at">8 AM</span>`) {
-		t.Errorf("weather button and hours: %s", c)
+	if strings.Contains(c, "mr-wbtn") || !strings.Contains(c, `<div class="mr-sec" id="mr-weather">`) || !strings.Contains(c, `<span class="wx-at">8 AM</span>`) {
+		t.Errorf("weather hours, no button: %s", c)
 	}
 }
 
