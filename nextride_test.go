@@ -92,9 +92,13 @@ func TestNextRideCard(t *testing.T) {
 	if wk := a.stats.Weeks()[a.stats.weekOf(time.Now())]; wk.CardIns != 1 {
 		t.Errorf("card Join rides: %d", wk.CardIns)
 	}
-	if _, body := get(in, ""); strings.Contains(body, `<section class="mm-ride`) {
+	// Opened again later, the card keeps the ride they're on, green, and a
+	// later ride doesn't take its place.
+	later, _ := a.store.AddRide(CalRide{Date: day(4), Time: "08:00", Name: "Later Spin"})
+	if _, body := get(in, ""); !strings.Contains(body, `class="mm-ride is-in"`) || !strings.Contains(body, `data-key="`+o.Key+`"`) || strings.Contains(body, "Later Spin") {
 		t.Errorf("already in: %s", body)
 	}
+	a.store.DeleteRide(later.Key)
 	code, body = get(in, "?after="+o.Key)
 	if code != http.StatusOK || !strings.Contains(body, `class="mm-ride is-in"`) || !strings.Contains(body, "You’re in") ||
 		!strings.Contains(body, `<form class="mr-out" method="post" action="/calendar/ride/`+o.Key+`/out"><button class="mr-going"`) || strings.Contains(body, "mr-join") || !strings.Contains(body, "1 going") || !strings.Contains(body, `class="mr-cform"`) {
@@ -161,11 +165,16 @@ func TestNextRideWaiver(t *testing.T) {
 func TestNextRideLevelPreference(t *testing.T) {
 	a, h, m, in, day := nextRideApp(t)
 	signedWaiver(a, m, day(2))
-	a.store.AddRide(CalRide{Date: day(2), Time: "07:00", Name: "Race Pace", Level: "elite"})
+	race, _ := a.store.AddRide(CalRide{Date: day(2), Time: "07:00", Name: "Race Pace", Level: "elite"})
 	a.store.AddRide(CalRide{Date: day(2), Time: "09:00", Name: "Easy Spin", Level: "social"})
 	a.store.AddRide(CalRide{Date: day(4), Time: "07:00", Name: "Later Social", Level: "social"})
 	if body := do(t, h, in, "GET", "/calendar/next", "", nil).Body.String(); !strings.Contains(body, "Easy Spin") {
 		t.Errorf("Nora (new) should get the social ride that day:\n%s", body)
+	}
+	// The ride she's on that day beats the one at her level.
+	a.store.UpdateRide(race.Key, func(r *CalRide) error { r.Riders = append(r.Riders, RideRider{Name: m.Name, Member: m.ID}); return nil })
+	if body := do(t, h, in, "GET", "/calendar/next", "", nil).Body.String(); !strings.Contains(body, "Race Pace") || !strings.Contains(body, "is-in") {
+		t.Errorf("Nora is on Race Pace:\n%s", body)
 	}
 
 	// Pace groups: a member who answered "experienced" gets the B group.

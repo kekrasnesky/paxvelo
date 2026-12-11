@@ -203,10 +203,11 @@ func paceParts(o RideOcc, group string) []string {
 	return out
 }
 
-// pickNextRide is the soonest ride in the coming week the member can still
-// join and isn't on (community rides too), not one that has rolled out.
-// When several fall on that day, one at a level that suits their answer on
-// the join form comes first.
+// pickNextRide is the soonest ride in the coming week that takes Join ride
+// (community rides too), not one that has rolled out; one the member is on
+// stays (the card shows You're in), so a later ride never takes its place.
+// When several fall on that day, the one they're on comes first, then one at
+// a level that suits their answer on the join form.
 func (a *App) pickNextRide(device string, member int, want []string) (RideOcc, bool) {
 	today := a.today()
 	todayS, clock := a.clock()
@@ -215,13 +216,18 @@ func (a *App) pickNextRide(device string, member int, want []string) (RideOcc, b
 		if len(day) > 0 && o.Date != day[0].Date {
 			break
 		}
-		if !a.takesImIn(o) || rolledOut(o.Date, o.Time, todayS, clock) || riderOf(o.CalRide, device, member) != nil {
+		if !a.takesImIn(o) || rolledOut(o.Date, o.Time, todayS, clock) {
 			continue
 		}
 		day = append(day, o)
 	}
 	if len(day) == 0 {
 		return RideOcc{}, false
+	}
+	for _, o := range day {
+		if riderOf(o.CalRide, device, member) != nil {
+			return o, true
+		}
 	}
 	for _, o := range day {
 		if suits(o, want) {
