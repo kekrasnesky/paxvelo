@@ -2141,6 +2141,11 @@ button:has(>.ic),.btn:has(>.ic){display:inline-flex;align-items:center;justify-c
 .kit-3d-btn{position:absolute;right:.6rem;bottom:.6rem;min-width:2.75rem;min-height:2.75rem;padding:0 .8rem;border:1px solid var(--line);border-radius:var(--pill);background:var(--card);color:var(--ink);font:inherit;font-size:.85rem;font-weight:700;box-shadow:var(--shadow-1);cursor:pointer}
 .kit-3d-btn[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--card)}
 .kit-media[aria-busy=true] .kit-3d-btn{opacity:.6;cursor:progress}
+/* The 3D view's Weight slider, along the bottom left beside the 3D button */
+.kit-weight{position:absolute;left:.6rem;right:4.4rem;bottom:.6rem;display:flex;align-items:center;gap:.6rem;min-height:2.75rem;padding:0 .9rem;border:1px solid var(--line);border-radius:var(--pill);background:var(--card);color:var(--ink);font-size:.85rem;font-weight:700;box-shadow:var(--shadow-1)}
+.kit-weight input{flex:1;min-width:0;height:2.75rem;margin:0;accent-color:var(--red);cursor:pointer}
+.kit-weight output{min-width:3.6rem;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kit-media:not(.kit-3d-on) .kit-weight{display:none}
 @media (min-width:760px){.kit-pdp-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}.kit-pdp-media{position:sticky;top:5rem}}
 /* A piece's choices: boxes in a grid, the picked one outlined */
 .kit-buy{display:grid;gap:.9rem;margin:.6rem 0 0}

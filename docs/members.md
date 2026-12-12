@@ -371,6 +371,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - With both (`Has3D`) the piece's page has a **3D** button on the photo: the first press makes site.js load `/static/kit3d.js?v=` and the two files (nothing loads before), and it switches between the 3D canvas and the photo. kit3d.js is plain WebGL 1,
   - no library: reads the .glb (node transforms, uint16/32 indices, interleaved buffers), puts the print on parts whose material name has "Design" (else the biggest part's material), the rest in their own colours, lights that sit with the viewer
 - drag turns it (side to side only on touch, so the page still scrolls, `touch-action: pan-y`), arrow keys too
+- a **Weight** slider along the bottom (110 to 300 lb, starting at 170, where the model is as drawn): above 170 the vertex shader widens the torso around its upright middle (girth, less at the shoulders) and pushes the front out around the waist (belly), both growing with the weight, and the camera steps back so it still fits; below 170 it slims a little. Models are taken as glTF's +Y up, facing +Z. Shown only with the 3D view.
 - draws only on a change.
 - If anything fails the button goes and the photo stays.
 
