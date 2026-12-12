@@ -2,17 +2,39 @@
 // press of 3D and calls kit3d(box, model, print): it draws the .glb model in
 // a canvas over the photo, wearing the print file on its design parts
 // (materials named like "Design", or else the biggest part); the zipper and
-// trims keep the model's own colours. Drag turns it; arrow keys too. It
-// draws only when something changes. No libraries: plain WebGL 1.
+// trims keep the model's own colours. Drag turns it; arrow keys too. A
+// Weight slider under it widens the torso (girth) and pushes the belly out
+// as the weight goes up, in the vertex shader. It draws only when
+// something changes. No libraries: plain WebGL 1.
 (function () {
   'use strict';
 
+  // The body under the kit: girth widens the torso around its upright
+  // middle (less at the shoulders), belly pushes the front out around the
+  // waist. glTF models stand on +Y and face +Z.
   var VS = [
     'attribute vec3 p; attribute vec3 n; attribute vec2 uv;',
     'uniform mat4 mvp; uniform mat3 nm;',
+    'uniform vec3 mid; uniform vec3 half; uniform float girth; uniform float belly;',
     'varying vec3 vn; varying vec2 vuv;',
-    'void main(){ vn = nm * n; vuv = uv; gl_Position = mvp * vec4(p, 1.0); }'
+    'void main(){',
+    '  vec3 q = p - mid;',
+    '  float h = q.y / half.y;',
+    '  q.xz *= 1.0 + girth * mix(1.0, 0.3, smoothstep(0.25, 0.95, h));',
+    '  float waist = exp(-pow((h + 0.2) / 0.45, 2.0));',
+    '  float front = smoothstep(-0.15, 0.6, q.z / half.z);',
+    '  float centre = exp(-pow(q.x / (half.x * 0.42), 2.0));',
+    '  q.z += belly * half.z * waist * front * centre;',
+    '  vn = nm * n; vuv = uv; gl_Position = mvp * vec4(mid + q, 1.0);',
+    '}'
   ].join('\n');
+
+  // Weight on the slider, in pounds: at REST the model is as the maker drew it.
+  var LIGHT = 110, REST = 170, HEAVY = 300;
+  function shape(lb) {
+    var up = Math.max(0, lb - REST) / (HEAVY - REST), down = Math.max(0, REST - lb) / (REST - LIGHT);
+    return { girth: up * 0.38 - down * 0.1, belly: up * 0.55 };
+  }
   // Lights sit with the viewer, so the side facing you is always lit.
   var FS = [
     'precision mediump float;',
@@ -169,7 +191,9 @@
     var loc = {
       p: gl.getAttribLocation(prog, 'p'), n: gl.getAttribLocation(prog, 'n'), uv: gl.getAttribLocation(prog, 'uv'),
       mvp: gl.getUniformLocation(prog, 'mvp'), nm: gl.getUniformLocation(prog, 'nm'),
-      col: gl.getUniformLocation(prog, 'col'), useTex: gl.getUniformLocation(prog, 'useTex'), tex: gl.getUniformLocation(prog, 'tex')
+      col: gl.getUniformLocation(prog, 'col'), useTex: gl.getUniformLocation(prog, 'useTex'), tex: gl.getUniformLocation(prog, 'tex'),
+      mid: gl.getUniformLocation(prog, 'mid'), half: gl.getUniformLocation(prog, 'half'),
+      girth: gl.getUniformLocation(prog, 'girth'), belly: gl.getUniformLocation(prog, 'belly')
     };
 
     var model = fetch(modelURL).then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer() }).then(parse);
@@ -212,7 +236,8 @@
       var radius = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 || 1;
       var fov = 30 * Math.PI / 180, dist = radius / Math.sin(fov / 2) * 0.92;
 
-      var yaw = 0, pitch = 0, queued = false;
+      var half = [Math.max((hi[0] - lo[0]) / 2, 1e-6), Math.max((hi[1] - lo[1]) / 2, 1e-6), Math.max((hi[2] - lo[2]) / 2, 1e-6)];
+      var yaw = 0, pitch = 0, queued = false, body = shape(REST);
       gl.enable(gl.DEPTH_TEST);
       gl.clearColor(0, 0, 0, 0);
       gl.uniform1i(loc.tex, 0);
@@ -222,8 +247,13 @@
         gl.viewport(0, 0, canvas.width, canvas.height);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         var turn = mul(turnX(pitch), turnY(yaw));
-        var mv = mul(move(0, 0, -dist), mul(turn, move(-mid[0], -mid[1], -mid[2])));
-        gl.uniformMatrix4fv(loc.mvp, false, mul(lens(fov, canvas.width / canvas.height || 1, dist / 10, dist * 3), mv));
+        var far = dist * (1 + Math.max(body.girth, 0) * 0.9); // step back as it grows, so it still fits
+        var mv = mul(move(0, 0, -far), mul(turn, move(-mid[0], -mid[1], -mid[2])));
+        gl.uniformMatrix4fv(loc.mvp, false, mul(lens(fov, canvas.width / canvas.height || 1, far / 10, far * 3), mv));
+        gl.uniform3fv(loc.mid, mid);
+        gl.uniform3fv(loc.half, half);
+        gl.uniform1f(loc.girth, body.girth);
+        gl.uniform1f(loc.belly, body.belly);
         gl.uniformMatrix3fv(loc.nm, false, new Float32Array([turn[0], turn[1], turn[2], turn[4], turn[5], turn[6], turn[8], turn[9], turn[10]]));
         draws.forEach(function (d) {
           [['p', 3], ['n', 3], ['uv', 2]].forEach(function (a) {
@@ -262,7 +292,21 @@
         if (step) { e.preventDefault(); turnBy(step[0], step[1]) }
       });
 
+      // The Weight slider: shown with the 3D view (site.css), a fresh view starts at REST.
+      var wt = document.createElement('label');
+      wt.className = 'kit-weight';
+      wt.innerHTML = '<span>Weight</span><input type="range" min="' + LIGHT + '" max="' + HEAVY + '" step="5" value="' + REST + '"><output>' + REST + ' lb</output>';
+      var range = wt.querySelector('input'), out = wt.querySelector('output');
+      range.addEventListener('input', function () {
+        var lb = +range.value;
+        out.textContent = lb + ' lb';
+        range.setAttribute('aria-valuetext', lb + ' pounds');
+        body = shape(lb);
+        redraw();
+      });
+
       box.appendChild(canvas);
+      box.appendChild(wt);
       if (window.ResizeObserver) new ResizeObserver(fit).observe(canvas); else window.addEventListener('resize', fit);
       fit();
       redraw();
