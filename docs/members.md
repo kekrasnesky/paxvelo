@@ -45,7 +45,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
     - (`Next`, `nextRideOf`, the card's ride part open: start map, weather, comments, Join ride; not on a link opened without signing in, nor with the card switch off),
   - then sections, each a heading over a box: **To do** (only what's left, each with its one button: Pay, Sign (the waiver), Add (details), each open survey's Answer, an unsigned Family adult's Email their link once dues are paid;
     - `TodoCount` on the heading and as "N to do" on the card; each row has `data-todo` = dues/waiver/details/survey/household, for a later one-tap flow),
-  - or "All set for <year>" when none, **Club** (tiles: Club kit with `KitStatus` (their order, open until, closed), Surveys (N open / All answered, to the first unanswered), My routes, Calendar, My rides (`/my-calendar`, docs/rides.md)),
+  - or "All set for <year>" when none, **Club** (tiles: Club kit with `KitStatus` (their order, open until, closed), Surveys (N open / All answered, to the first unanswered), My routes, My Calendar (`/my-calendar`: My rides and the club calendar, docs/rides.md)),
   - **Membership** (Dues with the date an admin marked them paid, `Member.PaidOn`, and Turn off auto-renew; Waiver; Other adults; Riders under 18)
   - **My details** (`#account`: Photo, Email, Phone, Emergency, Riding with Update my details)
   - and **Settings** (`#settings`: the email switches, Dark mode; Unsubscribe from everything and Sign out under it).
@@ -119,6 +119,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 - each other adult on a Family plan is in `Member.Household` (their waiver link) and also a member record with `FamilyOf` = the plan holder, sharing that link token, so club emails reach them.
 - `save()` copies the plan's `PaidYears`/`PaidOn`/`Plan` onto riders (`syncRiders`); dues income and the unsigned-waiver list skip riders; a rider's waiver is the household waiver (`householdSigned`).
+- their own `/membership` is My Waiver (`adultView`): status, the waiver, a My Calendar tile (`/my-calendar`, docs/rides.md) and Sign out.
 - Add, edit and remove from the member's admin page (`saveFamily`, board).
 - Deleting the plan holder deletes riders; deleting a rider takes them off the plan (`expandFamily`).
 - `ensureRiders` makes missing riders at startup.

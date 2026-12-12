@@ -12,7 +12,8 @@ import (
 )
 
 // My rides: a calendar address with only the rides one member said they're
-// coming to (Join ride while signed in, imin.go) and the invitations they
+// coming to (Join ride or a leader spot while signed in, imin.go,
+// calendar.go) and the invitations they
 // answered yes to on the calendar (rsvpcal.go), for their phone's calendar
 // to subscribe to. It's built fresh on every read, so joining adds a ride and
 // Can't make it takes it off at the phone's next refresh; a cancelled ride
@@ -60,7 +61,7 @@ func (a *App) readMyFeedCode(code string) (Member, bool) {
 }
 
 // joinedRides are the rides from two weeks back to a year ahead that a
-// member joined signed in or answered yes to.
+// member joined or took a leader spot on signed in, or answered yes to.
 func (a *App) joinedRides(member int) []RideOcc {
 	if member <= 0 {
 		return nil
@@ -79,11 +80,21 @@ func (a *App) joinedRides(member int) []RideOcc {
 	today := a.today()
 	var out []RideOcc
 	for _, o := range a.store.Rides(today.AddDate(0, 0, -feedBack), today.AddDate(0, 0, feedAhead)) {
-		if yes[o.Key] || riderOf(o.CalRide, "", member) != nil {
+		if yes[o.Key] || riderOf(o.CalRide, "", member) != nil || leadsRide(o.CalRide, member) {
 			out = append(out, o)
 		}
 	}
 	return out
+}
+
+// leadsRide is whether the member took a leader spot on the ride signed in.
+func leadsRide(c CalRide, member int) bool {
+	for _, l := range c.Leaders {
+		if l.Member == member {
+			return true
+		}
+	}
+	return false
 }
 
 // myFeedName is the calendar's name in the phone's list: "PaxVelo: Karl’s rides".
@@ -121,9 +132,10 @@ func (a *App) myRidesFeed(w http.ResponseWriter, r *http.Request) {
 // myFeed is one subscription on /my-calendar: its apps' buttons and its
 // address for any other app.
 type myFeed struct {
-	Name string
-	Apps []subApp
-	Feed string
+	Name  string
+	Apps  []subApp
+	Feed  string
+	Renew bool // has New link: their own, not the plan holder's
 }
 
 func (a *App) myFeedView(r *http.Request, m Member, name string) myFeed {
@@ -139,15 +151,16 @@ func (a *App) myFeedView(r *http.Request, m Member, name string) myFeed {
 	return f
 }
 
-// myCalendarData is the My rides page.
+// myCalendarData is the My Calendar page.
 type myCalendarData struct {
 	Mine    myFeed
 	Family  *myFeed // the plan holder's rides, for an adult on their Family plan
+	Club    myFeed  // the whole club calendar, the Subscribe page's buttons
 	NewLink bool    // New link was just pressed
 }
 
-// myCalendarPage has the signed-in member's own subscription and, on a
-// Family plan, the plan holder's.
+// myCalendarPage has the signed-in member's own subscription, on a Family
+// plan the plan holder's, and the club calendar.
 func (a *App) myCalendarPage(w http.ResponseWriter, r *http.Request) {
 	m, ok := a.signedIn(r)
 	if !ok {
@@ -155,13 +168,16 @@ func (a *App) myCalendarPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := myCalendarData{Mine: a.myFeedView(r, m, "My rides"), NewLink: r.URL.Query().Get("ok") == "new"}
+	d.Mine.Renew = true
 	if m.FamilyOf != 0 {
 		if p, ok := a.store.MemberByID(m.FamilyOf); ok {
 			f := a.myFeedView(r, p, firstName(p.Name)+"’s rides")
 			d.Family = &f
 		}
 	}
-	a.site.render(w, http.StatusOK, "mycalendar", "/my-calendar", "My rides — "+siteName, d)
+	club := a.subscribeView(r)
+	d.Club = myFeed{Name: "Club calendar", Apps: club.Apps, Feed: club.Feed}
+	a.site.render(w, http.StatusOK, "mycalendar", "/my-calendar", "My Calendar — "+siteName, d)
 }
 
 // newMyFeedLink turns the member's old address off and makes a new one.

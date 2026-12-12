@@ -11,7 +11,7 @@ import (
 // feedPath finds a My rides address on a page.
 var feedPathRe = regexp.MustCompile(`value="https?://[^/"]+(/calendar/my/[^"]+\.ics)"`)
 
-// My rides lists only the rides a member joined signed in and the
+// My rides lists only the rides a member joined or leads signed in and the
 // invitations they said yes to, keeps a cancelled one as cancelled, needs
 // the right code, and New link turns the old address off. The club feed
 // still has every ride.
@@ -27,6 +27,10 @@ func TestMyRidesFeed(t *testing.T) {
 		Riders: []RideRider{{ID: "c", Name: "Karl Rider", Member: m.ID, Added: time.Now()}}})
 	a.store.AddRide(CalRide{Date: day(5), Time: "07:00", Name: "Someone Else's Ride",
 		Riders: []RideRider{{ID: "d", Name: "Ann Lee", Member: m.ID + 1, Added: time.Now()}}})
+	a.store.AddRide(CalRide{Date: day(8), Time: "08:00", Name: "Led Loop",
+		Leaders: []Leader{{Name: "Karl Rider", Member: m.ID, Since: time.Now()}}})
+	a.store.AddRide(CalRide{Date: day(9), Time: "08:00", Name: "Typed-in Leader",
+		Leaders: []Leader{{Name: "Karl Rider", Since: time.Now()}}}) // name only: not tied to him
 	meeting, _ := a.store.AddRide(CalRide{Date: day(6), Time: "19:00", Name: "December Meeting", Kind: "meeting"})
 	party, _ := a.store.AddRide(CalRide{Date: day(7), Time: "19:00", Name: "Holiday Party", Kind: "social"})
 	id, _ := a.store.SaveRSVPEvent(RSVPEvent{Title: "December Meeting", Date: day(6), Ride: meeting.Key})
@@ -45,6 +49,9 @@ func TestMyRidesFeed(t *testing.T) {
 	if found == nil || !strings.Contains(page, `href="webcal://`+a.siteHost()+found[1]+`"`) || !strings.Contains(page, `content="noindex"`) {
 		t.Fatalf("My rides page should have the address and an Apple button:\n%s", page)
 	}
+	if !strings.Contains(page, `value="`+a.feedURL()+`"`) || strings.Count(page, `action="/my-calendar/new-link"`) != 1 {
+		t.Error("My Calendar should also have the club calendar, with no New link")
+	}
 	path := found[1]
 	w := do(t, h, nil, "GET", path, "", nil)
 	ics := w.Body.String()
@@ -52,12 +59,12 @@ func TestMyRidesFeed(t *testing.T) {
 		t.Fatalf("feed = %d, %q, %q", w.Code, ct, w.Header().Get("Cache-Control"))
 	}
 	for _, want := range []string{"X-WR-CALNAME:PaxVelo: Karl’s rides\r\n", "SUMMARY:Coffee Spin\r\n", "UID:" + joined.Key + "@",
-		"SUMMARY:Cancelled: Rainy Loop\r\n", "SUMMARY:December Meeting\r\n", "END:VCALENDAR\r\n"} {
+		"SUMMARY:Cancelled: Rainy Loop\r\n", "SUMMARY:December Meeting\r\n", "SUMMARY:Led Loop\r\n", "END:VCALENDAR\r\n"} {
 		if !strings.Contains(ics, want) {
 			t.Errorf("My rides is missing %q", want)
 		}
 	}
-	for _, not := range []string{"Hill Repeats", "Someone Else", "Holiday Party", "STATUS:CANCELLED"} {
+	for _, not := range []string{"Hill Repeats", "Someone Else", "Holiday Party", "Typed-in Leader", "STATUS:CANCELLED"} {
 		if strings.Contains(ics, not) {
 			t.Errorf("My rides shouldn't have %q", not)
 		}
@@ -118,8 +125,8 @@ func TestMyRidesFamily(t *testing.T) {
 	}
 	jo, _ := a.store.MemberByEmail("jo@example.com")
 	pc := signIn(t, a, h, pat, "")
-	if mm := do(t, h, pc, "GET", "/membership", "", nil).Body.String(); !strings.Contains(mm, `href="/my-calendar"`) {
-		t.Error("My Membership should link to My rides")
+	if mm := do(t, h, pc, "GET", "/membership", "", nil).Body.String(); !strings.Contains(mm, `href="/my-calendar"`) || strings.Contains(mm, "/calendar/subscribe?from=membership") {
+		t.Error("My Membership should have one My Calendar tile, not a separate Calendar one")
 	}
 	patPage := do(t, h, pc, "GET", "/my-calendar", "", nil).Body.String()
 	patFeed := feedPathRe.FindStringSubmatch(patPage)
@@ -127,9 +134,12 @@ func TestMyRidesFamily(t *testing.T) {
 		t.Fatal("the plan holder sees only their own rides")
 	}
 	jc := signIn(t, a, h, jo, "")
+	if mm := do(t, h, jc, "GET", "/membership", "", nil).Body.String(); !strings.Contains(mm, `href="/my-calendar"`) {
+		t.Error("a family rider's My Waiver page should link to My Calendar")
+	}
 	joPage := do(t, h, jc, "GET", "/my-calendar", "", nil).Body.String()
 	all := feedPathRe.FindAllStringSubmatch(joPage, -1)
-	if len(all) != 2 || all[0][1] == patFeed[1] || all[1][1] != patFeed[1] || !strings.Contains(joPage, "<h2>Pat’s rides</h2>") {
+	if len(all) != 2 || all[0][1] == patFeed[1] || all[1][1] != patFeed[1] || !strings.Contains(joPage, "<h2>Pat’s rides</h2>") || strings.Count(joPage, `action="/my-calendar/new-link"`) != 1 {
 		t.Fatalf("a family rider should see their own address, then Pat's: %v", all)
 	}
 }

@@ -1798,6 +1798,8 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .sub-apps{display:grid;gap:.6rem}
 .sub-apps .btn,.form-card.route-pick .btn,.unsub-choices .btn{justify-self:stretch;width:100%}
 .form-card .cal-sub-feed{margin:0}
+.cal-sub>h2{margin:2.2rem 0 0} /* My rides: the plan holder's, under the member's own */
+.my-tiles{margin:1.5rem 0 0} /* My Waiver: the family rider's My rides */
 .form-card.facts{gap:0;padding-block:.4rem}
 .form-card.facts div{border-color:var(--line)}
 .form-card.facts div:last-child{border-bottom:0}

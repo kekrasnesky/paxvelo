@@ -95,8 +95,7 @@ page's messages. */}}
       {{if .KitShow}}<a href="/kit?t={{.Token}}"{{if and .KitOpen (not .KitPaid)}} class="mm-glow"{{end}}>{{icon "shirt"}}<b>Club kit</b><small{{if .KitPaid}} class="ok"{{end}}>{{.KitStatus}}</small></a>{{end}}
       {{if or .Surveys .SurveyEnded}}<a href="/surveys">{{icon "clipboard"}}<b>Surveys</b>{{if .SurveyOpen}}<small>{{.SurveyOpen}} open</small>{{else if .Surveys}}<small class="ok">All answered</small>{{else}}<small>Results</small>{{end}}</a>{{end}}
       <a href="/my-routes?back=%2Fmembership">{{icon "pin"}}<b>My routes</b><small>Strava, Ride with GPS</small></a>
-      <a href="/calendar/subscribe?from=membership">{{icon "calendar"}}<b>Calendar</b><small>Add to my phone</small></a>
-      <a href="/my-calendar">{{icon "bike"}}<b>My rides</b><small>Rides I join</small></a>
+      <a href="/my-calendar">{{icon "calendar"}}<b>My Calendar</b><small>Add to my phone</small></a>
     </div>
   </section>
 
@@ -313,6 +312,7 @@ The closed card shows the top and foot; open, .mr-more too. */}}
   <p class="lead">{{.Adult.Name}} · on {{.Member.Name}}’s family membership</p>
   <ul class="status-list">{{template "waiver-status" .}}</ul>
   {{template "my-waiver" .}}
+  <div class="mm-tiles my-tiles"><a href="/my-calendar">{{icon "calendar"}}<b>My Calendar</b><small>Add to my phone</small></a></div>
   <form class="my-signout" method="post" action="/membership/forget"><p class="muted-note"><button class="link-button" type="submit">Sign out of this device</button></p></form>
 {{else if eq .State "test"}}
   <h1>That was a test email</h1>

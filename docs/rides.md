@@ -76,13 +76,14 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 ### My rides (`myfeed.go`, Karl 2026-12-12)
 
-- A separate subscription, on top of the club feed (which, with its Subscribe page and `{calendar_link}`, is unchanged): `GET /calendar/my/<member>.<sig>.ics` lists only the rides a member is on signed in (`RideRider.Member`, Join ride) and the calendar events whose invitation they answered yes (`RSVPReply.Member`, `rsvpYes`; maybe and no don't count), 14 days back to a year ahead (`joinedRides`, same window and `rideEvent` as the club feed, so a cancelled one stays "Cancelled: …").
+- A separate subscription, on top of the club feed (which, with its Subscribe page and `{calendar_link}`, is unchanged): `GET /calendar/my/<member>.<sig>.ics` lists only the rides a member is on signed in (`RideRider.Member`, Join ride; `Leader.Member`, a leader spot taken signed in, `leadsRide`) and the calendar events whose invitation they answered yes (`RSVPReply.Member`, `rsvpYes`; maybe and no don't count), 14 days back to a year ahead (`joinedRides`, same window and `rideEvent` as the club feed, so a cancelled one stays "Cancelled: …").
 - Built on every read, so Join ride adds a ride and Can't make it takes it off at the calendar app's next refresh (Apple's own schedule, usually 15 min to an hour). A ride joined signed out (device code only) isn't tied to the member, so it isn't in it.
 - Named "PaxVelo: <first name>’s rides" (`myFeedName`). `Cache-Control: private, no-store`, `X-Robots-Tag: noindex`; nothing is kept about who reads it.
 - The code is the member id and an HMAC of id + `Member.FeedGen` (`myFeedKey`, from the store secret; not the sign-in or link token). A wrong or old code is a 404.
-- `/my-calendar` (signed in, else to `/signin?next=/my-calendar`; noindex) has the Apple/Google/Outlook buttons (Apple first on Apple devices) and the address, and **New link** (`POST /my-calendar/new-link`, signed in + `sameOrigin`), which bumps `FeedGen` so the old address stops working everywhere.
+- `/my-calendar`, **My Calendar** (signed in, else to `/signin?next=/my-calendar`; noindex), has under **My rides** the Apple/Google/Outlook buttons (Apple first on Apple devices) and the address, and **New link** (on their own card only, not the plan holder's) (`POST /my-calendar/new-link`, signed in + `sameOrigin`), which bumps `FeedGen` so the old address stops working everywhere.
 - An adult on a Family plan (`FamilyOf`) also sees "<plan holder>’s rides" there: the plan holder's own address, to subscribe to the same calendar.
-- Linked from My Membership's Club tiles (My rides, beside Calendar).
+- Last, **Club calendar**: the club feed's buttons and address from `subscribeView` (no New link).
+- Linked from My Membership's Club tiles (one **My Calendar** tile; the old Calendar tile to `/calendar/subscribe?from=membership` is gone, `FromMy` is kept for old links), and from a family rider's My Waiver page (the same tile, above Sign out).
 
 ### Ride status (`ridestatus.go`)
 
