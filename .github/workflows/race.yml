@@ -1,0 +1,23 @@
+# Looks for two things changing the same data at once (a data race). It takes
+# about 15 minutes, so it runs every night instead of with every change, and
+# on its own so it never holds up publishing. If it finds something, GitHub
+# emails whoever last changed this file. To run it now: Actions > Check for
+# data races > Run workflow.
+name: Check for data races
+
+on:
+  schedule:
+    - cron: "17 7 * * *" # 2:17 am Eastern (3:17 in summer)
+  workflow_dispatch:
+
+jobs:
+  race:
+    name: Check for data races
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go test -race -timeout 30m ./... # the suite takes over 10 minutes with -race

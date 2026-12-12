@@ -32,20 +32,6 @@ jobs:
       - name: Check every page
         run: go test ./...
 
-  # Looks for two things changing the same data at once. It runs alongside the
-  # check above but doesn't hold up publishing: if it finds something, GitHub
-  # emails the author, and the site still goes live.
-  race:
-    name: Check for data races
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: go.mod
-          cache: false
-      - run: go test -race -timeout 30m ./... # the suite takes over 10 minutes with -race
-
   publish:
     name: Put it live
     needs: check
