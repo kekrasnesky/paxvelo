@@ -187,7 +187,9 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
   - only for a route that shows (`RouteGPX`) once the president has saved the app on Security → Connections (Garmin card: Client ID, Client Secret, the Redirect URL to add on Garmin's portal, members connected; `GarminApp`, `POST /admin/garmin/app`). site.js sends it with fetch (`Accept: application/json`) and shows the answer as a toast (`calFlash["garmin"]`, `garmin-*` in `calError`)
 - signed out it goes to Sign in, not connected (or `Broken`, or `NoCourses`) it goes to Garmin, and the course goes once they're back
 - without the script a redirect to the ride page `#route` with `ok=`/`err=`.
-- Connecting is OAuth 2.0 with PKCE (Garmin's "OAuth2.0 PKCE Specification": `connect.garmin.com/oauth2Confirm`, token from `connectapi.garmin.com/di-oauth2-service/oauth/token` with the client secret and code verifier; the `pv_garmin` cookie, path `/my-routes/garmin`, 10 min, holds member, state, verifier and the ride to send), back at `GET /my-routes/garmin/back`
+- Connecting is OAuth 2.0 with PKCE (Garmin's "OAuth2.0 PKCE Specification": `connect.garmin.com/oauth2Confirm`, token from `connectapi.garmin.com/di-oauth2-service/oauth/token` with the client secret and code verifier; `garminWaiting`, in memory by state, 10 min, holds member, verifier and the ride to send), back at `GET /my-routes/garmin/back`
+  - not a cookie: on a phone the home screen app goes to Garmin Connect, which answers in Safari (cookies apart), so the answer only needs the same member signed in
+  - the same answer twice (Garmin's code works once) is a success when the first connected them in the last minute
 - then `/wellness-api/rest/user/id` and `/user/permissions` (`COURSE_IMPORT`, else `NoCourses` and "tick Courses").
 - `GarminMember` keeps the tokens (access refreshed 10 min before its day runs out; Garmin replaces the refresh token each time; a refused refresh or a 401 marks `Broken`, a 403 on a course `NoCourses`, and the next tap reconnects) and the last 20 sends (`Sent`: ride, route, course ID),
   - so sending a ride again deletes its old course first.

@@ -171,7 +171,6 @@ func TestSendToGarmin(t *testing.T) {
 		if err := json.Unmarshal(w.Body.Bytes(), &v); err != nil {
 			t.Fatalf("%d %s", w.Code, w.Body.String())
 		}
-		v["cookie"] = cookieNamed(w, garminStateCookie)
 		return v
 	}
 
@@ -194,26 +193,31 @@ func TestSendToGarmin(t *testing.T) {
 		q.Get("redirect_uri") != "https://paxvelo.test/my-routes/garmin/back" || q.Get("state") == "" || len(q.Get("code_challenge")) != 43 {
 		t.Fatalf("connect: %v", v["go"])
 	}
-	state := v["cookie"].(*http.Cookie)
 	g.challenge = q.Get("code_challenge")
 
 	// Someone else's answer, or a wrong state, connects nothing.
-	if w := reqWith(t, h, "GET", "/my-routes/garmin/back?code=code-1&state=wrong", nil, nil, me, state); !strings.Contains(w.Header().Get("Location"), "err=garmin-failed") {
+	if w := reqWith(t, h, "GET", "/my-routes/garmin/back?code=code-1&state=wrong", nil, nil, me); !strings.Contains(w.Header().Get("Location"), "err=garmin-failed") {
 		t.Errorf("wrong state: %s", w.Header().Get("Location"))
+	}
+	sam, _, _ := a.store.Join(memberDetails{Name: "Sam Rider", Email: "sam@example.com", Plan: "individual"}, 2026)
+	if w := reqWith(t, h, "GET", "/my-routes/garmin/back?code=code-1&state="+q.Get("state"), nil, nil, signIn(t, a, h, sam, "/")); !strings.Contains(w.Header().Get("Location"), "/my-routes?err=garmin-failed") {
+		t.Errorf("another member: %s", w.Header().Get("Location"))
 	}
 	if _, ok := a.store.GarminMember(m.ID); ok {
 		t.Fatal("a wrong state shouldn't connect")
 	}
 
-	// Back from Garmin: connected, and the course is on their Garmin.
+	// Back from Garmin, in a browser with no cookie of the Connect's (the
+	// home screen app answered in Safari): connected, and the course is on
+	// their Garmin.
 	g.once = true
-	w := reqWith(t, h, "GET", "/my-routes/garmin/back?code=code-1&state="+q.Get("state"), nil, nil, me, state)
+	w := reqWith(t, h, "GET", "/my-routes/garmin/back?code=code-1&state="+q.Get("state"), nil, nil, me)
 	if loc := w.Header().Get("Location"); loc != "/calendar/ride/"+url.PathEscape(o.Key)+"?ok=garmin#route" {
 		t.Fatalf("back: %d %s", w.Code, loc)
 	}
 	// The same answer loaded twice (a phone app does): Garmin's code is used
 	// up, but they're connected, so it's not an error.
-	if w := reqWith(t, h, "GET", "/my-routes/garmin/back?code=code-1&state="+q.Get("state"), nil, nil, me, state); strings.Contains(w.Header().Get("Location"), "err=") {
+	if w := reqWith(t, h, "GET", "/my-routes/garmin/back?code=code-1&state="+q.Get("state"), nil, nil, me); strings.Contains(w.Header().Get("Location"), "err=") {
 		t.Errorf("the same answer twice: %s", w.Header().Get("Location"))
 	}
 	g.once = false
@@ -266,7 +270,7 @@ func TestSendToGarmin(t *testing.T) {
 	v = send(me)
 	to, _ = url.Parse(fmt.Sprint(v["go"]))
 	g.challenge = to.Query().Get("code_challenge")
-	w = reqWith(t, h, "GET", "/my-routes/garmin/back?code=code-1&state="+to.Query().Get("state"), nil, nil, me, v["cookie"].(*http.Cookie))
+	w = reqWith(t, h, "GET", "/my-routes/garmin/back?code=code-1&state="+to.Query().Get("state"), nil, nil, me)
 	if !strings.Contains(w.Header().Get("Location"), "err=garmin-perm") {
 		t.Errorf("no courses: %s", w.Header().Get("Location"))
 	}

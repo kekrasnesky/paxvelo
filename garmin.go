@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -44,10 +45,9 @@ var (
 )
 
 const (
-	garminStateCookie = "pv_garmin"
-	garminGap         = 100.0  // meters: the most apart a course's points may be
-	garminMaxPoints   = 10_000 // about the most points a course may have
-	garminSentKept    = 20     // the latest sends a member's record keeps
+	garminGap       = 100.0  // meters: the most apart a course's points may be
+	garminMaxPoints = 10_000 // about the most points a course may have
+	garminSentKept  = 20     // the latest sends a member's record keeps
 )
 
 var errGarminOff = errors.New("garmin refused the connection")
@@ -630,16 +630,37 @@ func (a *App) sendGarmin(w http.ResponseWriter, r *http.Request) {
 	garminAnswer(w, r, "", code)
 }
 
-// garminStart sets the short cookie that proves Garmin's answer is this
-// member's (and holds PKCE's code verifier and the ride to send), and
-// answers Garmin's page to send them to.
+// garminWaiting holds each Connect until Garmin answers: whose it is, PKCE's
+// code verifier and the ride to send, by the state Garmin sends back. Kept
+// here, not in a cookie, because a phone often comes back in another browser
+// (the home screen app goes to Garmin Connect, which answers in Safari). Ten
+// minutes; a restart loses them, and they Connect again.
+var garminWaiting = struct {
+	sync.Mutex
+	m map[string]garminConnect
+}{m: map[string]garminConnect{}}
+
+type garminConnect struct {
+	Member         int
+	Verifier, Ride string
+	Until          time.Time
+}
+
+// garminStart keeps a Connect for Garmin's answer, and answers Garmin's page
+// to send them to.
 func (a *App) garminStart(w http.ResponseWriter, m Member, ride string) string {
 	p := a.store.GarminApp()
 	state, verifier := randHex(16), randHex(32) // 64 characters, within PKCE's 43–128
 	sum := sha256.Sum256([]byte(verifier))
-	http.SetCookie(w, &http.Cookie{Name: garminStateCookie,
-		Value: fmt.Sprintf("%d.%s.%s.%s", m.ID, state, verifier, base64.RawURLEncoding.EncodeToString([]byte(ride))),
-		Path:  "/my-routes/garmin", MaxAge: 600, HttpOnly: true, Secure: strings.HasPrefix(a.cfg.SiteURL, "https://"), SameSite: http.SameSiteLaxMode})
+	now := time.Now()
+	garminWaiting.Lock()
+	for k, c := range garminWaiting.m {
+		if now.After(c.Until) {
+			delete(garminWaiting.m, k)
+		}
+	}
+	garminWaiting.m[state] = garminConnect{m.ID, verifier, ride, now.Add(10 * time.Minute)}
+	garminWaiting.Unlock()
 	q := url.Values{"response_type": {"code"}, "client_id": {p.ClientID}, "redirect_uri": {a.garminRedirect()}, "state": {state},
 		"code_challenge": {base64.RawURLEncoding.EncodeToString(sum[:])}, "code_challenge_method": {"S256"}}
 	return garminAuthURL + "?" + q.Encode()
@@ -670,17 +691,11 @@ func (a *App) garminBack(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/signin?next=/my-routes", http.StatusSeeOther)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: garminStateCookie, Path: "/my-routes/garmin", MaxAge: -1, HttpOnly: true})
-	var parts []string
-	if c, err := r.Cookie(garminStateCookie); err == nil {
-		parts = strings.Split(c.Value, ".")
-	}
-	if len(parts) != 4 {
-		parts = []string{"", "", "", ""}
-	}
-	who, state, verifier := parts[0], parts[1], parts[2]
-	rb, _ := base64.RawURLEncoding.DecodeString(parts[3])
-	ride := string(rb)
+	q := r.URL.Query()
+	garminWaiting.Lock()
+	c, waiting := garminWaiting.m[q.Get("state")]
+	garminWaiting.Unlock()
+	ride, verifier := c.Ride, c.Verifier
 	fail := func(code string) {
 		if ride != "" {
 			http.Redirect(w, r, "/calendar/ride/"+url.PathEscape(ride)+"?err="+code+"#route", http.StatusSeeOther)
@@ -688,20 +703,17 @@ func (a *App) garminBack(w http.ResponseWriter, r *http.Request) {
 		}
 		http.Redirect(w, r, "/my-routes?err="+code, http.StatusSeeOther)
 	}
-	q := r.URL.Query()
 	code := q.Get("code")
 	switch {
-	case who != strconv.Itoa(m.ID) || state == "" || verifier == "":
-		// Only an answer to this member's own Connect, from this browser,
-		// in the last 10 minutes.
+	case !waiting || time.Now().After(c.Until) || c.Member != m.ID:
+		// Only an answer to this member's own Connect, in the last 10
+		// minutes, signed in as them wherever it lands.
+		log.Printf("garmin: an answer for member %d matches no Connect of theirs (known: %v, theirs: %v)", m.ID, waiting, c.Member == m.ID)
 		ride = ""
 		fail("garmin-failed")
 		return
 	case q.Get("error") != "" || code == "":
 		fail("garmin-no")
-		return
-	case q.Get("state") != state:
-		fail("garmin-failed")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
