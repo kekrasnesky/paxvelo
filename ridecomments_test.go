@@ -144,7 +144,7 @@ func TestRideCommentsDroppedAfter30Days(t *testing.T) {
 	if loc := comment(t, a, h, karl, old.Key, "Late", nil); !strings.Contains(loc, "err=commentclosed") {
 		t.Errorf("past 30 days: %q", loc)
 	}
-	if err := a.store.TidyComments(time.Now()); err != nil {
+	if err := a.store.TidyComments(time.Now().In(a.cfg.Location)); err != nil { // the clock the ride's date is on
 		t.Fatal(err)
 	}
 	if o2, _ := a.store.Ride(old.Key); len(o2.Comments) != 0 || len(o2.CommentStops) != 0 {
