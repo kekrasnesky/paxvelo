@@ -92,7 +92,7 @@ page's messages. */}}
   <section class="mm-sec" id="club">
     <h2 class="mm-h">Club</h2>
     <div class="mm-tiles">
-      {{if .KitShow}}<a href="/kit?t={{.Token}}">{{icon "shirt"}}<b>Club kit</b><small{{if .KitPaid}} class="ok"{{end}}>{{.KitStatus}}</small></a>{{end}}
+      {{if .KitShow}}<a href="/kit?t={{.Token}}"{{if and .KitOpen (not .KitPaid)}} class="mm-glow"{{end}}>{{icon "shirt"}}<b>Club kit</b><small{{if .KitPaid}} class="ok"{{end}}>{{.KitStatus}}</small></a>{{end}}
       {{if or .Surveys .SurveyEnded}}<a href="/surveys">{{icon "clipboard"}}<b>Surveys</b>{{if .SurveyOpen}}<small>{{.SurveyOpen}} open</small>{{else if .Surveys}}<small class="ok">All answered</small>{{else}}<small>Results</small>{{end}}</a>{{end}}
       <a href="/my-routes?back=%2Fmembership">{{icon "pin"}}<b>My routes</b><small>Strava, Ride with GPS</small></a>
       <a href="/calendar/subscribe?from=membership">{{icon "calendar"}}<b>Calendar</b><small>Add to my phone</small></a>

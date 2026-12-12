@@ -336,7 +336,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - A card payment over the order (pieces taken out while the card page was open, or after paying part) notes "$N more than the order" on the card, for a refund.
 - Every link keeps `?t=` (`U`) for members on an emailed link
 - all through `ChangeKitOrder`, which prices the whole order again (`{kit_link}` placeholder; **Write the kit email** fills the Email members draft; cookie `pv_kit` on `/kit`;
-  - My Membership shows a paid-up member the Club kit tile whenever the shop has items (`KitShow`, `KitStatus`: green "Paid · pick up at <place>" (`KitPaid`), "In your cart · $N", "Order open until …" or "Closed right now")
+  - My Membership shows a paid-up member the Club kit tile whenever the shop has items (`KitShow`, `KitStatus`: green "Paid · pick up at <place>" (`KitPaid`), "In your cart · $N", "Order open until …" or "Closed right now"); while the order is open and theirs isn't paid the tile glows soft red (`.mm-glow`, breathing unless reduced motion)
   - and, once they have an order, a **Club kit** row in the Membership box (`#kit`: Paid with "Order #N: <summary>" and Pick up at <place> + See my order; Not paid with the summary and amount + Check out; closed unpaid, Not in the order + See my cart);
   - the paid page's My Membership button goes to `/membership#kit`)
 - only paid-up members (`Member.Paid`) get the form

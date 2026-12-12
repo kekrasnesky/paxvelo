@@ -298,10 +298,13 @@ func TestKitOnMembershipClosed(t *testing.T) {
 	if !strings.Contains(page, "Closed right now") || !strings.Contains(page, `href="/kit?t=`+pat.Token+`"`) {
 		t.Error("a closed shop should still show on My Membership")
 	}
+	if strings.Contains(page, `class="mm-glow"`) {
+		t.Error("the Club kit tile glows while the shop is closed")
+	}
 	tomorrow := time.Now().In(clubTZ).AddDate(0, 0, 1).Format("2006-01-02")
 	ct, body := form(url.Values{"name": {"Kit"}, "open": {"1"}, "closes": {tomorrow}})
 	do(t, h, admin, "POST", "/admin/kit/shop", ct, body)
-	if page := do(t, h, nil, "GET", "/membership?t="+pat.Token, "", nil).Body.String(); !strings.Contains(page, "Order open until") {
-		t.Error("an open shop should offer Reserve my kit")
+	if page := do(t, h, nil, "GET", "/membership?t="+pat.Token, "", nil).Body.String(); !strings.Contains(page, "Order open until") || !strings.Contains(page, `class="mm-glow"`) {
+		t.Error("an open shop should offer Reserve my kit, on a glowing tile")
 	}
 }

@@ -263,6 +263,9 @@ func TestKitReceipt(t *testing.T) {
 	if strings.Contains(page, `data-todo="kit"`) {
 		t.Error("Pay for your club kit is still on the To do list")
 	}
+	if strings.Contains(page, `class="mm-glow"`) {
+		t.Error("the Club kit tile still glows once the order is paid")
+	}
 }
 
 // Mark paid (PayPal, cash) sends the receipt too, once: undoing and marking
