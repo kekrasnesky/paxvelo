@@ -88,6 +88,9 @@ type Member struct {
 	// LastSeen is the last day they were on the site signed in (signin.go),
 	// for admins on their page. Kept when they sign out.
 	LastSeen time.Time `json:"last_seen,omitzero"`
+	// FeedGen is in the signature of their My rides calendar address
+	// (myfeed.go); New link adds one, so the old address stops working.
+	FeedGen int `json:"feed_gen,omitempty"`
 }
 
 // memberDetails is what someone fills in to join.

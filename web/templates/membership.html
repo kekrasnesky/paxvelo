@@ -96,6 +96,7 @@ page's messages. */}}
       {{if or .Surveys .SurveyEnded}}<a href="/surveys">{{icon "clipboard"}}<b>Surveys</b>{{if .SurveyOpen}}<small>{{.SurveyOpen}} open</small>{{else if .Surveys}}<small class="ok">All answered</small>{{else}}<small>Results</small>{{end}}</a>{{end}}
       <a href="/my-routes?back=%2Fmembership">{{icon "pin"}}<b>My routes</b><small>Strava, Ride with GPS</small></a>
       <a href="/calendar/subscribe?from=membership">{{icon "calendar"}}<b>Calendar</b><small>Add to my phone</small></a>
+      <a href="/my-calendar">{{icon "bike"}}<b>My rides</b><small>Rides I join</small></a>
     </div>
   </section>
 

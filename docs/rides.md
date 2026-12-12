@@ -74,6 +74,16 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - Linked from the calendar page, My Membership and `{calendar_link}` in emails (email apps don't open `webcal://`); the default welcome email has it (`welcomeCalendar`; `staleWelcome` upgrades an unchanged older default).
 - Phones re-read on their own schedule (Google up to a day), so it isn't a same-morning cancellation notice.
 
+### My rides (`myfeed.go`, Karl 2026-12-12)
+
+- A separate subscription, on top of the club feed (which, with its Subscribe page and `{calendar_link}`, is unchanged): `GET /calendar/my/<member>.<sig>.ics` lists only the rides a member is on signed in (`RideRider.Member`, Join ride) and the calendar events whose invitation they answered yes (`RSVPReply.Member`, `rsvpYes`; maybe and no don't count), 14 days back to a year ahead (`joinedRides`, same window and `rideEvent` as the club feed, so a cancelled one stays "Cancelled: …").
+- Built on every read, so Join ride adds a ride and Can't make it takes it off at the calendar app's next refresh (Apple's own schedule, usually 15 min to an hour). A ride joined signed out (device code only) isn't tied to the member, so it isn't in it.
+- Named "PaxVelo: <first name>’s rides" (`myFeedName`). `Cache-Control: private, no-store`, `X-Robots-Tag: noindex`; nothing is kept about who reads it.
+- The code is the member id and an HMAC of id + `Member.FeedGen` (`myFeedKey`, from the store secret; not the sign-in or link token). A wrong or old code is a 404.
+- `/my-calendar` (signed in, else to `/signin?next=/my-calendar`; noindex) has the Apple/Google/Outlook buttons (Apple first on Apple devices) and the address, and **New link** (`POST /my-calendar/new-link`, signed in + `sameOrigin`), which bumps `FeedGen` so the old address stops working everywhere.
+- An adult on a Family plan (`FamilyOf`) also sees "<plan holder>’s rides" there: the plan holder's own address, to subscribe to the same calendar.
+- Linked from My Membership's Club tiles (My rides, beside Calendar).
+
 ### Ride status (`ridestatus.go`)
 
 - a leader (signed in, see members.md Member sign-in, or name + club PIN, Leading this ride? → Ride is on / Cancel this ride / Put it back, optional note ≤120 chars) or an admin (ride admin page, same `/cancel` route with `status=on|cancel|open`; the older `cancel=1|0` still works) sets `CalRide.On`/`Cancelled` with `StatusNote`, `StatusBy`, `StatusAt`.

@@ -241,8 +241,9 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /calendar", a.calendarPage)
 	mux.HandleFunc("GET /calendar/feed.ics", a.calendarFeed)
 	mux.HandleFunc("GET /calendar/subscribe", a.subscribePage)
-	mux.HandleFunc("GET /calendar/next", a.nextRide) // nextride.go
-	mux.HandleFunc("GET /calendar/mine", a.myRides)  // cardin.go
+	mux.HandleFunc("GET /calendar/next", a.nextRide)         // nextride.go
+	mux.HandleFunc("GET /calendar/mine", a.myRides)          // cardin.go
+	mux.HandleFunc("GET /calendar/my/{code}", a.myRidesFeed) // myfeed.go
 	mux.HandleFunc("GET /calendar/new", a.newRidePage)
 	mux.HandleFunc("POST /calendar/new", a.addRide)
 	mux.HandleFunc("GET /calendar/ride/{key}", a.ridePage)
@@ -283,6 +284,8 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /signin/link", a.useSigninLink)
 	mux.HandleFunc("POST /signin/code", a.useSigninCode)
 	mux.HandleFunc("POST /signout", a.signOut)
+	mux.HandleFunc("GET /my-calendar", a.myCalendarPage) // myfeed.go
+	mux.HandleFunc("POST /my-calendar/new-link", a.newMyFeedLink)
 	mux.HandleFunc("GET /my-routes", a.myRoutesPage) // myroutes.go
 	mux.HandleFunc("POST /my-routes", a.addMyRoute)
 	mux.HandleFunc("POST /my-routes/gpx", a.uploadMyRoute) // routefile.go
