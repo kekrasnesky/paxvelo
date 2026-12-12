@@ -136,7 +136,7 @@ func TestConnectRWGPS(t *testing.T) {
 		t.Fatalf("imported: %+v", got)
 	}
 	page := do(t, h, c, "GET", "/my-routes", "", nil).Body.String()
-	if !strings.Contains(page, "Ride with GPS · 2 public routes") || !strings.Contains(page, "Disconnect") {
+	if !strings.Contains(page, "<small>2 public routes</small>") || !strings.Contains(page, "Disconnect") {
 		t.Error("My routes should show the connection")
 	}
 	if l, _ := a.store.RWGPSMember(m.ID); l.Token != "member-token" || l.User != 77 {

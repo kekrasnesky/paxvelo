@@ -1174,9 +1174,23 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;font-size:.9rem}
 .ride-manage-who{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;font-size:.9rem;font-weight:600}
 /* My routes and the Route box's picker (myroutes.go, site.js) */
-.route-add{margin-bottom:1.2rem}
-.route-conn{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem 1rem;margin:0 0 1rem;font-weight:600}
-.route-conn>span{display:inline-flex;align-items:center;gap:.4rem}
+.route-add{margin-bottom:.6rem}
+.route-file{display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1.2rem}
+.route-file label{position:relative;cursor:pointer}
+.route-file label:has(input:focus-visible){box-shadow:var(--ring)}
+.route-add .msg:empty{display:none}
+/* the connections: a row each, Disconnect at the end */
+.route-conns{margin:1.2rem 0 0;padding:0;list-style:none;border:1px solid var(--edge);border-radius:var(--r-md);background:var(--card)}
+.route-conns>li{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .6rem;min-height:3.2rem;padding:.55rem .9rem}
+.route-conns>li+li{border-top:1px solid var(--edge)}
+.route-conns form{margin:0}
+.route-conns>li>form:last-child{margin-left:auto}
+.route-conns>li>form:only-child{margin-left:0}
+.conn-name{display:inline-flex;align-items:center;gap:.45rem;font-weight:600}
+.conn-name .ic{width:1.1rem;height:1.1rem;margin:0}
+.route-conns small{color:var(--muted);font-size:.85rem}
+.route-conns .link-button{color:var(--muted);font-size:.9rem;text-decoration:none}
+@media (hover:hover){.route-conns .link-button:hover{color:var(--err);text-decoration:underline}}
 .route-list{display:grid;gap:.5rem;margin:0;padding:0;list-style:none}
 .route-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.4rem;padding:.45rem .5rem;border:1px solid var(--edge);border-radius:var(--r-md);background:var(--card)}
 .route-row{display:grid;grid-template-columns:3.5rem minmax(0,1fr);align-items:center;gap:.75rem;min-width:0;color:inherit;text-decoration:none;text-align:left}
@@ -1430,7 +1444,7 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 :is(.mm-page,.mm-open .mm) :is(.mr-join .mr-act,.mr-waiver,.mr-going){width:100%;height:3rem;justify-content:center;font-size:1rem}
 .mr-more{display:none}
 :is(.mm-page,.mm-open .mm) .mr-more{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
-.mr-map{position:relative;display:block;overflow:hidden;aspect-ratio:2.6/1;border-radius:14px;background:var(--ph)}
+.mr-map{position:relative;display:block;overflow:hidden;aspect-ratio:16/9;max-height:20rem;border-radius:14px;background:var(--ph)}
 .mr-map img{display:block;width:100%;height:100%;object-fit:cover}
 :root.dark .mr-map img{filter:brightness(.82)}
 .mr-map span{position:absolute;right:.5rem;bottom:.5rem;padding:.45rem .85rem;border-radius:var(--pill);background:var(--card);color:var(--ink);font:600 .85rem/1 var(--font);box-shadow:var(--shadow-2)}
@@ -1445,6 +1459,11 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 @keyframes mr-flash{0%,15%{background:color-mix(in srgb,var(--gold) 8%,var(--card));box-shadow:0 0 0 .6rem color-mix(in srgb,var(--gold) 8%,var(--card))}100%{background:transparent;box-shadow:0 0 0 .6rem transparent}}
 .mr-sec h3{display:flex;align-items:center;gap:.45rem;margin:0 0 .55rem;color:var(--ink);font:700 1.05rem/1.1 var(--display)}
 .mr-sec .wx-hours{max-width:none;border-radius:14px}
+/* smaller than the ride page's: the map leads the card */
+.mr-sec .wx-hours>li{gap:.12rem;padding:.3rem .1rem}
+.mr-sec .wx-hours .rc-ic{width:1.2rem;height:1.2rem}
+.mr-sec .wx-hours strong{font-size:.92rem}
+.mr-sec .wx-bar{height:1rem;margin-top:.05rem}
 .mr-sec .wx-flags{margin:0 0 .5rem}
 .mr-comments{display:grid;gap:.7rem;margin:0 0 .7rem;padding:0;list-style:none}
 .mr-comments li{display:flex;gap:.6rem;min-width:0}
@@ -1576,7 +1595,7 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
    .link-button (words only). .btn-sm is the compact size inside cards and
    panels. */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:.5em;padding:.65rem 1.35rem;border:1px solid transparent;border-radius:var(--pill);background:var(--red-fill);color:var(--paper);font:600 1rem/1.2 var(--font);text-align:center;text-decoration:none;cursor:pointer;transition:background .15s,border-color .15s,color .15s,transform .1s}
-.btn .ic,.btn .rwgps-logo,.route-conn .rwgps-logo{margin-right:0}
+.btn .ic,.btn .rwgps-logo,.conn-name .rwgps-logo{margin-right:0}
 @media (hover:hover){.btn:hover{background:var(--red-dark)}}
 .btn.btn-quiet{border-color:var(--field);background:var(--card);color:var(--ink)}
 .btn.btn-line{border:1.5px solid var(--bar-muted);background:transparent;color:var(--paper)}

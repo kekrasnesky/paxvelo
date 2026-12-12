@@ -28,6 +28,9 @@ func parseRoute(s string) (id string, ok bool) {
 	if id, ok := parseRWGPS(s); ok { // rwgps.go
 		return id, true
 	}
+	if id, ok := gpxID(s); ok { // an uploaded file (routefile.go)
+		return id, true
+	}
 	m := routeLinkRE.FindStringSubmatch(s)
 	if m == nil {
 		return "", false
@@ -41,6 +44,9 @@ func routeURL(id string) string {
 	}
 	if isRWGPS(id) {
 		return rwgpsURL(id)
+	}
+	if isGPX(id) { // its file (routefile.go)
+		return "/calendar/route/" + id + "/gpx"
 	}
 	return "https://www.strava.com/routes/" + id
 }
@@ -66,7 +72,7 @@ func (o RideOcc) routeIDOf() string {
 func (o RideOcc) RouteOnStrava() string {
 	id := o.routeIDOf()
 	switch {
-	case id == "", o.Route != nil && (o.Route.Private || o.Route.Missing || o.Route.Shown()):
+	case id == "", isGPX(id), o.Route != nil && (o.Route.Private || o.Route.Missing || o.Route.Shown()):
 		return ""
 	}
 	return routeURL(id)
@@ -147,6 +153,9 @@ func (s *Store) routeKnown(id string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r := s.d.Routes[id]
+	if isGPX(id) { // the file is the route: nothing to read again
+		return r != nil
+	}
 	// A Ride with GPS route is asked again whenever a form saves it until it
 	// shows: its owner may have just made it public.
 	return r != nil && time.Since(r.Checked) < 7*24*time.Hour && !(isRWGPS(id) && (r.Map == "" || r.Private || r.Missing))

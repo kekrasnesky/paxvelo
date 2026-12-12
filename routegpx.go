@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -55,6 +56,10 @@ func (a *App) routeGPX(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 		body, err := a.fetchGPX(ctx, id)
 		cancel()
+		if err != nil && isGPX(id) {
+			http.NotFound(w, r)
+			return
+		}
 		if err != nil {
 			if err != errNotConnected {
 				log.Printf("gpx %s: %v", id, err)
@@ -79,6 +84,9 @@ func (a *App) routeGPX(w http.ResponseWriter, r *http.Request) {
 // fetchGPX asks the route's site for its GPX file.
 func (a *App) fetchGPX(ctx context.Context, id string) ([]byte, error) {
 	var body []byte
+	if isGPX(id) { // uploaded on My routes (routefile.go)
+		return os.ReadFile(a.routeFile(id))
+	}
 	if isRWGPS(id) {
 		key, token := a.rwgpsCreds()
 		if key == "" || token == "" {

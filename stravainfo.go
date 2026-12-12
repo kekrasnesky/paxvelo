@@ -176,7 +176,7 @@ func (s *Store) staleRoutes(first []string, limit int) []string {
 	var out []string
 	add := func(id string) {
 		r := s.d.Routes[id]
-		if id == "" || seen[id] || len(out) >= limit || (r != nil && time.Since(r.Checked) < 7*24*time.Hour && !r.needsLine()) {
+		if id == "" || isGPX(id) || seen[id] || len(out) >= limit || (r != nil && time.Since(r.Checked) < 7*24*time.Hour && !r.needsLine()) {
 			return
 		}
 		seen[id] = true
@@ -359,6 +359,12 @@ func (a *App) readRoutes(get func(string, any) error, first []string) {
 
 // readRoute reads one route from Strava and keeps it.
 func (a *App) readRoute(get func(string, any) error, id string) Route {
+	if isGPX(id) { // an uploaded file, never read (routefile.go)
+		if r := a.store.route(id); r != nil {
+			return *r
+		}
+		return Route{ID: id}
+	}
 	if isRWGPS(id) { // not Strava's (rwgps.go)
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()

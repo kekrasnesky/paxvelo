@@ -285,6 +285,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /signout", a.signOut)
 	mux.HandleFunc("GET /my-routes", a.myRoutesPage) // myroutes.go
 	mux.HandleFunc("POST /my-routes", a.addMyRoute)
+	mux.HandleFunc("POST /my-routes/gpx", a.uploadMyRoute) // routefile.go
 	mux.HandleFunc("POST /my-routes/remove", a.removeMyRoute)
 	mux.HandleFunc("GET /my-routes/pick", a.routePick)
 	mux.HandleFunc("POST /my-routes/rwgps", a.connectRWGPS) // rwgpsconnect.go

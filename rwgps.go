@@ -239,6 +239,9 @@ func routeSite(id string) string {
 	if isRWGPS(id) {
 		return "Ride with GPS"
 	}
+	if isGPX(id) {
+		return "GPX"
+	}
 	return "Strava"
 }
 
