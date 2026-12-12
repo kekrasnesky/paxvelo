@@ -12,7 +12,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 - email + password (PBKDF2).
 - Setup password `ADMIN_PASSWORD` works by name until the first admin sets a password; afterwards it is only an emergency key (logged as `admin login with the setup password as …`).
-- **Levels** (`permissions.go`): website admin (rides/calendar incl. the Rides screen's Next ride card switch, ride-and-event emails only: `sendAll` forces `topic=events`, photo review/gallery, minutes view, read-only member lookup incl. emergency contact, own spending requests and receipts),
+- **Levels** (`permissions.go`): website admin (rides/calendar incl. the Rides screen's My Membership card switch, ride-and-event emails only: `sendAll` forces `topic=events`, photo review/gallery, minutes view, read-only member lookup incl. emergency contact, own spending requests and receipts),
   - board (everything else: routes wrapped in `a.boardOnly`, incl. deleting members/waivers, automations, club PIN) and president (`a.president`: Board page save, add/remove admins, send admin links, backup).
 - Template flags `IsBoard`/`IsPresident` are set in `renderAdmin`; the menu drops `boardTabs` for website admins.
 - `TestAdminRoutesHaveALevel` fails if a new `/admin` route uses plain `a.auth` without being listed in `websiteAdminRoutes`.

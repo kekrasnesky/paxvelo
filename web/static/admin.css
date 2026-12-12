@@ -81,6 +81,7 @@ h2.section{margin:2.75rem 0 .9rem}
 @media (max-width:700px){.rows>li{padding:.75rem .85rem}}
 .wrap-row{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem}
 .wrap-row>input:not([type=checkbox],[type=radio]){flex:1;width:auto;min-width:min(100%,13rem)}
+#next-ride .wrap-row{align-items:end} /* Save beside the select, not its label */
 .compose{margin-top:1rem}
 label{display:grid;gap:.3rem;font-size:.9rem;font-weight:500}
 fieldset{min-width:0;margin:0;padding:0;border:0}

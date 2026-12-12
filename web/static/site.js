@@ -219,6 +219,19 @@
     });
   }
 
+  // My Calendar's Share link: the member's own address, by the phone's share
+  // sheet or else copied, for someone without a sign-in (a spouse)
+  var feedShare=d.querySelector('.my-feed-share');
+  if(feedShare){
+    feedShare.hidden=false;
+    feedShare.addEventListener('click',function(){
+      var url=feedShare.getAttribute('data-url');
+      if(navigator.share)navigator.share({title:feedShare.getAttribute('data-title'),url:url}).catch(function(){});
+      else if(navigator.clipboard)navigator.clipboard.writeText(url).then(function(){feedShare.textContent='Link copied'},function(){prompt('Copy this link',url)});
+      else prompt('Copy this link',url);
+    });
+  }
+
   // The sign-in code box: one input (so the phone can fill it from Mail),
   // with its digits shown in six boxes.
   d.querySelectorAll('.code-box').forEach(function(box){

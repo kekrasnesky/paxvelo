@@ -135,7 +135,8 @@ type myFeed struct {
 	Name  string
 	Apps  []subApp
 	Feed  string
-	Renew bool // has New link: their own, not the plan holder's
+	Title string // "PaxVelo: Karl’s rides", what Share link sends it as
+	Renew bool   // has New link and Share link: their own, not the plan holder's
 }
 
 func (a *App) myFeedView(r *http.Request, m Member, name string) myFeed {
@@ -144,7 +145,7 @@ func (a *App) myFeedView(r *http.Request, m Member, name string) myFeed {
 	apple := subApp{"Apple Calendar", template.URL(webcal), false}
 	google := subApp{"Google Calendar", template.URL("https://calendar.google.com/calendar/render?cid=" + url.QueryEscape(webcal)), true}
 	outlook := subApp{"Outlook", template.URL("https://outlook.live.com/calendar/0/addfromweb?name=" + url.QueryEscape(myFeedName(m)) + "&url=" + url.QueryEscape(feed)), true}
-	f := myFeed{Name: name, Feed: feed, Apps: []subApp{google, apple, outlook}}
+	f := myFeed{Name: name, Title: myFeedName(m), Feed: feed, Apps: []subApp{google, apple, outlook}}
 	if appleDevice(r) {
 		f.Apps = []subApp{apple, google, outlook}
 	}

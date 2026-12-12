@@ -81,6 +81,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - Named "PaxVelo: <first name>’s rides" (`myFeedName`). `Cache-Control: private, no-store`, `X-Robots-Tag: noindex`; nothing is kept about who reads it.
 - The code is the member id and an HMAC of id + `Member.FeedGen` (`myFeedKey`, from the store secret; not the sign-in or link token). A wrong or old code is a 404.
 - `/my-calendar`, **My Calendar** (signed in, else to `/signin?next=/my-calendar`; noindex), has under **My rides** the Apple/Google/Outlook buttons (Apple first on Apple devices) and the address, and **New link** (on their own card only, not the plan holder's) (`POST /my-calendar/new-link`, signed in + `sameOrigin`), which bumps `FeedGen` so the old address stops working everywhere.
+- Beside New link, **Share link** (`.my-feed-share`, site.js; hidden without script): the phone's share sheet with their address (titled `myFeedName`), else copied, else a prompt. For anyone without a sign-in, a spouse on an Individual plan say (Karl 2026-12-12); the address works for whoever has it.
 - An adult on a Family plan (`FamilyOf`) also sees "<plan holder>’s rides" there: the plan holder's own address, to subscribe to the same calendar.
 - Last, **Club calendar**: the club feed's buttons and address from `subscribeView` (no New link).
 - Linked from My Membership's Club tiles (one **My Calendar** tile; the old Calendar tile to `/calendar/subscribe?from=membership` is gone, `FromMy` is kept for old links), and from a family rider's My Waiver page (the same tile, above Sign out).
@@ -368,7 +369,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 #### Switch
 
-- (`Store.NextRideCard`: `""` Off (default) / `board` / `all`; Rides → Next ride card, `POST /admin/rides/next-ride`, every admin): Board only = the member's email is an admin login whose level is board or president (`levelOf`).
+- (`Store.NextRideCard`: `""` Off (default) / `board` / `all`; Rides → My Membership card, `POST /admin/rides/next-ride`, every admin): Board only = the member's email is an admin login whose level is board or president (`levelOf`).
 - A card Join ride that adds a rider bumps the week's `CardIns` in stats.json (a count only; docs/website.md, Stats).
 - `-demo` sets Everyone.
 - The ride part starts with a red label, `.mr-label`: "Community ride" / "Community event" for a Community one, else "Next ride" / "Next event" (`Noun`), and shows "8:30 am, Place" (`When`).

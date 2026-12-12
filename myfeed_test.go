@@ -52,6 +52,9 @@ func TestMyRidesFeed(t *testing.T) {
 	if !strings.Contains(page, `value="`+a.feedURL()+`"`) || strings.Count(page, `action="/my-calendar/new-link"`) != 1 {
 		t.Error("My Calendar should also have the club calendar, with no New link")
 	}
+	if strings.Count(page, `class="link-button my-feed-share"`) != 1 || !strings.Contains(page, `data-url="`+a.cfg.SiteURL+found[1]+`"`) {
+		t.Error("My rides should have one Share link with the member's address")
+	}
 	path := found[1]
 	w := do(t, h, nil, "GET", path, "", nil)
 	ics := w.Body.String()
@@ -130,7 +133,7 @@ func TestMyRidesFamily(t *testing.T) {
 	}
 	patPage := do(t, h, pc, "GET", "/my-calendar", "", nil).Body.String()
 	patFeed := feedPathRe.FindStringSubmatch(patPage)
-	if patFeed == nil || strings.Contains(patPage, "Pat’s rides") {
+	if patFeed == nil || strings.Contains(patPage, "<h2>Pat’s rides</h2>") {
 		t.Fatal("the plan holder sees only their own rides")
 	}
 	jc := signIn(t, a, h, jo, "")
