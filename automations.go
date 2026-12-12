@@ -624,7 +624,7 @@ func (s *Store) MarkAutoSent(id, member int, occ string) bool {
 const defaultConfirmSubject = "Confirm your email for PaxVelo"
 
 // defaultConfirmBody is the email a new joiner gets. Three club pieces fill
-// in for each joiner: the Confirm button, a line with their PayPal link while
+// in for each joiner: the Confirm button, a line with their pay link while
 // they haven't paid, and the rides coming up that suit them.
 const defaultConfirmBody = `Hi {first_name},
 
@@ -714,7 +714,7 @@ type autoPiece struct{ Key, Label, Help string }
 var (
 	piecesMember = []autoPiece{
 		{"first_name", "First name", "Each member’s first name"},
-		{"pay_link", "Pay link", "Their own PayPal link for their plan"},
+		{"pay_link", "Pay link", "Where they pay their dues for their plan"},
 		{"dues", "Dues amount", "Like $35"},
 		{"dues_expire", "Dues run out", "The day their dues run out"},
 		{"my_link", "My membership link", "Their own membership page"},
@@ -728,13 +728,13 @@ var (
 	piecesWelcome = append([]autoPiece{{"ride_tips", "Where to start riding", "The advice for their answer on the join form, with rides that suit them"}}, piecesMember...)
 	piecesConfirm = append([]autoPiece{
 		{"confirm_button", "Confirm button", "The button that confirms their email (it opens their membership page)"},
-		{"pay_line", "Pay line", "A line with their PayPal link, while they haven’t paid"}}, piecesMember...)
+		{"pay_line", "Pay line", "A line with their pay link, while they haven’t paid"}}, piecesMember...)
 )
 
 // builtinAutos are the emails the site sends by itself that admins can't
 // change, listed so the whole picture is in one place.
 var builtinAutos = []autoRow{
-	{Key: "signup-alert", Name: "New member alert", When: "Right away when someone joins on the website", Who: "Every admin", About: "Their plan, email, phone and riding answer, and a link to find them on Members so the treasurer can press Mark paid."},
+	{Key: "signup-alert", Name: "New member alert", When: "Right away when someone joins on the website", Who: "Every admin", About: "Their plan, email, phone and riding answer, and a link to find them on Members, and whether a card payment marks them paid or the treasurer presses Mark paid."},
 	{Key: "my-link", Name: "Membership link", When: "When someone asks for it on the website", Who: "The member who asked", About: "A link to their own membership page. Someone who hasn’t confirmed their email gets the Confirm your email email instead."},
 	{Key: "family-waiver", Name: "Family waiver link", When: "When a Family plan is marked paid", Who: "Each other adult on the plan", About: "A private link to sign their own waiver."},
 	{Key: "ride-notice", Name: "Ride notices", When: "Right away when a ride is cancelled or moved, or for today or tomorrow; the rest in the Morning summary", Who: "The club’s rides inbox", About: "So whoever watches the rides inbox knows what changed on the calendar."},

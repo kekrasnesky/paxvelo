@@ -92,6 +92,46 @@ func TestTypedNamesNeverBecomeLinks(t *testing.T) {
 	}
 }
 
+// The signup email's payment line follows how members can pay now: card
+// only needs no Mark paid, PayPal does.
+func TestSignupEmailPayNote(t *testing.T) {
+	a, _, _ := testApp(t)
+	a.cfg.PayPalIndividual = "https://paypal.example/i"
+	if got := signupPayNote(a.cfg, a.store, "individual"); !strings.Contains(got, "PayPal payment comes in") {
+		t.Errorf("PayPal only: %q", got)
+	}
+	a.cfg.StripeSecretKey, a.cfg.StripeWebhookSecret = "sk_test_abc", "whsec_abc"
+	if got := signupPayNote(a.cfg, a.store, "individual"); !strings.Contains(got, "If they pay with PayPal") {
+		t.Errorf("card and PayPal: %q", got)
+	}
+	a.store.SetPayWith("card")
+	if got := signupPayNote(a.cfg, a.store, "individual"); strings.Contains(got, "PayPal") || strings.Contains(got, "Mark paid") {
+		t.Errorf("card only: %q", got)
+	}
+}
+
+// With PayPal switched off, a joiner's confirm and welcome emails send them
+// to the card pay page and never mention PayPal, even with its link still set.
+func TestCardOnlyJoinerEmailsHaveNoPayPal(t *testing.T) {
+	a, _, _ := testApp(t)
+	for _, c := range []*Config{&a.cfg, &a.mailer.cfg} {
+		c.PayPalIndividual = "https://paypal.example/i"
+		c.StripeSecretKey, c.StripeWebhookSecret = "sk_test_abc", "whsec_abc"
+	}
+	a.store.SetPayWith("card")
+	m := Member{ID: 7, Name: "Jo Rider", Email: "jo@example.com", Plan: "individual", Token: "tok", Unconfirmed: true}
+	confirm := a.mailer.personalize(a.fillConfirm(a.store.ConfirmText().Body, m), m)
+	if !strings.Contains(confirm, "/pay/") {
+		t.Errorf("the confirm email has no card pay link:\n%s", confirm)
+	}
+	welcome := a.mailer.personalize(a.store.Welcome().Body+"\n{pay_link}", m)
+	for name, body := range map[string]string{"confirm": confirm, "welcome": welcome} {
+		if strings.Contains(strings.ToLower(body), "paypal") {
+			t.Errorf("the %s email mentions PayPal:\n%s", name, body)
+		}
+	}
+}
+
 func TestClipKeepsWholeCharacters(t *testing.T) {
 	s := strings.Repeat("é", 400) // two bytes each: a cut at 300 bytes is fine, at 301 isn't
 	for _, n := range []int{299, 300, 301} {

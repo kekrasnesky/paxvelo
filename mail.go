@@ -227,9 +227,22 @@ func (m *Mailer) SendMine(kind string, mem Member, subject, body string) error {
 	return m.send(kind, 0, mem.Name, mem.Email, subject, body, memberLinks{Mine: m.cfg.membershipURL(mem.Token)})
 }
 
-// NotifySignup tells every admin that someone joined on the website, so the
-// treasurer can look for their PayPal payment and mark them paid, which sends
-// their welcome email. With no admin accounts yet it goes to ADMIN_EMAIL.
+// signupPayNote is the signup email's line on how the joiner gets marked
+// paid, for the ways members can pay now: a card payment does it by itself,
+// a PayPal one needs an admin to press Mark paid.
+func signupPayNote(cfg Config, store *Store, plan string) string {
+	switch card, paypal := payWays(cfg, store, plan); {
+	case card && paypal == "":
+		return "Their card payment marks them paid and sends their welcome email. Nothing to do."
+	case card:
+		return "A card payment marks them paid by itself. If they pay with PayPal instead, find them on the Members page and press **Mark paid**. Either way, that sends their welcome email."
+	}
+	return "When their PayPal payment comes in, find them on the Members page and press **Mark paid**. That sends their welcome email."
+}
+
+// NotifySignup tells every admin that someone joined on the website, and how
+// they get marked paid, which sends their welcome email. With no admin
+// accounts yet it goes to ADMIN_EMAIL.
 func (m *Mailer) NotifySignup(mem Member) {
 	var to []AdminUser
 	for _, u := range m.store.Admins() {
@@ -253,7 +266,7 @@ func (m *Mailer) NotifySignup(mem Member) {
 		"- **Email:** " + email + "\n" +
 		"- **Phone:** " + phone + "\n" +
 		"- **Riding:** " + riding + "\n\n" +
-		"When their PayPal payment comes in, find them on the Members page and press **Mark paid**. That sends their welcome email.\n\n" +
+		signupPayNote(m.cfg, m.store, mem.Plan) + "\n\n" +
 		"[Open the Members page](" + m.cfg.SiteURL + "/admin/members?q=" + url.QueryEscape(mem.Email) + ")"
 	for _, u := range to {
 		m.SendDirect(mailSignup, u.Name, u.Email, subject, body) // a failure is logged by send

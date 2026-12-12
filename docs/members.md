@@ -248,6 +248,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 #### Card only (`cardOnly`: every plan by card, no PayPal)
 
 - Home's signups list is "Signed up, not paid yet" without Mark paid, the quick Mark paid button and the app's Mark paid tile go; the member page keeps Mark paid for cash and checks.
+- The admins' New member email (`NotifySignup`) says the card payment marks them paid; with PayPal on too it also says to press Mark paid for a PayPal payment, and PayPal only keeps just that (`signupPayNote`).
 - Tests: `stripe_test.go` with a fake Stripe server (`STRIPE_API`).
 - Try it locally with test keys and `stripe listen --forward-to 127.0.0.1:<port>/stripe/webhook` (its whsec), or without the CLI: the return page alone marks them paid.
 
