@@ -29,6 +29,8 @@ type fakeGarmin struct {
 	deleted   []int64
 	courseErr int // a status to answer course posts with, once
 	deregs    int
+	once      bool // a code works once
+	used      bool
 }
 
 func newFakeGarmin(t *testing.T) *fakeGarmin {
@@ -49,10 +51,11 @@ func newFakeGarmin(t *testing.T) *fakeGarmin {
 			case "authorization_code":
 				sum := sha256.Sum256([]byte(r.Form.Get("code_verifier")))
 				if r.Form.Get("code") != "code-1" || base64.RawURLEncoding.EncodeToString(sum[:]) != f.challenge ||
-					r.Form.Get("redirect_uri") != "https://paxvelo.test/my-routes/garmin/back" {
+					r.Form.Get("redirect_uri") != "https://paxvelo.test/my-routes/garmin/back" || (f.once && f.used) {
 					w.WriteHeader(http.StatusBadRequest)
 					return
 				}
+				f.used = true
 			case "refresh_token":
 				if !strings.HasPrefix(r.Form.Get("refresh_token"), "refresh-") {
 					w.WriteHeader(http.StatusBadRequest)
@@ -203,10 +206,17 @@ func TestSendToGarmin(t *testing.T) {
 	}
 
 	// Back from Garmin: connected, and the course is on their Garmin.
+	g.once = true
 	w := reqWith(t, h, "GET", "/my-routes/garmin/back?code=code-1&state="+q.Get("state"), nil, nil, me, state)
 	if loc := w.Header().Get("Location"); loc != "/calendar/ride/"+url.PathEscape(o.Key)+"?ok=garmin#route" {
 		t.Fatalf("back: %d %s", w.Code, loc)
 	}
+	// The same answer loaded twice (a phone app does): Garmin's code is used
+	// up, but they're connected, so it's not an error.
+	if w := reqWith(t, h, "GET", "/my-routes/garmin/back?code=code-1&state="+q.Get("state"), nil, nil, me, state); strings.Contains(w.Header().Get("Location"), "err=") {
+		t.Errorf("the same answer twice: %s", w.Header().Get("Location"))
+	}
+	g.once = false
 	l, ok := a.store.GarminMember(m.ID)
 	if !ok || l.User != "g-user-1" || l.Access != "access-1" || l.Refresh != "refresh-1" || len(l.Sent) != 1 || l.Sent[0].Ride != o.Key {
 		t.Fatalf("connection: %+v", l)

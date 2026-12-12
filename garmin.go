@@ -708,29 +708,38 @@ func (a *App) garminBack(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	t, _, err := a.garminTokenPost(ctx, url.Values{"grant_type": {"authorization_code"}, "code": {code},
 		"code_verifier": {verifier}, "redirect_uri": {a.garminRedirect()}})
-	if err != nil {
-		log.Printf("garmin: connecting member %d: %v", m.ID, err)
-		fail("garmin-failed")
-		return
+	l, had := a.store.GarminMember(m.ID)
+	again := err != nil
+	if again {
+		// The same answer can arrive twice (a phone app or browser loading it
+		// again): Garmin's code works once, so the second finds it used. When
+		// the first has just connected them, that's a success, not a failure.
+		if !had || l.Broken || time.Since(l.Connected) > time.Minute {
+			log.Printf("garmin: connecting member %d: %v", m.ID, err)
+			fail("garmin-failed")
+			return
+		}
+	} else {
+		l.Member, l.Connected, l.NoCourses = m.ID, time.Now().UTC(), false
+		l.take(t, time.Now())
+		var id struct {
+			UserID string `json:"userId"`
+		}
+		if _, err := garminDo(ctx, l.Access, "GET", "/wellness-api/rest/user/id", nil, &id); err == nil {
+			l.User = id.UserID
+		}
+		l.NoCourses = !garminCanCourse(ctx, l.Access)
+		if err := a.store.SetGarminMember(l); err != nil {
+			fail("garmin-failed")
+			return
+		}
+		log.Printf("garmin: member %d connected Garmin", m.ID)
 	}
-	l, _ := a.store.GarminMember(m.ID)
-	l.Member, l.Connected, l.NoCourses = m.ID, time.Now().UTC(), false
-	l.take(t, time.Now())
-	var id struct {
-		UserID string `json:"userId"`
-	}
-	if _, err := garminDo(ctx, l.Access, "GET", "/wellness-api/rest/user/id", nil, &id); err == nil {
-		l.User = id.UserID
-	}
-	l.NoCourses = !garminCanCourse(ctx, l.Access)
-	if err := a.store.SetGarminMember(l); err != nil {
-		fail("garmin-failed")
-		return
-	}
-	log.Printf("garmin: member %d connected Garmin", m.ID)
 	switch {
 	case ride == "":
 		http.Redirect(w, r, "/my-routes?ok=garmin", http.StatusSeeOther)
+	case again: // the first answer already sent the ride
+		http.Redirect(w, r, "/calendar/ride/"+url.PathEscape(ride)+"?ok=garmin#route", http.StatusSeeOther)
 	case l.NoCourses:
 		fail("garmin-perm")
 	default:
