@@ -12,19 +12,23 @@
   // The body under the kit: girth widens the torso around its upright
   // middle (less at the shoulders), belly pushes the front out around the
   // waist. glTF models stand on +Y and face +Z.
+  // GLSL ES 1.0 reserves words like half and fixed, and pow() of a negative
+  // number is undefined, so the names and squares below avoid both.
   var VS = [
     'attribute vec3 p; attribute vec3 n; attribute vec2 uv;',
     'uniform mat4 mvp; uniform mat3 nm;',
-    'uniform vec3 mid; uniform vec3 half; uniform float girth; uniform float belly;',
+    'uniform vec3 mid; uniform vec3 ext; uniform float girth; uniform float belly;',
     'varying vec3 vn; varying vec2 vuv;',
     'void main(){',
     '  vec3 q = p - mid;',
-    '  float h = q.y / half.y;',
+    '  float h = q.y / ext.y;',
     '  q.xz *= 1.0 + girth * mix(1.0, 0.3, smoothstep(0.25, 0.95, h));',
-    '  float waist = exp(-pow((h + 0.2) / 0.45, 2.0));',
-    '  float front = smoothstep(-0.15, 0.6, q.z / half.z);',
-    '  float centre = exp(-pow(q.x / (half.x * 0.42), 2.0));',
-    '  q.z += belly * half.z * waist * front * centre;',
+    '  float w = (h + 0.2) / 0.45;',
+    '  float waist = exp(-w * w);',
+    '  float front = smoothstep(-0.15, 0.6, q.z / ext.z);',
+    '  float c = q.x / (ext.x * 0.42);',
+    '  float centre = exp(-c * c);',
+    '  q.z += belly * ext.z * waist * front * centre;',
     '  vn = nm * n; vuv = uv; gl_Position = mvp * vec4(mid + q, 1.0);',
     '}'
   ].join('\n');
@@ -192,7 +196,7 @@
       p: gl.getAttribLocation(prog, 'p'), n: gl.getAttribLocation(prog, 'n'), uv: gl.getAttribLocation(prog, 'uv'),
       mvp: gl.getUniformLocation(prog, 'mvp'), nm: gl.getUniformLocation(prog, 'nm'),
       col: gl.getUniformLocation(prog, 'col'), useTex: gl.getUniformLocation(prog, 'useTex'), tex: gl.getUniformLocation(prog, 'tex'),
-      mid: gl.getUniformLocation(prog, 'mid'), half: gl.getUniformLocation(prog, 'half'),
+      mid: gl.getUniformLocation(prog, 'mid'), ext: gl.getUniformLocation(prog, 'ext'),
       girth: gl.getUniformLocation(prog, 'girth'), belly: gl.getUniformLocation(prog, 'belly')
     };
 
@@ -236,7 +240,8 @@
       var radius = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 || 1;
       var fov = 30 * Math.PI / 180, dist = radius / Math.sin(fov / 2) * 0.92;
 
-      var half = [Math.max((hi[0] - lo[0]) / 2, 1e-6), Math.max((hi[1] - lo[1]) / 2, 1e-6), Math.max((hi[2] - lo[2]) / 2, 1e-6)];
+      // ext: half the model's size each way
+      var ext = [Math.max((hi[0] - lo[0]) / 2, 1e-6), Math.max((hi[1] - lo[1]) / 2, 1e-6), Math.max((hi[2] - lo[2]) / 2, 1e-6)];
       var yaw = 0, pitch = 0, queued = false, body = shape(REST);
       gl.enable(gl.DEPTH_TEST);
       gl.clearColor(0, 0, 0, 0);
@@ -251,7 +256,7 @@
         var mv = mul(move(0, 0, -far), mul(turn, move(-mid[0], -mid[1], -mid[2])));
         gl.uniformMatrix4fv(loc.mvp, false, mul(lens(fov, canvas.width / canvas.height || 1, far / 10, far * 3), mv));
         gl.uniform3fv(loc.mid, mid);
-        gl.uniform3fv(loc.half, half);
+        gl.uniform3fv(loc.ext, ext);
         gl.uniform1f(loc.girth, body.girth);
         gl.uniform1f(loc.belly, body.belly);
         gl.uniformMatrix3fv(loc.nm, false, new Float32Array([turn[0], turn[1], turn[2], turn[4], turn[5], turn[6], turn[8], turn[9], turn[10]]));
