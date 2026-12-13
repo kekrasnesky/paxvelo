@@ -323,7 +323,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 #### `/kit/checkout` (on phones the order shows first, above Contact)
 
-- Contact, Pickup (`PickupPlace`: the order window's **Pick up at**, `KitShop.Pickup`, `SetKitPickup`, default `kitPickup` Old Line Cycles; also in the kit email and the Pickup sheet, and in the order's status once it's Ready) and Payment (Pay $N by card, the PayPal link, or "We'll email you how to pay") beside the order,
+- Contact, Pickup (`PickupPlace`: the order window's **Pick up at**, `KitShop.Pickup`, `SetKitPickup`, default `kitPickup` Old Line Cycles; also in the kit email, and in the order's status once it's Ready) and Payment (Pay $N by card, the PayPal link, or "We'll email you how to pay") beside the order,
   - and once paid the same page shows Thank you and the order (`kit-placed`, with its status line once the board moves it on)
 - an empty cart or a lapsed member's unpaid order goes back to the cart.
 
@@ -355,7 +355,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
   - each paid order's status box on the Orders table (`POST /admin/kit/orders/{id}/stage`, `SetKitStage`, paid orders only),
   - and **All on order** / **All ready to pick up** (`POST /admin/kit/stage`, `MoveKitStages`: this year's paid orders, only forward, never back from Picked up).
 - Members see it on the Club kit tile ("Paid", "On order", "Ready to pick up at <place>", "Picked up"), the Club kit row, the kit store's "Paid" line (in place of "Your order is in.") and the paid page (`StageLine`: the pick-up place shows only once it's Ready).
-- Mark not paid clears it; the Pickup sheet's Picked up column says Yes for Picked up orders.
+- Mark not paid clears it; the spreadsheet's Who ordered what sheet has each order's status.
 - Setting a status sends no email.
 
 #### Survey thank-you
@@ -370,8 +370,9 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - the Orders sheet has a Survey off column.
 - Admin: Mark paid, totals by item and size (`Tally`, by item number so a renamed piece stays one item; each cell the paid count, then "+N" not paid yet), each order one piece a line, card notes shown under Paid,
   - and **Spreadsheet** (`kitsheet.go`, `/admin/kit/orders.xlsx`, an Excel workbook from `xlsx.go`: text stays text, money is numbers):
+  - **Who ordered what** (first; every order, paid or not, by last name, one row per piece: member, item, options, size, qty, Status (Not paid yet, Paid, On order, Ready to pick up, Picked up), phone, email, order #, their note on the first row; a filter on the heading, so it's also the pickup list),
   - **Jakroo order** (a row per item, each option in its own column (Gender, Fit), size, To order (paid), Not paid yet; then each item's total and All pieces),
-  - **Pickup** (paid orders by last name, one row per piece: member, phone, email, item, options, size, qty, order #, an empty Picked up column, their note on the first row) and **Orders** (one row per order with its money, then All orders and Paid orders totals). kit.md's words wrap the store (Intro above, Body below)
+  - and **Orders** (one row per order with its money, then All orders and Paid orders totals). kit.md's words wrap the store (Intro above, Body below)
 - the store is its own panel (`.kit-shop`) so it reads apart from kit.md's words, which the page editor changes and the store's lines (name, Open now/Closed right now, pieces) it doesn't
 - removing kit.md makes `/kit` the team store again.
 

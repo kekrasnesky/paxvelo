@@ -188,6 +188,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - `GET /admin` redirects to `/admin/app` keeping `ok=`/`err=`.
 - The app home's foot row has **Full menu** (`/admin?app=0`) for a browser that shares cookies with the installed app (Android).
 - No `display-mode` rules or JS redirect.
+- Downloads: every admin link to a file (spreadsheets, CSVs, Markdown report, backup, photo Download) has `download`; in the iPhone home screen app (`navigator.standalone`) admin.html's foot turns those into `target=_blank`, since iOS shows a file in place of the page with no way back; the sheet has Done (`TestAdminDownloadsOpenInASheet`).
 - `TestAdminAppFrame` and `TestDemoClubAdminPages` (every page again with the cookie) cover it.
 
 #### Admin alerts (`adminpush.go`, `Store.AdminPush`)

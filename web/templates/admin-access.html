@@ -60,7 +60,7 @@
 </div>
 <div class="card sec-card">
   <h2>Backup</h2>
-  {{if .CanManage}}<p class="sec-pin"><a class="btn ghost" href="/admin/backup">{{icon "save"}}Download a full backup</a></p>
+  {{if .CanManage}}<p class="sec-pin"><a class="btn ghost" href="/admin/backup" download>{{icon "save"}}Download a full backup</a></p>
   {{end}}
 </div>
 {{template "foot" .}}{{end}}

@@ -41,7 +41,7 @@
   <div class="title-row">
     <h2>Results</h2>
     <p class="muted">{{surveyCount (len $s.Answers)}}{{if $k.Members}} · {{$k.Members}} from members{{end}}</p>
-    <a class="btn ghost mini" href="/admin/surveys/{{$s.ID}}/answers.csv">{{icon "download"}}Spreadsheet</a>
+    <a class="btn ghost mini" href="/admin/surveys/{{$s.ID}}/answers.csv" download>{{icon "download"}}Spreadsheet</a>
   </div>
   <div class="survey-results">{{range $k.Results}}<div class="box survey-result">
     <h3>{{.Q.Text}}</h3>

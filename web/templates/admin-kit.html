@@ -67,7 +67,7 @@
   <div class="title-row">
     <h2>Orders</h2>
     {{if gt (len $s.Rounds) 1}}<form method="get" class="inline"><select name="round" aria-label="Which order" onchange="this.form.submit()">{{range $s.Rounds}}<option value="{{.}}"{{if eq . $k.Round}} selected{{end}}>{{if eq . $s.Round}}{{or $s.Name "This year"}}{{else}}Order {{.}}{{end}}</option>{{end}}</select><noscript><button class="ghost mini">Show</button></noscript></form>{{end}}
-    {{if $k.Orders}}<a class="btn ghost mini" href="/admin/kit/orders.xlsx?round={{$k.Round}}" title="Jakroo order, pickup list and payments">{{icon "download"}}Spreadsheet</a>{{end}}
+    {{if $k.Orders}}<a class="btn ghost mini" href="/admin/kit/orders.xlsx?round={{$k.Round}}" download title="Who ordered what, Jakroo order and payments">{{icon "download"}}Spreadsheet</a>{{end}}
   </div>
   {{if $k.Orders}}
   <p class="wrap-row kit-sums"><span><strong>{{len $k.Orders}}</strong> <span class="muted">{{if eq (len $k.Orders) 1}}order{{else}}orders{{end}}</span></span> <span><strong>{{$k.Paid}}</strong> <span class="muted">paid</span></span> <span><strong>{{money $k.PaidTotal}}</strong> <span class="muted">of {{money $k.Total}} in</span></span>{{if $k.Subsidy}} <span><strong>{{money $k.Subsidy}}</strong> <span class="muted">club pays</span></span>{{end}}{{if $k.CardIn}} <span title="Card fees included; Stripe kept {{money $k.CardFees}}"><strong>{{money $k.CardIn}}</strong> <span class="muted">by card</span></span>{{end}}</p>

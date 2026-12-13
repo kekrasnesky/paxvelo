@@ -47,7 +47,7 @@
 <section class="card" id="answers">
   <div class="title-row">
     <h2>Answers</h2>
-    {{if $e.Replies}}<a class="btn ghost mini" href="/admin/rsvp/{{$e.ID}}/answers.csv">{{icon "download"}}Spreadsheet</a>{{end}}
+    {{if $e.Replies}}<a class="btn ghost mini" href="/admin/rsvp/{{$e.ID}}/answers.csv" download>{{icon "download"}}Spreadsheet</a>{{end}}
   </div>
   <p class="wrap-row kit-sums rsvp-sums">
     <span><strong>{{$c.Coming}}</strong> <span class="muted">coming{{if $c.Guests}} ({{$c.Yes}} + {{$c.Guests}} guests){{end}}</span></span>

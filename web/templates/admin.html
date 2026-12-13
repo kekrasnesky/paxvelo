@@ -94,6 +94,12 @@ document.addEventListener('touchstart',function(){},{passive:true});
 })();
 </script>
 <script>
+// Downloads (a[download]: spreadsheets, CSVs, the backup) in the iPhone home
+// screen app: iOS shows the file in place of the page, with no way back, so
+// they open in a sheet with Done instead.
+if(navigator.standalone===true)document.querySelectorAll('a[download]').forEach(function(a){a.removeAttribute('download');a.target='_blank';a.rel='noopener'});
+</script>
+<script>
 // Drag handles: each preview window (emails, pages, newsletters), and
 // anything marked data-resize, has a bar under it to drag taller or shorter
 // (arrow keys too). Double-click the bar to go back to the usual size. Each

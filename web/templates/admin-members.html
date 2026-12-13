@@ -11,7 +11,7 @@
     <button class="ghost">{{icon "search"}}Search</button>
     {{if .Q}}<a href="/admin/members{{with .Dues}}?dues={{.}}{{end}}">Clear</a>{{end}}
   </form>
-  {{if .IsBoard}}<a class="btn ghost" href="/admin/members.csv">Export CSV</a>{{end}}
+  {{if .IsBoard}}<a class="btn ghost" href="/admin/members.csv" download>Export CSV</a>{{end}}
 </div>
 <nav class="wrap-row filter" aria-label="Filter by membership">
   <a href="/admin/members?dues=paid{{with .Q}}&q={{.}}{{end}}"{{if eq .Dues "paid"}} aria-current="page"{{end}} title="Dues paid and not expired">Current members ({{.Paid}})</a>
@@ -228,7 +228,7 @@ body.addEventListener('submit',function(e){var f=e.target;if(!f.classList.contai
 </div>
 <div class="wrap-row tools">
   <nav class="wrap-row filter year-pick" aria-label="Year">{{range .WaiverYears}}<a href="/admin/waivers?year={{.}}{{with $.Show}}&show={{.}}{{end}}"{{if eq . $.Year}} aria-current="page"{{end}}>{{.}}</a>{{end}}</nav>
-  <a class="btn ghost" href="/admin/{{if eq .Show "rides"}}ride-{{end}}waivers.csv?year={{.Year}}">Export CSV</a>
+  <a class="btn ghost" href="/admin/{{if eq .Show "rides"}}ride-{{end}}waivers.csv?year={{.Year}}" download>Export CSV</a>
 </div>
 <nav class="wrap-row filter" aria-label="Show">
   <a href="/admin/waivers?year={{.Year}}"{{if and (ne .Show "unsigned") (ne .Show "rides")}} aria-current="page"{{end}}>Signed ({{len .Waivers}})</a>

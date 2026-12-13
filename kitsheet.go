@@ -13,11 +13,12 @@ import (
 // The club kit spreadsheet (Club kit → Spreadsheet): one Excel workbook per
 // round with three sheets.
 //
+//   - Who ordered what: every order, paid or not, by last name, one row per
+//     piece, with its status (Not paid yet, Paid, On order, Ready to pick
+//     up, Picked up) and the member's phone; also the pickup list.
 //   - Jakroo order: the pieces to order, by item, each option (Gender, Fit)
 //     and size. Only paid orders count; pieces in orders not paid yet are a
 //     column of their own, so the board can chase them before ordering.
-//   - Pickup: what each member collects at the bike shop, paid orders only,
-//     by last name, with their phone and a Picked up column (Yes once marked Picked up).
 //   - Orders: one row per order with its money, so the columns add up (the
 //     treasurer's view), paid or not.
 
@@ -144,39 +145,35 @@ func kitSheets(shop KitShop, orders []KitOrder, phone map[int]string) []xlsxShee
 	line = append(line, make([]xlsxCell, len(cols)+1)...)
 	jak.Rows = append(jak.Rows, append(line, xBoldNum(allPaid), xBoldNum(allUnpaid)))
 
-	// Pickup: paid orders, by last name, one row per piece.
-	pick := xlsxSheet{Name: "Pickup", Filter: true}
-	head = []string{"Member", "Phone", "Email", "Item"}
+	// Who ordered what: every order, by last name, one row per piece.
+	who := xlsxSheet{Name: "Who ordered what", Filter: true}
+	head = []string{"Member", "Item"}
 	head = append(head, cols...)
-	head = append(head, "Size", "Qty", "Order #", "Picked up", "Note")
-	pick.Rows = append(pick.Rows, xHead(head...))
-	pick.Widths = []float64{24, 14, 28, 22}
+	head = append(head, "Size", "Qty", "Status", "Phone", "Email", "Order #", "Note")
+	who.Rows = append(who.Rows, xHead(head...))
+	who.Widths = []float64{24, 22}
 	for range cols {
-		pick.Widths = append(pick.Widths, 12)
+		who.Widths = append(who.Widths, 12)
 	}
-	pick.Widths = append(pick.Widths, 8, 6, 9, 11, 30)
-	paid := slices.DeleteFunc(slices.Clone(orders), func(o KitOrder) bool { return !o.Paid() })
-	slices.SortStableFunc(paid, func(x, y KitOrder) int {
+	who.Widths = append(who.Widths, 8, 6, 16, 14, 28, 9, 30)
+	byName := slices.Clone(orders)
+	slices.SortStableFunc(byName, func(x, y KitOrder) int {
 		return cmp.Or(cmp.Compare(kitLastName(x.Name), kitLastName(y.Name)), cmp.Compare(x.ID, y.ID))
 	})
 	items := map[int]KitTally{}
 	for _, t := range tally {
 		items[t.ItemID] = t
 	}
-	for _, o := range paid {
+	for _, o := range byName {
+		status := or(o.StageLabel(), "Not paid yet")
 		for i, p := range o.Picks() {
-			t := items[p.Item]
-			line := []xlsxCell{xText(o.Name), xText(phone[o.Member]), xText(o.Email), xText(p.Name)}
-			line = append(line, kitOptionRow(t, p.Opts, cols)...)
-			picked := xlsxCell{}
-			if o.Stage == "picked" {
-				picked = xText("Yes")
-			}
-			line = append(line, xText(p.Size), xNum(p.Qty), xNum(o.ID), picked)
+			line := []xlsxCell{xText(o.Name), xText(p.Name)}
+			line = append(line, kitOptionRow(items[p.Item], p.Opts, cols)...)
+			line = append(line, xText(p.Size), xNum(p.Qty), xText(status), xText(phone[o.Member]), xText(o.Email), xNum(o.ID))
 			if i == 0 {
 				line = append(line, xText(o.Note))
 			}
-			pick.Rows = append(pick.Rows, line)
+			who.Rows = append(who.Rows, line)
 		}
 	}
 
@@ -237,5 +234,5 @@ func kitSheets(shop KitShop, orders []KitOrder, phone map[int]string) []xlsxShee
 	}{{"All orders", all}, {"Paid orders", in}} {
 		ord.Rows = append(ord.Rows, []xlsxCell{{}, xBold(t.name), {}, {}, {}, {}, xBoldMoney(t.s.pieces), xBoldMoney(t.s.off), xBoldMoney(t.s.total), xBoldMoney(t.s.club), {}, {}, xBoldMoney(t.s.card), xBoldMoney(t.s.fees)})
 	}
-	return []xlsxSheet{jak, pick, ord}
+	return []xlsxSheet{who, jak, ord}
 }

@@ -9,7 +9,7 @@ import (
 )
 
 // A small Excel workbook writer (.xlsx), for downloads that need more than
-// one sheet (the club kit's order for Jakroo, pickup list and payments).
+// one sheet (the club kit's who ordered what, order for Jakroo and payments).
 // Text is stored as text, never as a formula, and money as numbers shown
 // with a dollar sign, so totals add up in Excel, Numbers and Google Sheets.
 

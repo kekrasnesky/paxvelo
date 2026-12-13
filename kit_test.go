@@ -140,7 +140,7 @@ func TestKitOrder(t *testing.T) {
 		t.Errorf("spreadsheet: %d", w.Code)
 	} else {
 		_, sheets := readXLSX(t, w.Body.Bytes())
-		if !slices.Contains(sheets["Jakroo order"], "Bib shorts|L|0|2") || !slices.Contains(sheets["Orders"], "1|Pat Rider|pat@example.com||3|Club jersey M; Bib shorts L ×2|230|0|230|85|No||||Long legs") || len(sheets["Pickup"]) != 1 {
+		if !slices.Contains(sheets["Jakroo order"], "Bib shorts|L|0|2") || !slices.Contains(sheets["Orders"], "1|Pat Rider|pat@example.com||3|Club jersey M; Bib shorts L ×2|230|0|230|85|No||||Long legs") || !slices.Contains(sheets["Who ordered what"], "Pat Rider|Bib shorts|L|2|Not paid yet||pat@example.com|1") {
 			t.Errorf("spreadsheet: %q", sheets)
 		}
 	}

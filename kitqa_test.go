@@ -40,13 +40,16 @@ func TestKitSpreadsheet(t *testing.T) {
 	ao, _ := a.store.PlaceKitOrder(ada, map[int]map[string]int{jersey.ID: {kitKey("Women, Standard", "S"): 1}}, "", now)
 	a.store.SetKitPaid(po.ID, true, now)
 	a.store.SetKitPickup("Old Line Cycles, Wildewood")
+	if err := a.store.SetKitStage(po.ID, "ready"); err != nil {
+		t.Fatal(err)
+	}
 
 	w := do(t, h, admin, "GET", "/admin/kit/orders.xlsx", "", nil)
 	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" || !strings.Contains(w.Header().Get("Content-Disposition"), `filename="2027-club-kit-order.xlsx"`) {
 		t.Fatalf("download: %d %v", w.Code, w.Header())
 	}
 	names, sheets := readXLSX(t, w.Body.Bytes())
-	if strings.Join(names, ",") != "Jakroo order,Pickup,Orders" {
+	if strings.Join(names, ",") != "Who ordered what,Jakroo order,Orders" {
 		t.Errorf("sheets: %q", names)
 	}
 	jak := sheets["Jakroo order"]
@@ -62,9 +65,14 @@ func TestKitSpreadsheet(t *testing.T) {
 			t.Errorf("Jakroo order is missing %q: %q", want, jak)
 		}
 	}
-	pick := sheets["Pickup"]
-	if len(pick) != 3 || pick[1] != "Pat Rider|301-555-0101|pat@example.com|Club jersey|Men|Slim|M|2|1||=SUM(A1) my wife picks up" || pick[2] != "Pat Rider|301-555-0101|pat@example.com|Bib shorts|||L|1|1" {
-		t.Errorf("pickup (paid orders only): %q", pick)
+	// Every order, paid or not, by last name (Ada's is "<b>"): who ordered what.
+	if who := strings.Join(sheets["Who ordered what"], "\n"); who != strings.Join([]string{
+		"Member|Item|Gender|Fit|Size|Qty|Status|Phone|Email|Order #|Note",
+		"Ada Zimmer & Co <b>|Club jersey|Women|Standard|S|1|Not paid yet||ada@example.com|2",
+		"Pat Rider|Club jersey|Men|Slim|M|2|Ready to pick up|301-555-0101|pat@example.com|1|=SUM(A1) my wife picks up",
+		"Pat Rider|Bib shorts|||L|1|Ready to pick up|301-555-0101|pat@example.com|1",
+	}, "\n") {
+		t.Errorf("who ordered what:\n%s", who)
 	}
 	ord := sheets["Orders"]
 	if !slices.Contains(ord, "2|Ada Zimmer & Co <b>|ada@example.com||1|Club jersey Women, Standard, S|50|0|50|50|No") ||

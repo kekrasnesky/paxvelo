@@ -334,7 +334,7 @@
     {{else}}<label><img src="/admin/submitted/{{.ID}}/photo" alt="Photo shared by {{.Name}}" loading="lazy">
     <span><input type="checkbox" name="id" value="{{.ID}}" checked> Include</span></label>
     <input name="caption-{{.ID}}" value="{{.Caption}}" maxlength="200" placeholder="Caption (optional)" aria-label="Caption">{{end}}
-    <span class="small"><a class="sent-view" href="/admin/submitted/{{.ID}}/photo" target="_blank" rel="noopener">View larger</a> · <a href="/admin/submitted/{{.ID}}/photo?download=1">Download</a></span>
+    <span class="small"><a class="sent-view" href="/admin/submitted/{{.ID}}/photo" target="_blank" rel="noopener">View larger</a> · <a href="/admin/submitted/{{.ID}}/photo?download=1" download>Download</a></span>
   </div>{{end}}</div>
   {{if $b.Waiting}}{{$to := or $b.AlbumName "a new album"}}{{range .Albums}}{{if eq .ID $b.Album}}{{$to = .Title}}{{end}}{{end}}<div class="wrap-row sent-actions">
     {{if gt $b.Waiting 1}}<label class="sent-all check"><input type="checkbox" checked> All {{$b.Waiting}}</label>{{end}}
