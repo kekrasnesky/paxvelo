@@ -105,7 +105,7 @@ func (a *App) kitPay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	t := r.PostFormValue("t")
-	v := a.kitView(t)
+	v := a.kitViewFor(r, t)
 	v.View = "checkout"
 	switch {
 	case v.Test:

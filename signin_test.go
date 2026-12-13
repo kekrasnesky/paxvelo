@@ -471,8 +471,7 @@ func TestSignOutForgetsKit(t *testing.T) {
 			t.Errorf("a signed-in page should say so for sw.js")
 		}
 		r := httptest.NewRequest("POST", path, nil)
-		r.AddCookie(in)
-		r.AddCookie(kit)
+		r.AddCookie(in) // not the kit cookie: it's on /kit, so a browser doesn't send it here
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
 		c := cookieNamed(w, kitCookie)
@@ -488,6 +487,34 @@ func TestSignOutForgetsKit(t *testing.T) {
 	}
 	if sw, _ := webFS.ReadFile("web/static/sw.js"); !strings.Contains(string(sw), "!res.headers.get('X-Signed-In')") {
 		t.Error("sw.js should keep no page made for a signed-in member")
+	}
+}
+
+// Signed in, the store keeps no cookie of its own and puts no link in its
+// addresses, and the browser keeps no copy of the cart: once they sign out
+// (Safari, or the home-screen app), the store shows no cart.
+func TestSignedInKitLeavesNothing(t *testing.T) {
+	a, h, _ := testApp(t)
+	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, a.cfg.ThisYear())
+	in := signIn(t, a, h, m, "")
+	for _, path := range []string{"/kit", "/kit?t=" + m.Token, "/kit/cart", "/kit/cart?t=" + m.Token} {
+		w := do(t, h, in, "GET", path, "", nil)
+		if c := cookieNamed(w, kitCookie); c != nil && c.MaxAge >= 0 {
+			t.Errorf("%s signed in should keep no kit cookie: %v", path, c)
+		}
+		if strings.Contains(w.Body.String(), "t="+m.Token) {
+			t.Errorf("%s signed in should leave the link out of the store's addresses", path)
+		}
+		if w.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("%s: a member's cart should not be kept by the browser", path)
+		}
+	}
+	w := do(t, h, in, "POST", "/signout", "", nil)
+	if c := cookieNamed(w, kitCookie); c == nil || c.MaxAge >= 0 {
+		t.Error("signing out should expire the kit cookie even when the browser didn't send it")
+	}
+	if b := do(t, h, nil, "GET", "/kit/cart", "", nil).Body.String(); strings.Contains(b, "t="+m.Token) {
+		t.Error("signed out, the cart should be nobody's")
 	}
 }
 

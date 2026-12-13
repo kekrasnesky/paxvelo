@@ -35,7 +35,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 ### Member page (`/membership?t=`)
 
 - My Membership is in the main menu and the footer.
-- Opening a member's link sets an HttpOnly `pv_member` cookie (path `/membership`, 400 days, holds their token), so plain `/membership` opens their page on that device; a signed-in device opens their page too (`signedIn` wins over the cookie; `/kit` the same, `kitToken`).
+- Opening a member's link sets an HttpOnly `pv_member` cookie (path `/membership`, 400 days, holds their token), so plain `/membership` opens their page on that device; a signed-in device opens their page too (`signedIn` wins over the cookie; `/kit` the same, `kitToken`). Signed in, the store sets no `pv_kit`, even on their own `?t=` link, and its links leave `?t=` out (`kitViewFor`, `SignedIn`), so nothing in the browser or its history opens their cart after they sign out; a member's kit page is `Cache-Control: no-store`.
 - "Sign out of this device" (`POST /membership/forget`) clears it
 - without either, `/membership` is a Sign in form (**Email me a sign-in link**, `POST /membership/link`; honeypot + form token (`membershipData.FT`, `unsubData.FT`; the join result's copy uses the join form's) + 5/hour/IP, also on the unsubscribe page and the join result):
   - a member who can sign in gets the usual sign-in email (`mailSigninLink`, next `/membership`), so there is one way in
@@ -102,7 +102,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - Signing in and each day's first page also set `Member.LastSeen` (kept after signing out); the admin member page's line under the name shows "last on the site <date>" or "never signed in" (`Store.LastSeen`: that, or a device's `Seen` from before it was kept).
 - Karl chose this per-member date (Dec 2026), admins only, on the member page only (not the Members list).
 - `/signin` signed in shows who, My Membership, My routes and Club calendar, and **Sign out of this device** (`POST /signout`, ends the session); the member page's sign-out does both.
-- Both (`forgetSignin`) also expire `pv_kit` and send `Clear-Site-Data: "cache"`; signed-in requests carry `X-Signed-In: 1` (`secureHeaders`) so sw.js keeps no offline copy that could show member photos.
+- Both (`forgetSignin`) also expire `pv_kit` always (it's on `/kit`, so the browser never sends it to the sign-out, and only an unconditional expiry reaches it) and send `Clear-Site-Data: "cache"`; signed-in requests carry `X-Signed-In: 1` (`secureHeaders`) so sw.js keeps no offline copy that could show member photos.
 - The My membership link in club emails never signs in (it gets forwarded).
 - Signed in (`calBase`: `SignedName`, `Trusted` = dues paid): I'll lead and Add to the Calendar use their name (no name box; the spot keeps `Leader.Member`), a paid-up member's ride skips review (no PIN box),
   - and on a ride they lead (`leaderAs`: `Leader.Member`, else the same name) Leading this ride? opens with "Signed in as …" instead of name + PIN (works with no club PIN set; `leaderPost` takes it before the PIN) and other groups' I'll lead buttons are hidden.
@@ -285,8 +285,9 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
   - `Variants` = every mix, "Men, Slim"; lines keep it as `Opts`; the totals table has a row per mix and the spreadsheet a column per option),
   - `Limit` = how many per member at the member price (more go in as separate `Full` lines at the regular price, `priced`; page says "Save $75 on your first", site.js adds up the same way);
   - **Counts with** (`Shares`, another piece's ID, the edit box's select of pieces that share with none) makes one member-price count between pieces, like a Women's jersey of its own with the Club jersey:
-    - `group` follows it (a removed piece ends the chain), `placeKitOrder` uses one count per group in the store's order,
+    - `group` follows it (a removed piece ends the chain), `kitLines` (placing or changing an order) uses one count per group in the store's order,
     - `SaveKitItem` keeps one `Limit` across the group (a piece joining takes the group's; otherwise the one saved goes to all),
+    - and when a piece's prices, `Limit` or `Shares` change it prices this round's unpaid orders again (`repriceKitOrders`; not paid ones, nor part-paid by card), so carts filled before follow the new rule,
     - and the saving's tooltip says "Counts with <names>" (`SharedWith`, pieces on show),
   - sizes, hidden; unpriced = not shown; seeded jersey + bibs once,
   - order window (`Open` + `Closes`; Taking orders needs a last day that hasn't passed; `Opened` = the day it last opened), **Paying by card** (`kitcard.go`, while Stripe is set up, `kitCardOn` = `payCfg().Stripe()`):

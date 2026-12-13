@@ -648,6 +648,11 @@ func (s *Store) SaveKitItem(it KitItem) (int, error) {
 		it.Shares = 0
 	}
 	joined := it.Shares != 0 && (i < 0 || k.Items[i].Shares != it.Shares)
+	repriced := it.Shares != 0 // a new piece joining a group can change its limit
+	if i >= 0 {
+		old := k.Items[i]
+		repriced = old.MemberPrice != it.MemberPrice || old.Price != it.Price || old.Limit != it.Limit || old.Shares != it.Shares
+	}
 	if i < 0 {
 		k.NextItem++
 		it.ID = k.NextItem
@@ -669,6 +674,9 @@ func (s *Store) SaveKitItem(it KitItem) (int, error) {
 		if k.group(o.ID) == g {
 			o.Limit = it.Limit
 		}
+	}
+	if repriced {
+		s.repriceKitOrders()
 	}
 	return it.ID, s.save()
 }
@@ -753,26 +761,19 @@ func (s *Store) ChangeKitOrder(m Member, change func(want map[int]map[string]int
 	defer s.mu.Unlock()
 	want, note := map[int]map[string]int{}, ""
 	for _, o := range s.d.Kit.Orders {
-		if o.Member != m.ID || o.Round != s.d.Kit.Round {
-			continue
-		}
-		note = o.Note
-		for _, l := range o.Lines {
-			if want[l.Item] == nil {
-				want[l.Item] = map[string]int{}
-			}
-			want[l.Item][kitKey(l.Opts, l.Size)] += l.Qty
+		if o.Member == m.ID && o.Round == s.d.Kit.Round {
+			want, note = kitWant(o.Lines), o.Note
 		}
 	}
 	change(want, &note)
 	return s.placeKitOrder(m, want, note, now)
 }
 
-func (s *Store) placeKitOrder(m Member, want map[int]map[string]int, note string, now time.Time) (KitOrder, error) {
-	k := &s.d.Kit
-	if !k.IsOpen(now) {
-		return KitOrder{}, errKitClosed
-	}
+// kitLines prices what a member wants (item ID → kitKey → how many) as the
+// store stands: each member-price limit counted once across the pieces that
+// share it. Pieces the store no longer offers as they were ordered (hidden,
+// removed, a size or option changed) stay as they were in was, fewer if asked.
+func (k *KitShop) kitLines(want map[int]map[string]int, was []KitLine) []KitLine {
 	var lines []KitLine
 	priced := map[int]map[string]bool{}
 	left := map[int]*int{} // member-price count left, by group
@@ -793,27 +794,66 @@ func (s *Store) placeKitOrder(m Member, want map[int]map[string]int, note string
 			lines = append(lines, ls...)
 		}
 	}
+	rest := map[int]map[string]int{}
+	for id, w := range want {
+		rest[id] = maps.Clone(w)
+	}
+	for _, l := range was {
+		key := kitKey(l.Opts, l.Size)
+		if priced[l.Item][key] {
+			continue
+		}
+		if q := min(l.Qty, rest[l.Item][key]); q > 0 {
+			l.Qty = q
+			rest[l.Item][key] -= q
+			lines = append(lines, l)
+		}
+	}
+	return lines
+}
+
+// kitWant is what an order's lines ask for: item ID → kitKey → how many.
+func kitWant(lines []KitLine) map[int]map[string]int {
+	want := map[int]map[string]int{}
+	for _, l := range lines {
+		if want[l.Item] == nil {
+			want[l.Item] = map[string]int{}
+		}
+		want[l.Item][kitKey(l.Opts, l.Size)] += l.Qty
+	}
+	return want
+}
+
+// repriceKitOrders prices this round's unpaid orders again after a piece's
+// prices or member-price limit changed, so a cart filled before (both
+// jerseys at the member price, say) follows the new rule. Paid ones keep
+// what they paid, and part-paid ones by card are left for the treasurer.
+func (s *Store) repriceKitOrders() {
+	k := &s.d.Kit
+	for _, o := range k.Orders {
+		if o.Round != k.Round || o.Paid() || len(o.Cards) > 0 {
+			continue
+		}
+		if lines := k.kitLines(kitWant(o.Lines), o.Lines); len(lines) > 0 {
+			o.Lines = lines
+		}
+	}
+}
+
+func (s *Store) placeKitOrder(m Member, want map[int]map[string]int, note string, now time.Time) (KitOrder, error) {
+	k := &s.d.Kit
+	if !k.IsOpen(now) {
+		return KitOrder{}, errKitClosed
+	}
 	i := slices.IndexFunc(k.Orders, func(o *KitOrder) bool { return o.Member == m.ID && o.Round == k.Round })
 	if i >= 0 && k.Orders[i].Paid() {
 		return *k.Orders[i], errKitPaid
 	}
-	if i >= 0 { // pieces the store no longer offers as ordered (hidden, removed, a size or option changed) stay as they were, fewer if asked
-		left := map[int]map[string]int{}
-		for id, w := range want {
-			left[id] = maps.Clone(w)
-		}
-		for _, l := range k.Orders[i].Lines {
-			key := kitKey(l.Opts, l.Size)
-			if priced[l.Item][key] {
-				continue
-			}
-			if q := min(l.Qty, left[l.Item][key]); q > 0 {
-				l.Qty = q
-				left[l.Item][key] -= q
-				lines = append(lines, l)
-			}
-		}
+	var was []KitLine
+	if i >= 0 {
+		was = k.Orders[i].Lines
 	}
+	lines := k.kitLines(want, was)
 	if len(lines) == 0 && (i < 0 || len(k.Orders[i].Cards) == 0) { // one with card payments stays, for the treasurer
 		if i >= 0 {
 			k.Orders = slices.Delete(k.Orders, i, i+1)

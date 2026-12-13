@@ -20,7 +20,9 @@ import (
 // limit and the survey thank-you work as they always have. From a member's
 // own link (/kit?t=) or signed in, Add to cart reserves pieces; the link is
 // remembered in a cookie on /kit (and the pages under it), like
-// /membership's, so the store opens their cart next time.
+// /membership's, so the store opens their cart next time. Signed in, nothing
+// is remembered and links carry no ?t=, and every sign-out expires the cookie,
+// so a signed-out browser shows no cart.
 
 const kitCookie = "pv_kit"
 
@@ -33,6 +35,7 @@ type kitView struct {
 	Items     []KitItem // the ones on show
 	Open      bool
 	Token     string
+	SignedIn  bool // the token is the signed-in member's: links need no ?t=
 	Member    *Member
 	Lapsed    bool // their dues ran out: no member prices until they renew
 	Test      bool // the link in a test email
@@ -107,9 +110,10 @@ func (v kitView) Others() []KitItem {
 }
 
 // U is a store address carrying the member's link, so the pages work for a
-// member whose browser doesn't keep the cookie.
+// member whose browser doesn't keep the cookie. Signed in, it needs none, and
+// leaves none in the browser's history once they sign out.
 func (v kitView) U(path string) string {
-	if v.Token == "" || v.Invalid {
+	if v.Token == "" || v.Invalid || v.SignedIn {
 		return path
 	}
 	sep := "?"
@@ -206,16 +210,19 @@ func (v kitView) PayLink() string {
 }
 
 func (a *App) kitToken(w http.ResponseWriter, r *http.Request) string {
+	me, in := a.signedIn(r)
 	if t := r.URL.Query().Get("t"); t != "" {
-		if t != testToken {
+		// Their own link while signed in isn't kept: the sign-in is enough,
+		// and signing out then leaves nothing behind on /kit.
+		if t != testToken && !(in && t == me.Token) {
 			if _, ok := a.store.MemberByToken(t); ok {
 				a.rememberKit(w, t, 400*24*3600)
 			}
 		}
 		return t
 	}
-	if m, ok := a.signedIn(r); ok {
-		return m.Token
+	if in {
+		return me.Token
 	}
 	if c, err := r.Cookie(kitCookie); err == nil {
 		return c.Value
@@ -266,6 +273,16 @@ func (a *App) kitView(token string) kitView {
 	return v
 }
 
+// kitViewFor is kitView for this request: signed in as the token's member,
+// its links leave the token out.
+func (a *App) kitViewFor(r *http.Request, token string) kitView {
+	v := a.kitView(token)
+	if m, ok := a.signedIn(r); ok && token != "" && m.Token == token {
+		v.SignedIn, v.MyLink = true, "/membership"
+	}
+	return v
+}
+
 // kitStore is the store's own pages' start: kit.md removed means the team
 // store, as before; otherwise the view for the member's link, sign-in or
 // cookie (a remembered member since deleted is forgotten).
@@ -275,7 +292,7 @@ func (a *App) kitStore(w http.ResponseWriter, r *http.Request) (kitView, bool) {
 		return kitView{}, false
 	}
 	t := a.kitToken(w, r)
-	v := a.kitView(t)
+	v := a.kitViewFor(r, t)
 	if v.Invalid && r.URL.Query().Get("t") == "" {
 		a.rememberKit(w, "", -1)
 		v = a.kitView("")
@@ -343,7 +360,7 @@ func (a *App) kitCheckout(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	v := a.kitView(t)
+	v := a.kitViewFor(r, t)
 	v.View = "checkout"
 	if v.Member == nil || v.Order == nil || len(v.Order.Lines) == 0 || (!v.Order.Paid() && (v.Lapsed || !v.Open)) {
 		http.Redirect(w, r, v.U("/kit/cart"), http.StatusSeeOther)
@@ -365,6 +382,9 @@ func (a *App) renderKit(w http.ResponseWriter, status int, v kitView) {
 	case v.View == "checkout":
 		title = "Checkout — " + title
 	}
+	if v.Token != "" { // a member's cart: never kept by the browser, so it can't show after they sign out
+		w.Header().Set("Cache-Control", "no-store")
+	}
 	a.site.render(w, status, "kit", "/kit", title, v)
 }
 
@@ -381,7 +401,7 @@ func (a *App) kitChange(w http.ResponseWriter, r *http.Request, view string, nex
 		return
 	}
 	t := r.PostFormValue("t")
-	v := a.kitView(t)
+	v := a.kitViewFor(r, t)
 	v.View = view
 	if view == "product" {
 		if it, ok := v.kitItem(r); ok {

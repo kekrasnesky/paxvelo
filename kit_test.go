@@ -308,3 +308,39 @@ func TestKitOnMembershipClosed(t *testing.T) {
 		t.Error("an open shop should offer Reserve my kit, on a glowing tile")
 	}
 }
+
+// The member price on one jersey, men's or women's: with the women's jersey
+// counting with the men's, a member gets one of them at the member price, and
+// a cart filled with both before that was set is priced again when it is.
+func TestKitOneJerseyAtMemberPrice(t *testing.T) {
+	a, _, _ := testApp(t)
+	s := a.store
+	s.SetKitShop("Kit", true, "", "", false, 0, 0)
+	pat, _, _ := s.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, a.cfg.ThisYear())
+	sam, _, _ := s.Join(memberDetails{Name: "Sam Rider", Email: "sam@example.com", Plan: "individual"}, a.cfg.ThisYear())
+	men, _ := s.SaveKitItem(KitItem{Name: "Men's jersey", MemberPrice: 5000, Price: 10000, Limit: 1, Sizes: []string{"M"}})
+	women := KitItem{Name: "Women's jersey", MemberPrice: 5000, Price: 10000, Limit: 1, Sizes: []string{"M"}}
+	women.ID, _ = s.SaveKitItem(women)
+	both := map[int]map[string]int{men: {kitKey("", "M"): 1}, women.ID: {kitKey("", "M"): 1}}
+	if o, _ := s.PlaceKitOrder(pat, both, "", time.Now()); o.Pieces() != 10000 {
+		t.Fatalf("each with its own limit, both are at the member price: %d", o.Pieces())
+	}
+	o, _ := s.PlaceKitOrder(sam, both, "", time.Now())
+	s.SetKitPaid(o.ID, true, time.Now())
+
+	women.Shares = men
+	if _, err := s.SaveKitItem(women); err != nil {
+		t.Fatal(err)
+	}
+	if o, _ := s.KitOrderFor(pat.ID); o.Pieces() != 15000 {
+		t.Errorf("counting together, a cart with both should have one at the regular price: %d", o.Pieces())
+	}
+	if o, _ := s.KitOrderFor(sam.ID); o.Pieces() != 10000 {
+		t.Errorf("a paid order keeps what was paid: %d", o.Pieces())
+	}
+	for _, w := range []map[int]map[string]int{both, {women.ID: {kitKey("", "M"): 2}}} {
+		if o, _ := s.PlaceKitOrder(pat, w, "", time.Now()); o.Pieces() != 15000 {
+			t.Errorf("one jersey at the member price, whichever: %v → %d", w, o.Pieces())
+		}
+	}
+}

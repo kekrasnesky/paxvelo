@@ -574,9 +574,9 @@ func (a *App) forgetSignin(w http.ResponseWriter, r *http.Request) {
 	if _, err := r.Cookie(signedInMark); err == nil {
 		a.setSignedInMark(w, Member{}, -1)
 	}
-	if _, err := r.Cookie(kitCookie); err == nil {
-		a.rememberKit(w, "", -1) // the kit page's own link (kitpage.go)
-	}
+	// The kit page's own link (kitpage.go), always: it lives on /kit, so the
+	// browser never sends it here and there's no telling whether it's kept.
+	a.rememberKit(w, "", -1)
 	// Pages kept for no signal and photos in the browser's cache may show
 	// what only members see (sw.js keeps none made for a signed-in member
 	// now, but a copy from before may linger).

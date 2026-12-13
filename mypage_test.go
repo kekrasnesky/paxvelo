@@ -318,8 +318,8 @@ func TestRememberedMember(t *testing.T) {
 		t.Fatal("My Membership should open their page on this device")
 	}
 	w = do(t, h, c, "POST", "/membership/forget", "", nil)
-	if k := w.Result().Cookies(); len(k) != 1 || k[0].MaxAge >= 0 || !strings.Contains(followed(t, h, w), "Signed out of this device") {
-		t.Errorf("signing out should forget them: %+v", k)
+	if k := w.Result().Cookies(); len(k) != 2 || k[0].MaxAge >= 0 || k[1].MaxAge >= 0 || !strings.Contains(followed(t, h, w), "Signed out of this device") {
+		t.Errorf("signing out should forget them (and the kit's cookie): %+v", k)
 	}
 	// A remembered member since deleted: forgotten, and offered a fresh link.
 	a.store.mu.Lock()
