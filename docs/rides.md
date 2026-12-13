@@ -395,6 +395,14 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - `POST /calendar/ride/{key}/comment`: same origin, honeypot, `riderToken` (any age, signed in), text trimmed, line breaks kept, a run of blank lines → one (3 at most), cut to 500 letters (`cleanComment`); 20/hour/IP and 10/hour/member; 200 per ride; back to `#comments` (also with `from=card`).
 - `POST …/comment/{id}/delete`: its author only (the admin session's cookie isn't sent on public pages); admins remove any on the ride's admin page (Comments card, `POST /admin/rides/{key}/comments/{id}/remove`, every admin).
 - The page is `no-store` and `X-Signed-In` pages aren't kept by sw.js, so one member's Delete buttons aren't cached.
+
+#### Shadowban (`Member.CommentsHidden`, `RideComment.Hidden`)
+
+- The ride's admin Comments card has **Shadowban** / **Unban** by each member's comment (`POST /admin/members/{id}/shadowban`, `on=1|0`, `ride=` sends it back to the ride; president and the setup password only, `a.president`, so other admins see neither button); the member page shows a Shadowbanned tag and Unban.
+- `SetCommentsHidden` sets the member flag and `Hidden` on their comments on every ride; new comments take `Hidden` from the flag when posted, so Unban shows them all again.
+- A hidden comment shows only to its author, signed in (`commentViews`); posting looks the same to them ("Comment posted.").
+- `CommentCount` (ride cards, home) leaves hidden ones out; the author's own My Membership card counts theirs, so nothing looks off to them.
+- Comment emails leave them out (`mailRideComments`); admins see them on the ride's admin page with a Hidden tag.
 - Ride cards add `rc-count` (message icon + N, tooltip "N comments") to the foot; the home page's next rides redraw within a minute like `GoingCount` (`upcomingLoop`).
 - The My Membership card has the Comments pill `.mr-cbtn` (with the count) and, open, the last 3 comments and `form.mr-cform` (`from=card`), in every state (Join ride, waiver, You're in).
 

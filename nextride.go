@@ -179,6 +179,7 @@ func (a *App) nextRideOf(r *http.Request, m Member, after string) *nextRideView 
 		v.Waiver = !a.waiverCounts(m.ID, o.Date)
 	}
 	v.Recent = a.commentViews(r, o)
+	v.Comments = max(v.Comments, len(v.Recent)) // with their own shadowbanned ones, so nothing looks off to them
 	v.Recent = v.Recent[max(0, len(v.Recent)-recentComments):]
 	v.CanComment = a.commentsOpen(o.CalRide)
 	return v

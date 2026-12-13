@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"log"
 	"net/http"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -30,6 +31,56 @@ type RideComment struct {
 	Name   string    `json:"name"` // their short name when they wrote it
 	Text   string    `json:"text"`
 	Added  time.Time `json:"added"`
+	// Hidden: its author is shadowbanned, so only they see it.
+	Hidden bool `json:"hidden,omitempty"`
+}
+
+// SetCommentsHidden shadowbans a member, or lifts it: their comments on
+// every ride, past and to come, show only to them.
+func (s *Store) SetCommentsHidden(id int, on bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m := s.byID(id)
+	if m == nil {
+		return errors.New("no such member")
+	}
+	m.CommentsHidden = on
+	for _, c := range s.d.CalRides {
+		if !slices.ContainsFunc(c.Comments, func(x RideComment) bool { return x.Member == id && x.Hidden != on }) {
+			continue
+		}
+		c.Comments = slices.Clone(c.Comments)
+		for i := range c.Comments {
+			if c.Comments[i].Member == id {
+				c.Comments[i].Hidden = on
+			}
+		}
+	}
+	return s.save()
+}
+
+// shadowban is POST /admin/members/{id}/shadowban (on=1 or 0), from a
+// ride's Comments card or the member's page; it goes back where it came from.
+// The president and the setup password only.
+func (a *App) shadowban(w http.ResponseWriter, r *http.Request) {
+	id, _ := strconv.Atoi(r.PathValue("id"))
+	on := r.FormValue("on") == "1"
+	to := "/admin/members/" + strconv.Itoa(id)
+	if key := r.FormValue("ride"); key != "" {
+		to = "/admin/rides/" + url.PathEscape(key)
+	}
+	if err := a.store.SetCommentsHidden(id, on); err != nil {
+		back(w, r, to+"?err=no-member")
+		return
+	}
+	ok := "?ok=unbanned"
+	if on {
+		ok = "?ok=shadowbanned"
+	}
+	if strings.HasPrefix(to, "/admin/rides/") {
+		ok += "#comments"
+	}
+	back(w, r, to+ok)
 }
 
 const (
@@ -104,6 +155,9 @@ func (a *App) commentViews(r *http.Request, o RideOcc) []commentView {
 	}
 	out := make([]commentView, 0, len(o.Comments))
 	for _, c := range o.Comments {
+		if c.Hidden && (!in || c.Member != m.ID) {
+			continue // shadowbanned: only its author sees it
+		}
 		t := c.Added.In(a.cfg.Location)
 		v := commentView{ID: c.ID, Name: c.Name, Initials: initials(c.Name), Photo: photos[c.Member],
 			Text: commentHTML(c.Text), When: t.Format("Jan 2, 3:04 PM"), Full: t.Format("Monday, January 2, 2006 at 3:04 PM"), ISO: t.Format(time.RFC3339),
@@ -122,8 +176,17 @@ func commentHTML(s string) template.HTML {
 	return template.HTML(strings.Join(lines, "<br>"))
 }
 
-// CommentCount is how many comments a ride has, for its card.
-func (o RideOcc) CommentCount() int { return len(o.Comments) }
+// CommentCount is how many comments a ride has, for its card: the ones
+// everyone sees.
+func (o RideOcc) CommentCount() int {
+	n := 0
+	for _, c := range o.Comments {
+		if !c.Hidden {
+			n++
+		}
+	}
+	return n
+}
 
 // postComment is POST /calendar/ride/{key}/comment, from the ride page or
 // the next ride card (from=card; the card's script only checks it worked).
@@ -159,7 +222,7 @@ func (a *App) postComment(w http.ResponseWriter, r *http.Request) {
 		if len(c.Comments) >= maxComments {
 			return errCommentsFull
 		}
-		c.Comments = append(slices.Clone(c.Comments), RideComment{ID: randHex(6), Member: m.ID, Name: shortName(m.Name), Text: text, Added: time.Now().UTC()})
+		c.Comments = append(slices.Clone(c.Comments), RideComment{ID: randHex(6), Member: m.ID, Name: shortName(m.Name), Text: text, Added: time.Now().UTC(), Hidden: m.CommentsHidden})
 		return nil
 	})
 	switch {
@@ -342,6 +405,9 @@ func (a *App) mailRideComments(key string) {
 		}
 		var lines []string
 		for _, x := range batch {
+			if x.Hidden {
+				continue // shadowbanned
+			}
 			if x.Member != 0 && (slices.Contains(to.Members, x.Member) || authors[x.Member] == strings.ToLower(to.Email)) {
 				continue // their own
 			}

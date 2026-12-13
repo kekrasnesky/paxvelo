@@ -509,7 +509,8 @@ func (a *App) routes() http.Handler {
 	mux.Handle("POST /admin/rides/{key}/mail/stop", a.auth(a.adminStopRideMail)) // ridemail.go
 	mux.Handle("POST /admin/rides/{key}/mail/now", a.auth(a.adminSendRideMail))
 	mux.Handle("POST /admin/rides/{key}/riders/{id}/remove", a.auth(a.removeRiderAdmin))
-	mux.Handle("POST /admin/rides/{key}/comments/{id}/remove", a.auth(a.removeCommentAdmin)) // ridecomments.go
+	mux.Handle("POST /admin/rides/{key}/comments/{id}/remove", a.auth(a.removeCommentAdmin))     // ridecomments.go
+	mux.Handle("POST /admin/members/{id}/shadowban", a.president("/admin/members", a.shadowban)) // ridecomments.go
 	mux.Handle("POST /admin/rides/{key}/approve", a.auth(a.approveRide))
 	mux.Handle("POST /admin/rides/{key}/delete", a.auth(a.deleteRideAdmin))
 	mux.Handle("POST /admin/rides/{key}/newsletter", a.boardOnly(a.eventToNewsletter))

@@ -398,8 +398,8 @@
 {{if not $f.New}}{{with $f.Comments}}<section class="card" id="comments">
   <h2>Comments <span class="tag">{{len .}}</span></h2>
   <table class="tight cards"><thead><tr><th>Name</th><th>Comment</th><th>Written</th><th><span class="sr">Remove</span></th></tr></thead><tbody>
-  {{range .}}<tr><td data-label="Name">{{.Name}}</td><td data-label="Comment">{{.Text}}</td><td data-label="Written">{{.Added.Format "Jan 2, 3:04 PM"}}</td>
-    <td class="right row-acts"><form method="post" action="/admin/rides/{{$f.Key}}/comments/{{.ID}}/remove" class="inline"><button class="link danger" onclick="return confirm('Remove this comment?')">{{icon "x"}}Remove</button></form></td></tr>{{end}}
+  {{range .}}<tr><td data-label="Name">{{if .Member}}<a href="/admin/members/{{.Member}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}{{if .Hidden}} <span class="tag" title="Shadowbanned: only they see it">Hidden</span>{{end}}</td><td data-label="Comment">{{.Text}}</td><td data-label="Written">{{.Added.Format "Jan 2, 3:04 PM"}}</td>
+    <td class="right row-acts">{{if and .Member $.IsPresident}}<form method="post" action="/admin/members/{{.Member}}/shadowban" class="inline"><input type="hidden" name="ride" value="{{$f.Key}}">{{if .Hidden}}<button class="link" name="on" value="0">{{icon "undo"}}Unban</button>{{else}}<button class="link danger" name="on" value="1" title="Their comments show only to them" onclick="return confirm('Shadowban {{.Name}}?')">{{icon "ban"}}Shadowban</button>{{end}}</form> {{end}}<form method="post" action="/admin/rides/{{$f.Key}}/comments/{{.ID}}/remove" class="inline"><button class="link danger" onclick="return confirm('Remove this comment?')">{{icon "x"}}Remove</button></form></td></tr>{{end}}
   </tbody></table>
 </section>{{end}}{{end}}
 {{if not $f.New}}<div class="wrap-row footnote">

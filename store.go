@@ -68,6 +68,9 @@ type Member struct {
 	NoEvents     bool `json:"no_events,omitempty"`
 	// When they ticked "I agree to the club terms" on the join form.
 	TermsAgreed *time.Time `json:"terms_agreed,omitempty"`
+	// CommentsHidden is a shadowban (ridecomments.go): their ride comments
+	// show only to them, and go in no one's email.
+	CommentsHidden bool `json:"comments_hidden,omitempty"`
 	// Other adults who ride on their Family plan, each signing their own
 	// waiver (household.go).
 	Household []HouseholdAdult `json:"household,omitempty"`

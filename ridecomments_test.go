@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -269,6 +270,106 @@ func TestRideCommentEmails(t *testing.T) {
 	}
 	if page := do(t, h, nil, "GET", "/calendar/ride/"+o.Key+"/comments/stop?t=nonsense", "", nil).Body.String(); !strings.Contains(page, "Link not recognized") {
 		t.Error("a made-up code")
+	}
+}
+
+// A shadowbanned member's comments, old and new, show only to them: not on
+// the page, cards or counts for anyone else, and in no one's email. Unban
+// brings them all back.
+func TestRideCommentShadowban(t *testing.T) {
+	a, h, admin, o, karl, karlIn, _, samIn := commentApp(t)
+	var mu sync.Mutex
+	got := map[string][]string{}
+	a.mailer.onSend = func(to, subject, body string) {
+		mu.Lock()
+		got[to] = append(got[to], body)
+		mu.Unlock()
+	}
+	a.store.UpdateRide(o.Key, func(c *CalRide) error {
+		c.Riders = []RideRider{{ID: "r1", Name: "Dana Newcomb", Email: "dana@example.com", Added: time.Now()}}
+		return nil
+	})
+	comment(t, a, h, karlIn, o.Key, "Before the ban", nil)
+	page := do(t, h, admin, "GET", "/admin/rides/"+o.Key, "", nil).Body.String()
+	ban := "/admin/members/" + strconv.Itoa(karl.ID) + "/shadowban"
+	if !strings.Contains(page, `action="`+ban+`"`) || !strings.Contains(page, "Shadowban") {
+		t.Fatalf("admin ride page has no Shadowban:\n%s", page)
+	}
+	// Only the president (or the setup password): other admins see no
+	// button, and their post changes nothing.
+	web, board, _ := adminLevels(t, a)
+	for name, c := range map[string]*http.Cookie{"website admin": web, "board": board} {
+		if p := do(t, h, c, "GET", "/admin/rides/"+o.Key, "", nil).Body.String(); strings.Contains(p, `action="`+ban+`"`) {
+			t.Errorf("%s sees Shadowban", name)
+		}
+		ct, body := form(url.Values{"on": {"1"}, "ride": {o.Key}})
+		do(t, h, c, "POST", ban, ct, body)
+		if m, _ := a.store.MemberByID(karl.ID); m.CommentsHidden {
+			t.Fatalf("%s shadowbanned them", name)
+		}
+	}
+	ct, body := form(url.Values{"on": {"1"}, "ride": {o.Key}})
+	if loc := do(t, h, admin, "POST", ban, ct, body).Header().Get("Location"); loc != "/admin/rides/"+o.Key+"?ok=shadowbanned#comments" {
+		t.Errorf("after Shadowban: %q", loc)
+	}
+	if loc := comment(t, a, h, karlIn, o.Key, "After the ban", nil); !strings.Contains(loc, "ok=commented") {
+		t.Fatalf("a shadowbanned post looks refused: %q", loc)
+	}
+	for _, c := range rideComments(a, o.Key) {
+		if !c.Hidden {
+			t.Errorf("not hidden: %+v", c)
+		}
+	}
+
+	for name, c := range map[string]*http.Cookie{"signed out": nil, "another member": samIn} {
+		p := do(t, h, c, "GET", "/calendar/ride/"+o.Key, "", nil).Body.String()
+		if strings.Contains(p, "the ban") || strings.Contains(p, `class="rc-n"`) {
+			t.Errorf("%s sees them:\n%s", name, p)
+		}
+	}
+	p := do(t, h, karlIn, "GET", "/calendar/ride/"+o.Key, "", nil).Body.String()
+	if !strings.Contains(p, "Before the ban") || !strings.Contains(p, "After the ban") || !strings.Contains(p, `<span class="rc-n">2</span>`) {
+		t.Errorf("the author doesn't see their own:\n%s", p)
+	}
+	a.store.SetNextRideCard(nextRideAll)
+	if card := do(t, h, karlIn, "GET", "/calendar/next?after="+o.Key, "", nil).Body.String(); !strings.Contains(card, `</svg><span>2</span></a>`) || !strings.Contains(card, "After the ban") {
+		t.Errorf("the author's card:\n%s", card)
+	}
+	if card := do(t, h, samIn, "GET", "/calendar/next?after="+o.Key, "", nil).Body.String(); strings.Contains(card, "the ban") || strings.Contains(card, `22Z"/></svg><span>`) { // the Comments pill shows no count
+		t.Errorf("another member's card:\n%s", card)
+	}
+	o, _ = a.store.Ride(o.Key)
+	if strings.Contains(string(rideCard(o)), "rc-count") {
+		t.Error("the ride card counts hidden comments")
+	}
+
+	// Emails leave them out; a member's own comment still goes.
+	a.mailComments(time.Now().Add(commentMailWait + time.Second))
+	a.mailer.bg.Wait()
+	if len(got) != 0 {
+		t.Fatalf("hidden comments emailed: %v", got)
+	}
+	comment(t, a, h, samIn, o.Key, "Count me in", nil)
+	a.mailComments(time.Now().Add(commentMailWait + time.Second))
+	a.mailer.bg.Wait()
+	if d := got["dana@example.com"]; len(d) != 1 || strings.Contains(d[0], "the ban") || !strings.Contains(d[0], "Count me in") {
+		t.Errorf("dana got %v", d)
+	}
+
+	// Admins see them, marked; the member page has Unban.
+	if page := do(t, h, admin, "GET", "/admin/rides/"+o.Key, "", nil).Body.String(); !strings.Contains(page, ">Hidden</span>") || !strings.Contains(page, "Unban") {
+		t.Errorf("admin ride page:\n%s", page)
+	}
+	mp := do(t, h, admin, "GET", "/admin/members/"+strconv.Itoa(karl.ID), "", nil).Body.String()
+	if !strings.Contains(mp, ">Shadowbanned</span>") || !strings.Contains(mp, `action="`+ban+`"`) {
+		t.Errorf("member page:\n%s", mp)
+	}
+	ct, body = form(url.Values{"on": {"0"}})
+	if loc := do(t, h, admin, "POST", ban, ct, body).Header().Get("Location"); loc != "/admin/members/"+strconv.Itoa(karl.ID)+"?ok=unbanned" {
+		t.Errorf("after Unban: %q", loc)
+	}
+	if p := do(t, h, samIn, "GET", "/calendar/ride/"+o.Key, "", nil).Body.String(); !strings.Contains(p, "Before the ban") || !strings.Contains(p, "After the ban") {
+		t.Errorf("unbanned comments still hidden:\n%s", p)
 	}
 }
 
