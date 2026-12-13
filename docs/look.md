@@ -164,6 +164,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - the top of My Membership as a card along the bottom.
 - Phones (to 767px): floating .75rem above the bottom (plus `env(safe-area-inset-bottom)`) and sides, 30px corners (runs alongside an iPhone's screen corners), `--line` hairline, `--shadow-pop`, z-index 40,
   - height `--mm-h` (site.js measures `.mm-bar` + `.mm-ride` and sets it on `<html>`; `body:has(>.mm)` gets that much bottom padding and lifts `.hero-in`)
+  - scrolling lowers the lifted `.hero-in` as the page moves (`--hero-drop` = scroll, up to the lift; site.js `heroDrop`), so the words stay just above the card until they reach the photo's foot and no dark gap opens under them
 - from 768px a 24rem card bottom-right, 22px corners.
 - Closed: `.mm-bar` over `.mm-ride`.
   - `.mm-bar`: grab bar, `.mm-face` initials or photo, `button.mm-tap` "My Membership" + up arrow, `.mm-ok` green "All set" or `.mm-due` red "N to do" pill, `.mm-x` round tinted ×.

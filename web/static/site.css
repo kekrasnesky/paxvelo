@@ -1321,7 +1321,7 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
   body:has(>.mm){padding-bottom:calc(var(--mm-h,9rem) + 1.5rem)}
   /* the card floats over the hero's foot: lift its words and buttons above it, with the card */
   body:has(>.mm) .hero-in{transition:padding-bottom .5s cubic-bezier(.3,1.35,.5,1) .6s}
-  body:has(>.mm.mm-show) .hero-in{padding-bottom:calc(28px + var(--mm-h,9rem) + .75rem)}
+  body:has(>.mm.mm-show) .hero-in{padding-bottom:calc(28px + var(--mm-h,9rem) + .75rem);translate:0 var(--hero-drop,0px)} /* lowered as the page scrolls (site.js heroDrop) */
 }
 @media (min-width:768px){
   .mm{left:auto;right:1.5rem;bottom:1.5rem;width:min(24rem,calc(100% - 3rem));border-radius:22px}

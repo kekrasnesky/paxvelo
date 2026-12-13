@@ -1129,7 +1129,19 @@
       mmFit();
       requestAnimationFrame(function(){requestAnimationFrame(function(){if(mm)mm.classList.add('mm-show')})});
     }).catch(function(){});
-    addEventListener('resize',function(){mmFit();mmPeek()});
+    addEventListener('resize',function(){mmFit();mmPeek();heroDrop()});
+    // The hero's words sit lifted above the card; scrolling down lowers
+    // them as the page moves (--hero-drop, site.css), so they stay just
+    // above the card until they reach the photo's foot, and what follows
+    // the hero comes right after them instead of a dark gap.
+    var heroIn=d.querySelector('.hero-in'),dropTick=false;
+    var heroDrop=function(){
+      dropTick=false;
+      if(!heroIn||!mm)return;
+      var lift=mm.classList.contains('mm-show')?(parseFloat(root.style.getPropertyValue('--mm-h'))||0)+.75*parseFloat(getComputedStyle(root).fontSize):0;
+      root.style.setProperty('--hero-drop',Math.max(0,Math.min(scrollY,lift))+'px');
+    };
+    if(heroIn)addEventListener('scroll',function(){if(!dropTick){dropTick=true;requestAnimationFrame(heroDrop)}},{passive:true});
     addEventListener('popstate',function(){
       if(!mm)return;
       if(location.pathname==='/membership'){if(!mmIsOpen()){mmOpen(null,false);mmPushed=true}}
