@@ -1320,8 +1320,8 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 @media (max-width:767px){
   body:has(>.mm){padding-bottom:calc(var(--mm-h,9rem) + 1.5rem)}
   /* the card floats over the hero's foot: lift its words and buttons above it, with the card */
-  body:has(>.mm) .hero-in{transition:padding-bottom .5s cubic-bezier(.3,1.35,.5,1) .6s}
-  body:has(>.mm.mm-show) .hero-in{padding-bottom:calc(28px + var(--mm-h,9rem) + .75rem);translate:0 var(--hero-drop,0px)} /* lowered as the page scrolls (site.js heroDrop) */
+  body:has(>.mm) .hero-in{transition:padding-bottom .5s cubic-bezier(.3,1.35,.5,1) .6s,translate .6s cubic-bezier(.22,1,.36,1)}
+  body:has(>.mm.mm-show) .hero-in{padding-bottom:calc(28px + var(--mm-h,9rem) + .75rem);translate:0 var(--hero-drop,0px)} /* lowered once a scroll stops (site.js heroDrop) */
 }
 @media (min-width:768px){
   .mm{left:auto;right:1.5rem;bottom:1.5rem;width:min(24rem,calc(100% - 3rem));border-radius:22px}
@@ -1330,7 +1330,7 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 }
 .menu-open .mm,.sheet-open .mm{display:none}
 @media print{.mm,.mm-scrim{display:none}}
-@media (prefers-reduced-motion:reduce){.mm,.mm.mm-show,.mm-scrim{transition:none}.mm-show .mr-join .btn{animation:none}}
+@media (prefers-reduced-motion:reduce){.mm,.mm.mm-show,.mm-scrim,body:has(>.mm) .hero-in{transition:none}.mm-show .mr-join .btn{animation:none}}
 
 /* The top: face, title, and on the closed card All set / N to do and × */
 .mm .ic,.mm-page .ic{width:1.15rem;height:1.15rem;margin:0}
