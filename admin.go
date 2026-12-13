@@ -330,6 +330,7 @@ var flashText = map[string]string{
 	"kit-round":            "Next year’s order is ready. Last year’s orders are under Orders.",
 	"kit-paid":             "Marked as paid.",
 	"kit-unpaid":           "Marked as not paid.",
+	"kit-stage":            "Saved.",
 	"copied":               "This is a new draft copied from the other one. Edit away: the original is unchanged.",
 	"instagram":            "Saved. Pages with Instagram posts show these now.",
 	"page-saved":           "Saved. The page is updated on the website.",

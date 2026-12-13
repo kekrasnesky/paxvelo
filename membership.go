@@ -79,7 +79,7 @@ type membershipData struct {
 	PhotoURL     string // their photo (memberphoto.go), or "" for the initials
 	PhotoSaved   string // "saved" or "removed", just now
 	PhotoMessage string // a problem with the photo they sent
-	KitStatus    string // the kit tile's line: paid, in the cart, or open until, or closed
+	KitStatus    string // the kit tile's line: paid and where it is, in the cart, or open until, or closed
 	KitPaid      bool   // their order is paid: the tile's line is green
 	SurveyOpen   int    // open surveys not answered yet
 	SurveyPath   string // the Surveys tile's link: the first unanswered, else the first
@@ -173,7 +173,7 @@ func (a *App) membershipView(m Member, token string) membershipData {
 		shop := a.store.Kit()
 		switch {
 		case d.KitOrder != nil && d.KitOrder.Paid():
-			d.KitStatus, d.KitPaid = "Paid · pick up at "+shop.PickupPlace(), true
+			d.KitStatus, d.KitPaid = or(d.KitOrder.StageLine(shop.PickupPlace()), d.KitOrder.StageLabel()), true
 		case d.KitOrder != nil && d.KitOpen:
 			d.KitStatus = "In your cart · " + money(d.KitOrder.Due())
 		case !d.KitOpen:

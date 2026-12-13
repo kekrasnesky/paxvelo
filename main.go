@@ -571,6 +571,8 @@ func (a *App) routes() http.Handler {
 	mux.Handle("POST /admin/kit/items/{id}/move", a.boardOnly(a.moveKitItem))
 	mux.Handle("POST /admin/kit/items/{id}/remove", a.boardOnly(a.removeKitItem))
 	mux.Handle("POST /admin/kit/orders/{id}/paid", a.boardOnly(a.kitPaid))
+	mux.Handle("POST /admin/kit/orders/{id}/stage", a.boardOnly(a.kitStage))
+	mux.Handle("POST /admin/kit/stage", a.boardOnly(a.kitStageAll))
 	mux.Handle("GET /admin/minutes", a.auth(a.minutesAdmin))
 	mux.Handle("POST /admin/minutes", a.boardOnly(a.addMinutes))
 	mux.Handle("POST /admin/minutes/{id}/delete", a.boardOnly(a.deleteMinutes))

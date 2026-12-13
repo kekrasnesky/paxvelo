@@ -155,6 +155,9 @@ type KitOrder struct {
 	Cards   []KitCard `json:"cards,omitempty"`
 	OldCard *KitCard  `json:"card,omitempty"`
 	Receipt string    `json:"receipt,omitempty"` // 2006-01-02, when the receipt email went (kitmail.go)
+	// Stage is where a paid order is, set by the board: "" (just paid),
+	// then kitStages' ordered, ready, picked.
+	Stage string `json:"stage,omitempty"`
 }
 
 // KitLine is one piece in one size. Name and Each are kept as they were
@@ -206,6 +209,44 @@ func (o KitOrder) Pieces() int64 {
 func (o KitOrder) Discount() int64 { return max(0, min(o.Off, o.Pieces())) }
 
 func (o KitOrder) Paid() bool { return o.PaidOn != "" }
+
+// kitStages are a paid order's steps after Paid, in order.
+var kitStages = []struct{ Key, Label string }{
+	{"", "Paid"},
+	{"ordered", "On order"},
+	{"ready", "Ready to pick up"},
+	{"picked", "Picked up"},
+}
+
+// kitStageAt is the stage's place in kitStages, -1 for an unknown one.
+func kitStageAt(stage string) int {
+	return slices.IndexFunc(kitStages, func(s struct{ Key, Label string }) bool { return s.Key == stage })
+}
+
+// StageLabel is where a paid order is: Paid, On order, Ready to pick up,
+// Picked up; "" while it isn't paid.
+func (o KitOrder) StageLabel() string {
+	if !o.Paid() {
+		return ""
+	}
+	if i := kitStageAt(o.Stage); i > 0 {
+		return kitStages[i].Label
+	}
+	return kitStages[0].Label
+}
+
+// StageLine is a paid order's status for the member: "" just paid, "On
+// order", "Ready to pick up at <place>", "Picked up". The place shows only
+// once it's ready.
+func (o KitOrder) StageLine(place string) string {
+	if !o.Paid() || o.Stage == "" {
+		return ""
+	}
+	if o.Stage == "ready" {
+		return o.StageLabel() + " at " + place
+	}
+	return o.StageLabel()
+}
 
 // Choice is the line's options and size: "Men, Slim, M", or "M".
 func (l KitLine) Choice() string {
@@ -811,6 +852,7 @@ func (s *Store) SetKitPaid(id int, paid bool, now time.Time) error {
 		if o.ID == id {
 			o.ManualPaid = paid
 			o.PaidOn = ""
+			o.Stage = ""
 			s.kitOff(o) // unpaid: worked out again; paid: kept from now on
 			if paid {
 				o.PaidOn = now.In(clubTZ).Format("2006-01-02")
@@ -819,6 +861,49 @@ func (s *Store) SetKitPaid(id int, paid bool, now time.Time) error {
 		}
 	}
 	return errNotFound
+}
+
+var errKitStage = errors.New("unknown kit order status")
+
+// SetKitStage moves a paid order to stage (a kitStages key).
+func (s *Store) SetKitStage(id int, stage string) error {
+	if kitStageAt(stage) < 0 {
+		return errKitStage
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, o := range s.d.Kit.Orders {
+		if o.ID == id {
+			if o.PaidOn == "" {
+				return errKitStage
+			}
+			o.Stage = stage
+			return s.save()
+		}
+	}
+	return errNotFound
+}
+
+// MoveKitStages moves every paid order in the current round that is behind
+// stage up to it, never back; it says how many moved.
+func (s *Store) MoveKitStages(stage string) (int, error) {
+	at := kitStageAt(stage)
+	if at <= 0 {
+		return 0, errKitStage
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for _, o := range s.d.Kit.Orders {
+		if o.Round == s.d.Kit.Round && o.PaidOn != "" && kitStageAt(o.Stage) < at {
+			o.Stage = stage
+			n++
+		}
+	}
+	if n == 0 {
+		return 0, nil
+	}
+	return n, s.save()
 }
 
 // RoundOrders are a round's orders, oldest first.

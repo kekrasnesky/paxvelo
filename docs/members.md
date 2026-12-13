@@ -297,7 +297,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
   - → `PayKitOrder` adds it to `KitOrder.Cards` once per session (`KitCard`: cents, Stripe's fee, `Credit`, intent, test mode, a note when something is still to pay or it paid twice)
   - and marks the order paid once `CardPaid` covers the total and sends the **receipt**:
     - `kitmail.go`, `sendKitReceipt`, sent log kind Kit receipt, `SendMine` so it has their My membership link;
-    - "Your club kit order #N", each piece with its choice, quantity and price, the survey thank-you, Total, "Paid by card: $N, card fee included", Pick it up at <place> and a See my order button to `/kit/checkout?t=`
+    - "Your club kit order #N", each piece with its choice, quantity and price, the survey thank-you, Total, "Paid by card: $N, card fee included", "We’ll email you when it’s ready to pick up." (no place: that waits for Ready) and a See my order button to `/kit/checkout?t=`
 - Mark paid sends it too
 - `KitOrder.Receipt` (the day it went, set by `TakeKitReceipt` before sending) keeps it to one per order, whether the return, the webhook or an undo and Mark paid again hears of it
 - the paid page says "Receipt sent to <email>" (an order changed after its checkout started stays open for the rest, the page showing Paid by card and Pay the rest; an order with card payments isn't deleted when emptied).
@@ -323,8 +323,8 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 #### `/kit/checkout` (on phones the order shows first, above Contact)
 
-- Contact, Pickup (`PickupPlace`: the order window's **Pick up at**, `KitShop.Pickup`, `SetKitPickup`, default `kitPickup` Old Line Cycles; also in the paid page's line, the kit email and the Pickup sheet) and Payment (Pay $N by card, the PayPal link, or "We'll email you how to pay") beside the order,
-  - and once paid the same page shows Thank you and the order (`kit-placed`)
+- Contact, Pickup (`PickupPlace`: the order window's **Pick up at**, `KitShop.Pickup`, `SetKitPickup`, default `kitPickup` Old Line Cycles; also in the kit email and the Pickup sheet, and in the order's status once it's Ready) and Payment (Pay $N by card, the PayPal link, or "We'll email you how to pay") beside the order,
+  - and once paid the same page shows Thank you and the order (`kit-placed`, with its status line once the board moves it on)
 - an empty cart or a lapsed member's unpaid order goes back to the cart.
 
 #### Paying needs the order open (`CanCheckout`, `kitPay`, `PayLink`)
@@ -339,8 +339,8 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - A card payment over the order (pieces taken out while the card page was open, or after paying part) notes "$N more than the order" on the card, for a refund.
 - Every link keeps `?t=` (`U`) for members on an emailed link
 - all through `ChangeKitOrder`, which prices the whole order again (`{kit_link}` placeholder; **Write the kit email** fills the Email members draft; cookie `pv_kit` on `/kit`;
-  - My Membership shows a paid-up member the Club kit tile whenever the shop has items (`KitShow`, `KitStatus`: green "Paid · pick up at <place>" (`KitPaid`), "In your cart · $N", "Order open until …" or "Closed right now"); while the order is open and theirs isn't paid the tile glows soft red (`.mm-glow`, breathing unless reduced motion)
-  - and, once they have an order, a **Club kit** row in the Membership box (`#kit`: Paid with "Order #N: <summary>" and Pick up at <place> + See my order; Not paid with the summary and amount + Check out; closed unpaid, Not in the order + See my cart);
+  - My Membership shows a paid-up member the Club kit tile whenever the shop has items (`KitShow`, `KitStatus`: green, the order's status (`KitPaid`, see Order status below), "In your cart · $N", "Order open until …" or "Closed right now"); while the order is open and theirs isn't paid the tile glows soft red (`.mm-glow`, breathing unless reduced motion)
+  - and, once they have an order, a **Club kit** row in the Membership box (`#kit`: Paid with "Order #N: <summary>", its status line (`StageLine`) + See my order; Not paid with the summary and amount + Check out; closed unpaid, Not in the order + See my cart);
   - the paid page's My Membership button goes to `/membership#kit`)
 - only paid-up members (`Member.Paid`) get the form
 - one `KitOrder` per member per round, lines keep name and price as ordered, changeable until it closes or is marked paid.
@@ -349,12 +349,21 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - Two seeded automations (`seedKitAutos`, triggers `kit_closing` and `kit_joined`, only sent while it's open, docs/email.md):
   - **Kit order closing** (3 days before the last day, paid-up members without an order) and **Kit for new members** (a day after a first payment made since `Opened`, no order yet).
 
+#### Order status (`KitOrder.Stage`, `kitStages`)
+
+- a paid order is Paid (`""`), then the board moves it to **On order** (`ordered`), **Ready to pick up** (`ready`), **Picked up** (`picked`):
+  - each paid order's status box on the Orders table (`POST /admin/kit/orders/{id}/stage`, `SetKitStage`, paid orders only),
+  - and **All on order** / **All ready to pick up** (`POST /admin/kit/stage`, `MoveKitStages`: this year's paid orders, only forward, never back from Picked up).
+- Members see it on the Club kit tile ("Paid", "On order", "Ready to pick up at <place>", "Picked up"), the Club kit row, the kit store's "Paid" line (in place of "Your order is in.") and the paid page (`StageLine`: the pick-up place shows only once it's Ready).
+- Mark not paid clears it; the Pickup sheet's Picked up column says Yes for Picked up orders.
+- Setting a status sends no email.
+
 #### Survey thank-you
 
 - (the "Money off for answering a survey" switch, `SurveyOn`, with `SurveyID` + `SurveyOff`, on the order window form; switching it off keeps the survey and amount, and on needs both): while on,
   - members who answer that survey signed in (`AnswerByMember`, so a public survey counts only when signed in) get the amount off their order once (`KitOrder.Off`, capped at the pieces, `Discount`; `Total` = pieces − it; the club pays it, so it counts in `Subsidy`).
 - An unpaid order's `Off` is worked out afresh on every read (`kitOff` in `Kit`, `KitOrderFor`, `placeKitOrder`), so answering before or after ordering both count and turning it off takes it back; Mark paid keeps it as it was.
-- `/kit` shows "<survey> survey · $10 off for answering" until they've answered, then "✓ Thanks for the survey response, <first name>! $10 discount applied" (`SurveyApplied`),
+- `/kit` shows "<survey> survey · $10 off for answering" until they've answered, then "✓ Thanks for the survey response, <first name>! $10 off · Discount applied when you check out" (`SurveyApplied`),
   - "Save $10.00 from Survey" under the first piece's saving (first piece only: it comes off once per order; never before they've answered as a member) and "Thanks for the survey response, <first name>!" with the amount above the total
 - the survey page shows "$10 off your club kit order" while the kit order is open
 - the kit email gets a line with the survey link

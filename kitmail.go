@@ -48,12 +48,12 @@ func (a *App) sendKitReceipt(id int) {
 	if !ok || m.Email == "" {
 		return
 	}
-	subject, body := kitReceipt(a.store.Kit(), o, m, a.cfg.SiteURL)
+	subject, body := kitReceipt(o, m, a.cfg.SiteURL)
 	a.mailer.Go(func() { a.mailer.SendMine(mailKitReceipt, m, subject, body) }) // a failure is logged by send
 }
 
 // kitReceipt is the receipt's subject and body.
-func kitReceipt(shop KitShop, o KitOrder, m Member, site string) (string, string) {
+func kitReceipt(o KitOrder, m Member, site string) (string, string) {
 	var b strings.Builder
 	b.WriteString("Hi " + mailLiteral(m.FirstName()) + ",\n\n")
 	b.WriteString("Thanks for your club kit order! It’s paid and in the club’s order.\n\n")
@@ -81,7 +81,7 @@ func kitReceipt(shop KitShop, o KitOrder, m Member, site string) (string, string
 		b.WriteString("\nPaid by card: " + money(card) + ", card fee included")
 	}
 	b.WriteString("\n\n")
-	b.WriteString("Pick it up at **" + mailLiteral(shop.PickupPlace()) + "** when the club’s order arrives. We’ll email you when it’s ready.\n\n")
+	b.WriteString("We’ll email you when it’s ready to pick up.\n\n")
 	b.WriteString("[[See my order](" + site + "/kit/checkout?t=" + url.QueryEscape(m.Token) + ")]\n")
 	return "Your club kit order #" + strconv.Itoa(o.ID), b.String()
 }

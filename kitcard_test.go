@@ -243,7 +243,7 @@ func TestKitReceipt(t *testing.T) {
 	defer mu.Unlock()
 	if len(got) != 1 || !strings.HasPrefix(got[0], "pat@example.com|Your club kit order #1|Hi Pat,") ||
 		!strings.Contains(got[0], "- **Club jersey** M: $40.00") || !strings.Contains(got[0], "**Total: $40.00**") ||
-		!strings.Contains(got[0], "Paid by card: $41.51, card fee included") || !strings.Contains(got[0], "Pick it up at **Old Line Cycles**") ||
+		!strings.Contains(got[0], "Paid by card: $41.51, card fee included") || !strings.Contains(got[0], "We’ll email you when it’s ready to pick up.") || strings.Contains(got[0], "Old Line Cycles") ||
 		!strings.Contains(got[0], "[[See my order](https://www.paxvelo.club/kit/checkout?t="+pat.Token+")]") {
 		t.Fatalf("receipts: %q", got)
 	}
@@ -252,19 +252,90 @@ func TestKitReceipt(t *testing.T) {
 	}
 	page = do(t, h, nil, "GET", "/membership?t="+pat.Token, "", nil).Body.String()
 	for _, want := range []string{
-		`<small class="ok">Paid · pick up at Old Line Cycles</small>`,
-		`<div id="kit"><dt>Club kit</dt><dd><span class="ok">Paid</span><small>Order #1: Club jersey M</small><small>Pick up at Old Line Cycles when it arrives</small>`,
+		`<small class="ok">Paid</small>`,
+		`<div id="kit"><dt>Club kit</dt><dd><span class="ok">Paid</span><small>Order #1: Club jersey M</small>`,
 		`href="/kit/checkout?t=` + pat.Token + `">See my order</a>`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("My Membership should have %s", want)
 		}
 	}
+	if strings.Contains(page, "Old Line Cycles") {
+		t.Error("the pick-up place should wait until the order is ready")
+	}
 	if strings.Contains(page, `data-todo="kit"`) {
 		t.Error("Pay for your club kit is still on the To do list")
 	}
 	if strings.Contains(page, `class="mm-glow"`) {
 		t.Error("the Club kit tile still glows once the order is paid")
+	}
+}
+
+// The board moves a paid order along (On order, Ready to pick up, Picked
+// up); My Membership's tile and Club kit row and the paid page show where it
+// is, with the pick-up place only once it's ready.
+func TestKitStage(t *testing.T) {
+	a, h, admin, _, pat, _ := kitCardApp(t)
+	o, _ := a.store.KitOrderFor(pat.ID)
+	id := strconv.Itoa(o.ID)
+	stage := func(s string) {
+		t.Helper()
+		ct, body := form(url.Values{"stage": {s}})
+		do(t, h, admin, "POST", "/admin/kit/orders/"+id+"/stage", ct, body)
+	}
+	stage("ready")
+	if o, _ := a.store.KitOrderFor(pat.ID); o.Stage != "" {
+		t.Fatal("an unpaid order took a status")
+	}
+	ct, body := form(url.Values{"paid": {"1"}})
+	do(t, h, admin, "POST", "/admin/kit/orders/"+id+"/paid", ct, body)
+	if adm := do(t, h, admin, "GET", "/admin/kit", "", nil).Body.String(); !strings.Contains(adm, `<option value="" selected>Paid</option><option value="ordered">On order</option>`) || !strings.Contains(adm, "All ready to pick up") {
+		t.Error("the admin page should have the order's status box and the All buttons")
+	}
+	tile := func() string {
+		t.Helper()
+		page := do(t, h, nil, "GET", "/membership?t="+pat.Token, "", nil).Body.String()
+		i := strings.Index(page, "<b>Club kit</b>")
+		if i < 0 {
+			t.Fatal("no Club kit tile")
+		}
+		return page
+	}
+	ct, body = form(url.Values{"stage": {"ordered"}})
+	do(t, h, admin, "POST", "/admin/kit/stage", ct, body)
+	if page := tile(); !strings.Contains(page, `<b>Club kit</b><small class="ok">On order</small>`) || strings.Contains(page, "Old Line Cycles") {
+		t.Error("On order should show on the tile, with no pick-up place yet")
+	}
+	stage("ready")
+	page := tile()
+	for _, want := range []string{
+		`<b>Club kit</b><small class="ok">Ready to pick up at Old Line Cycles</small>`,
+		`<small>Order #1: Club jersey M</small><small>Ready to pick up at Old Line Cycles</small>`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("My Membership should have %s", want)
+		}
+	}
+	if paid := do(t, h, nil, "GET", "/kit/checkout?t="+pat.Token, "", nil).Body.String(); !strings.Contains(paid, "<p>Ready to pick up at Old Line Cycles</p>") {
+		t.Error("the paid page should say it's ready")
+	}
+	if store := do(t, h, nil, "GET", "/kit?t="+pat.Token, "", nil).Body.String(); !strings.Contains(store, `<span class="kit-paid">Paid</span> Ready to pick up at Old Line Cycles. <a`) || strings.Contains(store, "Your order is in.") {
+		t.Error("the kit store should say it's ready")
+	}
+	stage("picked")
+	ct, body = form(url.Values{"stage": {"ready"}})
+	do(t, h, admin, "POST", "/admin/kit/stage", ct, body)
+	if page := tile(); !strings.Contains(page, `<small class="ok">Picked up</small>`) {
+		t.Error("All ready to pick up should never move a picked-up order back")
+	}
+	stage("lost")
+	if o, _ := a.store.KitOrderFor(pat.ID); o.Stage != "picked" {
+		t.Errorf("an unknown status was saved: %q", o.Stage)
+	}
+	ct, body = form(url.Values{"paid": {"0"}})
+	do(t, h, admin, "POST", "/admin/kit/orders/"+id+"/paid", ct, body)
+	if o, _ := a.store.KitOrderFor(pat.ID); o.Stage != "" || o.StageLabel() != "" {
+		t.Errorf("marked not paid should clear the status: %q", o.Stage)
 	}
 }
 

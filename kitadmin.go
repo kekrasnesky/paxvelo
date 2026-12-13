@@ -30,6 +30,9 @@ type kitAdminView struct {
 	CardFees  int64    // what Stripe kept of that
 }
 
+// Stages are a paid order's statuses, for its status box.
+func (kitAdminView) Stages() []struct{ Key, Label string } { return kitStages }
+
 // kitItemForm is an item's edit box: the item, and the pieces it can share
 // its member-price limit with.
 type kitItemForm struct {
@@ -318,6 +321,29 @@ func (a *App) kitPaid(w http.ResponseWriter, r *http.Request) {
 		code = "kit-unpaid"
 	}
 	back(w, r, "/admin/kit?ok="+code+"#o"+strconv.Itoa(id))
+}
+
+// kitStage moves one paid order to the status picked (Paid, On order,
+// Ready to pick up, Picked up).
+func (a *App) kitStage(w http.ResponseWriter, r *http.Request) {
+	id, _ := strconv.Atoi(r.PathValue("id"))
+	r.ParseForm()
+	if err := a.store.SetKitStage(id, r.FormValue("stage")); err != nil {
+		back(w, r, "/admin/kit?err=save#o"+strconv.Itoa(id))
+		return
+	}
+	back(w, r, "/admin/kit?ok=kit-stage#o"+strconv.Itoa(id))
+}
+
+// kitStageAll moves every paid order this year up to On order or Ready to
+// pick up (never back), for when the board orders and when the kit comes in.
+func (a *App) kitStageAll(w http.ResponseWriter, r *http.Request) {
+	r.ParseForm()
+	if _, err := a.store.MoveKitStages(r.FormValue("stage")); err != nil {
+		back(w, r, "/admin/kit?err=save#orders")
+		return
+	}
+	back(w, r, "/admin/kit?ok=kit-stage#orders")
 }
 
 // kitEmail writes an email about the open order into the Email members

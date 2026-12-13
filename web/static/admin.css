@@ -1373,6 +1373,8 @@ a.tag:hover{border-color:var(--ink);color:var(--ink)}
 .kit-prices{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .kit-photo-row img{width:80px;height:80px;border-radius:var(--radius);object-fit:contain;background:#f6f3ef}
 .kit-sums{margin:0}
+.kit-stage{margin:.35rem 0 0}
+.kit-stage select{width:auto;max-width:100%;padding:.3rem .45rem;font-size:.85rem}
 .kit-tally{align-items:flex-start;gap:1rem 2rem}
 
 .kit-tally h3{margin:0 0 .3rem;font-size:1rem}

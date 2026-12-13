@@ -481,7 +481,7 @@ func seedDemo(s *Store, loc *time.Location) error {
 
 	// An open kit order: the jersey (by gender and fit) $50 off on one per
 	// member, the bibs at cost, and orders from paid-up members (one past
-	// the limit).
+	// the limit; three paid: ready to pick up, on order, just paid).
 	return seedDemoKit(s, day)
 }
 
@@ -522,8 +522,9 @@ func seedDemoKit(s *Store, day func(int) string) error {
 		if err != nil {
 			return err
 		}
-		if n < 2 {
+		if n < 3 {
 			s.SetKitPaid(o.ID, true, now)
+			s.SetKitStage(o.ID, []string{"ready", "ordered", ""}[n])
 		}
 		n++
 	}

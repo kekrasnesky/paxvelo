@@ -71,6 +71,7 @@
   </div>
   {{if $k.Orders}}
   <p class="wrap-row kit-sums"><span><strong>{{len $k.Orders}}</strong> <span class="muted">{{if eq (len $k.Orders) 1}}order{{else}}orders{{end}}</span></span> <span><strong>{{$k.Paid}}</strong> <span class="muted">paid</span></span> <span><strong>{{money $k.PaidTotal}}</strong> <span class="muted">of {{money $k.Total}} in</span></span>{{if $k.Subsidy}} <span><strong>{{money $k.Subsidy}}</strong> <span class="muted">club pays</span></span>{{end}}{{if $k.CardIn}} <span title="Card fees included; Stripe kept {{money $k.CardFees}}"><strong>{{money $k.CardIn}}</strong> <span class="muted">by card</span></span>{{end}}</p>
+  {{if and $k.Current $k.Paid}}<form method="post" action="/admin/kit/stage" class="wrap-row"><button class="ghost mini" name="stage" value="ordered" title="Every paid order">All on order</button> <button class="ghost mini" name="stage" value="ready" title="Every paid order">All ready to pick up</button></form>{{end}}
   <div class="wrap-row kit-tally">{{range $k.Tally}}<div><h3 title="{{.Paid}} paid{{with .Unpaid}}, {{.}} not paid yet{{end}}">{{.Item}} <span class="muted small">{{.Paid}}{{with .Unpaid}} +{{.}}{{end}}</span></h3>
     {{$fits := gt (len .Rows) 1}}{{if not $fits}}{{with index .Rows 0}}{{if .Opts}}{{$fits = true}}{{end}}{{end}}{{end}}
     <table class="tight"><thead><tr>{{if $fits}}<td></td>{{end}}{{range .Cols}}<th>{{.}}</th>{{end}}</tr></thead>
@@ -84,7 +85,7 @@
       <td class="nowrap acts-cell"><form method="post" action="/admin/kit/orders/{{.ID}}/paid" class="inline">
         {{if .Paid}}<span class="tag tag-ok">{{mdy .PaidOn}}</span>{{range .Cards}} <span class="tag{{if .Note}} tag-warn{{end}}" title="{{money .Cents}} by card{{with .Note}}: {{.}}{{end}}">Card{{if .Mode}} (test){{end}}</span>{{end}} <input type="hidden" name="paid" value="0"><button class="link" title="Mark as not paid">{{icon "undo"}}<span class="sr">Undo</span></button>
         {{else}}{{range .Cards}}<span class="tag tag-warn" title="{{money .Cents}} by card{{with .Note}}: {{.}}{{end}}">Card{{if .Mode}} (test){{end}}</span> {{end}}<input type="hidden" name="paid" value="1"><button class="mini">{{icon "check"}}Mark paid</button>{{end}}
-      </form>{{range .Cards}}{{with .Note}}<br><span class="muted small">Card: {{.}}</span>{{end}}{{end}}{{range .Cards}}{{if $.CanRefund}}{{template "card-refund" .}}{{else}}{{with .Refund.Status}} Refund: {{.}}{{end}}{{end}}{{end}}</td>
+      </form>{{if .Paid}}{{$o := .}}<form method="post" action="/admin/kit/orders/{{.ID}}/stage" class="kit-stage"><select name="stage" aria-label="Status" onchange="this.form.requestSubmit()">{{range $k.Stages}}<option value="{{.Key}}"{{if eq .Key $o.Stage}} selected{{end}}>{{.Label}}</option>{{end}}</select><noscript><button class="ghost mini">Save</button></noscript></form>{{end}}{{range .Cards}}{{with .Note}}<br><span class="muted small">Card: {{.}}</span>{{end}}{{end}}{{range .Cards}}{{if $.CanRefund}}{{template "card-refund" .}}{{else}}{{with .Refund.Status}} Refund: {{.}}{{end}}{{end}}{{end}}</td>
     </tr>{{end}}</tbody>
   </table></div>
   {{else}}<p class="empty">No orders yet.</p>{{end}}

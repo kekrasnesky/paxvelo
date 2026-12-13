@@ -17,7 +17,7 @@ import (
 //     and size. Only paid orders count; pieces in orders not paid yet are a
 //     column of their own, so the board can chase them before ordering.
 //   - Pickup: what each member collects at the bike shop, paid orders only,
-//     by last name, with their phone and an empty Picked up column to tick.
+//     by last name, with their phone and a Picked up column (Yes once marked Picked up).
 //   - Orders: one row per order with its money, so the columns add up (the
 //     treasurer's view), paid or not.
 
@@ -168,7 +168,11 @@ func kitSheets(shop KitShop, orders []KitOrder, phone map[int]string) []xlsxShee
 			t := items[p.Item]
 			line := []xlsxCell{xText(o.Name), xText(phone[o.Member]), xText(o.Email), xText(p.Name)}
 			line = append(line, kitOptionRow(t, p.Opts, cols)...)
-			line = append(line, xText(p.Size), xNum(p.Qty), xNum(o.ID), xlsxCell{})
+			picked := xlsxCell{}
+			if o.Stage == "picked" {
+				picked = xText("Yes")
+			}
+			line = append(line, xText(p.Size), xNum(p.Qty), xNum(o.ID), picked)
 			if i == 0 {
 				line = append(line, xText(o.Note))
 			}
