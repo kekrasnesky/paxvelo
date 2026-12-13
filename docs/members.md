@@ -118,6 +118,8 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 ### Family riders (`household.go`)
 
 - each other adult on a Family plan is in `Member.Household` (their waiver link) and also a member record with `FamilyOf` = the plan holder, sharing that link token, so club emails reach them.
+- the waiver an adult signs from the plan's link is filed under the plan holder (`Household`, `RiderEmail`) and counts for the adult's own record (`MemberWaiver`, `signedWaivers`): their My Membership card (no Sign waiver to-do), the ride card, the waiver reminders and the Waivers list; also for an adult who was already on the list (`addRider` leaves their record, no `FamilyOf`), matched by email in any case.
+- a rider's `/membership` is their My Waiver page (`adultView`) until their waiver is signed, then their full My Membership (`membershipPage`), without Add an adult or a pay button (the plan holder's).
 - `save()` copies the plan's `PaidYears`/`PaidOn`/`Plan` onto riders (`syncRiders`); dues income and the unsigned-waiver list skip riders; a rider's waiver is the household waiver (`householdSigned`).
 - their own `/membership` is My Waiver (`adultView`): status, the waiver, a My Calendar tile (`/my-calendar`, docs/rides.md) and Sign out.
 - Add, edit and remove from the member's admin page (`saveFamily`, board).

@@ -441,6 +441,48 @@ func (s *Store) HouseholdWaiver(memberID, year int, email string) (Waiver, bool)
 	return Waiver{}, false
 }
 
+// MemberWaiver is the waiver that covers a member for a year: their own,
+// or the one they signed as an adult on someone's Family plan, from the
+// plan's link. That counts for their own record too, also when they were
+// a member before being added to the plan (addRider then leaves their
+// record as it is, without FamilyOf).
+func (s *Store) MemberWaiver(memberID, year int) (Waiver, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if w := s.coveringWaiver(memberID, year); w != nil {
+		return *w, true
+	}
+	return Waiver{}, false
+}
+
+// coveringWaiver is MemberWaiver's lookup. Callers hold s.mu.
+func (s *Store) coveringWaiver(memberID, year int) *Waiver {
+	for _, w := range s.d.Waivers {
+		if w.MemberID == memberID && w.Year == year && !w.Minor && !w.Household {
+			return w
+		}
+	}
+	m := s.byID(memberID)
+	if m == nil || m.Email == "" {
+		return nil
+	}
+	if m.FamilyOf != 0 {
+		if w := s.adultWaiver(m.FamilyOf, year, m.Email); w != nil {
+			return w
+		}
+	}
+	for _, p := range s.d.Members {
+		for _, h := range p.Household {
+			if p.ID != memberID && strings.EqualFold(strings.TrimSpace(h.Email), strings.TrimSpace(m.Email)) {
+				if w := s.adultWaiver(p.ID, year, h.Email); w != nil {
+					return w
+				}
+			}
+		}
+	}
+	return nil
+}
+
 // householdSigned is whether an adult on a member's Family plan has signed
 // that year's waiver. Callers hold s.mu.
 func (s *Store) householdSigned(memberID, year int, email string) bool {
@@ -457,7 +499,7 @@ func (s *Store) adultWaiver(memberID, year int, email string) *Waiver {
 			continue
 		}
 		if w.Household {
-			if w.MemberID == memberID && w.RiderEmail == email {
+			if w.MemberID == memberID && strings.EqualFold(w.RiderEmail, email) {
 				return w
 			}
 			continue

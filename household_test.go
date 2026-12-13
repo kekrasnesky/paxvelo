@@ -124,8 +124,8 @@ func TestHouseholdAdults(t *testing.T) {
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("signing: %d", w.Code)
 	}
-	if page := do(t, h, nil, "GET", strings.TrimSuffix(w.Header().Get("Location"), "#waiver"), "", nil).Body.String(); !strings.Contains(page, "waiver is signed.") || !strings.Contains(page, `class="status done"`) {
-		t.Error("their page should say it's signed")
+	if page := do(t, h, nil, "GET", strings.TrimSuffix(w.Header().Get("Location"), "#waiver"), "", nil).Body.String(); !strings.Contains(page, "waiver is signed.") || !strings.Contains(page, `class="page page-narrow mm-page"`) {
+		t.Error("once signed, their link opens their whole My Membership, saying it's signed")
 	}
 	if s, ok := a.store.HouseholdWaiver(m.ID, year, "jo@example.com"); !ok || s.Rider != "Jo Rider" || s.Name != "Pat Rider" || !s.Household {
 		t.Errorf("Jo's waiver %+v", s)
@@ -210,5 +210,90 @@ func TestIndividualIgnoresAdults(t *testing.T) {
 	}
 	if m, _ := a.store.MemberByEmail("pat@example.com"); len(m.Household) != 0 {
 		t.Errorf("household %+v", m.Household)
+	}
+}
+
+// An adult added to a Family plan who already had their own record keeps
+// it, without FamilyOf. The waiver they sign from the plan's link still
+// counts for that record: My Membership shows it signed, the card asks for
+// no waiver, and they get no reminder to sign.
+func TestPlanWaiverCountsForTheirOwnRecord(t *testing.T) {
+	a, h, _ := testApp(t)
+	day := a.today().AddDate(0, 0, 1)
+	year := day.Year()
+	karl, _, _ := a.store.Join(memberDetails{Name: "Karl Krasnesky", Email: "karl@example.com", Plan: "family"}, year)
+	wife, _, _ := a.store.Join(memberDetails{Name: "Jo Krasnesky", Email: "jo@example.com", Plan: "individual"}, year)
+	if _, err := a.store.AddHousehold(karl.ID, []HouseholdAdult{{Name: "Jo Krasnesky", Email: "Jo@Example.com"}}, false); err != nil {
+		t.Fatal(err)
+	}
+	if w, _ := a.store.MemberByID(wife.ID); w.FamilyOf != 0 {
+		t.Fatalf("her own record became a rider: %+v", w)
+	}
+	if a.store.SignedWaivers(year)[wife.ID] {
+		t.Fatal("signed before signing")
+	}
+	a.store.mu.Lock()
+	a.store.d.Waivers = append(a.store.d.Waivers, &Waiver{ID: 900, MemberID: karl.ID, Year: year, Household: true, Rider: "Jo Krasnesky", RiderEmail: "jo@example.com", Signature: "Jo Krasnesky", Signed: time.Now()})
+	a.store.mu.Unlock()
+
+	if !a.store.SignedWaivers(year)[wife.ID] {
+		t.Error("SignedWaivers leaves her out")
+	}
+	if _, ok := a.store.MemberWaiver(wife.ID, year); !ok {
+		t.Error("MemberWaiver finds nothing")
+	}
+	if a.store.SignedWaivers(year)[karl.ID] {
+		t.Error("her waiver counted for Karl")
+	}
+	o, err := a.store.AddRide(CalRide{Date: day.Format("2006-01-02"), Time: "23:00", Name: "Coffee Spin"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !a.waiverCounts(wife.ID, o.Date) {
+		t.Error("the card would ask her to sign")
+	}
+	a.store.SetNextRideCard(nextRideAll)
+	in := signIn(t, a, h, wife, "")
+	if card := do(t, h, in, "GET", "/calendar/next?after="+o.Key, "", nil).Body.String(); strings.Contains(card, "mr-waiver") {
+		t.Errorf("card asks for a waiver:\n%s", card)
+	}
+	if page := do(t, h, in, "GET", "/membership", "", nil).Body.String(); !strings.Contains(page, `<span class="ok">`+strconv.Itoa(year)+` signed</span>`) {
+		t.Errorf("My Membership doesn't show it signed:\n%s", page)
+	}
+	// An adult added as a rider (FamilyOf), like Karl's wife: their card is
+	// their My Membership. Before the fix it listed "Sign your waiver" even
+	// with the plan's waiver signed, and Sign led to their My Waiver page,
+	// which said signed.
+	if _, err := a.store.AddHousehold(karl.ID, []HouseholdAdult{{Name: "Max Krasnesky", Email: "max@example.com"}}, false); err != nil {
+		t.Fatal(err)
+	}
+	max, _ := a.store.MemberByEmail("max@example.com")
+	if max.FamilyOf != karl.ID {
+		t.Fatalf("not a rider: %+v", max)
+	}
+	maxIn := signIn(t, a, h, max, "")
+	if card := do(t, h, maxIn, "GET", "/calendar/next?after="+o.Key, "", nil).Body.String(); !strings.Contains(card, `data-todo="waiver"`) {
+		t.Fatalf("before signing, Max's card has no waiver to-do:\n%s", card)
+	}
+	a.store.mu.Lock()
+	a.store.d.Waivers = append(a.store.d.Waivers, &Waiver{ID: 901, MemberID: karl.ID, Year: year, Household: true, Rider: "Max Krasnesky", RiderEmail: "max@example.com", Signature: "Max Krasnesky", Signed: time.Now()})
+	a.store.mu.Unlock()
+	if card := do(t, h, maxIn, "GET", "/calendar/next?after="+o.Key, "", nil).Body.String(); strings.Contains(card, "mr-waiver") || strings.Contains(card, `data-todo="waiver"`) || !strings.Contains(card, `<span class="ok">`+strconv.Itoa(year)+` signed</span>`) {
+		t.Errorf("Max's card asks for a waiver:\n%s", card)
+	}
+
+	// Signed, their /membership is their whole My Membership (not just the
+	// waiver page): no adding adults or paying, which is the plan holder's.
+	page := do(t, h, maxIn, "GET", "/membership", "", nil).Body.String()
+	if !strings.Contains(page, `class="page page-narrow mm-page"`) || strings.Contains(page, "<h1>My Waiver</h1>") {
+		t.Errorf("a signed rider's page is still just the waiver:\n%s", page)
+	}
+	if strings.Contains(page, "Add an adult") || strings.Contains(page, "/pay/") {
+		t.Error("a rider is offered adding adults or paying")
+	}
+
+	// The ride waiver page has a way back to My Membership (shown signed in).
+	if page := do(t, h, nil, "GET", "/ride-waiver", "", nil).Body.String(); !strings.Contains(page, `<p class="cal-back signed-only"><a href="/membership">`) {
+		t.Error("the ride waiver page has no way back")
 	}
 }

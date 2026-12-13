@@ -3,7 +3,8 @@
   {{with .Ride}}<p class="cal-back"><a href="/calendar/ride/{{.Key}}">← {{.Name}}</a></p>
   <h1>Borrow a Club Bike</h1>
   <p class="lead">{{.Name}} · {{.DateLabel}}{{with .Time}} · {{timeLabel .}}{{end}}</p>
-  {{else}}<h1>Ride Waiver</h1>{{end}}
+  {{else}}<p class="cal-back signed-only"><a href="/membership">← My Membership</a></p>
+  <h1>Ride Waiver</h1>{{end}}
   {{if .Done}}<div class="joined form-card" tabindex="-1">
     <p class="joined-title">{{if .Ride}}Requested. We’ll email you once it’s confirmed.{{else}}Signed. Enjoy the ride!{{end}}</p>
   </div>

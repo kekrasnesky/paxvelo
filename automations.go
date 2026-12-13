@@ -136,7 +136,7 @@ func (a *App) autoDue(au Automation, m Member) (due time.Time, occ string, ok bo
 	case "paid", "waiver":
 		base = m.lastPaidOn()
 		if au.Trigger == "waiver" && !base.IsZero() {
-			if _, signed := a.store.WaiverFor(m.ID, a.cfg.ThisYear()); signed {
+			if _, signed := a.store.MemberWaiver(m.ID, a.cfg.ThisYear()); signed {
 				return
 			}
 		}

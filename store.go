@@ -1184,10 +1184,24 @@ func (s *Store) signedWaivers(year int) map[int]bool {
 			signed[w.MemberID] = true
 		}
 	}
-	// A rider signs on their plan's page: that waiver counts for them.
+	// A rider signs on their plan's page: that waiver counts for them, and
+	// for an adult on a plan who has their own record (a member before
+	// they were added to it, so no FamilyOf).
 	for _, r := range s.d.Members {
 		if r.FamilyOf != 0 && s.householdSigned(r.FamilyOf, year, r.Email) {
 			signed[r.ID] = true
+		}
+	}
+	for _, p := range s.d.Members {
+		for _, h := range p.Household {
+			if s.adultWaiver(p.ID, year, h.Email) == nil {
+				continue
+			}
+			for _, r := range s.d.Members {
+				if r.ID != p.ID && r.Email != "" && strings.EqualFold(strings.TrimSpace(r.Email), strings.TrimSpace(h.Email)) {
+					signed[r.ID] = true
+				}
+			}
 		}
 	}
 	return signed

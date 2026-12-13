@@ -140,12 +140,12 @@ func (a *App) membershipView(m Member, token string) membershipData {
 		}
 	}
 	d.DetailsDone = m.Phone != "" && m.EmergencyName != "" && m.EmergencyPhone != "" && d.LevelName != ""
-	if !d.Paid {
+	if !d.Paid && m.FamilyOf == 0 { // a rider's dues are their plan's: the plan holder pays
 		if link := a.payLink(m); link != "" {
 			d.PayURL, d.PayLabel = link, a.payLabel(m.Plan)
 		}
 	}
-	if w, ok := a.store.WaiverFor(m.ID, year); ok {
+	if w, ok := a.store.MemberWaiver(m.ID, year); ok { // their own, or from a Family plan's link
 		d.Waiver = &w
 	}
 	d.Minors = a.store.MinorWaivers(m.ID, year)
@@ -153,7 +153,7 @@ func (a *App) membershipView(m Member, token string) membershipData {
 		d.RenewalDoes = a.renewalDoes(m)
 	}
 	d.Household = a.householdStatus(m, year)
-	d.HouseholdRoom = m.Plan == "family" && len(m.Household) < maxHousehold
+	d.HouseholdRoom = m.Plan == "family" && m.FamilyOf == 0 && len(m.Household) < maxHousehold
 	d.Initials, d.PhotoURL = initials(m.Name), memberPhotoURL(m)
 	d.PlanLine = shortName(m.Name)
 	if !d.NewsOnly {
@@ -298,6 +298,14 @@ func (a *App) membershipPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, _, v, ok := a.waiverSigner(t) // a member, or an adult on their Family plan
+	if m, member := a.store.MemberByToken(t); ok && member && m.FamilyOf != 0 {
+		// A rider's link is their adult link too: it opens just their waiver
+		// until it's signed, then their whole My Membership, like the card
+		// on the home page (not a page they can't leave).
+		if _, signed := a.store.MemberWaiver(m.ID, a.cfg.ThisYear()); signed {
+			v = a.membershipView(m, t)
+		}
+	}
 	if !ok {
 		if remembered { // a member since deleted: forget them here, and offer a fresh link
 			a.rememberMember(w, "", -1)
@@ -595,7 +603,7 @@ func (a *App) renewalDoes(m Member) string {
 	if m.PendingJoin == nil {
 		return ""
 	}
-	if _, signed := a.store.WaiverFor(m.ID, m.PendingJoin.Year); signed {
+	if _, signed := a.store.MemberWaiver(m.ID, m.PendingJoin.Year); signed {
 		return "saves what you filled in"
 	}
 	return fmt.Sprintf("signs your %d insurance waiver and saves what you filled in", m.PendingJoin.Year)
