@@ -41,6 +41,8 @@
   {{if .Reply}}</details>{{end}}
   {{else}}
   <form class="join rsvp-link" method="post" action="/rsvp/{{.Event.ID}}/link">
+  <input type="hidden" name="ft" value="{{.FormToken}}">
+  <span class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></span>
     {{with .Back}}<input type="hidden" name="back" value="{{.}}">{{end}}
     {{with .Message}}<p class="cal-msg cal-err" role="alert">{{.}}</p>{{end}}
     <label>{{if .Invalid}}Lost it? Get it by email{{else}}Members: get your own RSVP link by email{{end}} <input type="email" name="email" required maxlength="200" autocomplete="email" placeholder="The email you get club emails at"></label>

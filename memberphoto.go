@@ -60,7 +60,7 @@ func squarePhoto(b []byte) ([]byte, error) {
 		return nil, bad
 	}
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(b))
-	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width*cfg.Height > memberPhotoPix {
+	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > memberPhotoPix/cfg.Height {
 		return nil, bad
 	}
 	src, _, err := image.Decode(bytes.NewReader(b))

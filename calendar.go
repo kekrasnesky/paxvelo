@@ -173,7 +173,9 @@ func (a *App) renderCal(w http.ResponseWriter, status int, name, path, title str
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
+	if w.Header().Get("Cache-Control") == "" {
+		w.Header().Set("Cache-Control", "no-store")
+	}
 	w.WriteHeader(status)
 	w.Write(buf.Bytes())
 }
@@ -256,8 +258,25 @@ func (a *App) month(m string) calMonth {
 	return cm
 }
 
+// personalCookies are the ones a calendar page may show something of the
+// visitor's for: their name, their Join ride entry, an email waiting to send.
+var personalCookies = []string{signinCookie, signedInMark, riderCookie, rideMailCookie, memberCookie, sessionCookie}
+
+// sameForAll marks a calendar or ride page that's the same for every visitor
+// (none of personalCookies), so the home screen app (sw.js) may keep it for
+// offline; any other gets renderCal's no-store.
+func sameForAll(w http.ResponseWriter, r *http.Request) {
+	for _, name := range personalCookies {
+		if _, err := r.Cookie(name); err == nil {
+			return
+		}
+	}
+	w.Header().Set("Cache-Control", "no-cache")
+}
+
 // calendarPage shows a month, Sunday to Saturday, with every ride.
 func (a *App) calendarPage(w http.ResponseWriter, r *http.Request) {
+	sameForAll(w, r)
 	v := a.calBase(r)
 	m := a.month(r.URL.Query().Get("m"))
 	a.withRSVPsMonth(&m)
@@ -491,6 +510,9 @@ func (a *App) ridePage(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("t") != "" {
 			w.Header().Set("Referrer-Policy", "same-origin") // the link is theirs
 		}
+	}
+	if v.RSVP == nil {
+		sameForAll(w, r)
 	}
 	a.renderCal(w, http.StatusOK, "ride", "/calendar", o.Name, v)
 }

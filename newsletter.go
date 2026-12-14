@@ -672,11 +672,11 @@ func (a *App) refreshNewsletter() {
 	a.site.newsMu.RUnlock()
 	pages := map[string]*Page{}
 	page := func(path string, b []byte) *Page {
-		return &Page{Path: path, html: b, gz: gzipBytes(b), etag: etag(b)}
+		return &Page{Path: path, html: b}
 	}
 	for i, is := range published {
 		v, err := a.issueView(is, published)
-		v.Token = a.formToken()
+		v.Token = newsletterToken
 		var b []byte
 		if err == nil {
 			b, err = a.site.renderNews(v, is.Path(), "Newsletter, "+is.Label()+" — "+siteName)
@@ -700,7 +700,7 @@ func (a *App) refreshNewsletter() {
 	if pages["/newsletter"] == nil {
 		if p := old["/newsletter"]; p != nil && len(published) > 0 {
 			pages["/newsletter"] = p
-		} else if b, err := a.site.renderNews(newsView{Empty: true, Token: a.formToken()}, "/newsletter", "Newsletter — "+siteName); err == nil {
+		} else if b, err := a.site.renderNews(newsView{Empty: true, Token: newsletterToken}, "/newsletter", "Newsletter — "+siteName); err == nil {
 			pages["/newsletter"] = page("/newsletter", b)
 		}
 	}
@@ -708,6 +708,8 @@ func (a *App) refreshNewsletter() {
 	a.site.news, a.site.newsVersion, a.site.newsDay = pages, version, day
 	a.site.newsMu.Unlock()
 }
+
+const newsletterToken = "NEWSLETTER_FORM_TOKEN"
 
 func (a *App) newsletterPage(w http.ResponseWriter, r *http.Request) {
 	path := "/newsletter"
@@ -729,7 +731,13 @@ func (a *App) newsletterPage(w http.ResponseWriter, r *http.Request) {
 		a.site.notFound(w, r)
 		return
 	}
-	a.site.servePage(p).ServeHTTP(w, r)
+	// Only the issue is shared. Each form can be spent once.
+	body := bytes.Replace(p.html, []byte(`data-ft="`+newsletterToken+`"`), []byte(`data-ft="`+a.formToken()+`"`), 1)
+	reply := &Page{Path: p.Path, html: body, etag: etag(body)}
+	if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		reply.gz = gzipBytes(body)
+	}
+	a.site.servePage(reply).ServeHTTP(w, r)
 }
 
 // ---- Photos uploaded in the admin ----
@@ -775,6 +783,9 @@ func readPhotoFile(hdr *multipart.FileHeader) ([]byte, string, error) {
 		return nil, "", fmt.Errorf("%s isn’t a photo this site can show. Use JPG, PNG, or WebP", hdr.Filename)
 	}
 	b, ext = shrinkPhoto(b, ext)
+	if b == nil {
+		return nil, "", fmt.Errorf("%s is over 60 megapixels. Resize it and try again", hdr.Filename)
+	}
 	return b, ext, nil
 }
 

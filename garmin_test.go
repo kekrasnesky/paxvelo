@@ -351,3 +351,13 @@ func TestCoursePoints(t *testing.T) {
 		t.Error("too long for a course")
 	}
 }
+
+func TestGPXLimits(t *testing.T) {
+	track := "<trkpt lat='38' lon='-76'><ele>NaN</ele></trkpt><trkpt lat='39' lon='-76'/>"
+	if _, err := gpxPoints([]byte(strings.Repeat("<g>", 100) + track + strings.Repeat("</g>", 100))); err == nil {
+		t.Error("excessive nesting accepted")
+	}
+	if pts, err := gpxPoints([]byte("<gpx>" + track + "</gpx>")); err != nil || len(pts) != 2 || pts[0].Ele != nil {
+		t.Error("invalid elevation not dropped")
+	}
+}

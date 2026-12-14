@@ -451,3 +451,21 @@ func TestRequestReminders(t *testing.T) {
 		t.Errorf("next week's list: %q", got)
 	}
 }
+
+func TestAnswerRevokedWithRole(t *testing.T) {
+	k := newReqKit(t)
+	k.send(t, k.allie, map[string]string{"kind": "report", "date": "2026-11-01", "amount": "86.40", "what": "Pizza for the kickoff ride"}, "pizza.pdf", []byte("%PDF-1.4\n%%EOF\n"))
+	k.sent()
+	q, _ := k.a.store.SpendRequest(1)
+	token := k.a.answerToken(q, k.gabe, time.Now().Add(time.Hour))
+	if _, _, ok := k.a.readAnswerToken(token); !ok {
+		t.Fatal("current treasurer should have access")
+	}
+	k.a.store.SetBoard([]BoardMember{{Name: "Gabriel Murray", Role: "Secretary"}})
+	if _, _, ok := k.a.readAnswerToken(token); ok {
+		t.Error("former treasurer retained link")
+	}
+	if w := do(t, k.h, nil, "GET", answerPath+token+"/receipt", "", nil); w.Code != 404 {
+		t.Error("former treasurer retained receipt")
+	}
+}

@@ -883,12 +883,12 @@ func (r Report) csvRows() [][]string {
 	}
 	out := [][]string{{r.Title()}, {r.Subtitle()}, {}, append([]string{""}, r.Heads()...)}
 	for _, row := range r.Rows {
-		out = append(out, []string{row.Label, num(row.Budget, row.HasBudget), num(row.Actual, row.HasActual), row.Note})
+		out = append(out, []string{csvSafe(row.Label), num(row.Budget, row.HasBudget), num(row.Actual, row.HasActual), csvSafe(row.Note)})
 	}
 	if len(r.Notes) > 0 {
 		out = append(out, []string{}, []string{"Notes"})
 		for _, n := range r.Notes {
-			out = append(out, []string{n})
+			out = append(out, []string{csvSafe(n)})
 		}
 	}
 	for i, row := range out { // four columns on every line, for spreadsheets
@@ -940,7 +940,7 @@ func shrinkReceipt(b []byte, ext string) ([]byte, string) {
 		return b, ext
 	}
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(b))
-	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width*cfg.Height > photoMaxPixels {
+	if err != nil || !photoFits(cfg) {
 		return stripMetadata(b, ext), ext
 	}
 	turn := 1

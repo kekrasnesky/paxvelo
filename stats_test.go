@@ -389,3 +389,20 @@ func TestChartScale(t *testing.T) {
 		}
 	}
 }
+
+func TestPersonalPayLinksBypassStats(t *testing.T) {
+	a, h, _ := testApp(t)
+	m := Member{ID: 1234, Token: "member-secret"}
+	tr := newEmailTrack(a.stats, a.cfg.SiteURL, 7, m)
+	pay := a.cfg.SiteURL + "/pay/1234.personal"
+	page, err := a.site.renderEmail("Dues", "[Pay]("+pay+")", memberLinks{Track: tr}, a.cfg.SiteURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(page, `href="`+pay+`"`) {
+		t.Error("personal link rewritten")
+	}
+	if w := get(h, "GET", tr.clickURL(pay)); w.Header().Get("Location") != pay || a.stats.Email(7).Clicked != 0 {
+		t.Error("old redirect should work without counting")
+	}
+}

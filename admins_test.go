@@ -125,3 +125,45 @@ func TestAdminAccounts(t *testing.T) {
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+func TestConcurrentResetConsumedOnce(t *testing.T) {
+	a, h, c := testApp(t)
+	ct, body := form(url.Values{"name": {"Pat"}, "email": {"pat@example.com"}})
+	token := linkFrom(t, do(t, h, c, "POST", "/admin/admins", ct, body).Body.String())
+	start, results := make(chan struct{}), make(chan int, 2)
+	for i := 0; i < 2; i++ {
+		go func() {
+			pw := "club password for review"
+			f := url.Values{"t": {token}, "password": {pw}, "password2": {pw}}
+			r := httptest.NewRequest("POST", "/admin/password", strings.NewReader(f.Encode()))
+			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			w := httptest.NewRecorder()
+			<-start
+			a.setPassword(w, r)
+			results <- w.Code
+		}()
+	}
+	close(start)
+	success := 0
+	for i := 0; i < 2; i++ {
+		if <-results == http.StatusSeeOther {
+			success++
+		}
+	}
+	if success != 1 {
+		t.Fatalf("password set %d times", success)
+	}
+}
+
+func TestLogoutRejectsCrossSite(t *testing.T) {
+	_, h, _ := testApp(t)
+	for _, path := range []string{"/admin/logout", "/membership/forget"} {
+		r := httptest.NewRequest("POST", path, nil)
+		r.Header.Set("Origin", "https://elsewhere.example.com")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != http.StatusForbidden || len(w.Result().Cookies()) != 0 {
+			t.Errorf("%s returned %d and %d cookies", path, w.Code, len(w.Result().Cookies()))
+		}
+	}
+}

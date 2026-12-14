@@ -107,7 +107,7 @@ func TestWaiversFollowChangedEmail(t *testing.T) {
 	a.store.Import([]Member{{Name: "Pat", Email: "pat@old.example", Plan: "individual"}})
 	pat, _ := a.store.MemberByEmail("pat@old.example")
 	a.store.SignWaiver(Waiver{MemberID: pat.ID, Year: year, Signature: "Pat", Where: "Join form"}, a.site.waiver)
-	if err := a.store.UpdateMember(pat.ID, memberDetails{Name: "Pat", Email: "pat@new.example", Plan: "individual"}); err != nil {
+	if err := a.store.UpdateMember(pat.ID, memberDetails{Name: "Pat", Email: "pat@new.example", Plan: "individual"}, false); err != nil {
 		t.Fatal(err)
 	}
 	a.store.DeleteMembers([]int{pat.ID})

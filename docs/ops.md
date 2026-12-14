@@ -47,6 +47,7 @@ curl -X POST https://www.paxvelo.club/api/strava/sync -H "Authorization: Bearer 
 - Nightly data-file copy and `signatures-DATE.tgz` of the drawn waiver signatures (both 30 days; an existing server needs the signatures cron line from `deploy/setup.sh` added to `/etc/cron.d/paxvelo-backup` by hand)
 - and weekly `media-DATE.tgz` of photos+minutes+receipts+member photos (8 weeks; the cron line is written by `deploy/setup.sh`, so an existing server needs `receipts` and `member-photos` added to it by hand, and `mkdir -m 700 /opt/paxvelo/data/member-photos` owned by paxvelo, or tar fails until someone adds a photo)
 - in `/opt/paxvelo/backups`.
+- On Sunday the media job writes a private temporary archive and renames it on success before starting the copy. Sync excludes unfinished archives and still copies the daily files if tar fails. On existing servers update both cron entries from `deploy/setup.sh` together and install the matching `paxvelo-offsite`.
 - Nightly 3:30 am rclone copy to Google Drive (`deploy/paxvelo-offsite`, cron `/etc/cron.d/paxvelo-offsite`, config `/opt/paxvelo/rclone.conf` with `scope = drive.file`; token from `rclone authorize drive --drive-scope drive.file`, treat as secret).
 - Failures log `BACKUP TO GOOGLE DRIVE FAILED` (`journalctl -t paxvelo-offsite`); nothing emails about it.
 - Admin **Home** warns when the newest nightly copy is over two days old (`BACKUP_DIR` in paxvelo.conf if the folder moves) and when the disk is getting full.

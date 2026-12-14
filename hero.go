@@ -39,6 +39,10 @@ const heroPhoneSide = 800
 // box: object-fit cover at the focus point, zoomed in around it), shrunk to
 // heroPhoneSide. It returns nil for a photo it can't read.
 func heroPhoneCrop(b []byte, focus string) []byte {
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(b))
+	if err != nil || !photoFits(cfg) {
+		return nil
+	}
 	src, _, err := image.Decode(bytes.NewReader(b))
 	if err != nil {
 		return nil

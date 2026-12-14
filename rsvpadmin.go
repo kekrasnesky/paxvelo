@@ -279,7 +279,7 @@ func (a *App) rsvpCSV(w http.ResponseWriter, r *http.Request) {
 	cw := csv.NewWriter(&buf)
 	cw.Write([]string{"Name", "Email", "Answer", "Guests", "Who", "Bringing", "Note", "Answered"})
 	for _, rep := range e.ByAnswer() {
-		cw.Write([]string{csvSafe(rep.Name), rep.Email, rep.AnswerLabel(), strconv.Itoa(rep.Guests), csvSafe(rep.Who), csvSafe(rep.Bringing), csvSafe(rep.Note),
+		cw.Write([]string{csvSafe(rep.Name), csvSafe(rep.Email), rep.AnswerLabel(), strconv.Itoa(rep.Guests), csvSafe(rep.Who), csvSafe(rep.Bringing), csvSafe(rep.Note),
 			rep.Updated.In(clubTZ).Format("2006-01-02 15:04")})
 	}
 	cw.Flush()
@@ -294,7 +294,7 @@ func (a *App) rsvpCSV(w http.ResponseWriter, r *http.Request) {
 // csvSafe keeps what a member typed from being read as a formula by a
 // spreadsheet.
 func csvSafe(s string) string {
-	if s != "" && strings.ContainsRune("=+-@", rune(s[0])) {
+	if v := strings.TrimSpace(s); v != "" && strings.ContainsRune("=+-@", rune(v[0])) {
 		return "'" + s
 	}
 	return s

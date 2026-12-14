@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"time"
 )
 
 // Phone jobs in the admin app: three short screens reached from the app's
@@ -52,7 +51,7 @@ func (a *App) todayRides() []appDay {
 	var days []appDay
 	for i, label := range []string{"Today", "Tomorrow"} {
 		d := today.AddDate(0, 0, i)
-		days = append(days, appDay{Label: label, Rides: a.store.Rides(d, d)})
+		days = append(days, appDay{Label: label, Rides: a.adminSchedule(d, d)})
 	}
 	return days
 }
@@ -130,31 +129,4 @@ func (a *App) appJobPage(w http.ResponseWriter, r *http.Request, title, tpl stri
 	v := adminView{Title: title, Tab: tpl, Jobs: j}
 	v.Flash, v.Error = flashFrom(r)
 	a.renderAdmin(w, r, http.StatusOK, tpl, v)
-}
-
-// appJobTiles is the Jobs row on the app's Home, with what's waiting on each.
-func (a *App) appJobTiles(r *http.Request, approvals int) appTileGroup {
-	today := 0 // still to leave today
-	todayS, now := a.clock()
-	for _, o := range a.store.Rides(a.today(), a.today()) {
-		if !o.Cancelled && !rolledOut(o.Date, o.Time, todayS, now) {
-			today++
-		}
-	}
-	g := appTileGroup{Label: "Jobs", Key: "jobs", Tiles: []appTile{
-		{"Rides today", appTodayPath, "bell", today},
-		{"Approvals", appApprovalsPath, "check", approvals},
-	}}
-	if a.isBoard(r) && !a.cardOnly() { // card payers mark themselves paid
-		waiting := 0
-		for _, m := range a.store.Members() {
-			if m.WelcomePending && !m.Paid() && time.Since(m.Joined) < signupDays*24*time.Hour {
-				waiting++
-			}
-		}
-		g.Tiles = append(g.Tiles, appTile{"Mark paid", appPaidPath, "wallet", waiting})
-	} else {
-		g.Tiles = append(g.Tiles, appTile{"Add a ride", "/admin/rides/new", "plus", 0})
-	}
-	return g
 }

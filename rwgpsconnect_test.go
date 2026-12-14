@@ -112,6 +112,9 @@ func TestConnectRWGPS(t *testing.T) {
 	if loc := back("code=good-code&state=" + q.Get("state")); loc != "/my-routes?err=rwgps-failed" {
 		t.Errorf("without this browser's cookie: %q", loc)
 	}
+	if loc := back("code=good-code", state); loc != "/my-routes?err=rwgps-failed" {
+		t.Fatalf("missing state: %q", loc)
+	}
 	if loc := back("code=good-code&state=wrong", state); loc != "/my-routes?err=rwgps-failed" {
 		t.Errorf("wrong state: %q", loc)
 	}

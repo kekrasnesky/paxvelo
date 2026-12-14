@@ -74,12 +74,24 @@ func TestRSVPOnCalendar(t *testing.T) {
 	}
 
 	// Asking for the link: the same answer for anyone, an email for a member.
-	ct, body = form(url.Values{"email": {"pat@example.com"}, "back": {ev.Key}})
+	for _, v := range []url.Values{{"email": {"pat@example.com"}}, {"email": {"pat@example.com"}, "ft": {oldToken(a)}, "website": {"filled"}}} {
+		ct, b := form(v)
+		if w := do(t, h, nil, "POST", "/rsvp/1/link", ct, b); !strings.Contains(w.Header().Get("Location"), "err=rsvpexpired") {
+			t.Error("missing RSVP link form check")
+		}
+	}
+	pending, _, _ := a.store.Join(memberDetails{Name: "Guest", Email: "pending@example.com", Plan: "individual"}, year)
+	a.store.mu.Lock()
+	a.store.byID(pending.ID).Unconfirmed = true
+	a.store.mu.Unlock()
+	ct, body = form(url.Values{"email": {pending.Email}, "ft": {oldToken(a)}})
+	do(t, h, nil, "POST", "/rsvp/1/link", ct, body)
+	ct, body = form(url.Values{"email": {"pat@example.com"}, "back": {ev.Key}, "ft": {oldToken(a)}})
 	w := do(t, h, nil, "POST", "/rsvp/1/link", ct, body)
 	if w.Code != http.StatusSeeOther || !strings.Contains(w.Header().Get("Location"), "/calendar/ride/"+ev.Key+"?ok=rsvplink") {
 		t.Fatalf("asking for the link: %d %s", w.Code, w.Header().Get("Location"))
 	}
-	ct, body = form(url.Values{"email": {"nobody@example.com"}, "back": {ev.Key}})
+	ct, body = form(url.Values{"email": {"nobody@example.com"}, "back": {ev.Key}, "ft": {oldToken(a)}})
 	if loc := do(t, h, nil, "POST", "/rsvp/1/link", ct, body).Header().Get("Location"); !strings.Contains(loc, "ok=rsvplink") {
 		t.Errorf("an address not on the list gets the same answer: %s", loc)
 	}

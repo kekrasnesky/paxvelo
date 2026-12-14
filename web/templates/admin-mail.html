@@ -98,10 +98,18 @@ document.querySelectorAll('[data-more]').forEach(function(b){b.addEventListener(
 
 {{define "email"}}{{template "head" .}}
 {{if not .Live}}<p class="flash warn">Test mode: emails go to the server log.</p>{{end}}
-<div class="title-row"><h1>Send an email</h1>{{if .IsBoard}}{{template "write-mode" "email"}}{{end}}
+<div class="title-row"><h1>Send an email</h1>
   {{if and .Live (gt .Allowance.Limit 0)}}{{with .Allowance}}<p class="wrap-row allowance-pill" title="Emails sent since midnight UTC"><strong>{{.Left}} emails left today</strong> <span class="muted">· {{.Sent}} of {{.Limit}} sent, starts over {{.Resets}}</span> <span class="meter{{if ge .Percent 80}} high{{end}}" role="img" aria-label="{{.Sent}} of {{.Limit}} emails sent today"><span style="width:{{.Percent}}%"></span></span></p>{{end}}{{end}}
 </div>
 <form class="card compose mail-form" method="post">
+  <div class="wrap-row mail-actions">
+    <label class="inline-label">About
+      <select name="topic" class="email-topic">{{if .IsBoard}}<option value="">Club news and notices</option>{{end}}<option value="events"{{if .AboutEvents}} selected{{end}}>Rides and events</option></select>
+    </label>
+    <label class="inline-label">Send to
+      <select name="audience">{{range .Audiences}}<option value="{{.Value}}" data-all="{{.Label}}" data-events="{{.Events}}"{{if eq .Value $.AudiencePick}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+    </label>
+  </div>
   <label>Subject <input name="subject" maxlength="200" value="{{.Draft.Subject}}" placeholder="What it’s about"></label>
   <div class="mail-edit">
     <div class="mail-write">
@@ -111,21 +119,16 @@ document.querySelectorAll('[data-more]').forEach(function(b){b.addEventListener(
       <label>Message <textarea name="body" rows="16">{{.Draft.Body}}</textarea></label>
       </div>
     </div>
-    {{template "mail-preview"}}
+    <div id="compose-preview">{{template "mail-preview"}}</div>
+  </div>
+  <div class="wrap-row mail-actions send-now">
+    <button type="button" class="ghost preview-toggle" hidden aria-expanded="false" aria-controls="compose-preview">{{icon "eye"}}Preview</button>
+    <button formaction="/admin/email/send" onclick="return confirm('Send this email to: '+this.form.audience.selectedOptions[0].text+'?')">{{icon "send"}}Send email</button>
+    <span class="draft-status muted small" role="status"></span>
   </div>
   <div class="wrap-row mail-actions">
     <span class="test-to"><input type="email" name="test_to" value="{{.TestTo}}" aria-label="Send test to"><button class="ghost" formaction="/admin/email/test">{{icon "mail"}}Send test</button></span>
     <button class="link danger draft-discard" formaction="/admin/email/discard" onclick="return confirm('Discard this draft?')"{{if not (or .Draft.Subject .Draft.Body)}} hidden{{end}}>{{icon "trash"}}Discard draft</button>
-    <span class="draft-status muted small" role="status"></span>
-  </div>
-  <div class="wrap-row mail-actions">
-    <label class="inline-label">About
-      <select name="topic" class="email-topic">{{if .IsBoard}}<option value="">Club news and notices</option>{{end}}<option value="events"{{if .AboutEvents}} selected{{end}}>Rides and events</option></select>
-    </label>
-    <label class="inline-label">Send to
-      <select name="audience">{{range .Audiences}}<option value="{{.Value}}" data-all="{{.Label}}" data-events="{{.Events}}"{{if eq .Value $.AudiencePick}} selected{{end}}>{{.Label}}</option>{{end}}</select>
-    </label>
-    <button formaction="/admin/email/send" onclick="return confirm('Send this email to: '+this.form.audience.selectedOptions[0].text+'?')">{{icon "send"}}Send email</button>
   </div>
   <div class="wrap-row mail-actions">
     <label class="inline-label" title="Eastern time">Send at <input type="datetime-local" name="send_at" step="300"></label>
@@ -133,6 +136,18 @@ document.querySelectorAll('[data-more]').forEach(function(b){b.addEventListener(
   </div>
 </form>
 <script>
+// Keep the live preview beside the desktop editor and one tap away on phones.
+(function(){
+  var box=document.getElementById('compose-preview'),b=document.querySelector('.preview-toggle');
+  var narrow=matchMedia('(max-width:1099px)'),expanded=false;
+  function layout(){
+    box.hidden=narrow.matches&&!expanded;b.hidden=!narrow.matches;
+    b.setAttribute('aria-expanded',!box.hidden);
+    if(!box.hidden)box.querySelector('iframe').dispatchEvent(new Event('fit'));
+  }
+  b.addEventListener('click',function(){expanded=!expanded;layout();if(expanded)box.scrollIntoView({block:'nearest'})});
+  narrow.addEventListener('change',layout);layout();
+})();
 // The counts follow what the email is about.
 (function(){var f=document.querySelector('form.compose'),t=f&&f.querySelector('.email-topic');if(!t)return;
   function counts(){f.querySelectorAll('select[name=audience] option').forEach(function(o){o.textContent=t.value==='events'?o.dataset.events:o.dataset.all})}
@@ -167,9 +182,6 @@ document.querySelectorAll('[data-more]').forEach(function(b){b.addEventListener(
 {{template "mail-tools" .}}
 {{if .Sending}}{{template "email-poll"}}{{end}}
 {{template "foot" .}}{{end}}
-
-{{/* Email or a phone alert: the two ways to write to members, on Write. */}}
-{{define "write-mode"}}<nav class="seg write-mode" aria-label="Send"><a class="btn ghost" href="/admin/email"{{if eq . "email"}} aria-current="page"{{end}}>{{icon "mail"}}Email</a><a class="btn ghost" href="/admin/email/alerts"{{if eq . "alert"}} aria-current="page"{{end}}>{{icon "bell"}}Phone alert</a></nav>{{end}}
 
 {{define "mail-tools"}}
 <script>

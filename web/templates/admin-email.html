@@ -384,7 +384,7 @@ document.querySelectorAll('form.mail-form').forEach(mailCards);
 
 {{/* Email → Write → Phone alert: a phone notification to every phone with Club news on (pushalerts.go). */}}
 {{define "alerts"}}{{template "head" .}}{{$v := .Alerts}}
-<div class="title-row"><h1>Send an alert</h1>{{template "write-mode" "alert"}}</div>
+<div class="title-row"><h1>Send an alert</h1></div>
 <div class="alert-edit">
 <form class="card alert-form" method="post" action="/admin/email/alerts">
   <label>Title <input name="title" required maxlength="60" value="{{$v.Title}}" placeholder="Saturday ride moved to 9:00"></label>

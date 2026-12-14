@@ -533,7 +533,7 @@ func TestBoardRolesFollowTheBoardPage(t *testing.T) {
 		return rec.Result().Cookies()[0]
 	}
 	a.store.mu.Lock()
-	for _, m := range []Member{{ID: 601, Name: "Barry Murphy", Email: "barry@example.com"}, {ID: 602, Name: "Ola", Email: "ola@home.example"}} {
+	for _, m := range []Member{{ID: 601, Name: "Barry Murphy", Email: "barry@example.com"}, {ID: 602, Name: "Ola", Email: ola.Email}} {
 		a.store.d.Members = append(a.store.d.Members, &m)
 	}
 	a.store.mu.Unlock()
@@ -623,7 +623,7 @@ func TestExpensesPaid(t *testing.T) {
 	if paid(ins.ID).Paid != "" {
 		t.Fatal("only the treasurer or the president marks a line paid")
 	}
-	if page := do(t, h, as(sam), "GET", "/admin/treasurer?year=2026", "", nil).Body.String(); strings.Contains(page, "/paid\"") {
+	if page := do(t, h, as(sam), "GET", "/admin/treasurer?year=2026", "", nil).Body.String(); regexp.MustCompile(`/admin/treasurer/entries/(?:[0-9]+/)?paid"`).MatchString(page) {
 		t.Error("Sam shouldn't see the Paid button")
 	}
 	// Barry marks it, keeping the list he was on.
@@ -704,5 +704,34 @@ func TestExpensesPaid(t *testing.T) {
 	a.store.PaidBackSpendRequest(q.ID, false, "Pat")
 	if paid(entry).Paid != "" {
 		t.Error("undoing the reimbursement should take the tick off")
+	}
+}
+
+func TestCSVTextPreservesNegativeAmounts(t *testing.T) {
+	r := Report{Rows: []ReportRow{{Label: "  =1+2", Actual: -1200, HasActual: true, Note: "@test"}}, Notes: []string{"\t+4"}}
+	rows := r.csvRows()
+	if rows[4][0] != "'  =1+2" || rows[4][2] != moneyInput(-1200) || rows[4][3] != "'@test" || rows[len(rows)-1][0] != "'\t+4" {
+		t.Fatalf("CSV cells %q", rows)
+	}
+	if csvSafe("  -test") != "'  -test" {
+		t.Error("leading blanks")
+	}
+}
+
+func TestBoardLinkNeedsMatchingEmail(t *testing.T) {
+	a, h, _ := testApp(t)
+	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, a.cfg.ThisYear())
+	other, _ := a.store.AddAdmin(m.Name, "other@example.com", "")
+	editor, _ := a.store.AddAdmin("Sam", "sam@example.com", "")
+	a.store.SetBoard([]BoardMember{{Name: "Pat", Member: m.ID, Role: "Treasurer"}, {Name: editor.Name, Role: "Secretary"}})
+	if len(a.boardRoles(other)) != 0 {
+		t.Error("different login got role by name")
+	}
+	rec := httptest.NewRecorder()
+	a.setSession(rec, accountSession(editor), 3600)
+	ct, body := form(url.Values{"name": {m.Name}, "email": {editor.Email}, "plan": {m.Plan}})
+	w := do(t, h, rec.Result().Cookies()[0], "POST", "/admin/members/"+itoa(m.ID), ct, body)
+	if got, _ := a.store.MemberByID(m.ID); got.Email != m.Email || !strings.Contains(w.Header().Get("Location"), "err=president-only") {
+		t.Error("editor could retarget a board seat")
 	}
 }

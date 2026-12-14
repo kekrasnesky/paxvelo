@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"encoding/binary"
+	"hash/crc32"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -166,5 +168,22 @@ func TestShrinkPhotoStepsDownWhenBusy(t *testing.T) {
 	out, ext := shrinkPhoto(encodeJPEG(t, img), ".jpg")
 	if b := decoded(t, out).Bounds(); ext != ".jpg" || b.Dx() != 1600 || b.Dy() != 1066 {
 		t.Fatalf("got %s %v, want a 1600×1066 JPG (pure noise never fits the budget)", ext, b.Size())
+	}
+}
+
+func TestRejectOversizedPhoto(t *testing.T) {
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, halves(2, 2, 255)); err != nil {
+		t.Fatal(err)
+	}
+	b := buf.Bytes()
+	binary.BigEndian.PutUint32(b[16:20], 10000)
+	binary.BigEndian.PutUint32(b[20:24], 7000)
+	binary.BigEndian.PutUint32(b[29:33], crc32.ChecksumIEEE(b[12:29]))
+	if _, _, err := image.DecodeConfig(bytes.NewReader(b)); err != nil {
+		t.Fatal(err)
+	}
+	if out, _ := shrinkPhoto(b, ".png"); out != nil {
+		t.Fatal("oversized photo kept for decoding")
 	}
 }

@@ -4,7 +4,7 @@
 # Does nothing until Google Drive is connected (CLAUDE.md, "Backups").
 export RCLONE_CONFIG=/opt/paxvelo/rclone.conf
 [ -f "$RCLONE_CONFIG" ] || exit 0
-if rclone sync /opt/paxvelo/backups "gdrive:PaxVelo backups" --log-level ERROR; then
+if rclone sync /opt/paxvelo/backups "gdrive:PaxVelo backups" --exclude '*.tmp' --log-level ERROR; then
 	logger -t paxvelo-offsite "backup copied to Google Drive"
 else
 	logger -t paxvelo-offsite "BACKUP TO GOOGLE DRIVE FAILED"

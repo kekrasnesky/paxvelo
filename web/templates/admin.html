@@ -16,18 +16,77 @@
 <meta name="theme-color" content="#161616">
 <style>{{.CSS}}</style>
 </head>
-<body{{if eq .Tab "app"}} class="app-home"{{end}}>
-{{if and .Tab (ne .Tab "app")}}{{if .InApp}}<header class="app-top"><a class="app-back" href="/admin/app">{{icon "chevron"}}Home</a><b>{{.Title}}</b></header>{{else}}
-<header class="bar">
-  <a class="brand" href="/admin">PaxVelo Admin</a>
-  <nav class="groups" aria-label="Admin">{{range .Nav.Groups}}<a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}{{with .Badge}} <span class="badge">{{.}}<span class="sr"> need attention</span></span>{{end}}</a>{{end}}</nav>
-  <div class="bar-end">{{with .Nav.Security}}<a class="corner" href="{{.Href}}"{{if .Current}} aria-current="page"{{end}} aria-label="{{.Label}}">{{icon "settings"}}<span>{{.Label}}</span></a>{{end}}<a href="/" target="_blank" rel="noopener">View site</a>
-  <form method="post" action="/admin/logout">{{with .Me}}<span class="me">{{.}} · </span>{{end}}<button class="link light">{{icon "logout"}}Log out</button></form></div>
-</header>{{end}}
-{{with .Nav.Sections}}{{if gt (len .) 1}}<nav class="sub" aria-label="Section">{{range .}}<a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}{{with .Badge}} <span class="badge">{{.}}<span class="sr"> waiting</span></span>{{end}}</a>{{end}}</nav>{{end}}{{end}}{{end}}
-<main class="wrap">
+<body{{if .Tab}} class="portal{{if .Dashboard}} portal-home{{end}}"{{end}}>
+{{if .Tab}}
+<a href="#workspace" class="skip-link">Skip to content</a>
+{{if and .InApp (not .Dashboard)}}<header class="app-top"><a class="app-back" href="/admin/app">{{icon "chevron"}}Home</a><b>{{.Title}}</b></header>{{end}}
+{{if not (or .InApp .App)}}<header class="bar">{{template "rail" .}}</header>{{else}}<aside class="app-rail">{{template "rail" .}}</aside>{{end}}
+{{if or .Dashboard (not .InApp)}}<div class="phone-top">
+  <a href="{{.Nav.Home}}"><img src="/static/img/logo-light.svg" alt="PaxVelo" width="58" height="31">Admin</a>
+  {{if .Dashboard}}<span>{{.Dashboard.DateLabel}}</span>{{else}}<b>{{.Title}}</b>{{end}}
+  {{if and .App .App.Kinds}}<a href="#app-alerts" aria-label="Alerts on this phone">{{icon "bell"}}</a>{{end}}
+</div>{{end}}
+<div class="utility">
+  <div class="finder">
+    <form class="app-search" role="search" method="get" action="/admin/app">
+      {{icon "search"}}<input type="search" name="q" value="{{with .App}}{{with .Search}}{{.Q}}{{end}}{{end}}" placeholder="Find members, rides or RSVPs" aria-label="Find members, rides or RSVPs" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" maxlength="100">
+    </form>
+    <div id="app-results" aria-live="polite">{{with .App}}{{with .Search}}{{template "app-results" .}}{{end}}{{end}}</div>
+  </div>
+  <div class="account">{{with .Me}}<span>{{.}}</span>{{end}}<a href="/" target="_blank" rel="noopener">{{icon "external"}}View site</a>
+  <form method="post" action="/admin/logout"><button class="link">{{icon "logout"}}Log out</button></form></div>
+</div>
+{{with .Nav.Sections}}<nav class="sub" aria-label="Section">{{range .}}<a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}{{template "nav-badge" .Badge}}</a>{{end}}</nav>{{end}}
+{{template "tool-menu" .}}
+{{end}}
+<main class="wrap" id="workspace">
 {{with .Flash}}<p class="flash">{{.}}</p>{{end}}
 {{with .Error}}<p class="flash err">{{.}}</p>{{end}}
+{{end}}
+
+{{define "nav-badge"}}{{with .}} <span class="badge">{{.}}<span class="sr"> waiting</span></span>{{end}}{{end}}
+
+{{define "rail"}}
+<a class="brand" href="{{.Nav.Home}}"><img src="/static/img/logo-light.svg" alt="" width="64" height="34"><span>PaxVelo<small>Admin</small></span></a>
+<nav class="groups" aria-label="Admin">
+  {{range .Nav.Groups}}{{if ne .Icon "settings"}}
+  <a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{icon .Icon}}{{.Label}}{{template "nav-badge" .Badge}}</a>
+  {{end}}{{end}}
+  <div class="rail-label">Shortcuts</div>
+  <a href="/admin/app/today">{{icon "calendar"}}Rides today{{with .Dashboard}}{{template "nav-badge" .TodayCount}}{{end}}</a>
+  <a href="/admin/app/approvals">{{icon "clipboard"}}Approvals{{template "nav-badge" .Nav.Approvals}}</a>
+  <a href="/admin/email">{{icon "send"}}Write email</a>
+  {{if .IsBoard}}<a href="/admin/email/alerts">{{icon "megaphone"}}Phone alert</a>{{end}}
+</nav>
+<div class="rail-end">
+  <button type="button" popovertarget="all-tools">{{icon "grid"}}All tools</button>
+  <a href="/admin/guide">{{icon "file"}}How the site works</a>
+  <a class="corner" href="/admin/admins"{{if eq .Nav.Active "settings"}} aria-current="page"{{end}} aria-label="Security">{{icon "settings"}}Security</a>
+  {{if .App}}<a href="/admin?app=0">{{icon "external"}}Full menu</a>{{else}}<a href="/admin/app?app=1">{{icon "bell"}}Admin app</a>{{end}}
+</div>
+{{end}}
+
+{{define "tool-menu"}}
+<nav class="dock" aria-label="Quick access">
+  <a href="{{.Nav.Home}}"{{if .Dashboard}} aria-current="page"{{end}}>{{icon "home"}}Home</a>
+  <a href="/admin/app/today"{{if eq .Nav.Active "bike"}} aria-current="location"{{end}}>{{icon "bike"}}Rides</a>
+  <a href="/admin/members"{{if eq .Nav.Active "users"}} aria-current="location"{{end}}>{{icon "users"}}Members</a>
+  <a href="/admin/email"{{if eq .Nav.Active "mail"}} aria-current="location"{{end}}>{{icon "send"}}Send</a>
+  <button type="button" popovertarget="all-tools">{{icon "grid"}}Tools</button>
+</nav>
+<nav id="all-tools" popover aria-label="All tools">
+  <div class="tool-head"><strong>All tools</strong><button class="ghost" type="button" popovertarget="all-tools" popovertargetaction="hide" aria-label="Close menu">{{icon "x"}}</button></div>
+  <div class="tool-groups">
+  {{range .Nav.Groups}}<section><h2>{{icon .Icon}}<span>{{.Label}}</span></h2>
+    {{range .Sections}}<a class="app-tile" href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}{{template "nav-badge" .Badge}}</a>{{end}}
+  </section>{{end}}
+  <section><h2>{{icon "settings"}}Account</h2>
+    {{if or .InApp .App}}<a class="app-tile" href="/admin?app=0">Full menu</a>{{else}}<a class="app-tile" href="/admin/app?app=1">Admin app</a>{{end}}
+    <a class="app-tile" href="/" target="_blank" rel="noopener">View site</a>
+    <form method="post" action="/admin/logout"><button class="link">{{icon "logout"}}Log out{{with .Me}} · {{.}}{{end}}</button></form>
+  </section>
+  </div>
+</nav>
 {{end}}
 
 {{define "foot"}}</main>
@@ -37,31 +96,44 @@ shrinkPicked();
 <script>
 // iPhones show a button's pressed look (:active) only on a page that listens for touches.
 document.addEventListener('touchstart',function(){},{passive:true});
-// The top bar slides away while scrolling down and comes back on the way up;
-// rows pinned under it follow (--bar-top). Keyboard focus in it keeps it.
+// Keep the current section in sight on phones. Account for the pinned
+// phone header when jumping to riders, the editor or a form error.
 (function(){
-  // Inside the admin app the Home bar stands in for it (appframe.go) and
-  // stays put: it is the way back.
-  var bar=document.querySelector('.bar,.app-top'),root=document.documentElement;if(!bar)return;
-  var lastY=scrollY,ticking=false,hidden=false;
-  function place(){root.style.setProperty('--bar-top',hidden?'0px':bar.offsetHeight+'px')}
-  function onScroll(){
-    ticking=false;var y=scrollY;if(Math.abs(y-lastY)<6)return;
-    var hide=!bar.classList.contains('app-top')&&y>lastY&&y>bar.offsetHeight+40&&!bar.contains(document.activeElement);
-    if(hide!==hidden){hidden=hide;bar.classList.toggle('bar-hidden',hide);place()}
-    lastY=y;
+  var top=document.querySelector('.app-top,.phone-top');
+  function align(){
+    document.documentElement.style.setProperty('--bar-top',(top?top.offsetHeight:0)+'px');
+    document.querySelectorAll('.sub,.roster-filter').forEach(function(row){
+      var here=row.querySelector('[aria-current]');
+      if(here&&row.scrollWidth>row.clientWidth)row.scrollLeft+=here.getBoundingClientRect().left-row.getBoundingClientRect().left-(row.clientWidth-here.offsetWidth)/2;
+    });
   }
-  addEventListener('scroll',function(){if(!ticking){ticking=true;requestAnimationFrame(onScroll)}},{passive:true});
-  addEventListener('resize',place);bar.addEventListener('focusin',function(){if(hidden){hidden=false;bar.classList.remove('bar-hidden');place()}});
-  place();
+  addEventListener('resize',align);align();
+  if(document.fonts)document.fonts.ready.then(align);
 })();
-// The menu rows scroll sideways on small screens: fade the edge that has more.
+// Live lookup on both homes and across the desktop. Invalidate pending
+// replies as soon as the query changes, including when the box is cleared.
 (function(){
-  var rows=document.querySelectorAll('.bar nav,.sub');
-  function mark(n){var max=n.scrollWidth-n.clientWidth;n.classList.toggle('more-l',n.scrollLeft>2);n.classList.toggle('more-r',n.scrollLeft<max-2)}
-  function all(){rows.forEach(mark)}
-  rows.forEach(function(n){n.addEventListener('scroll',function(){mark(n)},{passive:true})});
-  addEventListener('resize',all);all();
+  var f=document.querySelector('.app-search');if(!f)return;
+  var q=f.elements.q,out=document.getElementById('app-results'),timer,version=0;
+  function close(){clearTimeout(timer);version++;out.hidden=true}
+  function search(){
+    close();var v=q.value.trim(),n=version;
+    if(v.length<2){out.replaceChildren();return}
+    timer=setTimeout(function(){
+      fetch('/admin/app/search?q='+encodeURIComponent(v),{headers:{Accept:'text/html'}})
+        .then(function(r){if(!r.ok||r.redirected)throw r;return r.text()})
+        .then(function(h){if(n===version){out.innerHTML=h;out.hidden=false;out.scrollTop=0}})
+        .catch(function(){if(n===version){out.textContent='Search unavailable. Try again.';out.hidden=false}});
+    },200);
+  }
+  q.addEventListener('input',search);
+  q.addEventListener('focus',function(){if(out.hidden)search()});
+  f.addEventListener('submit',function(e){e.preventDefault();q.blur();search()});
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'&&f.parentNode.contains(document.activeElement)){q.focus();close()}
+  });
+  document.addEventListener('click',function(e){if(!f.parentNode.contains(e.target))close()});
+  document.addEventListener('focusin',function(e){if(!f.parentNode.contains(e.target))close()});
 })();
 </script>
 <script>

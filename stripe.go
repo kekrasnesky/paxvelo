@@ -52,8 +52,11 @@ type StripePayment struct {
 	Via     string     `json:"via,omitempty"`      // "webhook" or "return", whichever was first
 	Mode    string     `json:"mode,omitempty"`     // "test" for Stripe test keys
 	Note    string     `json:"note,omitempty"`     // anything odd about it
-	Sub     string     `json:"sub,omitempty"`      // the yearly subscription it's part of (stripesub.go)
-	Auto    bool       `json:"auto,omitempty"`     // a yearly charge the subscription made by itself
+	// Currency is set for a payment that wasn't in dollars ("EUR"): it's
+	// kept for review at 0 cents, its amount in Note.
+	Currency string `json:"currency,omitempty"`
+	Sub      string `json:"sub,omitempty"`  // the yearly subscription it's part of (stripesub.go)
+	Auto     bool   `json:"auto,omitempty"` // a yearly charge the subscription made by itself
 	// Started is when its checkout was started (Stripe's created), for
 	// RecordStripe: a yearly one started before auto-renew was turned off
 	// doesn't turn it back on. Not kept.
@@ -67,6 +70,7 @@ type StripePayment struct {
 // went to Stripe. Paid once Stripe says so; the rest are payments left
 // unfinished, for admins and the Finish paying email.
 type StripeCheckout struct {
+	Plan    string    `json:"plan,omitempty"`
 	Session string    `json:"session"`
 	Member  int       `json:"member"`
 	Cents   int64     `json:"cents"`
@@ -260,6 +264,8 @@ func (a *App) payPage(w http.ResponseWriter, r *http.Request) {
 		m, _ = a.store.MemberByID(id)
 		d := a.payView(m, code, join)
 		switch {
+		case errors.Is(err, errDuesReview) || errors.Is(err, errPaymentCurrency):
+			d.State = "review"
 		case err == nil && !done && d.State != "paid":
 			d.State = "wait"
 		case done && join:
@@ -346,7 +352,7 @@ func (a *App) startPay(w http.ResponseWriter, r *http.Request) {
 	if join {
 		src = "join"
 	}
-	a.store.RecordCheckout(StripeCheckout{Session: s.ID, Member: m.ID, Cents: cents, From: src, Mode: f.Get("mode")})
+	a.store.RecordCheckout(StripeCheckout{Session: s.ID, Member: m.ID, Plan: m.Plan, Cents: cents, From: src, Mode: f.Get("mode")})
 	http.Redirect(w, r, s.URL, http.StatusSeeOther)
 }
 
@@ -508,7 +514,7 @@ func (a *App) checkSession(id string, want int, via string) (bool, error) {
 		}
 	}
 	member, _ := strconv.Atoi(s.Metadata["member"])
-	if s.Metadata["kind"] != "dues" || member == 0 || (want != 0 && member != want) {
+	if s.ID != id || s.Metadata["kind"] != "dues" || member == 0 || (want != 0 && member != want) {
 		return false, fmt.Errorf("session %s isn't a dues payment for member %d", id, want)
 	}
 	if s.PaymentStatus != "paid" {
@@ -528,7 +534,7 @@ func (a *App) recordStripe(s stripeSession, member int, via string) error {
 	if !sure {
 		fee = stripeFeeGuess(s.AmountTotal)
 	}
-	p := StripePayment{Session: s.ID, Member: member, Cents: s.AmountTotal, Fee: fee, FeeSure: sure,
+	p := StripePayment{Session: s.ID, Member: member, Plan: s.Metadata["plan"], Cents: s.AmountTotal, Fee: fee, FeeSure: sure,
 		Intent: intent, Email: s.CustomerDetails.Email, Via: via, Sub: s.Subscription}
 	if s.Created > 0 {
 		p.Started = time.Unix(s.Created, 0)
@@ -536,10 +542,19 @@ func (a *App) recordStripe(s stripeSession, member int, via string) error {
 	if !s.Livemode {
 		p.Mode = "test"
 	}
-	if !strings.EqualFold(s.Currency, "usd") {
-		p.Note = "paid in " + strings.ToUpper(s.Currency)
-	}
+	p.notDollars(s.Currency)
 	return a.recordPayment(p)
+}
+
+// notDollars keeps a payment that wasn't in dollars for review: no amount
+// in the books (it isn't dollars), what was paid in its note.
+func (p *StripePayment) notDollars(currency string) {
+	if strings.EqualFold(currency, "usd") {
+		return
+	}
+	p.Currency = strings.ToUpper(or(currency, "?"))
+	p.Note = "Paid " + moneyInput(p.Cents) + " " + p.Currency + ": review in Stripe"
+	p.Cents, p.Fee = 0, 0
 }
 
 // recordPayment records a Stripe payment (a Checkout session's, or a
@@ -547,7 +562,11 @@ func (a *App) recordStripe(s stripeSession, member int, via string) error {
 // error means it isn't safely on disk: the webhook answers 500 so Stripe
 // sends it again.
 func (a *App) recordPayment(p StripePayment) error {
-	m, isNew, err := a.store.RecordStripe(p)
+	m, isNew, err := a.store.RecordStripe(p, a.cfg.Dues)
+	if errors.Is(err, errDuesReview) && p.Via == "webhook" {
+		log.Printf("stripe: %s: %v", p.Session, err)
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("recording %s: %w", p.Session, err)
 	}
@@ -626,7 +645,7 @@ func (a *App) stripeWebhook(w http.ResponseWriter, r *http.Request) {
 		}
 	case "checkout.session.completed", "checkout.session.async_payment_succeeded":
 		if o.Object == "checkout.session" && o.Metadata["kind"] == "kit" { // a kit order (kitcard.go)
-			if _, err := a.checkKitSession(o.ID, 0); err != nil {
+			if _, err := a.checkKitSession(o.ID, 0); err != nil && !errors.Is(err, errPaymentCurrency) { // not dollars: kept for review
 				log.Printf("stripe: webhook %s: %v", o.ID, err)
 				http.Error(w, "try again", http.StatusInternalServerError)
 				return
@@ -686,17 +705,24 @@ func stripeSigned(body []byte, header, secret string, now time.Time) bool {
 // A payment whose save failed stays in memory marked Unsaved (taking it back
 // out would race other changes); Stripe sends it again, and then it's saved
 // and reported new, so what follows a payment runs once it's on disk.
-func (s *Store) RecordStripe(p StripePayment) (Member, bool, error) {
+func (s *Store) RecordStripe(p StripePayment, dues func(plan string) int) (Member, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if i := slices.IndexFunc(s.d.Payments, func(q StripePayment) bool { return q.Session == p.Session }); i >= 0 {
+		var review error
+		if s.d.Payments[i].Note == errDuesReview.Error() || s.d.Payments[i].Currency != "" {
+			review = errDuesReview
+		}
 		if !s.d.Payments[i].Unsaved {
-			return Member{}, false, nil
+			return Member{}, false, review
 		}
 		s.d.Payments[i].Unsaved = false
 		if err := s.save(); err != nil {
 			s.d.Payments[i].Unsaved = true
 			return Member{}, false, err
+		}
+		if review != nil {
+			return Member{}, false, review
 		}
 		m := s.byID(p.Member)
 		if m == nil {
@@ -712,14 +738,40 @@ func (s *Store) RecordStripe(p StripePayment) (Member, bool, error) {
 		return Member{}, false, s.savePayment()
 	}
 	now := time.Now()
-	p.Name, p.Plan, p.Renewed, p.At = m.Name, m.Plan, m.PaidAt(now), now.UTC()
-	p.Year = m.nextPaidYear(now)
+	p.Name, p.At = m.Name, now.UTC()
 	started := p.Started
-	for _, c := range s.d.Checkouts {
+	review := p.Cents <= 0 || p.Currency != ""
+	for i, c := range s.d.Checkouts {
 		if c.Session == p.Session {
 			started = c.Started
+			review = review || c.Member != p.Member || c.Cents != p.Cents
+			if c.Member == p.Member {
+				s.d.Checkouts[i].Paid = true
+			}
+			if p.Plan == "" {
+				p.Plan = c.Plan
+			}
 		}
 	}
+	// Paid for another plan than they're on now (changed since checkout, or
+	// a yearly charge after an admin changed it): fine if it covers this
+	// plan's dues, else the treasurer looks.
+	if p.Plan != "" && p.Plan != m.Plan {
+		if dues == nil || p.Cents < int64(dues(m.Plan))*100 {
+			review = true
+		} else {
+			p.Note = strings.TrimSpace(p.Note + " Paid as " + p.Plan)
+		}
+	}
+	if review {
+		p.Note = or(p.Note, errDuesReview.Error())
+		s.d.Payments = append(s.d.Payments, p)
+		if err := s.savePayment(); err != nil {
+			return Member{}, false, err
+		}
+		return Member{}, false, errDuesReview
+	}
+	p.Plan, p.Renewed, p.Year = m.Plan, m.PaidAt(now), m.nextPaidYear(now)
 	// A subscription that was stopped, or a yearly checkout started before
 	// auto-renew was turned off, doesn't turn it back on (renewstop.go).
 	stray := p.Sub != "" && p.Sub != m.StripeSub && !slices.Contains(m.ExtraSubs, p.Sub) &&
@@ -750,11 +802,6 @@ func (s *Store) RecordStripe(p StripePayment) (Member, bool, error) {
 			m.ExtraSubs = append(m.ExtraSubs, p.Sub)
 		}
 		s.d.Payments[len(s.d.Payments)-1].Note = strings.TrimSpace(p.Note + " second auto-renew")
-	}
-	for i := range s.d.Checkouts {
-		if s.d.Checkouts[i].Session == p.Session {
-			s.d.Checkouts[i].Paid = true
-		}
 	}
 	return *m, true, s.savePayment()
 }
@@ -862,3 +909,8 @@ func (s *Store) SetPayWith(v string) error {
 	s.d.PayWith = v
 	return s.save()
 }
+
+var (
+	errDuesReview      = errors.New("Review dues amount or plan before marking paid")
+	errPaymentCurrency = errors.New("unexpected payment currency, review in Stripe")
+)

@@ -124,7 +124,7 @@ func (a *App) calRSVP(r *http.Request, o RideOcc) *rsvpView {
 	v.Saved = r.URL.Query().Get("saved") != ""
 	v.Back = o.Key
 	if v.Member == nil && !v.Test && e.Public {
-		v.Anyone, v.Invalid, v.FormToken = true, false, a.formToken()
+		v.Anyone, v.Invalid = true, false
 		if rep, ok := e.ReplyByDevice(a.riderDevice(r)); ok {
 			v.Reply = &rep
 		}
@@ -221,6 +221,9 @@ func (a *App) rsvpSendLink(w http.ResponseWriter, r *http.Request) {
 	}
 	email, ok := cleanEmail(strings.TrimSpace(r.PostFormValue("email")))
 	switch {
+	case r.PostFormValue("website") != "" || !a.validFormToken(r.PostFormValue("ft")):
+		http.Redirect(w, r, back+"err=rsvpexpired#rsvp", http.StatusSeeOther)
+		return
 	case !ok:
 		http.Redirect(w, r, back+"err=rsvpemail#rsvp", http.StatusSeeOther)
 		return
@@ -228,7 +231,7 @@ func (a *App) rsvpSendLink(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, back+"err=rsvplimit#rsvp", http.StatusSeeOther)
 		return
 	}
-	if m, found := a.store.MemberByEmail(email); found && m.Active() {
+	if m, found := a.store.MemberByEmail(email); found && m.Emailable() {
 		when := ""
 		if s := e.When(); s != "" {
 			when = " on " + s

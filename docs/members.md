@@ -10,7 +10,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 ### Admins
 
-- email + password (PBKDF2).
+- email + password (PBKDF2). The server checks the reset token again when saving the password. Only one submission can consume the link.
 - Setup password `ADMIN_PASSWORD` works by name until the first admin sets a password; afterwards it is only an emergency key (logged as `admin login with the setup password as …`).
 - **Levels** (`permissions.go`): website admin (rides/calendar incl. the Rides screen's My Membership card switch, ride-and-event emails only: `sendAll` forces `topic=events`, photo review/gallery, minutes view, read-only member lookup incl. emergency contact, own spending requests and receipts),
   - board (everything else: routes wrapped in `a.boardOnly`, incl. deleting members/waivers, automations, club PIN) and president (`a.president`: Board page save, add/remove admins, send admin links, backup).
@@ -26,17 +26,17 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 - **Board roles** (`boardroles.go`) come from Website → Board:
   - each `BoardMember` can be tied to a member record (`Member` id, picked in a "Member" select that marks admins with a gold crown (`crown` in icons.go; the select uses `appearance:base-select` where supported, else a plain ♛); the name shown on the page stays separate, e.g. "Gabe" for Gabriel).
-- An admin holds a role when the tied member's email or name matches theirs (untied: the Board page name matches); `linkBoard` tied same-name people once (`BoardLinked`).
+- A linked seat requires a matching login email. Only the president or setup can change that member’s email, including on a family plan. Untied seats use the Board page name. `linkBoard` tied same-name people once (`BoardLinked`).
 - Anyone on the board, the president or the setup password sees the Treasurer tab (`canSeeMoney`; routes use `a.boardOnly`, others go Home with `err=board-only`); a role containing "Treasurer" or the president removes its lines and saved reports (`canRemoveMoney`, `a.treasurerOnly`).
 - The Admins page shows each admin's roles as tags.
-- The president's own powers stay with Make president.
+- The president's own powers stay with Make president. For the first appointment a signed-in admin must supply the setup password unless already in setup. Once appointed, the president hands over the role.
 - Sessions last 30 days; removing an admin or changing a password logs them out.
 
 ### Member page (`/membership?t=`)
 
 - My Membership is in the main menu and the footer.
 - Opening a member's link sets an HttpOnly `pv_member` cookie (path `/membership`, 400 days, holds their token), so plain `/membership` opens their page on that device; a signed-in device opens their page too (`signedIn` wins over the cookie; `/kit` the same, `kitToken`). Signed in, the store sets no `pv_kit`, even on their own `?t=` link, and its links leave `?t=` out (`kitViewFor`, `SignedIn`), so nothing in the browser or its history opens their cart after they sign out; a member's kit page is `Cache-Control: no-store`.
-- "Sign out of this device" (`POST /membership/forget`) clears it
+- "Sign out of this device" (`POST /membership/forget`) clears it. All three sign-out forms, including the admin form, reject cross-site submissions.
 - without either, `/membership` is a Sign in form (**Email me a sign-in link**, `POST /membership/link`; honeypot + form token (`membershipData.FT`, `unsubData.FT`; the join result's copy uses the join form's) + 5/hour/IP, also on the unsubscribe page and the join result):
   - a member who can sign in gets the usual sign-in email (`mailSigninLink`, next `/membership`), so there is one way in
 - someone unconfirmed gets the confirm email, an adult on a Family plan their family link, a newsletter-only record the old My membership link email.
@@ -89,9 +89,8 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - `hideSigninCode` blanks it in the sent log and server log.
 - The box (`code-box` in layout.html) is one input, so the phone can fill it (iPhones only offer codes from Messages and Apple Mail, never Gmail), drawn by site.js as six digit boxes
 - the sixth digit sends the form, once (a tap on Sign in just after is ignored; `pageshow` from the back button lets it send again).
-- A used code still signs in for 2 minutes (`signinCodeGrace`, `SignInLink.Used`), so the same form sent twice gets signed in both times instead of "That code didn’t work" on the screen the phone shows
-- once its code is used the emailed link no longer works, and the link is dropped after those 2 minutes. 5 wrong codes (`signinCodeTries`, counted on all the member's waiting links) stop the codes
-- the link still works.
+- For 2 minutes a repeat submission with the original live session cookie returns to the same page (`signinCodeGrace`). A used code cannot start another session: typed again (a second tap, another device) it goes to the page it was for with no cookie (`errCodeUsed`), not counted as a wrong guess.
+- Using a code disables its email link. Five wrong guesses (`signinCodeTries`) disable codes for all pending links for that member. The unused links themselves still work.
 - Signed in, the header shows nothing extra (its initials circle went, Karl 2026-12-10: the home page's My Membership card shows it)
 - the pages are the same for everyone, so signing in also sets `pv_in` (`signedInMark`: `signedInMarkValue`, `initials` (first letters of the first and last names), `|`, then the first name, URL-escaped; not HttpOnly, path `/`, same 400 days) and site.js fills the circle from it (the home page stays the same for everyone: no greeting).
 - A device with an older cookie gets the new one on its next page.
@@ -105,7 +104,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - Both (`forgetSignin`) also expire `pv_kit` always (it's on `/kit`, so the browser never sends it to the sign-out, and only an unconditional expiry reaches it) and send `Clear-Site-Data: "cache"`; signed-in requests carry `X-Signed-In: 1` (`secureHeaders`) so sw.js keeps no offline copy that could show member photos.
 - The My membership link in club emails never signs in (it gets forwarded).
 - Signed in (`calBase`: `SignedName`, `Trusted` = dues paid): I'll lead and Add to the Calendar use their name (no name box; the spot keeps `Leader.Member`), a paid-up member's ride skips review (no PIN box),
-  - and on a ride they lead (`leaderAs`: `Leader.Member`, else the same name) Leading this ride? opens with "Signed in as …" instead of name + PIN (works with no club PIN set; `leaderPost` takes it before the PIN) and other groups' I'll lead buttons are hidden.
+  - and on a ride they lead (`leaderAs`: `Leader.Member` must match; a name typed on the admin ride form (no `Leader.Member`) matches a paid-up member with that name when no other member has it (`onlyMemberNamed`), else the PIN) Leading this ride? opens with "Signed in as …" instead of name + PIN (works with no club PIN set; `leaderPost` takes it before the PIN) and other groups' I'll lead buttons are hidden.
 - Not signed in, the name + PIN forms work as before, with a Sign in link by Your name.
 
 ### Dark mode (`look.go`)
@@ -122,15 +121,17 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - a rider's `/membership` is their My Waiver page (`adultView`) until their waiver is signed, then their full My Membership (`membershipPage`), without Add an adult or a pay button (the plan holder's).
 - `save()` copies the plan's `PaidYears`/`PaidOn`/`Plan` onto riders (`syncRiders`); dues income and the unsigned-waiver list skip riders; a rider's waiver is the household waiver (`householdSigned`).
 - their own `/membership` is My Waiver (`adultView`): status, the waiver, a My Calendar tile (`/my-calendar`, docs/rides.md) and Sign out.
+- Adults listed by a visitor join club email only after they sign their own waiver or sign in. Their invitation waits for paid dues. An admin can vouch for an address when adding it directly.
 - Add, edit and remove from the member's admin page (`saveFamily`, board).
+- Correcting an email ends the old sessions, drops pending sign-ins and renewals, and replaces personal, family and calendar links.
 - Deleting the plan holder deletes riders; deleting a rider takes them off the plan (`expandFamily`).
 - `ensureRiders` makes missing riders at startup.
 
 ### Newsletter without joining (`newssignup.go`)
 
-- name + email on `/newsletter` (empty page, and a "Get it by email" section above every issue's colophon, not in previews) post to `/newsletter/subscribe` (same origin, honeypot, form token rendered into the cached newsletter pages, 5/hour/IP, 3/hour/address).
+- name + email on `/newsletter` (empty page, and a "Get it by email" section above every issue's colophon, not in previews) post to `/newsletter/subscribe` (same origin, honeypot, fresh form token at delivery even on cached issues, 5/hour/IP, 3/hour/address).
 - **Signup bot checks** (join and newsletter, the two forms that add to the member list): the token is in `data-ft`, not the field; site.js copies it in on the form's first focusin/pointerdown/keydown/input, so a script that posts the page's fields sends none (`noScript`: Turn on JavaScript…).
-- One signup per token (`spendFormToken`, spent only once the signup is accepted, so a mistake can be fixed and sent again).
+- Each rendering gets a new signed timestamp with a random nonce. One signup per token (`spendFormToken`, spent only once the signup is accepted, so a mistake can be fixed and sent again).
 - A new address becomes an email-list-only member (no plan, `newsOnly()`), unconfirmed until it presses Confirm in "Confirm your PaxVelo newsletter" (`sendConfirm`, no pay line); an unsubscribed one gets the welcome-back Confirm; one already getting emails gets nothing.
 - The page says "Check your email" for every address.
 - Confirm emails are capped and unconfirmed signups dropped after 14 days (docs/email.md, Spam-bot limits).
@@ -189,8 +190,9 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - `Unfinished(m)` = their latest one unpaid with no payment since (Payments, member page, Finish paying email).
 - Paid up: the page shows Good through, plus Renew now within 60 days of running out (`renewWindow`).
 - Stripe's answer comes two ways, either enough:
-  - `POST /stripe/webhook` (`Stripe-Signature` checked against `STRIPE_WEBHOOK_SECRET`, 5 min tolerance; only `checkout.session.completed`/`async_payment_succeeded` with `kind=dues`; a failure answers 500 so Stripe retries, including a payment whose save failed)
+  - `POST /stripe/webhook` (`Stripe-Signature` checked against `STRIPE_WEBHOOK_SECRET`, 5 min tolerance; `checkout.session.completed`/`async_payment_succeeded` with `kind=dues` or `kind=kit`, `invoice.paid` (yearly charge), `customer.subscription.deleted`; a failure answers 500 so Stripe retries, including a payment whose save failed)
   - and the return to `/pay/<code>?session=cs_…` (must be that member's session).
+- Checkout settlement checks the member, plan and stored amount under the store lock. A mismatched USD payment appears once with a review note and no dues year. One for another plan than the member is on now (changed since checkout, or a yearly charge after an admin changed it) is marked paid with the note "Paid as <plan>" when it covers the current plan's dues (`Config.Dues`), else review. Subscription renewals keep the agreed price. A payment not in dollars (dues, renewal or kit) is kept once at 0 cents with `Currency` and "Paid 35.00 EUR: review in Stripe" in its note, not marked paid or credited, not refundable from the site; the webhook answers 200.
 - Both re-read the session from Stripe (`checkSession`, expanding the fee) and `RecordStripe` once per session id
   - (a failed save leaves it in memory marked `Unsaved` and returns the error; the next try saves it and counts it as new, so `afterPaid` runs only once it's on disk)
   - (`Store.Payments`, `StripePayment`: member, year, cents, Stripe's fee or 2.9% + 30¢ when it hasn't said, `Via`, `Mode=test`)
@@ -250,7 +252,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 #### Card only (`cardOnly`: every plan by card, no PayPal)
 
-- Home's signups list is "Signed up, not paid yet" without Mark paid, the quick Mark paid button and the app's Mark paid tile go; the member page keeps Mark paid for cash and checks.
+- Home's signups list is "Signed up, not paid yet" without Mark paid, the dashboard and menu shortcuts to Mark paid go; the member page keeps Mark paid for cash and checks.
 - The admins' New member email (`NotifySignup`) says the card payment marks them paid; with PayPal on too it also says to press Mark paid for a PayPal payment, and PayPal only keeps just that (`signupPayNote`).
 - Tests: `stripe_test.go` with a fake Stripe server (`STRIPE_API`).
 - Try it locally with test keys and `stripe listen --forward-to 127.0.0.1:<port>/stripe/webhook` (its whsec), or without the CLI: the return page alone marks them paid.
@@ -276,7 +278,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 ### Club kit
 
-- (`kit.go` store, `kitpage.go` public `/kit` storefront, cart and checkout, `kitadmin.go` + `admin-kit.html` Website → Club kit, board only)
+- (`kit.go` store, `kitpage.go` public `/kit` storefront, cart and checkout, `kitadmin.go` + `admin-kit.html` Members → Club kit, board only)
 
 - the yearly Jakroo bulk order.
 - `Store.Kit` (`KitShop`): items the board builds:
@@ -284,6 +286,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
   - `Options` = up to 3 choices besides the size, like Gender: Men, Women, Youth and Fit: Standard, Relaxed, Slim (admin types one a line, `parseKitOptions`;
   - `Variants` = every mix, "Men, Slim"; lines keep it as `Opts`; the totals table has a row per mix and the spreadsheet a column per option),
   - `Limit` = how many per member at the member price (more go in as separate `Full` lines at the regular price, `priced`; page says "Save $75 on your first", site.js adds up the same way);
+  - A discounted line kept in the cart after a piece is hidden or its options change still counts toward the shared limit.
   - **Counts with** (`Shares`, another piece's ID, the edit box's select of pieces that share with none) makes one member-price count between pieces, like a Women's jersey of its own with the Club jersey:
     - `group` follows it (a removed piece ends the chain), `kitLines` (placing or changing an order) uses one count per group in the store's order,
     - `SaveKitItem` keeps one `Limit` across the group (a piece joining takes the group's; otherwise the one saved goes to all),
@@ -291,6 +294,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
     - and the saving's tooltip says "Counts with <names>" (`SharedWith`, pieces on show),
   - sizes, hidden; unpriced = not shown; seeded jersey + bibs once,
   - order window (`Open` + `Closes`; Taking orders needs a last day that hasn't passed; `Opened` = the day it last opened), **Paying by card** (`kitcard.go`, while Stripe is set up, `kitCardOn` = `payCfg().Stripe()`):
+  - Starting card payment checks paid-up membership and the open cart again, even from a previously opened checkout.
   - the checkout shows Card fee and **Pay $N by card** (`POST /kit/pay`, sameOrigin, 20/hour/IP) → a Checkout session with two lines,
   - what's left to pay (`Due` = `Total`, after any survey thank-you, less `CardPaid`) and "Card fee" (`kitCardFee`: grossed up so Stripe's 2.9% + 30¢ leaves the club the total; the member pays it), `metadata[kind]=kit`, `member`, `order`, `credit` (the `Due` it pays)
 - back to `/kit/checkout?t=…&session=cs_…` (an older checkout's `/kit?…&session=` return is sent on there; Cancel goes back to `/kit/checkout`) or the webhook (`checkout.session.completed` with `kind=kit`)
@@ -390,7 +394,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 ### RSVPs
 
-- (`rsvp.go` store, `rsvppage.go` public, `rsvpadmin.go` + `admin-rsvp.html`; Email → RSVPs, every admin)
+- (`rsvp.go` store, `rsvppage.go` public, `rsvpadmin.go` + `admin-rsvp.html`; Rides & events → RSVPs, every admin)
 
 - invitations members answer (`Store.RSVP`, `RSVPEvent`: title, date, time, place, details, `AskBringing`, `Closes`, `Closed`; `RSVPReply` per member: answer yes/maybe/no, `Guests` + `Who`, `Bringing`, note).
 - Each email's `{rsvp_<id>}` (`rsvpLinks` in `personalize`) is the member's `/rsvp/<id>?t=<token>`; open ones are offered in the Send an email editor (`EmailPieces`, `rsvpPieces`).
@@ -405,9 +409,9 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - worked out when it goes like any group, members only (calendar answers have no email), a removed invitation reaches nobody (`rsvpMatch` nil, never Everyone).
 - The RSVP page's **Email them** (coming or maybe; and under who hasn’t answered) opens `/admin/email?to=<group>` with it picked and About = Rides and events.
 - The page is noindex, `Referrer-Policy: same-origin` (not no-referrer: that sends `Origin: null` and `sameOrigin` blocks the post), shows place/details only from a member's link,
-  - and from one the guest list (`Going`: yes then maybe, name, +guests, who, bringing; off with `HideGuests`, "Members see who’s coming") and Add to my calendar (`/rsvp/<id>/calendar.ics?t=` and `/rsvp/<id>/google?t=`, a redirect to Google Calendar; 2 h, or all day without a time; also `{rsvp_<id>_calendar}` / `{rsvp_<id>_google}` in emails, written into the invitation),
+  - and from one the guest list (`Going`: yes then maybe, name, +guests, who, bringing; off with `HideGuests`, "Members see who’s coming") and Add to my calendar (`/rsvp/<id>/calendar.ics?t=` and `/rsvp/<id>/google?t=`, a redirect to Google Calendar; 2 h, or all day without a time. Calendar descriptions link to the public invitation and omit the member token; also `{rsvp_<id>_calendar}` / `{rsvp_<id>_google}` in emails, written into the invitation),
   - and the Where card's Directions + Add to calendar buttons (`appleDevice` by User-Agent: Apple Maps and the .ics on iPhone/iPad/Mac, else Google Maps and Google Calendar; "Also:" the others plus Waze; maps get `MapAddress`, the place from its first part starting with a number; the email's `{rsvp_<id>_directions}` is `/rsvp/<id>/directions?t=`, which picks the same way),
-  - saves nothing from a test email's `test` token
+  - saves nothing from a test email’s `test` token. A preview omits private directions, place, guest names and details
 - answers change until `IsOpen` ends (closed, past `Closes`, or after the day).
 - Admin: counts (coming incl. guests), who's bringing what, current members who haven't answered, CSV (`csvSafe`), remove answers (a row's Remove, or tick several → the Members-style `bulk-bar` → Remove them; Undo, `RSVPBook.Dropped`),
   - Remove the invitation (in the actions and on each list row; Undo, no confirm, like Treasurer lines; every Undo notice shows only on the page a Remove returns to, `?undo=1`/`justRemoved`, never again later).
@@ -418,7 +422,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - The calendar then shows the head count on the event (`cal-lead`) and in its hover card who's coming with +guests and what they're bringing (`cal-pop-rsvp`, `RideOcc.RSVP`, short names via `shortName`, first 8; a hidden guest list = counts only).
 - The event page gets an RSVP section (shared templates in `rsvp-parts.html`: `rsvp-answer`, `rsvp-guests`) with Directions / Add to calendar / Share
 - from a member's link (`?t=`) it's their form (posts with `back=<key>` and returns there), full names and the private place
-- anyone else gets "Email me my link" (`POST /rsvp/<id>/link`, same answer for any address, 5/hour/IP, 3/hour/address; the email links to the event page).
+- anyone else gets "Email me my link" (`POST /rsvp/<id>/link`, signed form token and honeypot, delivery only to confirmed active addresses, same answer for any address, 5/hour/IP, 3/hour/address; the email links to the event page).
 - The RSVP page links to the event.
 
 #### Anyone can RSVP (`RSVPEvent.Public`, a box on the invitation form)
@@ -429,7 +433,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 #### Day-before reminder
 
-- (`rsvpreminder.go`, built-in row "RSVP reminder" on Email → Automations, editable, switch = `RSVPBook.ReminderOff`, deletable like the other built-ins): from 9 am the day before (catching up until the day),
+- (`rsvpreminder.go`, built-in row "RSVP reminder" on Communications → Automations, editable, switch = `RSVPBook.ReminderOff`, deletable like the other built-ins): from 9 am the day before (catching up until the day),
   - each yes/maybe answer gets it once (`RSVPReply.Reminded`, marked first, kept when the answer changes)
 - pieces `{event} {when} {your_answer} {place_line} {directions} {rsvp_link}` (`fillRSVPReminder`)
 - an invitation skips it with "Remind them the day before" unticked (`NoReminder`)
@@ -438,7 +442,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 ### Surveys
 
-- (`survey.go` store, `surveypage.go` public, `surveyadmin.go` + `admin-surveys.html`; Email → Surveys, every admin; admin app tile under Email)
+- (`survey.go` store, `surveypage.go` public, `surveyadmin.go` + `admin-surveys.html`; Communications → Surveys, every admin)
 
 - `Store.Surveys` (`SurveyBook`).
 - A survey has a title, a line under it (`Details`), a last day (`Closes`), `Closed`, and **Who can answer**: Anyone, name optional (default) or Members only, signed in (`MembersOnly`).
@@ -473,7 +477,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 ### Refunds
 
-- The treasurer or president can refund a full Stripe payment under Treasurer → Payments or Website → Club kit.
+- The treasurer or president can refund a full Stripe payment under Treasurer → Payments or Members → Club kit.
 - Confirm the amount beside the original payment.
 - A kit refund includes the fee paid by the buyer.
 - The Stripe key needs permission to read and create refunds.

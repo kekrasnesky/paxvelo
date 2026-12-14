@@ -21,12 +21,13 @@ import (
 // fakeStripe stands in for Stripe's API: it starts Checkout sessions and
 // answers for them, paid or not.
 type fakeStripe struct {
-	mu      sync.Mutex
-	started []url.Values
-	paid    map[string]bool
-	member  map[string]string
-	kit     map[string][3]string // a kit payment's order, amount and credit (kitcard.go)
-	fee     int64                // 0: the fee isn't known yet
+	currency string
+	mu       sync.Mutex
+	started  []url.Values
+	paid     map[string]bool
+	member   map[string]string
+	kit      map[string][3]string // a kit payment's order, amount and credit (kitcard.go)
+	fee      int64                // 0: the fee isn't known yet
 	// Yearly auto-renew (stripesub.go): sessions started as subscriptions,
 	// invoices by id (as JSON), and subscriptions cancelled.
 	subs      map[string]bool
@@ -160,10 +161,10 @@ func newFakeStripe(t *testing.T, a *App) *fakeStripe {
 			if f.subs[id] {
 				cus = "cus_sub_" + id
 			}
-			fmt.Fprintf(w, `{"id":%q,"status":%q,"payment_status":%q,"amount_total":%s,"currency":"usd",
+			fmt.Fprintf(w, `{"id":%q,"status":%q,"payment_status":%q,"amount_total":%s,"currency":%q,
 				"metadata":%s,"livemode":false,"customer_details":{"email":"pat@example.com"},"payment_intent":%s,
 				"subscription":%q,"invoice":%s,"customer":%q,"created":%d}`,
-				id, state, status, amount, meta, pi, sub, inv, cus, f.created[id])
+				id, state, status, amount, or(f.currency, "usd"), meta, pi, sub, inv, cus, f.created[id])
 		case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/v1/invoices/"):
 			in, ok := f.invoices[strings.TrimPrefix(r.URL.Path, "/v1/invoices/")]
 			if !ok {
@@ -989,5 +990,87 @@ func TestStripeTwoSubscriptions(t *testing.T) {
 	do(t, h, nil, "POST", "/membership/autorenew", ct, body)
 	if m, _ = a.store.MemberByID(m.ID); m.StripeSub != "" {
 		t.Errorf("both off now: %q", m.StripeSub)
+	}
+}
+
+// A card payment not in dollars: the webhook answers 200 (Stripe would
+// otherwise send it for days) and keeps it once for the treasurer.
+func TestStripeWebhookNotDollars(t *testing.T) {
+	a, h, _ := testApp(t)
+	f := newFakeStripe(t, a)
+	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, a.cfg.ThisYear())
+	do(t, h, nil, "POST", "/pay/"+payCode(a.store, m.ID), "application/x-www-form-urlencoded", nil)
+	f.pay("cs_test_1")
+	f.mu.Lock()
+	f.currency = "eur"
+	f.mu.Unlock()
+	body := `{"type":"checkout.session.completed","data":{"object":{"object":"checkout.session","id":"cs_test_1","metadata":{"kind":"dues"}}}}`
+	for range 2 {
+		if w := webhook(t, h, body, signStripe(body, "whsec_test", time.Now())); w.Code != 200 {
+			t.Fatalf("webhook: %d", w.Code)
+		}
+	}
+	got, _ := a.store.MemberByID(m.ID)
+	if ps := a.store.StripePayments(); got.Paid() || len(ps) != 1 || ps[0].Currency != "EUR" || ps[0].Cents != 0 {
+		t.Errorf("kept once for review, not paid: %v %+v", got.Paid(), ps)
+	}
+}
+
+func TestDuesSettlementMatchesCheckout(t *testing.T) {
+	for _, tc := range []struct {
+		plan, currency string
+		cents          int64
+	}{{"family", "usd", 3500}, {"individual", "usd", 500}, {"individual", "eur", 3500}} {
+		a, _, _ := testApp(t)
+		m, _, _ := a.store.Join(memberDetails{Name: "Pat", Email: "pat@example.com", Plan: "individual"}, a.cfg.ThisYear())
+		if err := a.store.RecordCheckout(StripeCheckout{Session: "cs_review", Member: m.ID, Cents: 3500}); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.store.UpdateMember(m.ID, memberDetails{Name: m.Name, Email: m.Email, Plan: tc.plan}, true); err != nil {
+			t.Fatal(err)
+		}
+		s := stripeSession{ID: "cs_review", AmountTotal: tc.cents, Currency: tc.currency, PaymentStatus: "paid", Metadata: map[string]string{"plan": "individual"}}
+		for i := 0; i < 2; i++ {
+			a.recordStripe(s, m.ID, "webhook")
+		}
+		if got, _ := a.store.MemberByID(m.ID); got.Paid() {
+			t.Errorf("mismatched receipt credited: %+v", tc)
+		}
+		// Every one is kept once, for review; one not in dollars at 0 cents,
+		// so the books' dollar total stays right.
+		rows := a.store.StripePayments()
+		if len(rows) != 1 || rows[0].Year != 0 || rows[0].Note == "" {
+			t.Fatalf("missing one review record: %+v %+v", tc, rows)
+		}
+		if tc.currency == "eur" && (rows[0].Cents != 0 || rows[0].Currency != "EUR" || !strings.Contains(rows[0].Note, "35.00 EUR")) {
+			t.Errorf("a euro payment: %+v", rows[0])
+		}
+		if _, ok := a.store.refundTarget("cs_review"); tc.currency == "eur" && ok {
+			t.Error("a payment not in dollars is refunded in Stripe, not here")
+		}
+	}
+}
+
+// A member who started a family checkout and moved to individual before
+// paying has paid more than they owe now: marked paid, no review.
+func TestDuesPaidForDearerPlan(t *testing.T) {
+	a, _, _ := testApp(t)
+	m, _, _ := a.store.Join(memberDetails{Name: "Pat", Email: "pat@example.com", Plan: "family"}, a.cfg.ThisYear())
+	cents := int64(a.cfg.Dues("family")) * 100
+	if err := a.store.RecordCheckout(StripeCheckout{Session: "cs_family", Member: m.ID, Plan: "family", Cents: cents}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.store.UpdateMember(m.ID, memberDetails{Name: m.Name, Email: m.Email, Plan: "individual"}, true); err != nil {
+		t.Fatal(err)
+	}
+	s := stripeSession{ID: "cs_family", AmountTotal: cents, Currency: "usd", PaymentStatus: "paid", Metadata: map[string]string{"plan": "family"}}
+	if err := a.recordStripe(s, m.ID, "webhook"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := a.store.MemberByID(m.ID); !got.Paid() {
+		t.Error("paid enough for their plan, not marked paid")
+	}
+	if rows := a.store.StripePayments(); len(rows) != 1 || rows[0].Plan != "individual" || rows[0].Note != "Paid as family" {
+		t.Errorf("payment: %+v", rows)
 	}
 }

@@ -23,7 +23,7 @@ const (
 	photoMaxSide   = 2000
 	photoBudget    = 800 << 10  // a photo over this steps down to a smaller size
 	photoKeepBytes = 400 << 10  // a photo this small that fits is kept as is
-	photoMaxPixels = 60_000_000 // larger than any camera photo; kept as is
+	photoMaxPixels = 60_000_000 // maximum dimensions before decoding
 	photoQuality   = 86
 	copyQuality    = 84 // the gallery's smaller copies and the phone hero
 )
@@ -42,7 +42,10 @@ func shrinkPhoto(b []byte, ext string) ([]byte, string) {
 		return b, ext
 	}
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(b))
-	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width*cfg.Height > photoMaxPixels {
+	if err == nil && !photoFits(cfg) {
+		return nil, ""
+	}
+	if err != nil {
 		return stripMetadata(b, ext), ext
 	}
 	turn := 1
@@ -271,6 +274,10 @@ func orient(img *image.RGBA, o int) *image.RGBA {
 // full one. A photo Go can't read (WebP, GIF) or one with see-through parts
 // gets none.
 func smallerCopies(b []byte) (copies map[int][]byte, w, h int) {
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(b))
+	if err != nil || !photoFits(cfg) {
+		return nil, 0, 0
+	}
 	src, _, err := image.Decode(bytes.NewReader(b))
 	if err != nil {
 		return nil, 0, 0
@@ -346,4 +353,8 @@ func stripWebPMetadata(b []byte) []byte {
 	}
 	binary.LittleEndian.PutUint32(out[4:], uint32(len(out)-8))
 	return out
+}
+
+func photoFits(cfg image.Config) bool {
+	return cfg.Width > 0 && cfg.Height > 0 && cfg.Width <= photoMaxPixels/cfg.Height
 }

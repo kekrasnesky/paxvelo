@@ -67,7 +67,7 @@ func TestRiderLinkAndRemoval(t *testing.T) {
 		t.Fatalf("rider link signs the family waiver: %+v %q %v", w, name, ok)
 	}
 
-	if err := a.store.UpdateHousehold(pat.ID, "jo@example.com", "Joanna Rider", "joanna@example.com"); err != nil {
+	if err := a.store.UpdateHousehold(pat.ID, "jo@example.com", "Joanna Rider", "joanna@example.com", false); err != nil {
 		t.Fatal(err)
 	}
 	if r, ok := a.store.MemberByEmail("joanna@example.com"); !ok || r.Name != "Joanna Rider" || r.FamilyOf != pat.ID {
@@ -76,7 +76,7 @@ func TestRiderLinkAndRemoval(t *testing.T) {
 	if _, ok := a.store.MemberByEmail("jo@example.com"); ok {
 		t.Fatal("the old email should be gone")
 	}
-	if err := a.store.UpdateHousehold(pat.ID, "joanna@example.com", "Joanna", "pat@example.com"); err != errEmailTaken {
+	if err := a.store.UpdateHousehold(pat.ID, "joanna@example.com", "Joanna", "pat@example.com", false); err != errEmailTaken {
 		t.Fatalf("an email another member has is refused: %v", err)
 	}
 
@@ -210,5 +210,51 @@ func TestNoWaiverLinkWhenAlreadySigned(t *testing.T) {
 	}
 	if _, unsigned := a.store.UnsignedHousehold(pat.ID, year); len(unsigned) != 0 {
 		t.Error("marking the plan paid shouldn't email Holly either")
+	}
+}
+
+func TestHouseholdSnapshotSurvivesEdits(t *testing.T) {
+	a, _, _ := testApp(t)
+	p, _, _ := a.store.Join(memberDetails{Name: "Pat", Email: "pat@example.com", Plan: "family"}, a.cfg.ThisYear())
+	_, err := a.store.AddHousehold(p.ID, []HouseholdAdult{{Name: "Sam", Email: "sam@example.com"}}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, _ := a.store.MemberByID(p.ID)
+	if err := a.store.UpdateHousehold(p.ID, "sam@example.com", "Samuel", "sam@example.com", false); err != nil {
+		t.Fatal(err)
+	}
+	if old.Household[0].Name != "Sam" {
+		t.Error("edit modified old snapshot")
+	}
+	middle, _ := a.store.MemberByID(p.ID)
+	r, _ := a.store.MemberByEmail("sam@example.com")
+	if err := a.store.DeleteMember(r.ID); err != nil {
+		t.Fatal(err)
+	}
+	if middle.Household[0].Name != "Samuel" {
+		t.Error("deletion modified old snapshot")
+	}
+}
+
+func TestFamilyEmailNeedsConfirmation(t *testing.T) {
+	a, h, _ := testApp(t)
+	p, _, _ := a.store.Join(memberDetails{Name: "Pat", Email: "pat@example.com", Plan: "family"}, a.cfg.ThisYear())
+	f := url.Values{"t": {p.Token}, "adult_name": {"Jo Rider"}, "adult_email": {"jo@example.com"}}
+	do(t, h, nil, "POST", "/membership/household", "application/x-www-form-urlencoded", strings.NewReader(f.Encode()))
+	r, ok := a.store.MemberByEmail("jo@example.com")
+	if !ok {
+		t.Fatal("missing rider")
+	}
+	if r.Emailable() {
+		t.Error("visitor enrolled an unconfirmed rider")
+	}
+	if _, err := a.store.Pay(p.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	r, _ = a.store.MemberByID(r.ID)
+	signIn(t, a, h, r, "")
+	if m, _ := a.store.MemberByID(r.ID); !m.Emailable() {
+		t.Error("sign-in did not confirm address")
 	}
 }

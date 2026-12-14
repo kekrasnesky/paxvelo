@@ -85,7 +85,15 @@ func TestImIn(t *testing.T) {
 	if got, _ := a.store.Ride(key); len(got.Riders) != 1 || got.Riders[0].Name != "Samantha Rider" || got.Riders[0].Email != "" {
 		t.Errorf("update: %+v", got.Riders)
 	}
+	a.mailer.bg.Wait()
+	mails = nil
 	in(sam, url.Values{"rider_name": {"Sam Rider"}, "email": {"sam@example.com"}})
+	a.mailer.bg.Wait()
+	if len(mails) != 1 {
+		t.Fatalf("expected address check: %v", mails)
+	}
+	confirmRideEmail(t, h, rideEmailToken(mails[0]))
+	mails = nil
 	if n := clubNotices(a, notices); len(n) != 1 {
 		t.Errorf("notices after updating: %d", len(n))
 	}
@@ -341,5 +349,135 @@ func TestEventImIn(t *testing.T) {
 	ct, body = form(url.Values{"rider_name": {"Sam Rider"}, "ft": {oldToken(a)}})
 	if loc := do(t, h, nil, "POST", "/calendar/ride/"+m.Key+"/in", ct, body).Header().Get("Location"); !strings.Contains(loc, "err=noride") {
 		t.Errorf("Join ride on an event with an invitation: %q", loc)
+	}
+}
+
+func TestMemberRideIsNotOwnedByGuestDevice(t *testing.T) {
+	r := RideRider{Member: 9, Device: "shared"}
+	if r.isMe("shared", 0) || r.isMe("shared", 12) || !r.isMe("", 9) {
+		t.Error("member entry belongs only to the signed-in owner")
+	}
+	a, h, _ := rideApp(t)
+	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, a.cfg.ThisYear())
+	o, err := a.store.AddRide(CalRide{Name: "Spin", Date: a.today().AddDate(0, 0, 1).Format("2006-01-02")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := signIn(t, a, h, m, "")
+	ct, body := form(url.Values{"ft": {oldToken(a)}})
+	w := do(t, h, c, "POST", "/calendar/ride/"+o.Key+"/in", ct, body)
+	got, _ := a.store.Ride(o.Key)
+	if len(got.Riders) != 1 || got.Riders[0].Device != "" || cookieNamed(w, riderCookie) != nil {
+		t.Error("member signup must not create a guest identity")
+	}
+}
+
+// Someone who joined as a guest and then signed in on the same phone is
+// still one rider: Join ride claims the guest entry, I'm out removes it.
+func TestSignedInClaimsGuestEntry(t *testing.T) {
+	a, h, _ := rideApp(t)
+	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, a.cfg.ThisYear())
+	o, _ := a.store.AddRide(CalRide{Name: "Spin", Date: a.today().AddDate(0, 0, 1).Format("2006-01-02"), Time: "08:00"})
+	ct, body := form(url.Values{"rider_name": {"Pat Rider"}, "ft": {oldToken(a)}})
+	dev := cookieNamed(do(t, h, nil, "POST", "/calendar/ride/"+o.Key+"/in", ct, body), riderCookie)
+	if dev == nil {
+		t.Fatal("a guest gets a rider cookie")
+	}
+	sess := signIn(t, a, h, m, "")
+	post := func(path string) {
+		ct, body := form(url.Values{"ft": {oldToken(a)}})
+		r := httptest.NewRequest("POST", path, body)
+		r.Header.Set("Content-Type", ct)
+		r.AddCookie(dev)
+		r.AddCookie(sess)
+		h.ServeHTTP(httptest.NewRecorder(), r)
+	}
+	post("/calendar/ride/" + o.Key + "/in")
+	got, _ := a.store.Ride(o.Key)
+	if len(got.Riders) != 1 || got.Riders[0].Member != m.ID || got.Riders[0].Device != "" {
+		t.Fatalf("one claimed rider: %+v", got.Riders)
+	}
+	if r := got.Riders[0]; r.isMe(a.deviceHash(dev.Value), 0) {
+		t.Error("the phone signed out no longer owns the claimed entry")
+	}
+	post("/calendar/ride/" + o.Key + "/out")
+	if got, _ := a.store.Ride(o.Key); len(got.Riders) != 0 {
+		t.Errorf("I'm out: %+v", got.Riders)
+	}
+}
+
+func rideEmailToken(body string) string {
+	_, rest, _ := strings.Cut(body, "/alerts/email?ride=")
+	token, _, _ := strings.Cut(rest, ")")
+	return token
+}
+
+func confirmRideEmail(t *testing.T, h http.Handler, token string) {
+	t.Helper()
+	if token == "" {
+		t.Fatal("missing address check")
+	}
+	ct, b := form(url.Values{"ride": {token}})
+	if w := do(t, h, nil, "POST", "/alerts/email", ct, b); !strings.Contains(w.Body.String(), "Email confirmed") {
+		t.Error("confirmation failed")
+	}
+}
+
+// A guest who sends Join ride again with an address still waiting gets the
+// confirmation again (the email went astray), as often as the mail guard
+// lets one through; a held one leaves the link they have working. Once
+// it's confirmed, none.
+func TestGuestEmailConfirmationResent(t *testing.T) {
+	a, h, _ := rideApp(t)
+	o, _ := a.store.AddRide(CalRide{Date: a.today().AddDate(0, 0, 2).Format(time.DateOnly), Name: "Coffee Spin", Time: "09:00"})
+	var tokens []string
+	a.mailer.onSend = func(to, _, body string) {
+		if to == "guest@example.com" {
+			tokens = append(tokens, rideEmailToken(body))
+		}
+	}
+	var dev *http.Cookie
+	join := func() {
+		ct, b := form(url.Values{"ft": {oldToken(a)}, "rider_name": {"Guest Rider"}, "email": {"guest@example.com"}})
+		w := do(t, h, dev, "POST", "/calendar/ride/"+o.Key+"/in", ct, b)
+		if c := cookieNamed(w, riderCookie); c != nil {
+			dev = c
+		}
+		a.mailer.bg.Wait()
+	}
+	for range 5 {
+		join()
+	}
+	if len(tokens) != unverifiedPerInbox {
+		t.Fatalf("the first confirmation and one more, then the mail guard: %d sent", len(tokens))
+	}
+	confirmRideEmail(t, h, tokens[len(tokens)-1]) // still good after held resends
+	join()
+	if ride, _ := a.store.Ride(o.Key); len(tokens) != unverifiedPerInbox || len(ride.Riders) != 1 || len(a.commentRecipients(ride)) != 1 {
+		t.Errorf("confirmed: no more emails, one rider (%d sent)", len(tokens))
+	}
+}
+
+func TestGuestEmailNeedsConfirmation(t *testing.T) {
+	a, h, _ := rideApp(t)
+	o, _ := a.store.AddRide(CalRide{Date: a.today().AddDate(0, 0, 2).Format(time.DateOnly), Name: "Coffee Spin", Time: "09:00"})
+	var token string
+	a.mailer.onSend = func(to, _, body string) {
+		if to == "guest@example.com" {
+			token = rideEmailToken(body)
+		}
+	}
+	ct, b := form(url.Values{"ft": {oldToken(a)}, "rider_name": {"Guest Rider"}, "email": {"guest@example.com"}})
+	do(t, h, nil, "POST", "/calendar/ride/"+o.Key+"/in", ct, b)
+	a.mailer.bg.Wait()
+	do(t, h, nil, "GET", "/alerts/email?ride="+token, "", nil)
+	ride, _ := a.store.Ride(o.Key)
+	if len(ride.Riders) != 1 || len(a.commentRecipients(ride)) != 0 {
+		t.Fatal("comment email before confirmation")
+	}
+	confirmRideEmail(t, h, token)
+	ride, _ = a.store.Ride(o.Key)
+	if len(a.commentRecipients(ride)) != 1 || len(a.store.AlertEmails()) != 0 {
+		t.Error("confirmation must cover just this ride")
 	}
 }

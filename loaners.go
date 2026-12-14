@@ -52,17 +52,18 @@ func (b LoanerBike) Label() string {
 
 // LoanerRequest is a rider asking to borrow a bike for one ride.
 type LoanerRequest struct {
-	ID        int    `json:"id"`
-	Bike      int    `json:"bike"`
-	BikeLabel string `json:"bike_label"` // the bike as it was when they asked
-	RideKey   string `json:"ride_key"`
-	RideName  string `json:"ride_name"`
-	RideDate  string `json:"ride_date"`
-	RideTime  string `json:"ride_time,omitempty"`
-	Name      string `json:"name"`
-	Email     string `json:"email"`
-	Rider     string `json:"rider,omitempty"`  // a rider under 18 their parent asked for
-	Waiver    int    `json:"waiver,omitempty"` // the ride waiver they signed with it
+	EmailCheck string `json:"email_check,omitempty"`
+	ID         int    `json:"id"`
+	Bike       int    `json:"bike"`
+	BikeLabel  string `json:"bike_label"` // the bike as it was when they asked
+	RideKey    string `json:"ride_key"`
+	RideName   string `json:"ride_name"`
+	RideDate   string `json:"ride_date"`
+	RideTime   string `json:"ride_time,omitempty"`
+	Name       string `json:"name"`
+	Email      string `json:"email"`
+	Rider      string `json:"rider,omitempty"`  // a rider under 18 their parent asked for
+	Waiver     int    `json:"waiver,omitempty"` // the ride waiver they signed with it
 
 	Status   string    `json:"status"`
 	Asked    time.Time `json:"asked"`
@@ -394,7 +395,8 @@ func (a *App) askLoaner(w http.ResponseWriter, r *http.Request) {
 		a.renderLoaner(w, http.StatusInternalServerError, o, d)
 		return
 	}
-	q, err := a.store.RequestLoaner(LoanerRequest{Bike: bikeID, RideKey: o.Key, RideName: o.Name, RideDate: o.Date, RideTime: o.Time,
+	check := randHex(24)
+	q, err := a.store.RequestLoaner(LoanerRequest{EmailCheck: rideCheckHash(check), Bike: bikeID, RideKey: o.Key, RideName: o.Name, RideDate: o.Date, RideTime: o.Time,
 		Name: signed.Name, Email: signed.Email, Rider: signed.Rider, Waiver: waiver.ID, IP: clientIP(r)})
 	if err != nil {
 		d.Message = "That bike is reserved for this ride. Pick another."
@@ -405,6 +407,7 @@ func (a *App) askLoaner(w http.ResponseWriter, r *http.Request) {
 		a.renderLoaner(w, http.StatusConflict, o, d)
 		return
 	}
+	a.checkRideEmail(q.Email, check, "your loaner request")
 	a.notifyLoaner(q)
 	a.alertLoaner(q)
 	if newWaiver {
@@ -433,6 +436,9 @@ func (a *App) notifyLoaner(q LoanerRequest) {
 
 // mailLoanerAnswer tells the rider what happened to their request.
 func (a *App) mailLoanerAnswer(q LoanerRequest) {
+	if q.EmailCheck != "" {
+		return
+	}
 	var subject string
 	var b strings.Builder
 	ride := fmt.Sprintf("**%s**, %s", q.RideName, q.RideLabel())

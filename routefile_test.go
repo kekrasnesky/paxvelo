@@ -157,7 +157,7 @@ func TestUploadMyRoute(t *testing.T) {
 
 	// On a ride: its map, stats and GPX button, nothing "on GPX".
 	day := a.today().AddDate(0, 0, 2).Format("2006-01-02")
-	o, _ := a.store.AddRide(CalRide{Date: day, Time: "08:00", Name: "Coffee Spin", Leaders: []Leader{{Name: "Pat Rider"}}})
+	o, _ := a.store.AddRide(CalRide{Date: day, Time: "08:00", Name: "Coffee Spin", Leaders: []Leader{{Name: "Pat Rider", Member: m.ID}}})
 	ct, rb := form(url.Values{"route": {"https://www.paxvelo.club" + routeURL(id)}})
 	if loc := do(t, h, c, "POST", "/calendar/ride/"+o.Key+"/route", ct, rb).Header().Get("Location"); !strings.Contains(loc, "ok=route") {
 		t.Fatalf("route on ride: %q", loc)

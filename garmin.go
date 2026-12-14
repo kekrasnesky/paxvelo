@@ -307,6 +307,7 @@ func gpxPoints(b []byte) ([]garminPoint, error) {
 	var trk, rte []garminPoint
 	var cur *garminPoint
 	var inEle bool
+	depth := 0
 	var list *[]garminPoint
 	for {
 		tok, err := dec.Token()
@@ -318,6 +319,10 @@ func gpxPoints(b []byte) ([]garminPoint, error) {
 		}
 		switch t := tok.(type) {
 		case xml.StartElement:
+			depth++
+			if depth > 64 {
+				return nil, fmt.Errorf("GPX nesting exceeds 64 levels")
+			}
 			switch t.Name.Local {
 			case "trkpt", "rtept":
 				var p garminPoint
@@ -342,12 +347,13 @@ func gpxPoints(b []byte) ([]garminPoint, error) {
 				inEle = cur != nil
 			}
 		case xml.CharData:
-			if inEle {
-				if v, err := strconv.ParseFloat(strings.TrimSpace(string(t)), 64); err == nil {
+			if inEle && cur != nil {
+				if v, err := strconv.ParseFloat(strings.TrimSpace(string(t)), 64); err == nil && !math.IsNaN(v) && !math.IsInf(v, 0) {
 					cur.Ele = &v
 				}
 			}
 		case xml.EndElement:
+			depth--
 			switch t.Name.Local {
 			case "ele":
 				inEle = false

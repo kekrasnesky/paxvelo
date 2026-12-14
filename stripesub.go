@@ -103,7 +103,7 @@ func (a *App) checkInvoice(id string) error {
 	if !sure {
 		fee = stripeFeeGuess(in.AmountPaid)
 	}
-	p := StripePayment{Session: in.ID, Member: member, Cents: in.AmountPaid, Fee: fee, FeeSure: sure,
+	p := StripePayment{Session: in.ID, Member: member, Plan: md["plan"], Cents: in.AmountPaid, Fee: fee, FeeSure: sure,
 		Email: in.CustomerEmail, Via: "webhook", Sub: in.Subscription, Auto: true}
 	if s, ok := in.PaymentIntent.(string); ok {
 		p.Intent = s
@@ -111,9 +111,7 @@ func (a *App) checkInvoice(id string) error {
 	if !in.Livemode {
 		p.Mode = "test"
 	}
-	if !strings.EqualFold(in.Currency, "usd") {
-		p.Note = "paid in " + strings.ToUpper(in.Currency)
-	}
+	p.notDollars(in.Currency)
 	return a.recordPayment(p)
 }
 

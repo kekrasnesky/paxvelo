@@ -30,9 +30,11 @@ type Mailer struct {
 	wake  chan struct{}
 	bg    sync.WaitGroup // emails sent in the background (Go), so tests can wait for them
 
-	unverified unverifiedGate // confirm emails to addresses nobody has shown are theirs (mailguard.go)
-	asked      *Limiter       // emails asked for to a member's own address, per inbox a day (mailguard.go)
-	askedOnce  sync.Once
+	deliveryMu   sync.Mutex
+	nextDelivery time.Time
+	unverified   unverifiedGate // confirm emails to addresses nobody has shown are theirs (mailguard.go)
+	asked        *Limiter       // emails asked for to a member's own address, per inbox a day (mailguard.go)
+	askedOnce    sync.Once
 
 	onNotify func(to, subject, body string) // lets tests see notices
 	onSend   func(to, subject, body string) // lets tests see every email
@@ -92,6 +94,14 @@ func (m *Mailer) run(ctx context.Context) {
 			streak, streakCampaign = nil, c.ID
 		}
 		err := m.sendCampaign(c, mem)
+		if errors.Is(err, errDailyMailLimit) {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(time.Minute):
+				continue
+			}
+		}
 		m.store.RecordSend(c.ID, mem.ID, err)
 		if err != nil {
 			streak = append(streak, mem.ID)
@@ -306,8 +316,23 @@ type memberLinks struct {
 // list (a password link, a ride notice), which then has no unsubscribe link or
 // one-click Unsubscribe button.
 // Each one, sent or not, goes in the sent log (emaillog.go).
+var errDailyMailLimit = errors.New("daily email limit reached")
+
 func (m *Mailer) send(kind string, campaign int, toName, toEmail, subject, text string, links memberLinks) error {
 	entry := sentEmail{Time: time.Now().UTC(), Kind: kind, Campaign: campaign, To: toEmail, Name: toName, Subject: hideSigninCode(subject), Result: "sent"}
+	if m.live() {
+		// One provider account across direct mail, alerts and campaigns.
+		m.deliveryMu.Lock()
+		defer m.deliveryMu.Unlock()
+		if m.cfg.EmailLimit > 0 && m.store.EmailsToday() >= m.cfg.EmailLimit {
+			if campaign == 0 {
+				entry.Result = "held"
+				entry.Error = errDailyMailLimit.Error()
+				m.log.Add(entry)
+			}
+			return errDailyMailLimit
+		}
+	}
 	if (unverifiedKinds[kind] && !m.mayMailUnverified(toEmail)) || (askedKinds[kind] && !m.mayMailAsked(toEmail)) {
 		entry.Result = "held" // too many to this inbox, or to unconfirmed addresses today (mailguard.go)
 		m.log.Add(entry)
@@ -318,6 +343,11 @@ func (m *Mailer) send(kind string, campaign int, toName, toEmail, subject, text 
 		entry.Result, entry.Error = "failed", err.Error()
 		m.log.Add(entry)
 		return err
+	}
+	if m.live() {
+		time.Sleep(time.Until(m.nextDelivery))
+		entry.Time = time.Now().UTC()
+		defer func() { m.nextDelivery = time.Now().Add(m.cfg.SendDelay) }()
 	}
 	if m.onSend != nil {
 		m.onSend(toEmail, subject, text)

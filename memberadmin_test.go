@@ -117,3 +117,49 @@ func TestEmailDraftSaves(t *testing.T) {
 		t.Error("saving a draft needs a login")
 	}
 }
+
+func TestEmailCorrectionRevokesOldAccess(t *testing.T) {
+	a, h, _ := testApp(t)
+	p, _, _ := a.store.Join(memberDetails{Name: "Pat", Email: "pat@example.com", Plan: "family"}, a.cfg.ThisYear())
+	if _, err := a.store.AddHousehold(p.ID, []HouseholdAdult{{Name: "Jo", Email: "jo@example.com"}}, false); err != nil {
+		t.Fatal(err)
+	}
+	r, _ := a.store.MemberByEmail("jo@example.com")
+	for _, m := range []Member{p, r} {
+		session := signIn(t, a, h, m, "")
+		link, _, err := a.addSigninLink(m, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		next := "new" + m.Email
+		if m.ID == p.ID {
+			err = a.store.UpdateMember(m.ID, memberDetails{Name: m.Name, Email: next, Plan: "family"}, false)
+		} else {
+			err = a.store.UpdateHousehold(p.ID, m.Email, m.Name, next, false)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := a.store.SessionMember(session.Value); ok {
+			t.Error("old session")
+		}
+		if _, ok := a.store.SignInLink(link); ok {
+			t.Error("old sign-in link")
+		}
+		if _, ok := a.store.MemberByToken(m.Token); ok {
+			t.Error("old member link")
+		}
+		if _, _, ok := a.store.HouseholdByToken(m.Token); ok {
+			t.Error("old household link")
+		}
+		got, ok := a.store.MemberByEmail(next)
+		if !ok || got.FeedGen == m.FeedGen || got.Token == "" {
+			t.Error("missing new credentials")
+		}
+		if m.ID == r.ID {
+			if _, _, ok := a.store.HouseholdByToken(got.Token); !ok {
+				t.Error("new rider link lost")
+			}
+		}
+	}
+}

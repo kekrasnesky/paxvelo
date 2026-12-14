@@ -357,6 +357,10 @@ func (a *App) kitCheckout(w http.ResponseWriter, r *http.Request) {
 		if m, ok := a.store.MemberByToken(t); ok {
 			if _, err := a.checkKitSession(id, m.ID); err != nil {
 				log.Printf("stripe: kit return %s: %v", id, err)
+				if errors.Is(err, errPaymentCurrency) {
+					a.renderPay(w, http.StatusOK, payData{State: "review"})
+					return
+				}
 			}
 		}
 	}

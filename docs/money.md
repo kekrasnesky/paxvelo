@@ -51,6 +51,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - `buildReport(through)` lays it out like Barry's monthly report ("PaxVelo Income/Expense by Category", "2026 Budget - YTD Actuals through 7/31/2026")
 - default through = end of last month
 - Print (CSS), `/admin/treasurer/report.csv|.md` ("2026-07-31 Monthly Report.csv")
+- Text cells in CSV exports escape leading spreadsheet formula markers, including after whitespace. Amount columns stay numeric.
 - Save for the meeting freezes a copy (`SavedReport`).
 
 #### Refunds
@@ -87,6 +88,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 #### Email answers
 
+- Opening a decision link or its receipt checks that the admin is still a treasurer or president. Receipt responses through these links cannot be cached.
 - the ask email (`mailRequestAsk`, per approver) has the receipt photo and Approve/Reject linking `/request-answer/<id.admin.expiry.sig>` (HMAC of the store secret, 7 days)
 - GET only shows the request, POST answers (like the member Confirm page), and once their answer is in the link only shows what happened
 - `/receipt` under it serves the receipt.

@@ -217,6 +217,11 @@ func (s *Store) SignWaiver(w Waiver, text waiverText) (Waiver, bool, error) {
 	w.ID, w.Name, w.Email, w.Signed, w.Version = s.d.NextWaiver, m.Name, m.Email, time.Now().UTC(), text.Version
 	s.fileDrawing(sigWaiver, w.ID, &w.Drawing, &w.Drawn)
 	s.d.Waivers = append(s.d.Waivers, &w)
+	if w.Household {
+		if rider := s.byEmail(w.RiderEmail); rider != nil && rider.FamilyOf == m.ID {
+			rider.Unconfirmed = false
+		}
+	}
 	return w, true, s.save()
 }
 
@@ -633,8 +638,8 @@ func (a *App) exportWaivers(w http.ResponseWriter, r *http.Request) {
 		if s.Minor {
 			minor, age = "Yes", strconv.Itoa(s.RiderAge)
 		}
-		cw.Write([]string{strconv.Itoa(s.Year), s.RiderName(), riderEmail, minor, age, s.Name, s.Email, s.GuardianPhone, s.Signature, drawn, s.Signed.In(a.cfg.Location).Format("2006-01-02 15:04 MST"),
-			s.Where, s.IP, s.Version, fmt.Sprintf("%s/admin/waivers/%d", a.cfg.SiteURL, s.ID)})
+		cw.Write([]string{strconv.Itoa(s.Year), csvSafe(s.RiderName()), csvSafe(riderEmail), minor, age, csvSafe(s.Name), csvSafe(s.Email), csvSafe(s.GuardianPhone), csvSafe(s.Signature), drawn, s.Signed.In(a.cfg.Location).Format("2006-01-02 15:04 MST"),
+			csvSafe(s.Where), csvSafe(s.IP), csvSafe(s.Version), fmt.Sprintf("%s/admin/waivers/%d", a.cfg.SiteURL, s.ID)})
 	}
 	cw.Flush()
 }

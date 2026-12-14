@@ -44,8 +44,11 @@
   while (queue.length && pages.length < MAX_PAGES) {
     const raw = queue.shift();
     const res = await fetch(raw, { credentials: "same-origin" });
-    if (!res.ok || !(res.headers.get("content-type") || "").includes("text/html")) continue;
+    // A redirected link (e.g. My routes → Sign in) can be on every page,
+    // including its destination. Visit the requested URL only once too.
     const path = norm(res.url);
+    if (norm(raw) !== path) seen.add(norm(raw));
+    if (!res.ok || !(res.headers.get("content-type") || "").includes("text/html")) continue;
     if (path && !seen.has(path)) { seen.add(path); kinds.add(kind(path)); pages.push(path); }
     const doc = new DOMParser().parseFromString(await res.text(), "text/html");
     for (const a of doc.querySelectorAll("a[href]")) {
@@ -88,6 +91,11 @@
       };
       const over = (el) => {
         if (el.closest("[hidden],template,script,style,head,dialog:not([open])")) return false;
+        // The spam trap and its children are deliberately parked off-screen.
+        if (el.closest('.hp[aria-hidden="true"]')) return false;
+        // A zoomed framing preview extends past its crop. Still check the
+        // thumbnail and its button, which must fit the available width.
+        if (el.matches(".framer-thumb > img") && w.getComputedStyle(el.parentElement).overflowX === "hidden") return false;
         const cs = w.getComputedStyle(el);
         if (cs.display === "none" || cs.visibility === "hidden" || cs.position === "fixed") return false;
         const r = el.getBoundingClientRect();

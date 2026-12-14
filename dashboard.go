@@ -19,7 +19,6 @@ const (
 	newMemberDays = 30 // "joined recently" on the membership card
 	signupDays    = 90 // website signups older than this drop off the waiting list (they're still on the unpaid list)
 	maxSignups    = 6  // signups listed on Home; the rest are a link away
-	homeRides     = 3  // upcoming rides shown
 	backupMaxAge  = 48 * time.Hour
 	lowDisk       = 2 * minDiskFree // warn before uploads stop
 )
@@ -31,10 +30,12 @@ type dashboardView struct {
 	// Intro: the one-time welcome card, until they've seen How the site works.
 	SetupLogin, Intro bool
 
-	Members memberSnapshot
-	Rides   []RideOcc // the next few, not cancelled
-	Off     []RideOcc // cancelled in the next week
-	Nudges  []attentionItem
+	Members                          memberSnapshot
+	Today, Tomorrow, DateLabel       string
+	TodayCount, Going, Filled, Slots int
+	Rides                            []RideOcc // departures in the next seven days
+	Off                              []RideOcc // cancelled in the next week
+	Nudges                           []attentionItem
 }
 
 type memberSnapshot struct {
@@ -85,21 +86,35 @@ func (a *App) memberSnapshot() memberSnapshot {
 	return s
 }
 
-// weekRides is the next few rides in the coming week that haven't left yet,
+// weekRides lists all rides in the coming week that haven't left yet,
 // and any cancelled.
 func (a *App) weekRides() (next, off []RideOcc) {
 	today := a.today()
 	todayS, now := a.clock()
-	for _, o := range a.store.Rides(today, today.AddDate(0, 0, 6)) {
+	for _, o := range a.adminSchedule(today, today.AddDate(0, 0, 6)) {
 		switch {
 		case rolledOut(o.Date, o.Time, todayS, now):
 		case o.Cancelled:
 			off = append(off, o)
-		case len(next) < homeRides:
+		default:
 			next = append(next, o)
 		}
 	}
 	return next, off
+}
+
+// Keep attendance in sync with the public calendar, including linked RSVPs.
+func (a *App) adminSchedule(from, to time.Time) []RideOcc {
+	rides := a.store.Rides(from, to)
+	a.withRSVPs(rides)
+	return rides
+}
+
+func (d dashboardView) Coverage() int {
+	if d.Slots == 0 {
+		return 0
+	}
+	return d.Filled * 100 / d.Slots
 }
 
 // GoingLabel is how many riders joined the ride's Strava event, for Home.
@@ -202,15 +217,36 @@ func (a *App) attentionPage(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, to, http.StatusSeeOther)
 		return
 	}
+	a.renderAdmin(w, r, http.StatusOK, "attention", a.homeView(r))
+}
+
+func (a *App) homeView(r *http.Request) adminView {
 	u, _ := a.currentAdmin(r)
+	today := a.today()
 	d := dashboardView{
-		Items: withReturn(a.attentionItems(r), "/admin"), SetupLogin: u.ID == 0, Intro: a.showIntro(r),
+		SetupLogin: u.ID == 0, Intro: a.showIntro(r),
 		Members: a.memberSnapshot(), Nudges: a.nudgesFor(r),
+		Today: today.Format(time.DateOnly), Tomorrow: today.AddDate(0, 0, 1).Format(time.DateOnly),
+		DateLabel: today.Format("Monday, January 2"),
 	}
 	d.Rides, d.Off = a.weekRides()
+	for _, o := range d.Rides {
+		if o.Date == d.Today {
+			d.TodayCount++
+		}
+		d.Going += o.GoingCount()
+		if o.IsRide() && !o.Unofficial {
+			for _, slot := range o.Slots() {
+				d.Slots++
+				if slot.Leader != nil {
+					d.Filled++
+				}
+			}
+		}
+	}
 	v := adminView{Title: "Home", Tab: "attention", Year: a.cfg.ThisYear(), Dashboard: &d}
 	v.Flash, v.Error = flashFrom(r)
-	a.renderAdmin(w, r, http.StatusOK, "attention", v)
+	return v
 }
 
 // nudgesFor is the Security list on Home: the board's to deal with.

@@ -773,7 +773,7 @@ func (s *Store) expandFamily(ids []int) []int {
 			continue
 		}
 		if p := s.byID(m.FamilyOf); p != nil {
-			p.Household = slices.DeleteFunc(p.Household, func(h HouseholdAdult) bool { return h.Email == m.Email })
+			p.Household = slices.DeleteFunc(slices.Clone(p.Household), func(h HouseholdAdult) bool { return h.Email == m.Email })
 		}
 	}
 	return out
@@ -1241,3 +1241,25 @@ func (s *Store) emailAudiences(year int, topic string) []audienceOption {
 }
 
 type audienceOption struct{ Value, Label, Events string }
+
+// Invalidate credentials delivered to the old address. Caller holds s.mu.
+func (s *Store) changeMemberEmail(m *Member, email string) {
+	s.d.SignInLinks = slices.DeleteFunc(s.d.SignInLinks, func(l SignInLink) bool { return l.Member == m.ID })
+	s.d.Sessions = slices.DeleteFunc(s.d.Sessions, func(se MemberSession) bool { return se.Member == m.ID })
+	m.Token = randHex(16)
+	m.FeedGen++
+	m.PendingJoin = nil
+	if m.FamilyOf != 0 {
+		if p := s.byID(m.FamilyOf); p != nil {
+			p.Household = slices.Clone(p.Household)
+			for i, h := range p.Household {
+				if h.Email == m.Email {
+					p.Household[i].Token = m.Token
+					p.Household[i].Email = email
+					p.Household[i].LinkSent = false
+				}
+			}
+		}
+	}
+	m.Email = email
+}

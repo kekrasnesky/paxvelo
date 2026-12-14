@@ -8,44 +8,58 @@ import (
 	"time"
 )
 
-// The admin's navigation, grouped by job so it fits on a phone: a short bar
-// of groups, and under it the screens of the current group. Admins, used
-// rarely, sits in the corner by Log out. Every screen keeps its own address.
-
+// Both frames use the same directory. The sidebar opens a group's first
+// permitted screen, and the phone menu links to every permitted screen.
 type adminSection struct{ Tab, Label, Href string }
 
 type adminGroup struct {
-	Label, Href string
+	Label, Icon string
 	Sections    []adminSection
 }
 
 var adminGroups = []adminGroup{
-	{"Home", "/admin", []adminSection{{"attention", "Overview", "/admin"}, {"guide", "How the site works", "/admin/guide"}}},
-	{"Members", "/admin/members", []adminSection{{"members", "Members", "/admin/members"}, {"waivers", "Waivers", "/admin/waivers"}}},
-	{"Email", "/admin/email/overview", []adminSection{{"email-overview", "Overview", "/admin/email/overview"}, {"email", "Write", "/admin/email"}, {"auto", "Automations", "/admin/email/auto"}, {"newsletter", "Newsletter", "/admin/newsletter"}, {"rsvp", "RSVPs", "/admin/rsvp"}, {"surveys", "Surveys", "/admin/surveys"}}},
-	{"Rides", "/admin/calendar", []adminSection{{"calendar", "Calendar", "/admin/calendar"}, {"rides", "Weekly rides", "/admin/rides"}, {"history", "History", "/admin/history"}, {"starts", "Start maps", "/admin/starts"}, {"loaners", "Loaner bikes", "/admin/loaners"}, {"signs", "Signs to print", "/admin/signs"}}},
-	{"Website", "/admin/pages", []adminSection{{"pages", "Pages", "/admin/pages"}, {"home-photos", "Home photos", "/admin/home-photos"}, {"gallery", "Gallery", "/admin/gallery"}, {"submitted", "Photos to review", "/admin/submitted"},
-		{"board", "Board", "/admin/board"}, {"instagram", "Instagram", "/admin/instagram"}, {"minutes", "Minutes", "/admin/minutes"}, {"kit", "Club kit", "/admin/kit"}}},
-	{"Treasurer", "/admin/treasurer", []adminSection{{"expenses", "Expenses", "/admin/treasurer"}, {"requests", "Requests", "/admin/treasurer/requests"}, {"income", "Income", "/admin/treasurer/income"},
-		{"payments", "Payments", "/admin/treasurer/payments"}, {"budget", "Budget", "/admin/treasurer/budget"}, {"reports", "Reports", "/admin/treasurer/reports"}}},
-	{"Stats", "/admin/stats", []adminSection{{"stats", "Stats", "/admin/stats"}}},
+	{"Home", "home", []adminSection{
+		{"attention", "Overview", "/admin"}, {"app-approvals", "Approvals", appApprovalsPath}, {"guide", "How the site works", "/admin/guide"},
+	}},
+	{"Rides & events", "bike", []adminSection{
+		{"calendar", "Calendar", "/admin/calendar"}, {"app-today", "Rides today", appTodayPath}, {"rides", "Weekly rides", "/admin/rides"},
+		{"rsvp", "RSVPs", "/admin/rsvp"}, {"loaners", "Loaner bikes", "/admin/loaners"}, {"starts", "Start maps", "/admin/starts"},
+		{"history", "History", "/admin/history"}, {"signs", "Signs to print", "/admin/signs"},
+	}},
+	{"Members", "users", []adminSection{
+		{"members", "Members", "/admin/members"}, {"waivers", "Waivers", "/admin/waivers"}, {"app-paid", "Mark paid", appPaidPath}, {"kit", "Club kit", "/admin/kit"},
+	}},
+	{"Communications", "mail", []adminSection{
+		{"email-overview", "Overview", "/admin/email/overview"}, {"email", "Write email", "/admin/email"}, {"alerts", "Phone alert", "/admin/email/alerts"},
+		{"newsletter", "Newsletter", "/admin/newsletter"}, {"surveys", "Surveys", "/admin/surveys"}, {"auto", "Automations", "/admin/email/auto"},
+	}},
+	{"Website", "globe", []adminSection{
+		{"pages", "Pages", "/admin/pages"}, {"home-photos", "Home photos", "/admin/home-photos"}, {"gallery", "Gallery", "/admin/gallery"},
+		{"submitted", "Photos to review", "/admin/submitted"}, {"board", "Board", "/admin/board"}, {"instagram", "Instagram", "/admin/instagram"}, {"minutes", "Minutes", "/admin/minutes"},
+	}},
+	{"Treasurer", "wallet", []adminSection{
+		{"expenses", "Expenses", "/admin/treasurer"}, {"requests", "Requests", requestsPath}, {"income", "Income", "/admin/treasurer/income"},
+		{"payments", "Payments", "/admin/treasurer/payments"}, {"budget", "Budget", "/admin/treasurer/budget"}, {"reports", "Reports", "/admin/treasurer/reports"},
+	}},
+	{"Stats", "chart", []adminSection{{"stats", "Stats", "/admin/stats"}}},
+	{"Security", "settings", []adminSection{
+		{"admins", "Admins", "/admin/admins"}, {"security", "Club PIN & access", "/admin/security"}, {"connections", "Connections", "/admin/connections"},
+	}},
 }
 
-// securityGroup is who can get in and how: admin accounts, the club PIN and
-// backups. It sits in the corner of the bar rather than with the others.
-var securityGroup = adminGroup{"Security", "/admin/admins", []adminSection{
-	{"admins", "Admins", "/admin/admins"}, {"security", "Club PIN & access", "/admin/security"}, {"connections", "Connections", "/admin/connections"}}}
-
 type adminNav struct {
-	Groups   []navGroup
-	Sections []navSection // the current group's screens, when it has more than one
-	Security navSection   // the Security group, in the corner
+	Groups    []navGroup
+	Sections  []navSection
+	Home      string
+	Active    string
+	Approvals int
 }
 
 type navGroup struct {
-	Label, Href string
-	Current     bool
-	Badge       int // things needing attention, on Home
+	Label, Href, Icon string
+	Current           bool
+	Badge             int
+	Sections          []navSection
 }
 
 type navSection struct {
@@ -54,58 +68,63 @@ type navSection struct {
 	Badge       int
 }
 
-// moneyGroup is the Treasurer group, shown only to board members.
-const moneyGroup = "Treasurer"
-
-// requests is the number of spending requests waiting for this admin's
-// answer, shown on Requests.
-func adminNavFor(tab string, attention int, board, president bool, requests int) adminNav {
-	nav := adminNav{Security: navSection{Label: securityGroup.Label, Href: securityGroup.Href}}
-	for _, g := range append(adminGroups, securityGroup) {
-		if !board { // website admins: only the screens they can open
-			var keep []adminSection
-			for _, s := range g.Sections {
-				if !boardTabs[s.Tab] && !presidentTabs[s.Tab] {
-					keep = append(keep, s)
+func (a *App) adminNavFor(v *adminView, items []attentionItem, requests int) adminNav {
+	tab := v.Tab
+	nav := adminNav{Home: "/admin"}
+	if tab == "app" {
+		tab = "attention"
+	}
+	if v.InApp || v.Tab == "app" {
+		nav.Home = adminAppPath
+	}
+	if v.Alerts != nil {
+		tab = "alerts"
+	}
+	for _, it := range items {
+		if len(it.Acts) > 0 {
+			nav.Approvals++
+		}
+	}
+	badges := map[string]int{"requests": requests, "app-approvals": nav.Approvals}
+	if d := v.Dashboard; d != nil {
+		badges["app-today"] = d.TodayCount
+		badges["app-paid"] = len(d.Members.Signups) + d.Members.MoreSignups
+		badges["calendar"] = len(a.store.HeldRides())
+		badges["loaners"] = a.store.WaitingLoaners(a.clock())
+		badges["submitted"] = a.store.NewSubmitted()
+		if v.IsBoard {
+			badges["kit"] = a.store.KitUnpaid()
+			for _, u := range a.unsignedRiders(a.cfg.ThisYear()) {
+				if u.Member.Paid() {
+					badges["waivers"]++
 				}
 			}
-			if len(keep) == 0 {
+		}
+	}
+	for _, g := range adminGroups {
+		ng := navGroup{Label: g.Label, Icon: g.Icon}
+		for _, s := range g.Sections {
+			if (!v.IsBoard && boardTabs[s.Tab]) || (!v.IsPresident && presidentTabs[s.Tab]) || (s.Tab == "app-paid" && a.cardOnly()) {
 				continue
 			}
-			if len(keep) < len(g.Sections) {
-				g.Sections, g.Href = keep, keep[0].Href
+			if s.Tab == "attention" {
+				s.Href = nav.Home
+				ng.Badge = len(items)
 			}
-		}
-		if !president { // the board: all but the president's own screens
-			var keep []adminSection
-			for _, s := range g.Sections {
-				if !presidentTabs[s.Tab] {
-					keep = append(keep, s)
-				}
-			}
-			g.Sections = keep
-		}
-		ng := navGroup{Label: g.Label, Href: g.Href}
-		if g.Label == "Home" {
-			ng.Badge = attention
-		}
-		for _, s := range g.Sections {
 			if s.Tab == tab {
-				ng.Current = true
+				ng.Current, nav.Active = true, g.Icon
 			}
+			ng.Sections = append(ng.Sections, navSection{Label: s.Label, Href: s.Href, Current: s.Tab == tab, Badge: badges[s.Tab]})
 		}
-		if ng.Current && len(g.Sections) > 1 {
-			for _, s := range g.Sections {
-				ns := navSection{Label: s.Label, Href: s.Href, Current: s.Tab == tab}
-				if s.Tab == "requests" {
-					ns.Badge = requests
-				}
-				nav.Sections = append(nav.Sections, ns)
-			}
-		}
-		if g.Label == securityGroup.Label {
-			nav.Security.Current = ng.Current
+		if len(ng.Sections) == 0 {
 			continue
+		}
+		ng.Href = ng.Sections[0].Href
+		if len(ng.Sections) == 1 {
+			ng.Label = ng.Sections[0].Label
+		}
+		if ng.Current && len(ng.Sections) > 1 && tab != "attention" {
+			nav.Sections = ng.Sections
 		}
 		nav.Groups = append(nav.Groups, ng)
 	}
@@ -137,6 +156,26 @@ func (a *App) guidePage(w http.ResponseWriter, r *http.Request) {
 type attentionItem struct {
 	Text, Href, Link string
 	Acts             []attentionAct
+}
+
+// Icon identifies the area an item belongs to in the mixed Home list.
+func (it attentionItem) Icon() string {
+	switch {
+	case strings.HasPrefix(it.Href, requestsPath):
+		return "receipt"
+	case strings.HasPrefix(it.Href, "/admin/loaners"):
+		return "bike"
+	case strings.HasPrefix(it.Href, "/admin/rides/"):
+		return "calendar"
+	case strings.HasPrefix(it.Href, "/admin/waivers"):
+		return "shield"
+	case strings.HasPrefix(it.Href, "/admin/submitted"):
+		return "images"
+	case strings.HasPrefix(it.Href, "/admin/newsletter"):
+		return "newspaper"
+	default:
+		return "mail"
+	}
 }
 
 // attentionAct is a button on a Needs you line that does the job without

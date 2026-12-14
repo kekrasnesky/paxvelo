@@ -98,7 +98,9 @@ func (a *App) saveFamily(w http.ResponseWriter, r *http.Request) {
 			back(w, r, page+"?err="+or(problem, "adult-name"))
 			return
 		}
-		switch err := a.store.UpdateHousehold(id, old, adults[0].Name, adults[0].Email); {
+		switch err := a.store.UpdateHousehold(id, old, adults[0].Name, adults[0].Email, a.canManage(r)); {
+		case errors.Is(err, errBoardEmail):
+			back(w, r, page+"?err=president-only")
 		case errors.Is(err, errEmailTaken):
 			back(w, r, page+"?err=email-taken")
 		case errors.Is(err, errAdultListed):
@@ -129,7 +131,9 @@ func (a *App) saveMember(w http.ResponseWriter, r *http.Request) {
 		back(w, r, page+"?err="+problem)
 		return
 	}
-	switch err := a.store.UpdateMember(id, d); {
+	switch err := a.store.UpdateMember(id, d, a.canManage(r)); {
+	case errors.Is(err, errBoardEmail):
+		back(w, r, page+"?err=president-only")
 	case errors.Is(err, errEmailTaken):
 		back(w, r, page+"?err=email-taken")
 	case err != nil:
@@ -210,7 +214,7 @@ func (s *Store) MemberByID(id int) (Member, bool) {
 }
 
 // UpdateMember replaces a member's details with what an admin typed.
-func (s *Store) UpdateMember(id int, d memberDetails) error {
+func (s *Store) UpdateMember(id int, d memberDetails, canManage bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	m := s.byID(id)
@@ -220,15 +224,19 @@ func (s *Store) UpdateMember(id int, d memberDetails) error {
 	if o := s.byEmail(d.Email); o != nil && o.ID != id {
 		return errEmailTaken
 	}
-	if d.Email != m.Email {
+	changed := d.Email != m.Email
+	if changed {
+		if !canManage && s.linkedBoardMember(id) {
+			return errBoardEmail
+		}
+		s.changeMemberEmail(m, d.Email)
 		for _, w := range s.d.Waivers {
 			if w.MemberID == id {
 				w.Account = d.Email
 			}
 		}
 	}
-	changed := d.Email != m.Email
-	m.Name, m.Email, m.Plan = d.Name, d.Email, d.Plan
+	m.Name, m.Plan = d.Name, d.Plan
 	m.Phone, m.EmergencyName, m.EmergencyPhone, m.Level = d.Phone, d.EmergencyName, d.EmergencyPhone, d.Level
 	if changed {
 		s.linkRideWaivers() // ride waivers signed with the new address are theirs
@@ -250,3 +258,5 @@ func (s *Store) WaiversOf(memberID int) []Waiver {
 	}
 	return out
 }
+
+var errBoardEmail = errors.New("only the president may change a linked board address")

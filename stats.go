@@ -359,7 +359,7 @@ var trackHrefRe = regexp.MustCompile(`href="(https?://[^"]+)"`)
 func (t *emailTrack) apply(body template.HTML) template.HTML {
 	out := trackHrefRe.ReplaceAllStringFunc(string(body), func(m string) string {
 		u := html.UnescapeString(trackHrefRe.FindStringSubmatch(m)[1])
-		if t.personal != "" && strings.Contains(u, t.personal) {
+		if strings.Contains(u, "/pay/") || (t.personal != "" && strings.Contains(u, t.personal)) {
 			return m
 		}
 		return `href="` + html.EscapeString(t.clickURL(u)) + `"`
@@ -411,7 +411,7 @@ func (a *App) emailClicked(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusFound)
 		return
 	}
-	if r.Method == http.MethodGet {
+	if r.Method == http.MethodGet && !strings.Contains(u, "/pay/") {
 		a.stats.EmailEvent(c, code, u)
 	}
 	w.Header().Set("Cache-Control", "no-store, private")

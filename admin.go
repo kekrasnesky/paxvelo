@@ -262,7 +262,10 @@ func (a *App) renderAdmin(w http.ResponseWriter, r *http.Request, status int, na
 	}
 	if v.Tab != "" {
 		items, requests := a.attentionFor(r)
-		v.Nav = adminNavFor(v.Tab, len(items), a.canSeeMoney(r), v.IsPresident, requests)
+		v.Nav = a.adminNavFor(&v, items, requests)
+		if v.Dashboard != nil {
+			v.Dashboard.Items = withReturn(items, v.Nav.Home)
+		}
 	}
 	var buf bytes.Buffer
 	if err := a.site.admin.ExecuteTemplate(&buf, name, v); err != nil {
@@ -277,6 +280,10 @@ func (a *App) renderAdmin(w http.ResponseWriter, r *http.Request, status int, na
 }
 
 func (a *App) logout(w http.ResponseWriter, r *http.Request) {
+	if !sameOrigin(r) {
+		http.Error(w, "Blocked a request from another website.", http.StatusForbidden)
+		return
+	}
 	a.setSession(w, "", -1)
 	http.Redirect(w, r, "/admin/login", http.StatusSeeOther)
 }
@@ -794,7 +801,7 @@ func (a *App) exportCSV(w http.ResponseWriter, r *http.Request) {
 		for i, y := range m.PaidYears {
 			years[i] = strconv.Itoa(y)
 		}
-		cw.Write([]string{m.Name, m.Email, m.Phone, m.EmergencyName, m.EmergencyPhone, m.PlanName(), m.LevelName(), paid, strings.Join(years, " "),
+		cw.Write([]string{csvSafe(m.Name), csvSafe(m.Email), csvSafe(m.Phone), csvSafe(m.EmergencyName), csvSafe(m.EmergencyPhone), csvSafe(m.PlanName()), csvSafe(m.LevelName()), paid, strings.Join(years, " "),
 			m.Joined.In(a.cfg.Location).Format("2006-01-02"), status})
 	}
 	cw.Flush()
@@ -1049,14 +1056,40 @@ func (a *App) emailView(r *http.Request) adminView {
 	// An invitation's people (rsvpmail.go); Email them on its RSVP page
 	// picks one, about rides and events.
 	v.AudiencePick = r.URL.Query().Get("to")
+	if r.Method == http.MethodPost {
+		// A test message or validation error must keep the chosen recipients.
+		v.AudiencePick = r.FormValue("audience")
+	}
 	v.Audiences = append(v.Audiences, a.store.rsvpAudiences(time.Now(), v.AudiencePick)...)
 	v.AboutEvents = isRSVPAudience(v.AudiencePick)
+	if r.Method == http.MethodPost {
+		v.AboutEvents = r.FormValue("topic") == "events"
+	}
 	v.Flash, v.Error = flashFrom(r)
 	return v
 }
 
 func (a *App) emailPage(w http.ResponseWriter, r *http.Request) {
-	a.renderAdmin(w, r, http.StatusOK, "email", a.emailView(r))
+	v := a.emailView(r)
+	// Ride shortcuts start an editable update only when the shared draft is
+	// empty. Opening the composer never writes the draft or sends mail.
+	if key := r.URL.Query().Get("ride"); key != "" {
+		if o, ok := a.store.Ride(key); !ok || o.Held {
+			v.Error = "This ride is unavailable."
+		} else if v.Draft != (EmailDraft{}) {
+			v.Error = "A saved email is open. Finish or discard it before starting a ride update."
+		} else {
+			v.AboutEvents = true
+			name := strings.ReplaceAll(o.Name, "{", "{\u200b")
+			v.Draft.Subject = name + " · " + o.ShortDate()
+			when := o.DateLabel()
+			if o.Time != "" {
+				when += " · " + o.TimeLabel()
+			}
+			v.Draft.Body = when + "\n\n[View " + o.Noun() + " details](" + a.rideLink(o.Key) + ")"
+		}
+	}
+	a.renderAdmin(w, r, http.StatusOK, "email", v)
 }
 
 func (a *App) emailStatus(w http.ResponseWriter, r *http.Request) {

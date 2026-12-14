@@ -266,10 +266,15 @@ func TestPresidentOnly(t *testing.T) {
 		t.Fatal("a non-president deleted someone")
 	}
 
-	// With no president yet, Sam can name Pat. Then only Pat can hand it on.
+	// A first appointment needs setup authority. Then only Pat can hand it on.
 	do(t, h, as(sam), "POST", "/admin/admins/"+itoa(pat.ID)+"/president", "", nil)
+	if u, _ := a.store.Admin(pat.ID); u.President {
+		t.Fatal("regular admin named the first president")
+	}
+	ct, b := form(url.Values{"setup": {a.cfg.AdminPassword}})
+	do(t, h, as(sam), "POST", "/admin/admins/"+itoa(pat.ID)+"/president", ct, b)
 	if u, _ := a.store.Admin(pat.ID); !u.President {
-		t.Fatal("any admin should be able to name the first president")
+		t.Fatal("setup password should allow the first appointment")
 	}
 	do(t, h, as(sam), "POST", "/admin/admins/"+itoa(sam.ID)+"/president", "", nil)
 	if u, _ := a.store.Admin(sam.ID); u.President {

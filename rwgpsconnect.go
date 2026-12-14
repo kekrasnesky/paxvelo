@@ -385,7 +385,7 @@ func (a *App) rwgpsBack(w http.ResponseWriter, r *http.Request) {
 	case q.Get("error") != "":
 		http.Redirect(w, r, "/my-routes?err=rwgps-no", http.StatusSeeOther)
 		return
-	case who != fmt.Sprint(m.ID) || state == "" || (q.Get("state") != "" && q.Get("state") != state) || code == "":
+	case who != fmt.Sprint(m.ID) || state == "" || q.Get("state") != state || code == "":
 		// Only an answer to this member's own Connect, from this browser,
 		// in the last 10 minutes.
 		http.Redirect(w, r, "/my-routes?err=rwgps-failed", http.StatusSeeOther)

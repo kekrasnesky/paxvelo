@@ -276,3 +276,40 @@ func TestRSVPLinks(t *testing.T) {
 		t.Error("csvSafe")
 	}
 }
+
+func TestRSVPPreviewPrivacy(t *testing.T) {
+	a, h, _ := testApp(t)
+	id, err := a.store.SaveRSVPEvent(RSVPEvent{Title: "Meeting", Date: a.today().AddDate(0, 0, 1).Format("2006-01-02"), Place: "Private address", Details: "Private directions"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, ok := a.rsvpView(id, testToken)
+	if !ok || !v.Test || v.Private() || v.ShowGuests() || v.Event.Place != "" || v.Event.Details != "" || v.CalendarLink("google") != "" {
+		t.Error("test mail must not grant private RSVP access")
+	}
+	for _, suffix := range []string{"", "/calendar.ics", "/google", "/directions"} {
+		w := do(t, h, nil, "GET", "/rsvp/"+strconv.Itoa(id)+suffix+"?t="+testToken, "", nil)
+		if strings.Contains(w.Body.String()+w.Header().Get("Location"), "Private") {
+			t.Errorf("private event data in preview %q", suffix)
+		}
+	}
+}
+
+func TestRSVPCalendarHasNoMemberSecret(t *testing.T) {
+	a, h, _ := testApp(t)
+	m, _, err := a.store.Join(memberDetails{Name: "Pat", Email: "pat@example.com", Plan: "individual"}, a.cfg.ThisYear())
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := a.store.SaveRSVPEvent(RSVPEvent{Title: "Coffee", Date: a.today().AddDate(0, 0, 1).Format("2006-01-02"), Place: "Cafe"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []string{"google", "calendar.ics"} {
+		w := do(t, h, nil, "GET", "/rsvp/"+strconv.Itoa(id)+"/"+kind+"?t="+m.Token, "", nil)
+		data := strings.ReplaceAll(w.Body.String(), "\r\n ", "") + w.Header().Get("Location")
+		if strings.Contains(data, m.Token) || !strings.Contains(data, "Cafe") {
+			t.Errorf("%s must keep the venue and omit the member token", kind)
+		}
+	}
+}

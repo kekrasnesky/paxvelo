@@ -278,3 +278,27 @@ func TestKitSharedLimit(t *testing.T) {
 		t.Errorf("after the club jersey went: %d", o.Total())
 	}
 }
+
+func TestRetainedKitDiscount(t *testing.T) {
+	a, _, _, _, m, it := kitCardApp(t)
+	it.Limit = 1
+	a.store.SaveKitItem(it)
+	other := it
+	other.ID, other.Shares, other.Name = 0, it.ID, "Second jersey"
+	id, err := a.store.SaveKitItem(other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	it.Hidden = true
+	a.store.SaveKitItem(it)
+	want := map[int]map[string]int{it.ID: {"M": 1}, id: {"M": 1}}
+	o, err := a.store.PlaceKitOrder(m, want, "", time.Now())
+	if err != nil || o.Total() != it.MemberPrice+it.Price {
+		t.Errorf("hidden item should count: %v %+v", err, o.Lines)
+	}
+	delete(want, it.ID)
+	o, err = a.store.PlaceKitOrder(m, want, "", time.Now())
+	if err != nil || o.Total() != it.MemberPrice {
+		t.Errorf("removal must free the discount: %v %+v", err, o.Lines)
+	}
+}

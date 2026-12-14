@@ -137,7 +137,7 @@ func TestSignedInLeader(t *testing.T) {
 	a, h, _ := rideApp(t)
 	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, 2026)
 	day := a.today().AddDate(0, 0, 2).Format("2006-01-02")
-	o, err := a.store.AddRide(CalRide{Date: day, Time: "08:00", Name: "Coffee Spin", Leaders: []Leader{{Name: "pat rider"}}})
+	o, err := a.store.AddRide(CalRide{Date: day, Time: "08:00", Name: "Coffee Spin", Leaders: []Leader{{Name: "pat rider", Member: m.ID}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,10 +230,11 @@ func TestSignInCode(t *testing.T) {
 	}
 	// A link with a known code.
 	a.store.d.SignInLinks = nil
-	a.store.AddSignInLink(SignInLink{Hash: "h1", Member: m.ID, Next: "/calendar", Expires: time.Now().Add(time.Minute), Digits: digitsHash("h1", "042917")})
+	a.store.AddSignInLink(SignInLink{Hash: codeHash("h1"), Member: m.ID, Next: "/calendar", Expires: time.Now().Add(time.Minute), Digits: digitsHash(codeHash("h1"), "042917")})
+	var current *http.Cookie
 	try := func(email, code string) *httptest.ResponseRecorder {
 		ct, body := form(url.Values{"email": {email}, "code": {code}})
-		return do(t, h, nil, "POST", "/signin/code", ct, body)
+		return do(t, h, current, "POST", "/signin/code", ct, body)
 	}
 	if w := try("pat@example.com", "111111"); !strings.Contains(w.Body.String(), "code didn’t work") || cookieNamed(w, signinCookie) != nil {
 		t.Fatal("a wrong code")
@@ -246,15 +247,26 @@ func TestSignInCode(t *testing.T) {
 		t.Fatalf("the right code: %q %v", w.Header().Get("Location"), w.Result().Cookies())
 	}
 	// The same form sent twice (the sixth digit sends it, then a tap on Sign
-	// in): the second answer signs in too, not "That code didn't work".
-	if w := try("pat@example.com", "042917"); cookieNamed(w, signinCookie) == nil || w.Header().Get("Location") != "/calendar" {
+	// in) before the first answer's cookie is back: the page, not "That code
+	// didn't work", and no wrong try. It starts no second session: the
+	// first answer's cookie is what signs this browser in.
+	tries := a.store.d.SignInLinks[0].Tries
+	second := try("pat@example.com", "042917")
+	if cookieNamed(second, signinCookie) != nil || len(a.store.d.Sessions) != 1 {
+		t.Fatal("one code signed in a different browser")
+	}
+	if second.Header().Get("Location") != "/calendar" || a.store.d.SignInLinks[0].Tries != tries {
+		t.Fatalf("a code sent twice: %q, tries %d", second.Header().Get("Location"), a.store.d.SignInLinks[0].Tries)
+	}
+	current = cookieNamed(w, signinCookie)
+	if w := try("pat@example.com", "042917"); w.Header().Get("Location") != "/calendar" || len(a.store.d.Sessions) != 1 {
 		t.Fatal("the right code sent again just after should still sign in")
 	}
 	if _, ok := a.store.SignInLink("h1"); ok {
 		t.Error("once its code is used, the emailed link doesn't work")
 	}
 	a.store.d.SignInLinks[0].Used = time.Now().Add(-signinCodeGrace - time.Second)
-	if w := try("pat@example.com", "042917"); cookieNamed(w, signinCookie) != nil {
+	if w := try("pat@example.com", "042917"); w.Header().Get("Location") == "/calendar" || cookieNamed(w, signinCookie) != nil {
 		t.Error("after the grace minutes, a used code is spent")
 	}
 	a.store.AddSignInLink(SignInLink{Hash: "h3", Member: m.ID, Expires: time.Now().Add(time.Minute)})
@@ -266,7 +278,7 @@ func TestSignInCode(t *testing.T) {
 	// Five wrong codes and the right one no longer works.
 	a.store.AddSignInLink(SignInLink{Hash: "h2", Member: m.ID, Expires: time.Now().Add(time.Minute), Digits: digitsHash("h2", "555555")})
 	for i := 0; i < signinCodeTries; i++ {
-		a.store.UseSignInCode(m.ID, "000000", randHex(8)) // wrong
+		a.store.UseSignInCode(m.ID, "000000", randHex(8), "") // wrong
 	}
 	if w := try("pat@example.com", "555555"); cookieNamed(w, signinCookie) != nil {
 		t.Error("too many wrong codes should stop the code working")
@@ -558,5 +570,39 @@ func TestMemberPageLastOnSite(t *testing.T) {
 	a.store.mu.Unlock()
 	if got := a.store.LastSeen(m.ID); !got.Equal(old) {
 		t.Errorf("a device's Seen should count: %v", got)
+	}
+}
+
+// A leader named on the admin ride form gets the tools when signed in, if
+// they're paid up and no other member has their name.
+func TestAdminNamedLeaderSignedIn(t *testing.T) {
+	a, h, _ := rideApp(t)
+	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, a.cfg.ThisYear())
+	o, _ := a.store.AddRide(CalRide{Date: a.today().AddDate(0, 0, 2).Format("2006-01-02"), Time: "08:00", Name: "Coffee Spin", Leaders: []Leader{{Name: "Pat Rider", SetBy: "admin"}}})
+	tools := func() bool {
+		page := do(t, h, signIn(t, a, h, m, ""), "GET", "/calendar/ride/"+o.Key, "", nil).Body.String()
+		return strings.Contains(page, `name="status" value="on"`)
+	}
+	if tools() {
+		t.Error("not paid up: no leader tools by name")
+	}
+	a.store.SetPaid(m.ID, a.cfg.ThisYear(), true)
+	if !tools() {
+		t.Error("the admin-named leader, signed in, should get the tools")
+	}
+	twin, _, _ := a.store.Join(memberDetails{Name: "pat rider", Email: "twin@example.com", Plan: "individual"}, a.cfg.ThisYear())
+	a.store.SetPaid(twin.ID, a.cfg.ThisYear(), true)
+	if tools() {
+		t.Error("two members with the name: neither leads by name")
+	}
+}
+
+func TestLeaderControlsRequireMemberIdentity(t *testing.T) {
+	m := Member{ID: 7, Name: "Alex Rider"}
+	for _, id := range []int{0, 8, 7} {
+		c := CalRide{Leaders: []Leader{{Name: m.Name, Member: id}}}
+		if (c.leaderNameFor(m) != "") != (id == m.ID) {
+			t.Errorf("leader %d matched by name", id)
+		}
 	}
 }

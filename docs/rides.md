@@ -163,7 +163,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - Opened from the picker's My routes link (`?back=` the form or ride page, `safeNext`), it has a back link at the top ("← Add to the Calendar" or "Back to the ride", `BackName`), kept through Remove and signing in,
   - and **Add route** goes straight back there with `?route=` the new route: `/calendar/new` puts it in the Route box (`newRidePage`), the ride page's leader panel by site.js (opening the panel).
 - **Add route** takes the same links as the Route box (`parseRoute`), reads it at once (`readRouteNow`, 20 s; Strava needs the connection) and refuses a private or missing one
-- **Upload GPX file** (`routefile.go`, `POST /my-routes/gpx`, a `data-autosave` form: picking the file sends it; an Upload button without scripts) takes a route file from any app (Garmin Connect's course export: Garmin's API can't read courses back), up to 10 MB, on the same per-member hourly limit as Add route.
+- **Upload GPX file** (`routefile.go`, `POST /my-routes/gpx`, a `data-autosave` form: picking the file sends it; an Upload button without scripts) takes a route file from any app (Garmin Connect's course export: Garmin's API can't read courses back), up to 10 MB and 64 XML levels. Non-finite elevations are ignored. Uploads are on the same per-member hourly limit as Add route.
   - The site keeps a clean copy, points, heights and the name only (no times, heart rate, device or waypoints; over 20,000 points thinned), in `data/routes/<id>.gpx` (not in the nightly backup, like uploads), and the route in `Store.Routes`: ID `gpx-` + 16 hex of the copy's SHA-256 (the same file twice is one route), name from the file (metadata, else track or route, else the file name), distance (haversine), climbing (rises past 3 m over the last low).
   - Its link is its download, `/calendar/route/<id>/gpx` (`routeURL`; `parseRoute` takes it back, with or without the site's address, so the picker and ride forms work), its site "GPX"; nothing reads it again (`routeKnown`, `staleRoutes`, `readRoute` skip it), and `fetchGPX` serves the copy, so the ride page's GPX button and Send to Garmin work.
   - From a ride form (`back`), it goes straight back there with the route, like Add route.
@@ -187,8 +187,8 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - The president saves the API client's Client ID and Client Secret under Ride with GPS → Members' accounts on Security → Connections (`Store.RWGPSApp`, `POST /admin/rwgps/app`, blank secret keeps it) and adds the Redirect URI shown there (`SITE_URL/my-routes/rwgps/back`) to the client's Redirect URIs.
 - Then My routes has **Connect Ride with GPS** (`POST /my-routes/rwgps`: a 10-minute `pv_rwgps` cookie (member ID + random state, path `/my-routes/rwgps`), then `/oauth/authorize?client_id&redirect_uri&response_type=code&state`).
 - The cookie also keeps `return` (`safeNext`, base64), and success goes back there with `?ok=rwgps` (the ride form says "Ride with GPS connected"), else to My routes.
-- The way back needs that cookie and the same signed-in member (a `state` that comes back must match; the docs don't say it's echoed),
-  - swaps the code at `POST /oauth/token.json` (JSON: `grant_type`, `code`, `client_id`, `client_secret`, `redirect_uri`; answer `access_token`, `user_id`; no expiry or refresh) and keeps `RWGPSMember` (token, user, `Read`, `Routes`, `Broken`).
+- The callback requires the cookie, the same signed-in member and a matching `state` from Ride with GPS. A missing state stops the connection.
+  - The site exchanges the code at `POST /oauth/token.json` (JSON: `grant_type`, `code`, `client_id`, `client_secret`, `redirect_uri`; answer `access_token`, `user_id`; no expiry or refresh) and keeps `RWGPSMember` (token, user, `Read`, `Routes`, `Broken`).
 - Reading (`syncRWGPSMember`: right after connecting, when My routes opens over an hour after the last read, and daily in `rwgpsLoop`): `GET /api/v1/routes.json?visibility=public&archived=false` with `Authorization: Bearer` (+ the club's `x-rwgps-api-key` when set), up to 5 pages
 - public routes only (ride pages show only those), the 200 most recently changed, go into `Store.Routes` (name, distance, climbing, map picture) and the shelf as `SavedRoute.From = "rwgps"`, `Added` = their `updated_at`, so newest first
 - then each missing shape from `/api/v1/routes/{n}/polyline.json`.
@@ -228,7 +228,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
   - the server draws it once per spot from OpenStreetMap tiles (zoom 15, 1200×450, a club-red dot in the middle; `User-Agent` names the site, one map at a time per their tile policy),
   - keeps it as `DATA_DIR/maps/start-<lat>_<lng>-z15.jpg` and serves it at `/calendar/ride/{key}/map`, so visitors' browsers only ask this site.
 - It's drawn when a pin is saved, or on the first page view (shown from the next one).
-- **Rides → Start maps** (`startpinadmin.go`, `/admin/starts`, website admins): every start the in-person rides use over the next year (`startsAhead`, one row per `placeKey`, spelled as the first ride has it), No map pin first, then Pinned (plus saved pins no ride uses now), soonest ride first
+- **Rides & events → Start maps** (`startpinadmin.go`, `/admin/starts`, website admins): every start the in-person rides use over the next year (`startsAhead`, one row per `placeKey`, spelled as the first ride has it), No map pin first, then Pinned (plus saved pins no ride uses now), soonest ride first
 - each row has the ride count and next date (linking that ride's admin page), the Map pin box (`savePin`, same rules as the ride forms; emptied = pin removed), and Find (the ride's `Directions`, a Google Maps search for the start's name).
 
 ### Bike type (`bikes.go`)
@@ -290,7 +290,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - .
 - Template func `qr path label` (SITE_URL + path).
 - `/qr/{join|ride-waiver|calendar}` fills a phone screen (ride pages' **Waiver code** button links `/qr/ride-waiver`; on a computer, i.e. `hover:hover` + `pointer:fine` + 768px wide, the ride page's Share, Ride alerts and Waiver code, and the calendar page's Ride alerts and Subscribe (`cal-sub-btn`), are hidden by site.css, leaving Add to calendar and Directions, and Add a ride or event)
-- Rides → **Signs to print** (`/admin/signs`, every admin) prints one sign per sheet (`qrSigns` in signs.go).
+- Rides & events → **Signs to print** (`/admin/signs`, every admin) prints one sign per sheet (`qrSigns` in signs.go).
 
 ### Join ride (`imin.go`; meant to replace Strava RSVPs)
 
@@ -299,7 +299,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - an event tied to an invitation (rsvpcal.go) has the RSVP instead (`takesImIn` = `canJoin` and no invitation: the ride page, the next ride card and the `/in` handler, which answers `err=noride`).
 - An event never asks for the waiver (`AsksWaiver` is false for it, so no First club ride tick, `First` dropped server side, no Sign the ride waiver, no first-ride inbox email) and has no pace groups.
 - The section: name, pace group (when several: radio pills, `.in-groups`, "Not sure" ticked), optional email "for changes", First club ride tick
-- signed in (members.md Member sign-in) no name or email boxes: the member's name and member email, `RideRider.Member` set, so any of their signed-in devices shows them in and can say they're out (`isMe`: this device or this member) (honeypot + form token, 20/hour/IP, 100 per ride).
+- signed in (members.md Member sign-in) no name or email boxes: the member's name and member email, `RideRider.Member` set, so any of their signed-in devices shows them in and can say they're out (`isMe`: only this member for signed-in entries, only the original guest browser for anonymous entries; a guest who signs in on that browser and taps I'm in turns their guest entry into the member's, no second entry) (honeypot + form token, 20/hour/IP, 100 per ride).
 
 #### Phones and tablets (under 1100px)
 
@@ -334,7 +334,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 - Next Rides, Coming up and the calendar's pop-up card (`cal-pop-foot`) draw `a.rc-in` on rides that take Join ride (`RideOcc.Joinable` = `canJoin` and no RSVP invitation, like `takesImIn`, set by `withJoin` after `withRSVPs` in `upcomingRides` and `withJoinMonth` on the calendar page; rides and events, never past, cancelled, held or an RSVP event).
 - Those pages are the same HTML for everyone, so the button is neutral; on a joinable card without an RSVP the going count is always drawn (`rc-going[data-in]`, `hidden` at 0) so site.js can change it.
-- `GET /calendar/mine` (`no-store`, JSON): `in` = keys of rides in the next 120 days (`mineDays`) that `takesImIn` and this device's `pv_rider` hash or the signed-in member is on (`riderOf`)
+- `GET /calendar/mine` (`no-store`, JSON): `in` = keys of rides in the next 120 days (`mineDays`) that `takesImIn` and this device's `pv_rider` hash for guests or the signed-in member is on (`riderOf`)
 - signed in also `ft` (a form token), `signed: true` and `waiver` = keys of rides that `AsksWaiver` when `waiverCounts` is false for that year.
 - Nothing else about the person.
 - Signed in, site.js turns the button into a toggle (`role=button`, `aria-pressed`, `is-in` green "You’re in", tooltip Can't make it) that posts `/calendar/ride/KEY/in` or `/out` with `ft` and an empty `website` (no group: "Not sure"; no `from`, so not counted as `CardIns`),
@@ -369,7 +369,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 #### Switch
 
-- (`Store.NextRideCard`: `""` Off (default) / `board` / `all`; Rides → My Membership card, `POST /admin/rides/next-ride`, every admin): Board only = the member's email is an admin login whose level is board or president (`levelOf`).
+- (`Store.NextRideCard`: `""` Off (default) / `board` / `all`; Rides & events → My Membership card, `POST /admin/rides/next-ride`, every admin): Board only = the member's email is an admin login whose level is board or president (`levelOf`).
 - A card Join ride that adds a rider bumps the week's `CardIns` in stats.json (a count only; docs/website.md, Stats).
 - `-demo` sets Everyone.
 - The ride part starts with a red label, `.mr-label`: "Community ride" / "Community event" for a Community one, else "Next ride" / "Next event" (`Noun`), and shows "8:30 am, Place" (`When`).
@@ -444,7 +444,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 #### Send an alert
 
-- (`pushalerts.go`, Email → Write → **Phone alert**, `/admin/email/alerts`, board only; the Email | Phone alert switch is the `write-mode` template): title ≤60, message ≤180, Opens = home, the calendar, a ride/event of the next 5 weeks,
+- (`pushalerts.go`, Communications → **Phone alert**, `/admin/email/alerts`, board only): title ≤60, message ≤180, Opens = home, the calendar, a ride/event of the next 5 weeks,
   - or another page (`alertLink`: a `/path` on this site, a full SITE_URL address becomes its path, anything else refused)
 - a live notification preview
 
@@ -453,12 +453,13 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - goes to phones with Club news on (TTL 24 h, tag `news-<id>`).
 - At most 5 a day (club time, `alertsPerDay`), counted in `AddPushAlert` before sending; none sent and none counted when no phone has Club news on.
 - `Store.PushAlerts` keeps the last 50 (when, who, title, message, link, phones, reached once done), listed on the page.
-- Listed on Email → Automations as "Ride alerts" with the phone count per topic.
+- Listed on Communications → Automations as "Ride alerts" with the phone count per topic.
 - The in-app browser pane can't test it (no push in private windows): test on a phone.
 
 ### Ride alert emails (`alertmail.go`, `Store.AlertEmails`, `alerts.html`)
 
 - the panel's email box posts JSON to `/alerts/subscribe` (same origin, honeypot `website`, 5/hour/IP, 3/hour/address, cap 3000; same answer for any address) and emails a Confirm link (`/alerts/email?t=`; GET only shows the button, POST confirms; unconfirmed ones are dropped after 7 days).
+- A new guest address on Join ride or a loaner request gets a confirmation link for that entry alone. Only the button (POST) enables changes and comments or releases the latest loaner answer. Changing the address requires a new check. I'm in again with the same unconfirmed address sends a new link (within the mail guard's daily limit; a held resend keeps the earlier link working). It never adds the guest to all ride alerts.
 - `applyStatus` → `mailAlerts`: the same cancellations and put-backs as the phones go to confirmed addresses, one at a time with `SEND_DELAY` (kind "Ride alert"), skipping riders on that ride with the same address (they get `mailRiders`).
 - Each has a Stop link as its Unsubscribe (`SendAlert`; `/alerts/email?t=&stop=1`, Gmail's one-click posts to it).
 - Nothing ties an address to a member; counted on the Automations "Ride alerts" row.
@@ -475,7 +476,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - Admin: Waivers → First rides (per year, CSV), signed copy `/admin/ride-waivers/<id>` (board; Delete), and the member's page lists theirs.
 - A new one (also a loaner request's) sends the board's **Waivers signed** alert (`alertRideWaiver`).
 
-### Loaner bikes (`loaners.go`, `Store.Loaners`; Rides → Loaner bikes, every admin)
+### Loaner bikes (`loaners.go`, `Store.Loaners`; Rides & events → Loaner bikes, every admin)
 
 - the fleet (`LoanerBike`: size, rider heights, bike, `Ready` = the Status select Available/Not available, saved on change;
   - marking a reserved bike off warns `bike-held-off`;

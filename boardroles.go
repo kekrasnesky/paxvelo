@@ -21,7 +21,7 @@ func sameName(a, b string) bool {
 }
 
 // boardRoles returns the Board page roles an admin holds. A board member tied
-// to a member record matches the admin with that member's email or name; one
+// to a member record matches the admin with that member's email; one
 // not tied matches by the name shown on the Board page.
 func (a *App) boardRoles(u AdminUser) []string {
 	if u.ID == 0 {
@@ -30,8 +30,9 @@ func (a *App) boardRoles(u AdminUser) []string {
 	var out []string
 	for _, b := range a.store.Board() {
 		match := false
-		if m, ok := a.store.MemberByID(b.Member); b.Member != 0 && ok {
-			match = (m.Email != "" && strings.EqualFold(m.Email, u.Email)) || sameName(m.Name, u.Name)
+		if b.Member != 0 {
+			m, ok := a.store.MemberByID(b.Member)
+			match = ok && m.Email != "" && strings.EqualFold(m.Email, u.Email)
 		} else {
 			match = sameName(b.Name, u.Name)
 		}
@@ -125,4 +126,9 @@ func (a *App) boardChoices() []boardChoice {
 	}
 	slices.SortFunc(out, func(x, y boardChoice) int { return strings.Compare(strings.ToLower(x.Name), strings.ToLower(y.Name)) })
 	return out
+}
+
+// Caller holds the store lock. A linked email controls admin permissions.
+func (s *Store) linkedBoardMember(id int) bool {
+	return slices.ContainsFunc(s.d.Board, func(b BoardMember) bool { return b.Member == id })
 }

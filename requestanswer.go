@@ -65,7 +65,7 @@ func (a *App) readAnswerToken(tok string) (SpendRequest, AdminUser, bool) {
 		return SpendRequest{}, AdminUser{}, false
 	}
 	u, ok := a.store.Admin(uid)
-	return q, u, ok
+	return q, u, ok && a.officer(u)
 }
 
 // answerView is the page an email's button opens.
@@ -181,7 +181,7 @@ func (a *App) answerReceipt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer f.Close()
-	w.Header().Set("Cache-Control", "private, max-age=86400")
+	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	http.ServeContent(w, r, q.Receipt, time.Time{}, f)
 }

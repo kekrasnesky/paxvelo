@@ -25,6 +25,9 @@
     <button class="btn btn-quiet" type="submit">Renew now: ${{.Dues}}</button>
   </form>{{end}}
   <p><a class="btn" href="/membership">My Membership</a></p>
+{{else if eq .State "review"}}
+  <h1>Payment needs review</h1>
+  <p class="msg err" role="alert">Contact the treasurer before paying again.</p>
 {{else if eq .State "wait"}}
   <h1>Payment processing</h1>
   <p class="lead">Your bank hasn’t confirmed it yet. Your membership page shows it once it does.</p>

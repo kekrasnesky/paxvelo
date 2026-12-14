@@ -375,7 +375,7 @@ func (a *App) applyJoin(m Member, year int, signature string, drawing []byte, ip
 	var added []HouseholdAdult
 	if m.Plan == "family" && len(adults) > 0 {
 		var err error
-		if added, err = a.store.AddHousehold(m.ID, adults, true); err != nil {
+		if added, err = a.store.addHousehold(m.ID, adults, true, true); err != nil {
 			log.Printf("join %s: household: %v", m.Email, err)
 		}
 	}
@@ -489,7 +489,7 @@ func (a *App) formKey() []byte {
 }
 
 func (a *App) formToken() string {
-	ts := strconv.FormatInt(time.Now().Unix(), 10)
+	ts := strconv.FormatInt(time.Now().Unix(), 10) + "-" + randHex(12)
 	return ts + "." + sign(a.formKey(), ts)[:24]
 }
 
@@ -505,6 +505,7 @@ func (a *App) formTokenAge(tok string) (time.Duration, bool) {
 	if !ok || !hmac.Equal([]byte(sig), []byte(sign(a.formKey(), ts)[:24])) {
 		return 0, false
 	}
+	ts, _, _ = strings.Cut(ts, "-") // older forms have no nonce
 	n, err := strconv.ParseInt(ts, 10, 64)
 	if err != nil {
 		return 0, false

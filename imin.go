@@ -25,20 +25,26 @@ import (
 
 // RideRider is one person who said they're coming.
 type RideRider struct {
-	ID     string    `json:"id"`
-	Name   string    `json:"name"`
-	Email  string    `json:"email,omitempty"`
-	Group  string    `json:"group,omitempty"`
-	First  bool      `json:"first,omitempty"` // their first club ride
-	Device string    `json:"device,omitempty"`
-	Member int       `json:"member,omitempty"` // joined signed in (signin.go)
-	Added  time.Time `json:"added"`
-	Photo  string    `json:"-"` // their member photo, for a signed-in viewer (memberphoto.go)
+	EmailCheck string    `json:"email_check,omitempty"` // pending confirmation hash
+	ID         string    `json:"id"`
+	Name       string    `json:"name"`
+	Email      string    `json:"email,omitempty"`
+	Group      string    `json:"group,omitempty"`
+	First      bool      `json:"first,omitempty"` // their first club ride
+	Device     string    `json:"device,omitempty"`
+	Member     int       `json:"member,omitempty"` // joined signed in (signin.go)
+	Added      time.Time `json:"added"`
+	Photo      string    `json:"-"` // their member photo, for a signed-in viewer (memberphoto.go)
 }
 
-// isMe is whether a rider entry is this device's, or the signed-in member's.
+// isMe is whether a rider entry is the signed-in member's, or this device's.
+// A device never owns a member's entry; a member owns the entry this device
+// made before they signed in (Join ride claims it).
 func (r RideRider) isMe(device string, member int) bool {
-	return (device != "" && r.Device == device) || (member != 0 && r.Member == member)
+	if r.Member != 0 {
+		return r.Member == member
+	}
+	return device != "" && r.Device == device
 }
 
 // ShortName is how the public page names them: "Sam R.".
@@ -184,7 +190,7 @@ func (s *Store) RiderByDevice(device string) (RideRider, bool) {
 	var best RideRider
 	for _, c := range s.d.CalRides {
 		for _, r := range c.Riders {
-			if device != "" && r.Device == device && r.Added.After(best.Added) {
+			if r.Member == 0 && device != "" && r.Device == device && r.Added.After(best.Added) {
 				best = r
 			}
 		}
@@ -254,7 +260,11 @@ func (a *App) imIn(w http.ResponseWriter, r *http.Request) {
 		rideBack(w, r, key, "err=limit#going")
 		return
 	}
-	device := a.ensureRiderCookie(w, r)
+	device, mine := "", a.riderDevice(r) // mine: an entry this phone made before signing in
+	if !member {
+		device = a.ensureRiderCookie(w, r)
+		mine = device
+	}
 	group, first := strings.TrimSpace(r.FormValue("group")), r.FormValue("first") == "1"
 	if o, ok := a.store.Ride(key); ok {
 		if !o.AsksWaiver() {
@@ -265,6 +275,10 @@ func (a *App) imIn(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	var check string
+	if !member && email != "" {
+		check = randHex(24)
+	}
 	tell, added := false, false
 	_, err := a.store.UpdateRide(key, func(c *CalRide) error {
 		if !a.canJoin(*c) {
@@ -274,7 +288,12 @@ func (a *App) imIn(w http.ResponseWriter, r *http.Request) {
 			group = ""
 		}
 		for i := range c.Riders {
-			if c.Riders[i].isMe(device, m.ID) {
+			if c.Riders[i].isMe(mine, m.ID) {
+				if c.Riders[i].Email == email && (c.Riders[i].EmailCheck == "" || check == "" || !a.mailer.canMailUnverified(email)) {
+					check = "" // confirmed, or a resend the mail guard would hold: the link sent keeps working
+				} else { // a new address, or one still waiting: (another) confirmation
+					c.Riders[i].EmailCheck = rideCheckHash(check)
+				}
 				c.Riders[i].Name, c.Riders[i].Email, c.Riders[i].Group, c.Riders[i].First = name, email, group, first
 				c.Riders[i].Device, c.Riders[i].Member = device, m.ID
 				return nil
@@ -284,7 +303,7 @@ func (a *App) imIn(w http.ResponseWriter, r *http.Request) {
 			return errRideFull
 		}
 		tell, added = c.tell(device, m.ID), true
-		c.Riders = append(c.Riders, RideRider{ID: randHex(6), Name: name, Email: email, Group: group, First: first, Device: device, Member: m.ID, Added: time.Now().UTC()})
+		c.Riders = append(c.Riders, RideRider{ID: randHex(6), Name: name, Email: email, EmailCheck: rideCheckHash(check), Group: group, First: first, Device: device, Member: m.ID, Added: time.Now().UTC()})
 		return nil
 	})
 	switch {
@@ -297,6 +316,9 @@ func (a *App) imIn(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		rideBack(w, r, key, "err="+or(rideErrCode(err), "noride")+"#going")
 		return
+	}
+	if check != "" {
+		a.checkRideEmail(email, check, "ride updates")
 	}
 	if added && r.FormValue("from") == "card" && a.stats != nil { // the next ride card (nextride.go): a count, nothing else
 		a.stats.CardIn(time.Now())
@@ -371,7 +393,7 @@ func (a *App) mailRiders(o RideOcc, status string, wasCancelled bool) {
 		return
 	}
 	for _, rd := range o.Riders {
-		if rd.Email == "" {
+		if rd.Email == "" || rd.EmailCheck != "" {
 			continue
 		}
 		rd := rd
@@ -393,7 +415,7 @@ func (s *Store) tidyRiders(now time.Time) {
 			continue
 		}
 		for i := range c.Riders {
-			c.Riders[i].Email, c.Riders[i].Device = "", ""
+			c.Riders[i].Email, c.Riders[i].Device, c.Riders[i].EmailCheck = "", "", ""
 		}
 		c.Told = nil
 	}

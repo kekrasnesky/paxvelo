@@ -212,7 +212,7 @@ func (a *App) saveHousehold(w http.ResponseWriter, r *http.Request) {
 				v.HouseholdMessage = h.Name + " is already on your membership."
 				break
 			}
-			added, err := a.store.AddHousehold(m.ID, adults, false)
+			added, err := a.store.addHousehold(m.ID, adults, false, true)
 			if err != nil {
 				log.Printf("household add %s: %v", m.Email, err)
 				v.HouseholdMessage = "Something went wrong on our end. Try again in a minute."
@@ -241,6 +241,10 @@ func (a *App) saveHousehold(w http.ResponseWriter, r *http.Request) {
 // links. With onlyFirst (the public join form, where anyone can type anyone's
 // email) it adds nobody to a member who already lists adults.
 func (s *Store) AddHousehold(memberID int, adults []HouseholdAdult, onlyFirst bool) ([]HouseholdAdult, error) {
+	return s.addHousehold(memberID, adults, onlyFirst, false)
+}
+
+func (s *Store) addHousehold(memberID int, adults []HouseholdAdult, onlyFirst, visitor bool) ([]HouseholdAdult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	m := s.byID(memberID)
@@ -257,7 +261,7 @@ func (s *Store) AddHousehold(memberID int, adults []HouseholdAdult, onlyFirst bo
 		}
 		h.Token, h.Added = randHex(16), time.Now().UTC()
 		m.Household = append(m.Household, h)
-		s.addRider(m, h)
+		s.addRider(m, h, visitor)
 		added = append(added, h)
 	}
 	if len(added) == 0 {
@@ -270,12 +274,12 @@ func (s *Store) AddHousehold(memberID int, adults []HouseholdAdult, onlyFirst bo
 // emails reach them. It shares the adult's link token, so the link in their
 // waiver email is also their membership page. An email already on the list
 // is left alone: that person already gets club emails. Callers hold s.mu.
-func (s *Store) addRider(primary *Member, h HouseholdAdult) {
+func (s *Store) addRider(primary *Member, h HouseholdAdult, unconfirmed bool) {
 	if s.byEmail(h.Email) != nil {
 		return
 	}
 	s.d.Members = append(s.d.Members, &Member{ID: s.d.NextMember, Name: h.Name, Email: h.Email, Token: h.Token,
-		Joined: h.Added, Plan: primary.Plan, FamilyOf: primary.ID})
+		Joined: h.Added, Plan: primary.Plan, FamilyOf: primary.ID, Unconfirmed: unconfirmed})
 	s.d.NextMember++
 }
 
@@ -304,7 +308,7 @@ func (s *Store) ensureRiders() {
 	for _, m := range s.d.Members {
 		for _, h := range m.Household {
 			if s.byEmail(h.Email) == nil {
-				s.addRider(m, h)
+				s.addRider(m, h, true)
 			}
 		}
 	}
@@ -320,7 +324,7 @@ func (s *Store) removeRider(primaryID int, email string) {
 
 // UpdateHousehold changes an adult's name and email on a member's Family
 // plan, and their rider record with it.
-func (s *Store) UpdateHousehold(memberID int, oldEmail, name, email string) error {
+func (s *Store) UpdateHousehold(memberID int, oldEmail, name, email string, canManage bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	m := s.byID(memberID)
@@ -340,11 +344,24 @@ func (s *Store) UpdateHousehold(memberID int, oldEmail, name, email string) erro
 	if slices.ContainsFunc(m.Household, func(h HouseholdAdult) bool { return h.Email == email && h.Email != oldEmail }) {
 		return errAdultListed
 	}
-	m.Household[i].Name, m.Household[i].Email = name, email
+	m.Household = slices.Clone(m.Household)
+	if r := s.byEmail(oldEmail); email != oldEmail && !canManage && r != nil && r.FamilyOf == memberID && s.linkedBoardMember(r.ID) {
+		return errBoardEmail
+	}
+	m.Household[i].Name = name
 	for _, r := range s.d.Members {
 		if r.FamilyOf == memberID && r.Email == oldEmail {
-			r.Name, r.Email = name, email
+			r.Name = name
+			if email != oldEmail {
+				s.changeMemberEmail(r, email)
+			}
+			return s.save()
 		}
+	}
+	if email != oldEmail {
+		m.Household[i].Email = email
+		m.Household[i].Token = randHex(16)
+		m.Household[i].LinkSent = false
 	}
 	return s.save()
 }

@@ -10,7 +10,7 @@
 var V='__V__',PAGES='pages-'+V,FILES='files-'+V,OFFLINE='/offline',MAX_PAGES=40;
 
 // Pages never saved: personal, forms, or only for admins.
-var PRIVATE=/^\/(admin|membership|signin|signout|my-routes|rsvp|kit|unsubscribe|request-answer|e\/|strava|join|share-photos|ride-waiver|loaner|calendar\/new|calendar\/next|calendar\/mine|calendar\/ride\/[^/]+\/loaner|minutes|files\/)/;
+var PRIVATE=/^\/(admin|membership|signin|signout|my-routes|rsvp|survey|kit|unsubscribe|request-answer|e\/|strava|join|share-photos|ride-waiver|loaner|calendar\/new|calendar\/next|calendar\/mine|calendar\/ride\/[^/]+\/loaner|minutes|files\/)/;
 
 self.addEventListener('install',function(e){
   e.waitUntil(caches.open(PAGES).then(function(c){return c.add(new Request(OFFLINE,{cache:'reload'}))}).then(function(){return self.skipWaiting()}));
@@ -112,7 +112,8 @@ self.addEventListener('fetch',function(e){
   if(r.mode==='navigate'){
     var keep=keepable(url);
     e.respondWith(fetch(r).then(function(res){
-      if(keep&&res.ok&&!res.redirected&&res.type==='basic'&&!res.headers.get('X-Signed-In')){
+      if(keep&&res.ok&&!res.redirected&&res.type==='basic'&&!res.headers.get('X-Signed-In')&&
+         !/\b(no-store|private)\b/i.test(res.headers.get('Cache-Control')||'')){
         var copy=res.clone();
         e.waitUntil(caches.open(PAGES).then(function(c){return c.delete(r.url).then(function(){return c.put(r.url,copy)}).then(function(){return trim(c)})}));
       }

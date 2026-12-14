@@ -30,6 +30,9 @@ type KitCard struct {
 	At      time.Time  `json:"at"`
 	Mode    string     `json:"mode,omitempty"` // "test" for Stripe test keys
 	Note    string     `json:"note,omitempty"` // anything odd about it
+	// Currency is set for a payment that wasn't in dollars ("EUR"): kept
+	// for review, nothing toward the order, its amount in Note.
+	Currency string `json:"currency,omitempty"`
 	// Credit is how much of the order's total it pays, the card fee aside:
 	// what was due when the checkout started.
 	Credit int64 `json:"credit,omitempty"`
@@ -115,7 +118,7 @@ func (a *App) kitPay(w http.ResponseWriter, r *http.Request) {
 		v.Message = "That link doesn’t work any more. Open the newest kit email, or get a new link from My Membership."
 		a.renderKit(w, http.StatusBadRequest, v)
 		return
-	case v.Order == nil || v.Order.Paid() || !a.kitCardOn() || v.Order.Due() <= 0 || !v.Open:
+	case !v.CanCheckout() || !a.kitCardOn() || v.Order.Due() <= 0:
 		http.Redirect(w, r, v.U("/kit/cart"), http.StatusSeeOther)
 		return
 	}
@@ -178,7 +181,7 @@ func (a *App) checkKitSession(id string, want int) (bool, error) {
 	}
 	member, _ := strconv.Atoi(s.Metadata["member"])
 	order, _ := strconv.Atoi(s.Metadata["order"])
-	if s.Metadata["kind"] != "kit" || member == 0 || order == 0 || (want != 0 && member != want) {
+	if s.ID != id || s.Metadata["kind"] != "kit" || member == 0 || order == 0 || (want != 0 && member != want) {
 		return false, fmt.Errorf("session %s isn't a kit payment for member %d", id, want)
 	}
 	if s.PaymentStatus != "paid" {
@@ -196,7 +199,12 @@ func (a *App) checkKitSession(id string, want int) (bool, error) {
 		c.Mode = "test"
 	}
 	if !strings.EqualFold(s.Currency, "usd") {
-		c.Note = "paid in " + strings.ToUpper(s.Currency)
+		cur := strings.ToUpper(or(s.Currency, "?"))
+		c = KitCard{Session: s.ID, Intent: intent, Mode: c.Mode, Currency: cur, Note: "Paid " + moneyInput(s.AmountTotal) + " " + cur + ": review in Stripe"}
+		if _, err := a.store.PayKitOrder(order, member, c, time.Now()); err != nil {
+			return false, err
+		}
+		return false, errPaymentCurrency
 	}
 	isNew, err := a.store.PayKitOrder(order, member, c, time.Now())
 	if err != nil {
@@ -234,10 +242,18 @@ func (s *Store) PayKitOrder(id, member int, c KitCard, now time.Time) (bool, err
 			}
 			return true, nil
 		}
+		c.At = now.UTC()
+		if c.Currency != "" { // not dollars: kept for the treasurer, nothing paid toward the order
+			o.Cards = append(o.Cards, c)
+			if err := s.save(); err != nil {
+				o.Cards[len(o.Cards)-1].Unsaved = true
+				return false, err
+			}
+			return true, nil
+		}
 		if o.Paid() {
 			c.Note = strings.TrimSpace(c.Note + " paid twice")
 		}
-		c.At = now.UTC()
 		o.Cards = append(o.Cards, c)
 		if !o.Paid() {
 			s.kitOff(o) // the thank-you as it stands, kept from now on

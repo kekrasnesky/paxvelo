@@ -378,3 +378,38 @@ func TestKitBackPhoto(t *testing.T) {
 		t.Errorf("the store card's back photo: %s", page)
 	}
 }
+
+func TestKitCardNeedsCurrentMembership(t *testing.T) {
+	a, h, _, _, m, _ := kitCardApp(t)
+	if err := a.store.SetPaid(m.ID, a.cfg.ThisYear(), false); err != nil {
+		t.Fatal(err)
+	}
+	if v := a.kitView(m.Token); !v.Lapsed || v.CanCheckout() {
+		t.Fatal("fixture should be lapsed")
+	}
+	ct, b := form(url.Values{"t": {m.Token}})
+	w := do(t, h, nil, "POST", "/kit/pay", ct, b)
+	if loc := w.Header().Get("Location"); !strings.HasPrefix(loc, "/kit/cart") {
+		t.Errorf("expected cart, got %q", loc)
+	}
+}
+
+func TestKitCurrencyMustBeUSD(t *testing.T) {
+	a, h, _, f, m, _ := kitCardApp(t)
+	kitPayStart(t, h, m)
+	f.pay("cs_test_1")
+	f.mu.Lock()
+	f.currency = "eur"
+	f.mu.Unlock()
+	if ok, _ := a.checkKitSession("cs_test_1", m.ID); ok || a.kitView(m.Token).Order.Paid() {
+		t.Error("non-dollar amount credited to kit")
+	}
+	a.checkKitSession("cs_test_1", 0) // the webhook too: kept once
+	o := a.kitView(m.Token).Order
+	if len(o.Cards) != 1 || o.Cards[0].Currency != "EUR" || o.CardPaid() != 0 || o.Due() != o.Total() {
+		t.Errorf("kept for review, nothing toward the order: %+v", o.Cards)
+	}
+	if in, _ := o.CardCents(); in != 0 {
+		t.Errorf("no euros in the dollar totals: %d", in)
+	}
+}

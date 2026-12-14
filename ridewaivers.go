@@ -378,8 +378,8 @@ func (a *App) exportRideWaivers(w http.ResponseWriter, r *http.Request) {
 		if m, ok := a.store.MemberByID(s.MemberID); ok && s.MemberID != 0 {
 			member = m.Name
 		}
-		cw.Write([]string{s.RiderName(), minor, age, s.BikeLabel(), s.Name, s.Email, member, s.Signature, drawn, s.Signed.In(a.cfg.Location).Format("2006-01-02 15:04 MST"),
-			s.IP, s.Version, fmt.Sprintf("%s/admin/ride-waivers/%d", a.cfg.SiteURL, s.ID)})
+		cw.Write([]string{csvSafe(s.RiderName()), minor, age, csvSafe(s.BikeLabel()), csvSafe(s.Name), csvSafe(s.Email), csvSafe(member), csvSafe(s.Signature), drawn, s.Signed.In(a.cfg.Location).Format("2006-01-02 15:04 MST"),
+			csvSafe(s.IP), csvSafe(s.Version), fmt.Sprintf("%s/admin/ride-waivers/%d", a.cfg.SiteURL, s.ID)})
 	}
 	cw.Flush()
 }

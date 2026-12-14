@@ -44,6 +44,14 @@ func TestLoanerRequest(t *testing.T) {
 	a, h, admin := testApp(t)
 	var mu sync.Mutex
 	var notices []string
+	var check string
+	a.mailer.onSend = func(to, _, body string) {
+		if to == "sam@example.com" {
+			if v := rideEmailToken(body); v != "" {
+				check = v
+			}
+		}
+	}
 	a.mailer.onNotify = func(to, subject, body string) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -111,6 +119,13 @@ func TestLoanerRequest(t *testing.T) {
 	if w := do(t, h, admin, "POST", "/admin/loaners/"+strconv.Itoa(qs[0].ID)+"/confirm", ct, b); w.Code != http.StatusSeeOther || !strings.Contains(w.Header().Get("Location"), "ok=loaner-confirmed") {
 		t.Fatalf("confirm: %d %s", w.Code, w.Header().Get("Location"))
 	}
+	a.mailer.bg.Wait()
+	for _, e := range a.mailer.log.All() {
+		if e.Kind == mailLoaner && e.To == "sam@example.com" {
+			t.Error("loaner answer before confirmation")
+		}
+	}
+	confirmRideEmail(t, h, check)
 	a.mailer.bg.Wait()
 	var told bool
 	for _, e := range a.mailer.log.All() {

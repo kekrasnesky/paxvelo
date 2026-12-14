@@ -72,3 +72,23 @@ func TestSignupFormsStopBots(t *testing.T) {
 		t.Error("the first newsletter signup should work")
 	}
 }
+
+func TestSeparateSignupPagesHaveSeparateTokens(t *testing.T) {
+	a, h, _ := testApp(t)
+	for _, path := range []string{"/join", "/newsletter"} {
+		seen := map[string]bool{}
+		for i := 0; i < 3; i++ {
+			page := do(t, h, nil, "GET", path, "", nil).Body.String()
+			_, rest, _ := strings.Cut(page, `data-ft="`)
+			ft, _, _ := strings.Cut(rest, `"`)
+			if _, valid := a.formTokenAge(ft); !valid {
+				t.Fatalf("%s invalid token", path)
+			}
+			if seen[ft] || !a.spendFormToken(ft) {
+				t.Errorf("duplicate token on %s", path)
+				break
+			}
+			seen[ft] = true
+		}
+	}
+}

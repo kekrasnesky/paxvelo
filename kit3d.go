@@ -63,7 +63,7 @@ func (a *App) saveKitPrint(r *http.Request, field string) (string, error) {
 		return "", errors.New("not a PNG or JPG")
 	}
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(b))
-	if err != nil || cfg.Width*cfg.Height > photoMaxPixels {
+	if err != nil || !photoFits(cfg) {
 		return "", errors.New("can't read the picture")
 	}
 	src, _, err := image.Decode(bytes.NewReader(b))

@@ -69,7 +69,7 @@ var presidentTabs = map[string]bool{"connections": true}
 // boardTabs are the admin screens only the board (and president) can open.
 // Website admins don't see them in the menu.
 var boardTabs = map[string]bool{
-	"waivers": true, "auto": true, "newsletter": true,
+	"app-paid": true, "alerts": true, "waivers": true, "auto": true, "newsletter": true,
 	"pages": true, "home-photos": true, "board": true, "instagram": true,
 	"expenses": true, "income": true, "payments": true, "budget": true, "reports": true,
 	"security": true, "kit": true,

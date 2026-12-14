@@ -324,6 +324,9 @@ func (a *App) commentRecipients(o RideOcc) []commentTo {
 		}
 	}
 	for _, rd := range o.Riders {
+		if rd.EmailCheck != "" {
+			continue
+		}
 		email := rd.Email
 		if email == "" && rd.Member != 0 {
 			if m, ok := a.store.MemberByID(rd.Member); ok {

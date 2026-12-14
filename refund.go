@@ -44,14 +44,14 @@ type refundTarget struct {
 func (s *Store) refundTarget(session string) (refundTarget, bool) {
 	for i := range s.d.Payments {
 		p := &s.d.Payments[i]
-		if p.Session == session && !p.Unsaved && !strings.Contains(p.Note, "paid in ") {
+		if p.Session == session && !p.Unsaved && p.Currency == "" && !strings.Contains(p.Note, "paid in ") {
 			return refundTarget{intent: p.Intent, mode: p.Mode, cents: p.Cents, refund: &p.Refund, dues: p, back: "/admin/treasurer/payments?year=" + strconv.Itoa(p.At.In(clubTZ).Year())}, true
 		}
 	}
 	for _, o := range s.d.Kit.Orders {
 		for i := range o.Cards {
 			c := &o.Cards[i]
-			if c.Session == session && !c.Unsaved && !strings.Contains(c.Note, "paid in ") {
+			if c.Session == session && !c.Unsaved && c.Currency == "" && !strings.Contains(c.Note, "paid in ") {
 				return refundTarget{intent: c.Intent, mode: c.Mode, cents: c.Cents, refund: &c.Refund, kit: o, back: "/admin/kit?round=" + strconv.Itoa(o.Round)}, true
 			}
 		}

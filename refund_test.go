@@ -34,7 +34,7 @@ func TestPortalRefunds(t *testing.T) {
 			}
 			path := "/admin/treasurer/payments"
 			if kind == "dues" {
-				_, _, err = a.store.RecordStripe(StripePayment{Session: session, Member: m.ID, Intent: intent, Mode: "test", Cents: 3500, Fee: 132, Sub: "sub_one"})
+				_, _, err = a.store.RecordStripe(StripePayment{Session: session, Member: m.ID, Intent: intent, Mode: "test", Cents: 3500, Fee: 132, Sub: "sub_one"}, nil)
 				if err != nil {
 					t.Fatal(err)
 				}

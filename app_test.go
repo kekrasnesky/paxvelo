@@ -2,8 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The site can be added to a phone's home screen: pages link the manifest
@@ -63,5 +65,31 @@ func TestHomeScreenApp(t *testing.T) {
 	}
 	if !strings.Contains(string(a.site.js), "serviceWorker.register('/sw.js')") {
 		t.Error("site.js should register the service worker")
+	}
+}
+
+func TestWorkerExcludesPrivateResponses(t *testing.T) {
+	a, _, _ := testApp(t)
+	for _, s := range []string{"|survey|", `|calendar\/ride\/[^/]+\/loaner|`, "res.headers.get('Cache-Control')", "no-store|private"} {
+		if !strings.Contains(a.site.sw, s) {
+			t.Errorf("missing private page rule %q", s)
+		}
+	}
+}
+
+// A ride page or the calendar is kept for offline only when it's the same
+// for everyone: a visitor with a Join ride entry or signed in gets no-store.
+func TestRidePagesKeptOnlyWhenSameForAll(t *testing.T) {
+	a, h, _ := rideApp(t)
+	o, _ := a.store.AddRide(CalRide{Date: a.today().AddDate(0, 0, 2).Format(time.DateOnly), Name: "Coffee Spin", Time: "09:00"})
+	for _, path := range []string{"/calendar", "/calendar/ride/" + o.Key} {
+		if cc := do(t, h, nil, "GET", path, "", nil).Header().Get("Cache-Control"); cc != "no-cache" {
+			t.Errorf("%s, anyone: %q", path, cc)
+		}
+		for _, name := range personalCookies {
+			if cc := do(t, h, &http.Cookie{Name: name, Value: "x"}, "GET", path, "", nil).Header().Get("Cache-Control"); cc != "no-store" {
+				t.Errorf("%s with %s: %q", path, name, cc)
+			}
+		}
 	}
 }

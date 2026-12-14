@@ -183,6 +183,10 @@ func (a *App) renderAlertMail(w http.ResponseWriter, d alertMailData) {
 // alertMailPage shows the Confirm button (?t=) or the Stop button
 // (?t=&stop=1). Opening the link changes nothing.
 func (a *App) alertMailPage(w http.ResponseWriter, r *http.Request) {
+	if token := r.URL.Query().Get("ride"); token != "" {
+		a.renderAlertMail(w, alertMailData{Token: token, State: "ride"})
+		return
+	}
 	t := r.URL.Query().Get("t")
 	x, ok := a.store.AlertEmailByToken(t)
 	d := alertMailData{Token: t, Email: x.Email, State: "confirm"}
@@ -204,6 +208,26 @@ func (a *App) alertMailPage(w http.ResponseWriter, r *http.Request) {
 func (a *App) alertMailPost(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
 	r.ParseForm()
+	if token := r.PostFormValue("ride"); token != "" {
+		if !sameOrigin(r) {
+			http.Error(w, "Blocked a request from another website.", http.StatusForbidden)
+			return
+		}
+		q, ok, err := a.store.confirmRideAddress(token)
+		if err != nil {
+			http.Error(w, "Couldn’t save it. Try again.", http.StatusInternalServerError)
+			return
+		}
+		if !ok {
+			a.renderAlertMail(w, alertMailData{State: "invalid"})
+			return
+		}
+		if q.ID != 0 && q.Status != loanWaiting {
+			a.mailLoanerAnswer(q)
+		}
+		a.renderAlertMail(w, alertMailData{State: "verified"})
+		return
+	}
 	t := or(r.URL.Query().Get("t"), r.PostFormValue("t"))
 	stop := r.URL.Query().Get("stop") != "" || r.PostFormValue("what") == "stop"
 	var d alertMailData
@@ -243,7 +267,9 @@ func (a *App) mailAlerts(o RideOcc, status string, wasCancelled bool) {
 	}
 	riders := map[string]bool{}
 	for _, rd := range o.Riders {
-		riders[strings.ToLower(rd.Email)] = true
+		if rd.EmailCheck == "" {
+			riders[strings.ToLower(rd.Email)] = true
+		}
 	}
 	var to []AlertEmail
 	for _, x := range a.store.AlertEmails() {
@@ -261,4 +287,49 @@ func (a *App) mailAlerts(o RideOcc, status string, wasCancelled bool) {
 			a.mailer.SendAlert(mailAlert, x.Email, subject, body, stop) // a failure is in the sent log
 		}
 	})
+}
+
+func rideCheckHash(token string) string {
+	if token == "" {
+		return ""
+	}
+	return codeHash(token)
+}
+
+func (a *App) checkRideEmail(email, token, purpose string) {
+	body := "Confirm this address for " + purpose + ".\n\n[[Confirm email](" + a.cfg.SiteURL + "/alerts/email?ride=" + token + ")]"
+	a.mailer.Go(func() { a.mailer.SendDirect(mailAlertConfirm, "", email, "Confirm your email for "+purpose, body) })
+}
+
+// A guest confirms one address on one entry. No club-wide subscription.
+func (s *Store) confirmRideAddress(token string) (LoanerRequest, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	hash := codeHash(token)
+	for _, c := range s.d.CalRides {
+		for i, rd := range c.Riders {
+			if rd.EmailCheck != hash {
+				continue
+			}
+			c.Riders = slices.Clone(c.Riders)
+			c.Riders[i].EmailCheck = ""
+			if err := s.save(); err != nil {
+				c.Riders[i].EmailCheck = hash
+				return LoanerRequest{}, false, err
+			}
+			return LoanerRequest{}, true, nil
+		}
+	}
+	for _, q := range s.d.Loaners.Requests {
+		if q.EmailCheck != hash {
+			continue
+		}
+		q.EmailCheck = ""
+		if err := s.save(); err != nil {
+			q.EmailCheck = hash
+			return LoanerRequest{}, false, err
+		}
+		return *q, true, nil
+	}
+	return LoanerRequest{}, false, nil
 }

@@ -3,17 +3,17 @@
 {{define "members"}}{{template "head" .}}
 <div class="title-row">
   <h1>Members</h1>
+  {{if .IsBoard}}<a class="btn" href="#add">{{icon "plus"}}Add member</a><a class="export-members" href="/admin/members.csv" download>{{icon "download"}}Export CSV</a>{{end}}
 </div>
 <div class="wrap-row tools">
   <form class="search" method="get" action="/admin/members">
     {{with .Dues}}<input type="hidden" name="dues" value="{{.}}">{{end}}
-    <input type="search" name="q" value="{{.Q}}" placeholder="Search name, email, or phone" aria-label="Search members">
+    <input type="search" name="q" value="{{.Q}}" placeholder="Name, email or phone" aria-label="Search members">
     <button class="ghost">{{icon "search"}}Search</button>
     {{if .Q}}<a href="/admin/members{{with .Dues}}?dues={{.}}{{end}}">Clear</a>{{end}}
   </form>
-  {{if .IsBoard}}<a class="btn ghost" href="/admin/members.csv" download>Export CSV</a>{{end}}
 </div>
-<nav class="wrap-row filter" aria-label="Filter by membership">
+<nav class="wrap-row filter roster-filter" aria-label="Filter by membership">
   <a href="/admin/members?dues=paid{{with .Q}}&q={{.}}{{end}}"{{if eq .Dues "paid"}} aria-current="page"{{end}} title="Dues paid and not expired">Current members ({{.Paid}})</a>
   <a href="/admin/members?dues=unpaid{{with .Q}}&q={{.}}{{end}}"{{if eq .Dues "unpaid"}} aria-current="page"{{end}} title="Expired, or joined online and unpaid">Not paid yet ({{.Unpaid}})</a>
   <a href="/admin/members?dues=list{{with .Q}}&q={{.}}{{end}}"{{if eq .Dues "list"}} aria-current="page"{{end}} title="Never paid dues">Email list only ({{.List}})</a>
@@ -44,7 +44,7 @@
       {{else}}<input type="hidden" name="paid" value="1"><button class="mini ghost">{{icon "check"}}Mark paid</button>{{with .LastPaid}}<span class="muted small welcome-note">Last paid {{.}}</span>{{end}}{{if .WelcomePending}}<span class="muted small welcome-note">{{if .Unconfirmed}}Their welcome email goes once they confirm their email{{else}}Sends their welcome email{{end}}</span>{{end}}{{end}}
     </form>{{end}}</td>
     <td class="nowrap" data-label="{{$.Year}} waiver">{{if index $.Signed .ID}}<span class="paid">Signed</span>{{else}}<span class="muted">Not signed</span>{{end}}</td>
-    <td class="nowrap" data-label="Joined">{{date .Joined}}</td>
+    <td class="nowrap" data-label="Joined">{{if .Joined.IsZero}}—{{else}}{{date .Joined}}{{end}}</td>
   </tr>
   {{else}}<tr><td colspan="9" class="empty">{{if $.Total}}Nobody matches that.{{else}}No members yet.{{end}}</td></tr>
   {{end}}
@@ -130,6 +130,10 @@ body.addEventListener('submit',function(e){var f=e.target;if(!f.classList.contai
   <p class="muted">{{.PlanName}} plan · joined {{date .Joined}} · {{if .Seen.IsZero}}never signed in{{else}}last on the site {{date .Seen}}{{end}}{{if not .Active}} <span class="tag">Unsubscribed</span>{{end}}{{if .Unconfirmed}} <span class="tag" title="Email not confirmed yet">Email not confirmed</span>{{end}}{{if .RenewalWaiting}} <span class="tag" title="Rejoined, not confirmed yet">Renewal not confirmed</span>{{end}}{{if .NoNewsletter}} <span class="tag">Newsletter off</span>{{end}}{{if .NoEvents}} <span class="tag">Event emails off</span>{{end}}{{if .CommentsHidden}} <span class="tag" title="Their ride comments show only to them">Shadowbanned</span>{{end}}</p>
   {{if and .CommentsHidden $.IsPresident}}<form method="post" action="/admin/members/{{.ID}}/shadowban" class="inline"><button class="ghost" name="on" value="0">{{icon "undo"}}Unban</button></form>{{end}}
 </div>
+{{if and $.IsBoard (or .Phone .EmergencyPhone)}}<div class="wrap-row contact-line">
+  {{with .Phone}}<a href="tel:{{.}}">Call {{.}}</a>{{end}}
+  {{if .EmergencyPhone}}<a href="tel:{{.EmergencyPhone}}">Emergency contact{{with .EmergencyName}} · {{.}}{{end}} · {{.EmergencyPhone}}</a>{{end}}
+</div>{{end}}
 <div class="grid2 member-page">
   {{if not $.IsBoard}}<div class="card">
     <h2>Details</h2>

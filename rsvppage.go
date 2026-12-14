@@ -70,12 +70,12 @@ func (v rsvpView) FirstName() string {
 // ShowGuests says the page lists who's coming: from a member's own link or
 // on the club calendar, unless the event keeps it to admins.
 func (v rsvpView) ShowGuests() bool {
-	return (v.Member != nil || v.Test || v.Back != "") && !v.Event.HideGuests
+	return (v.Member != nil || v.Back != "") && !v.Event.HideGuests
 }
 
-// Private says the visitor came from a member's own link (or a test email),
+// Private says the visitor came from a member's own link,
 // so names show in full and who's coming with them shows too.
-func (v rsvpView) Private() bool { return v.Member != nil || v.Test }
+func (v rsvpView) Private() bool { return v.Member != nil }
 
 // GuestName is an answer's name as this page shows it: in full from a
 // member's link, short ("Pat R.") on the public calendar.
@@ -89,7 +89,7 @@ func (v rsvpView) GuestName(r RSVPReply) string {
 // CalendarLink is the member's own "Add to my calendar" address for kind
 // "calendar.ics" or "google", or "" when the event has no date or is over.
 func (v rsvpView) CalendarLink(kind string) string {
-	if (v.Member == nil && !v.Test) || v.Past || v.Event.Day().IsZero() {
+	if v.Member == nil || v.Past || v.Event.Day().IsZero() {
 		return ""
 	}
 	return "/rsvp/" + strconv.Itoa(v.Event.ID) + "/" + kind + "?t=" + url.QueryEscape(v.Token)
@@ -166,7 +166,7 @@ func (a *App) rsvpView(id int, token string) (rsvpView, bool) {
 		return rsvpView{}, false
 	}
 	now := time.Now()
-	v := rsvpView{Event: e, Open: e.IsOpen(now), Past: e.Past(now), Token: token, Answers: rsvpAnswers}
+	v := rsvpView{Event: e, Open: e.IsOpen(now), Past: e.Past(now), Token: token, FormToken: a.formToken(), Answers: rsvpAnswers}
 	switch {
 	case token == testToken:
 		v.Test = true
@@ -183,7 +183,7 @@ func (a *App) rsvpView(id int, token string) (rsvpView, bool) {
 			v.Reply = &r
 		}
 	}
-	if v.Member == nil && !v.Test { // the place is for members' eyes
+	if v.Member == nil { // the place is for members' eyes
 		v.Event.Place, v.Event.Details = "", ""
 	}
 	return v, true
@@ -323,13 +323,9 @@ func (a *App) rsvpCalendarEvent(w http.ResponseWriter, r *http.Request) (v rsvpV
 	return
 }
 
-// rsvpDescription is the calendar entry's notes: the details and the
-// member's own page, to change their answer.
+// Calendar entries may be shared, so include only the public event link.
 func (a *App) rsvpDescription(v rsvpView) string {
 	link := a.cfg.SiteURL + "/rsvp/" + strconv.Itoa(v.Event.ID)
-	if v.Member != nil {
-		link += "?t=" + url.QueryEscape(v.Token)
-	}
 	if d := strings.TrimSpace(v.Event.Details); d != "" {
 		return d + "\n\nRSVP: " + link
 	}

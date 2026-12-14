@@ -3,7 +3,9 @@ package main
 import (
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log"
 	"math/big"
@@ -32,7 +34,7 @@ const (
 	signinMaxAge    = 400 * 24 * time.Hour // browsers cap cookies at 400 days
 	signinPerMember = 10                   // devices; the oldest goes first
 	signinCodeTries = 5                    // wrong codes before a member's links stop working
-	// signinCodeGrace: a used code still signs in for this long, so the
+	// signinCodeGrace: only the original session may retry this long, so the
 	// same form sent twice (the sixth digit sends it, then a tap on Sign
 	// in) doesn't answer the second time with "That code didn't work".
 	signinCodeGrace = 2 * time.Minute
@@ -51,7 +53,8 @@ type SignInLink struct {
 	Tries  int    `json:"tries,omitempty"` // wrong codes typed for this member
 	// Used is when its code signed someone in (signinCodeGrace); the link
 	// itself no longer works.
-	Used time.Time `json:"used,omitempty"`
+	Used        time.Time `json:"used,omitempty"`
+	SessionHash string    `json:"session_hash,omitempty"`
 }
 
 // codeWaiting is whether a link's code still signs in: not expired, and
@@ -62,6 +65,8 @@ func (l SignInLink) codeWaiting(now time.Time) bool {
 
 // digitsHash hashes a typed code with its link's hash, so the same six
 // digits never hash the same twice.
+func sameHash(a, b string) bool { return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }
+
 func digitsHash(link, digits string) string { return codeHash(link + ":" + digits) }
 
 // MemberSession is one signed-in device.
@@ -112,7 +117,7 @@ func (s *Store) SignInLink(code string) (SignInLink, bool) {
 	defer s.mu.Unlock()
 	h := codeHash(code)
 	for _, l := range s.d.SignInLinks {
-		if l.Hash == h && l.Used.IsZero() && l.Expires.After(time.Now()) {
+		if sameHash(l.Hash, h) && l.Used.IsZero() && l.Expires.After(time.Now()) {
 			return l, true
 		}
 	}
@@ -126,7 +131,7 @@ func (s *Store) UseSignInLink(code, session string) (SignInLink, bool, error) {
 	defer s.mu.Unlock()
 	h, now := codeHash(code), time.Now()
 	for i, l := range s.d.SignInLinks {
-		if l.Hash != h {
+		if !sameHash(l.Hash, h) {
 			continue
 		}
 		s.d.SignInLinks = append(s.d.SignInLinks[:i], s.d.SignInLinks[i+1:]...)
@@ -143,7 +148,7 @@ func (s *Store) UseSignInLink(code, session string) (SignInLink, bool, error) {
 // any of their links still waiting. Too many wrong codes and their links
 // stop working; they ask for a new email. A right code keeps working for
 // signinCodeGrace after it's used (a form sent twice).
-func (s *Store) UseSignInCode(member int, digits, session string) (SignInLink, bool, string, error) {
+func (s *Store) UseSignInCode(member int, digits, session, previous string) (SignInLink, bool, string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := time.Now()
@@ -160,18 +165,35 @@ func (s *Store) UseSignInCode(member int, digits, session string) (SignInLink, b
 	if len(mine) == 0 || s.byID(member) == nil {
 		return SignInLink{}, false, fmt.Sprintf("no code waiting (%d links in all)", len(s.d.SignInLinks)), nil
 	}
+	used := -1 // the right code, already used
 	for _, i := range mine {
 		l := &s.d.SignInLinks[i]
-		if l.Digits == digitsHash(l.Hash, digits) {
-			if l.Used.IsZero() {
-				if l.Tries >= signinCodeTries {
-					return SignInLink{}, false, "right code, but too many wrong tries before it", nil
-				}
-				l.Used = now.UTC()
+		if !l.Used.IsZero() {
+			if !sameHash(l.Digits, digitsHash(l.Hash, digits)) {
+				continue
 			}
+			if previous != "" && sameHash(l.SessionHash, codeHash(previous)) {
+				for _, se := range s.d.Sessions {
+					if se.Member == member && sameHash(se.Hash, l.SessionHash) && now.Sub(se.Seen) <= signinMaxAge {
+						return *l, true, "", nil
+					}
+				}
+			}
+			used = i
+			continue
+		}
+		if sameHash(l.Digits, digitsHash(l.Hash, digits)) {
+			if l.Tries >= signinCodeTries {
+				return SignInLink{}, false, "right code, but too many wrong tries before it", nil
+			}
+			l.Used = now.UTC()
+			l.SessionHash = codeHash(session)
 			s.startSession(member, session, now)
 			return *l, true, "", s.save()
 		}
+	}
+	if used >= 0 { // the form sent twice: not a wrong try, and no second session
+		return s.d.SignInLinks[used], false, "right code, already used", errCodeUsed
 	}
 	for _, i := range mine {
 		if s.d.SignInLinks[i].Used.IsZero() {
@@ -181,10 +203,17 @@ func (s *Store) UseSignInCode(member int, digits, session string) (SignInLink, b
 	return SignInLink{}, false, fmt.Sprintf("wrong code (%d waiting, %d just used)", unused, len(mine)-unused), s.save()
 }
 
+// errCodeUsed is a right code that already signed in, sent again from
+// another session (or the same form sent twice before its cookie came back).
+var errCodeUsed = errors.New("code already used")
+
 // startSession adds a signed-in device for a member, dropping sessions not
 // seen in 400 days and the member's oldest past signinPerMember. Called with
 // s.mu held.
 func (s *Store) startSession(member int, session string, now time.Time) {
+	if m := s.byID(member); m != nil && m.FamilyOf != 0 {
+		m.Unconfirmed = false
+	}
 	kept := s.d.Sessions[:0]
 	for _, se := range s.d.Sessions {
 		if now.Sub(se.Seen) > signinMaxAge {
@@ -240,7 +269,7 @@ func (s *Store) sessionSeen(code string) (Member, bool, bool) {
 	h, now := codeHash(code), time.Now()
 	for i := range s.d.Sessions {
 		se := &s.d.Sessions[i]
-		if se.Hash != h || now.Sub(se.Seen) > signinMaxAge {
+		if !sameHash(se.Hash, h) || now.Sub(se.Seen) > signinMaxAge {
 			continue
 		}
 		m := s.byID(se.Member)
@@ -265,7 +294,7 @@ func (s *Store) EndSession(code string) error {
 	defer s.mu.Unlock()
 	h := codeHash(code)
 	for i, se := range s.d.Sessions {
-		if se.Hash == h {
+		if sameHash(se.Hash, h) {
 			s.d.Sessions = append(s.d.Sessions[:i], s.d.Sessions[i+1:]...)
 			return s.save()
 		}
@@ -409,7 +438,7 @@ func (a *App) sendSigninLink(w http.ResponseWriter, r *http.Request) {
 	case !a.limit.Allow("signin:"+clientIP(r), 5, time.Hour) || !a.limit.Allow("signin:"+email, 3, time.Hour):
 		d.Message = "Too many links sent. Try again in an hour."
 	default:
-		if m, found := a.store.MemberByEmail(email); found && canSignIn(m) {
+		if m, found := a.store.MemberByEmail(email); found && canSignIn(m) && (m.FamilyOf == 0 || !m.Unconfirmed || m.Paid()) {
 			if err := a.mailSigninLink(m, d.Next); err != nil {
 				d.Message = "The email didn’t send. Try again later."
 				break
@@ -491,10 +520,22 @@ func (a *App) useSigninCode(w http.ResponseWriter, r *http.Request) {
 		session := randHex(32)
 		var err error
 		var why string
-		if l, ok, why, err = a.store.UseSignInCode(m.ID, digits, session); err == nil && ok {
+		previous := ""
+		if c, e := r.Cookie(signinCookie); e == nil {
+			previous = c.Value
+		}
+		if l, ok, why, err = a.store.UseSignInCode(m.ID, digits, session, previous); err == nil && ok {
+			if !sameHash(l.SessionHash, codeHash(session)) {
+				session = previous
+			}
 			a.setSigninCookie(w, session, int(signinMaxAge.Seconds()))
 			a.setSignedInMark(w, m, int(signinMaxAge.Seconds()))
 			a.rememberMember(w, m.Token, int(signinMaxAge.Seconds()))
+		} else if errors.Is(err, errCodeUsed) {
+			// Sent twice: the first answer's cookie signs this browser in;
+			// on any other it's just the page, signed out.
+			http.Redirect(w, r, or(l.Next, or(d.Next, "/signin")), http.StatusSeeOther)
+			return
 		} else {
 			ok = false
 			if err != nil {
@@ -583,25 +624,45 @@ func (a *App) forgetSignin(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Clear-Site-Data", `"cache"`)
 }
 
-// leaderAs is the name a signed-in member leads this ride under, or "".
+// leaderAs is the name a signed-in member leads this ride under, or "": a
+// spot they took signed in or, for a spot named on the admin ride form (no
+// member on it), a paid-up member who is the club's only one with that name.
 func (a *App) leaderAs(r *http.Request, c CalRide) string {
 	m, ok := a.signedIn(r)
 	if !ok {
 		return ""
 	}
-	return c.leaderNameFor(m)
-}
-
-// leaderNameFor is the name a member leads this ride under: a spot they took
-// signed in, else one with their name.
-func (c CalRide) leaderNameFor(m Member) string {
+	if name := c.leaderNameFor(m); name != "" {
+		return name
+	}
+	if !m.Paid() {
+		return ""
+	}
 	for _, l := range c.Leaders {
-		if l.Member == m.ID && m.ID != 0 {
+		if l.Member == 0 && sameLeader(l, m.Name) && a.store.onlyMemberNamed(m.ID, m.Name) {
 			return l.Name
 		}
 	}
+	return ""
+}
+
+// onlyMemberNamed is whether no other member has this member's name.
+func (s *Store) onlyMemberNamed(id int, name string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, m := range s.d.Members {
+		if m.ID != id && sameLeader(Leader{Name: m.Name}, name) {
+			return false
+		}
+	}
+	return true
+}
+
+// leaderNameFor is the name a member leads this ride under: a spot they took
+// signed in. A name alone cannot authorize leader actions.
+func (c CalRide) leaderNameFor(m Member) string {
 	for _, l := range c.Leaders {
-		if sameLeader(l, m.Name) {
+		if l.Member == m.ID && m.ID != 0 {
 			return l.Name
 		}
 	}

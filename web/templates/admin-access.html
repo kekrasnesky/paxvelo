@@ -81,7 +81,7 @@
     <td data-label="Added"><span class="nowrap">{{date .Added}}</span>{{with .AddedBy}}<br><span class="muted small">by {{.}}</span>{{end}}</td>
     <td class="right cell-act"><div class="acts">
       {{if $.CanManage}}<form method="post" action="/admin/admins/{{.ID}}/link"><button class="link">{{icon "mail"}}{{if .HasPassword}}Send a reset link{{else}}Send a new link{{end}}</button></form>{{end}}
-      {{if and $.CanNamePresident (not .President)}}<form method="post" action="/admin/admins/{{.ID}}/president" onsubmit="return confirm('Make {{.Name}} the president? Only the president can change admins and the board{{if $.Account.President}}, so you won’t be able to anymore{{end}}.')"><button class="link">Make president</button></form>{{end}}
+      {{if and $.CanNamePresident (not .President)}}<form method="post" action="/admin/admins/{{.ID}}/president" onsubmit="return confirm('Make {{.Name}} the president? Only the president can change admins and the board{{if $.Account.President}}, so you won’t be able to anymore{{end}}.')">{{if not $.CanManage}}<label class="field">Setup password<input type="password" name="setup" autocomplete="off" required></label>{{end}}<button class="link">Make president</button></form>{{end}}
       {{if and $.CanManage (ne .ID $.Account.ID)}}<form method="post" action="/admin/admins/{{.ID}}/remove" onsubmit="return confirm('Remove {{.Name}} as an admin? They won’t be able to log in.')"><button class="link danger">{{icon "trash"}}Remove</button></form>{{end}}
     </div></td>
   </tr>

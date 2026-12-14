@@ -351,6 +351,10 @@ func (a *App) membershipPage(w http.ResponseWriter, r *http.Request) {
 
 // forgetMember is "Sign out of this device" on a member's page.
 func (a *App) forgetMember(w http.ResponseWriter, r *http.Request) {
+	if !sameOrigin(r) {
+		http.Error(w, "Blocked a request from another website.", http.StatusForbidden)
+		return
+	}
 	a.rememberMember(w, "", -1)
 	a.forgetSignin(w, r) // and the site (signin.go)
 	http.Redirect(w, r, "/membership?out=1", http.StatusSeeOther)
@@ -456,7 +460,7 @@ func (a *App) sendMembershipLink(w http.ResponseWriter, r *http.Request) {
 	default:
 		m, found := a.store.MemberByEmail(email)
 		codeSent, needCode := false, false // a sign-in code went with it, for the club's app
-		if found && (m.Unconfirmed || m.RenewalWaiting()) {
+		if found && m.FamilyOf == 0 && (m.Unconfirmed || m.RenewalWaiting()) {
 			// Their link is in the confirm email, which says what to press
 			if err := a.sendConfirm(m); err != nil {
 				d.Message = "The email didn’t send. Try again later."

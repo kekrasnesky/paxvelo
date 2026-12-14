@@ -1,7 +1,16 @@
 {{define "head"}}<meta name="robots" content="noindex">{{end}}
 {{define "content"}}{{with .Data}}
 <article class="page page-narrow form-page alerts-page">
-{{if eq .State "confirm"}}
+{{if eq .State "ride"}}
+  <h1>Confirm your email</h1>
+  <form class="form-card" method="post" action="/alerts/email">
+    <input type="hidden" name="ride" value="{{.Token}}">
+    <button class="btn" type="submit">{{icon "check"}}Confirm email</button>
+  </form>
+{{else if eq .State "verified"}}
+  <h1>Email confirmed</h1>
+  <a class="btn btn-quiet" href="/calendar">{{icon "calendar"}}Club calendar</a>
+{{else if eq .State "confirm"}}
   <h1>Ride alerts</h1>
   <form class="form-card" method="post" action="/alerts/email">
     <p class="lead">Cancellations by email to <strong>{{.Email}}</strong></p>

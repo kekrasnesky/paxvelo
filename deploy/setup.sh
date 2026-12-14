@@ -50,10 +50,10 @@ chmod 700 /opt/paxvelo/data/receipts /opt/paxvelo/data/signatures /opt/paxvelo/d
 cat > /etc/cron.d/paxvelo-backup <<'CRON'
 0 3 * * * paxvelo cp /opt/paxvelo/data/paxvelo.json /opt/paxvelo/backups/paxvelo-$(date +\%F).json && find /opt/paxvelo/backups -name '*.json' -mtime +30 -delete
 5 3 * * * paxvelo umask 077; tar -czf /opt/paxvelo/backups/signatures-$(date +\%F).tgz -C /opt/paxvelo/data signatures && find /opt/paxvelo/backups -name 'signatures-*.tgz' -mtime +30 -delete
-30 3 * * 0 paxvelo umask 077; tar -czf /opt/paxvelo/backups/media-$(date +\%F).tgz -C /opt/paxvelo/data media files receipts member-photos && find /opt/paxvelo/backups -name 'media-*.tgz' -mtime +56 -delete
+30 3 * * 0 paxvelo umask 077; out=/opt/paxvelo/backups/media-$(date +\%F).tgz; tar -czf "$out.tmp" -C /opt/paxvelo/data media files receipts member-photos && mv "$out.tmp" "$out" && find /opt/paxvelo/backups -name 'media-*.tgz' -mtime +56 -delete; /usr/local/bin/paxvelo-offsite
 CRON
-# At 3:30am, copy those backups to Google Drive (does nothing until Drive is connected).
-echo '30 3 * * * paxvelo /usr/local/bin/paxvelo-offsite' > /etc/cron.d/paxvelo-offsite
+# On Sunday the archive job above starts the copy. Other days, copy the backups to Google Drive (does nothing until Drive is connected).
+echo '30 3 * * 1-6 paxvelo /usr/local/bin/paxvelo-offsite' > /etc/cron.d/paxvelo-offsite
 chmod 644 /etc/cron.d/paxvelo-offsite
 echo
 echo "Server ready. Next:"

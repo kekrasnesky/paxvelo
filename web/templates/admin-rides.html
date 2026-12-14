@@ -91,9 +91,9 @@
 <h2 class="section">Coming up</h2>
 {{if .Held}}<div class="card held">
   <h2>Waiting for approval</h2>
-  <ul class="plain">{{range .Held}}<li><strong>{{.Name}}</strong>, {{.DateLabel}}{{if .Time}} at {{.TimeLabel}}{{end}}{{if .Place}}, {{.Place}}{{end}}{{if .AddedBy}} <span class="muted">(added by {{.AddedBy}})</span>{{end}}
-    <form method="post" action="/admin/rides/{{.Key}}/approve" class="inline"><input type="hidden" name="return" value="rides"><button class="mini">{{icon "check"}}Approve</button></form>
-    <a class="btn mini ghost" href="/admin/rides/{{.Key}}">Open</a></li>{{end}}</ul>
+  <ul class="rows held-list">{{range .Held}}<li><span><strong>{{.Name}}</strong>, {{.DateLabel}}{{if .Time}} at {{.TimeLabel}}{{end}}{{if .Place}}, {{.Place}}{{end}}{{if .AddedBy}} <span class="muted">(added by {{.AddedBy}})</span>{{end}}</span>
+    <div class="act-row"><form method="post" action="/admin/rides/{{.Key}}/approve" class="inline"><input type="hidden" name="return" value="rides"><button class="mini">{{icon "check"}}Approve</button></form>
+    <a class="btn mini ghost" href="/admin/rides/{{.Key}}">Open</a></div></li>{{end}}</ul>
 </div>{{end}}
 <div class="table-wrap"><table class="stack">
   <thead><tr><th>Date</th><th>Ride</th><th>Leaders</th><th><span class="sr">Actions</span></th></tr></thead>
@@ -299,31 +299,40 @@
 
 {{define "calendar"}}{{template "head" .}}{{$m := .Month}}
 <div class="title-row">
-  <h1>Calendar</h1>
+  <h1>Calendar</h1><a class="btn" href="/admin/rides/new">{{icon "plus"}}Add a ride</a>
 </div>
-{{if .Held}}<div class="card">
+{{if .Held}}<div class="card held">
   <h2>Waiting for approval</h2>
-  <ul class="plain">{{range .Held}}<li><strong>{{.Name}}</strong>, {{.DateLabel}}{{if .Time}} at {{.TimeLabel}}{{end}}{{if .Place}}, {{.Place}}{{end}}{{if .AddedBy}} <span class="muted">(added by {{.AddedBy}})</span>{{end}}
-    <form method="post" action="/admin/rides/{{.Key}}/approve" class="inline"><button class="mini">{{icon "check"}}Approve</button></form>
+  <ul class="rows held-list">{{range .Held}}<li><span><strong>{{.Name}}</strong>, {{.DateLabel}}{{if .Time}} at {{.TimeLabel}}{{end}}{{if .Place}}, {{.Place}}{{end}}{{if .AddedBy}} <span class="muted">(added by {{.AddedBy}})</span>{{end}}</span>
+    <div class="act-row"><form method="post" action="/admin/rides/{{.Key}}/approve" class="inline"><button class="mini">{{icon "check"}}Approve</button></form>
     <a class="btn mini ghost" href="/admin/rides/{{.Key}}">Open</a>
-    <form method="post" action="/admin/rides/{{.Key}}/delete" class="inline" onsubmit="return confirm('Delete {{.Name}} on {{.DateLabel}}?')"><button class="link danger">{{icon "trash"}}Delete</button></form></li>{{end}}</ul>
+    <form method="post" action="/admin/rides/{{.Key}}/delete" class="inline" onsubmit="return confirm('Delete {{.Name}} on {{.DateLabel}}?')"><button class="link danger">{{icon "trash"}}Delete</button></form></div></li>{{end}}</ul>
 </div>{{end}}
 <div class="wrap-row cal-bar">
   <nav class="cal-nav" aria-label="Month"><a class="btn mini ghost" href="/admin/calendar?m={{$m.Prev}}" aria-label="Previous month">‹</a><h2>{{$m.MonthLabel}}</h2><a class="btn mini ghost" href="/admin/calendar?m={{$m.Next}}" aria-label="Next month">›</a></nav>
-  <a class="btn" href="/admin/rides/new">Add to the calendar</a>
+  <a class="btn ghost" href="/admin/calendar">Today</a>
 </div>
 <p class="wrap-row cal-key small"><span class="nowrap"><span class="dot led"></span> Has its leaders</span> <span class="nowrap"><span class="dot partial"></span> Needs another leader</span> <span class="nowrap"><span class="dot open"></span> Needs a leader</span> <span class="nowrap"><span class="dot cancelled"></span> Cancelled</span></p>
 <div class="table-wrap cal-wrap"><table class="cal">
   <thead><tr><th>Sun</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th></tr></thead>
   <tbody>{{range $m.Weeks}}<tr>{{range .}}<td class="{{if not .InMonth}}out {{end}}{{if .Today}}today {{end}}{{if .Past}}past{{end}}">
     <div class="cal-day"><span>{{.Day}}</span>{{if not .Past}}<a href="/admin/rides/new?date={{.Date}}" aria-label="Add a ride on {{.Date}}">+</a>{{end}}</div>
-    {{range .Rides}}<a class="cal-ride {{.Status}}" href="/admin/rides/{{.Key}}">{{if .IsVirtual}}{{template "virtual-badge" .}} {{end}}{{template "bike-badge" .}}<span class="muted">{{.TimeLabel}}</span> {{.Name}}{{if not .IsRide}} {{template "kind-badge" .}}{{end}}{{if .Unofficial}} <span class="tag">Community</span>{{end}}<span class="lvls">{{range .Levels}}<span class="lvl lvl-{{.Key}}">{{.Name}}</span>{{end}}</span><span class="cal-lead">{{.LeaderSummary}}</span></a>{{end}}
+    {{range .Rides}}<a class="cal-ride {{.Status}}" href="/admin/rides/{{.Key}}">{{if .IsVirtual}}{{template "virtual-badge" .}} {{end}}{{template "bike-badge" .}}<span class="muted">{{.TimeLabel}}</span> {{.Name}}{{if not .IsRide}} {{template "kind-badge" .}}{{end}}{{if .Unofficial}} <span class="tag">Community</span>{{end}}<span class="lvls">{{range .Levels}}<span class="lvl lvl-{{.Key}}">{{.Name}}</span>{{end}}</span><span class="cal-lead">{{.LeaderSummary}}{{with .GoingCount}} · {{.}} going{{end}}</span></a>{{end}}
   </td>{{end}}</tr>{{end}}</tbody>
 </table></div>
 <ol class="cal-list">{{range $m.Days}}<li><h3>{{(index .Rides 0).DateLabel}}</h3>
-  {{range .Rides}}<a class="cal-ride {{.Status}}" href="/admin/rides/{{.Key}}">{{if .IsVirtual}}{{template "virtual-badge" .}} {{end}}{{template "bike-badge" .}}<span class="muted">{{.TimeLabel}}</span> {{.Name}}{{if not .IsRide}} {{template "kind-badge" .}}{{end}}{{if .Unofficial}} <span class="tag">Community</span>{{end}}<span class="lvls">{{range .Levels}}<span class="lvl lvl-{{.Key}}">{{.Name}}</span>{{end}}</span><span class="cal-lead">{{.LeaderSummary}}</span></a>{{end}}</li>
+  {{range .Rides}}<a class="cal-ride {{.Status}}" href="/admin/rides/{{.Key}}">{{if .IsVirtual}}{{template "virtual-badge" .}} {{end}}{{template "bike-badge" .}}<span class="muted">{{.TimeLabel}}</span> {{.Name}}{{if not .IsRide}} {{template "kind-badge" .}}{{end}}{{if .Unofficial}} <span class="tag">Community</span>{{end}}<span class="lvls">{{range .Levels}}<span class="lvl lvl-{{.Key}}">{{.Name}}</span>{{end}}</span><span class="cal-lead">{{.LeaderSummary}}{{with .GoingCount}} · {{.}} going{{end}}</span></a>{{end}}</li>
   {{else}}<li class="empty">{{$m.NoDays}}</li>{{end}}</ol>
 {{template "foot" .}}{{end}}
+
+{{define "ride-links"}}
+<nav class="wrap-row ride-links" aria-label="Ride shortcuts">
+  {{with .Riders}}<a href="/admin/rides/{{$.Key}}#riders">{{icon "users"}}Riders ({{len .}})</a>{{end}}
+  {{with .Comments}}<a href="/admin/rides/{{$.Key}}#comments">{{icon "message"}}Comments ({{len .}})</a>{{end}}
+  {{with .ClubMail}}<a href="/admin/rides/{{$.Key}}#club-email">{{icon "mail"}}Club email{{if .Waiting}} · waiting{{end}}</a>{{end}}
+  {{if not .Held}}<a href="/admin/email?ride={{.Key}}">{{icon "send"}}Email club</a>{{end}}
+</nav>
+{{end}}
 
 {{define "ride"}}{{template "head" .}}{{$f := .RideForm}}
 <p class="crumb"><a href="/admin/calendar{{if $f.Date}}?m={{slice $f.Date 0 7}}{{end}}">← Calendar</a></p>
@@ -331,6 +340,14 @@
   <h1>{{if $f.New}}Add to the calendar{{else}}{{$f.Name}}{{end}}</h1>
   {{if not $f.New}}<p>{{if $f.Cancelled}}<span class="tag">Cancelled</span> {{else if $f.IsOn}}<span class="tag tag-on">On</span> {{end}}{{with $f.StatusLine}}<span class="muted small">{{.}}</span> · {{end}}{{if $f.Custom}}One-off{{else}}Weekly · <a href="/admin/weekly/{{$f.SeriesID}}">change every week</a>{{end}} · <a href="/calendar/ride/{{$f.Key}}" target="_blank" rel="noopener">Public page</a></p>{{end}}
 </div>
+{{if not $f.New}}
+<section class="card ride-brief">
+  <div class="wrap-row"><strong>{{$f.DateLabel}}{{with $f.TimeLabel}} · {{.}}{{end}}</strong>{{template "ride-place" $f}}</div>
+  {{if not $f.Held}}<form method="post" action="/admin/rides/{{$f.Key}}/cancel" class="wrap-row status-controls">{{template "status-buttons" $f}}</form>
+  {{else}}<form method="post" action="/admin/rides/{{$f.Key}}/approve"><button>{{icon "check"}}Approve</button></form>{{end}}
+  {{template "ride-links" $f}}
+</section>
+{{end}}
 {{if $f.Past}}<p class="flash warn">This {{$f.Noun}} has already happened.</p>{{end}}
 <form class="card new-issue ride-form" method="post" action="{{if $f.New}}/admin/rides/new{{else}}/admin/rides/{{$f.Key}}{{end}}" data-kinds{{with $f.Starts}} data-starts="{{.}}"{{end}}{{if $f.Fresh}} data-fresh{{end}}>
   {{template "kind-pick" $f.Kind}}
@@ -368,7 +385,7 @@
   </div></div>
   <button>{{if $f.New}}{{icon "plus"}}Add to the calendar{{else}}{{icon "save"}}Save changes{{end}}</button>
 </form>
-{{if and (not $f.New) (not $f.IsRide)}}<form method="post" action="/admin/rides/{{$f.Key}}/newsletter" class="card wrap-row event-news">
+{{if and $.IsBoard (not $f.New) (not $f.IsRide)}}<form method="post" action="/admin/rides/{{$f.Key}}/newsletter" class="card wrap-row event-news">
   <strong>In the newsletter</strong>
   {{if $.Issues}}<select name="issue" aria-label="Newsletter issue">{{range $.Issues}}<option value="{{.ID}}">{{.Label}}{{if not .IsPublished}} (draft){{end}}</option>{{end}}</select>
   <button class="ghost">{{icon "plus"}}Add to newsletter</button>
@@ -403,7 +420,6 @@
   </tbody></table>
 </section>{{end}}{{end}}
 {{if not $f.New}}<div class="wrap-row footnote">
-  <form method="post" action="/admin/rides/{{$f.Key}}/cancel" class="inline ride-status-form"><input name="note" maxlength="120" value="{{$f.StatusNote}}" placeholder="Note" aria-label="Note" title="Shown with On or Cancelled">{{if $f.Cancelled}}<button class="ghost" name="status" value="open">{{icon "undo"}}Put it back on the calendar</button>{{else}}<button class="ghost" name="status" value="on">{{icon "check"}}{{if $f.On}}On{{else}}Mark as on{{end}}</button><button class="ghost" name="status" value="cancel" onclick="return confirm('Cancel {{$f.Name}} on {{$f.DateLabel}}? The club will be emailed.')">{{icon "ban"}}Cancel this {{$f.Noun}}</button>{{end}}</form>
   {{if $f.Custom}}<form method="post" action="/admin/rides/{{$f.Key}}/delete" class="inline" onsubmit="return confirm('Delete {{$f.Name}} for good? To keep it on the calendar as cancelled, use Cancel instead.')"><button class="link danger">{{icon "trash"}}Delete this {{$f.Noun}}</button></form>{{end}}
 </div>{{end}}
 {{template "club-routes" .ClubRoutes}}

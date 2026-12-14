@@ -26,6 +26,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 - JPG/PNG resized to ≤2000px, EXIF stripped, saved as JPG (PNG with alpha stays PNG); WebP/GIF kept.
 - Max 20 MB; every upload box shrinks photos in the browser first (`web/static/photos.js`, inlined into site.js's page script and the admin pages), so big iPhone photos go up as ~2000px JPEGs.
+- JPEG and PNG uploads over 60 megapixels are rejected before decoding. The same ceiling applies to phone crops and gallery copies made from older files.
 - Server keeps ≤2000px at quality 86 (steps down to 1800/1600 past 800 KB).
 - Gallery adds 1440/960/480 copies (missing ones made at startup, `sizeOldPhotos`).
 - Every handler that takes files calls `allowSlowUpload(w)` (main.go) before reading the form: the server's 30 s request / 60 s answer limits otherwise cut off a batch of photos sent on a phone signal (10 minutes instead; the video upload sets its own hour).
@@ -122,7 +123,8 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 - `/manifest.webmanifest` (standalone, icons `app-192.png`/`app-512.png` used as any and maskable; `apple-touch-icon.png` 180px; a close-up of logo-light.svg on tarmac.jpg, the stripes running off both edges, drawn with headless Edge; shortcuts Calendar, My Membership, Ride Waiver).
 - The service worker is `/sw.js` (no-cache; `__V__` = site version, a new version empties its caches), registered by site.js: pages come from the network first and a copy is kept (newest 40) only for public pages with no query but `?m=`,
-  - never one with `X-Signed-In` (a signed-in member's view, which may show member photos)
+  - never a survey, a response marked `no-store` or `private`, or one with `X-Signed-In` (a signed-in member's view, which may show member photos)
+  - the calendar and ride pages send `no-cache` (keepable) only to a visitor with none of `personalCookies` (sign-in, rider, ride email, member, admin) and, for a ride, no RSVP; anyone else gets `no-store`
 - `PRIVATE` in sw.js lists what's never kept (admin, membership, RSVP, kit, forms, token links).
 - With no signal: the kept copy, else `/offline` (saved at install).
 - Versioned `/static/` files are kept too.
@@ -167,33 +169,31 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 - admin pages link `/admin-app.webmanifest` (outside `/admin`: browsers fetch manifests without cookies; scope `/admin`, start `/admin/app?app=1` (shortcuts carry `?app=1` too; `id` stays `/admin/app`), "PV Admin", black-P icons `admin-192/512.png`, `admin-touch-icon.png`, drawn like the public icon but logo.svg on white),
   - so adding an admin page to the home screen gives a separate app.
-- `/admin/app`: a **search box** at the top (`appsearch.go`, `app-results` template, `.app-search`/`.app-found`): 2+ letters ask `/admin/app/search?q=` as typed (200 ms) and the results replace the rest of the page (`body.app-searching`); without scripts it submits to `/admin/app?q=`.
-- Every word must match: members by name or email, rides and events (held ones, then the next 8 weeks soonest first, then the last 4 weeks latest first) by name, place or kind, RSVP invitations by title or place
-- up to 8 of each, linking to the admin page (all three open to website admins; a member page is read-only for them).
-- Then Needs you (`attentionFor`), next 3 rides, then button rows, the first being **Jobs** (`appjobs.go`, `app-today`/`app-approvals`/`app-paid` in admin-app.html):
-  - **Rides today** (`/admin/app/today`: today's and tomorrow's rides, with a Note box and Ride is on / Cancel / Put it back posting to `/admin/rides/{key}/cancel`; badge = today's uncancelled rides still to leave),
-  - **Approvals** (`/admin/app/approvals`: the Needs you lines that have buttons; badge = their count) and, for the board,
-  - **Mark paid** (`/admin/app/paid`, boardOnly: every member whose dues aren't paid, website joiners first, newest first, then lapsed members by last paid year, with a name filter; badge = joiners waiting; dropped when dues are card only (`cardOnly`)),
-  - or else **Add a ride** (`/admin/rides/new`), so the row stays three.
-- Each is a plain admin page in whichever frame is set, over the computer's handlers, whose buttons send `return=` their own path (`listReturns`, `homeReturn`).
-- After Jobs come the other button rows on a dark page (`appTiles`, groups of 3 with badges (Website ends with **Club kit**, board only, badge = this round's unpaid orders, `KitUnpaid`), each group its own color via `Key` → `.g-rides` etc.; `boardHref` drops board screens for website admins).
+- Both Home screens use `homeView` and the `overview` template. Desktop shows the next seven days alongside Needs attention, with counts for departures, attendance, members, leader slots and approvals. On phones the schedule comes first and expands from three rows to the whole week.
+- `weekRides` omits past departures and keeps cancellations separate. `adminSchedule` attaches calendar RSVPs so `GoingCount` includes guests or combines website and Strava riders. The total counts attendance per event. Only club rides count toward leader coverage.
+- Search is available on both homes and in the desktop toolbar. After two characters, `/admin/app/search?q=` returns up to eight hits per group. It matches members by name or email, rides by name, place or kind, and RSVP invitations by title or place. Search falls back to `/admin/app?q=` without JavaScript.
+- Both frames use the same directory in `attention.go`. The sidebar, section tabs and Tools menu follow the login's permissions. RSVPs are under Rides & events, Club kit is under Members and Phone alert is under Communications. The home menu shows counts for held rides, loaners, unpaid orders, pending waivers and submitted photos.
+- The short task pages in `appjobs.go` use the same handlers as the full tools. Buttons return to their own list via `listReturns` and `homeReturn`.
+  - **Rides today** (`/admin/app/today`) includes today and tomorrow, cancellations, rider lists, directions, status notes and club email shortcuts. Its badge counts today's remaining departures.
+  - **Approvals** (`/admin/app/approvals`) includes only items with actions for the current admin.
+  - **Mark paid** (`/admin/app/paid`) is a board tool. Pending signups appear before lapsed members. Card-only clubs keep manual payment controls on member records and omit this shortcut.
 
 #### App frame (`appframe.go`)
 
 - the server, not CSS, picks the frame.
 - `?app=1` on any `/admin` URL sets the `pv_app` cookie (`1`, path `/admin`, HttpOnly, SameSite=Lax, Secure on https, 400 days, no identity: functional, admins only, so no banner) even when logged out; `?app=0` clears it.
 - Either way (GET only) it then redirects to the same page without `app=`, so reloads and copied links don't carry it.
-- `inApp(r)` (the cookie) sets `adminView.InApp`: the head template then draws the `.app-top` Home bar (an `.app-back` pill, chevron + Home, then the page title) in place of `<header class="bar">`, the section row stays
-- the foot script slides `.bar` away on scroll but leaves the Home bar in place
-- `GET /admin` redirects to `/admin/app` keeping `ok=`/`err=`.
-- The app home's foot row has **Full menu** (`/admin?app=0`) for a browser that shares cookies with the installed app (Android).
+- `inApp(r)` selects the Home link back to `/admin/app` and the phone header with the back arrow. The desktop sidebar and mobile dock work with either cookie setting.
+- `GET /admin` redirects to `/admin/app` with the query intact when the switch is on.
+- **Full menu** in Tools opens `/admin?app=0`. **Admin app** opens `/admin/app?app=1`.
+
 - No `display-mode` rules or JS redirect.
 - Downloads: every admin link to a file (spreadsheets, CSVs, Markdown report, backup, photo Download) has `download`; in the iPhone home screen app (`navigator.standalone`) admin.html's foot turns those into `target=_blank`, since iOS shows a file in place of the page with no way back; the sheet has Done (`TestAdminDownloadsOpenInASheet`).
 - `TestAdminAppFrame` and `TestDemoClubAdminPages` (every page again with the cookie) cover it.
 
 #### Admin alerts (`adminpush.go`, `Store.AdminPush`)
 
-- "Alerts on this phone" at the foot of the app home (buttons first, then Needs you, Next rides):
+- The bell on the app home links to **Alerts on this phone** below the dashboard.
   - Turn on alerts registers `/admin/sw.js` (the same script as `/sw.js`, scope `/admin/`, so the admin app has its own subscription apart from the club app's ride alerts) and posts to `/admin/push/subscribe`,
   - tying the phone to the logged-in admin (`AdminPushSub.Admin`; the setup password gets no Alerts section, 403)
 - switches per kind (`adminAlertKinds`: requests, rides (held rides + loaner requests), photos, members (board only, `boardOnlyKinds`), riders ("Join ride"), waivers (board only); `Off` = turned off; riders and waivers are `optInKinds`: they start off and `On` lists them once turned on) post to `/admin/push/kinds`
@@ -216,6 +216,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 ### Stats
 
 - counts only by design; no per-member tracking.
+- Personal dues links bypass click tracking. Older tracking links still redirect without recording the payment address.
 - Weekly visitor codes are salted hashes kept until week end; emails use random per-copy tracking codes not tied to members.
 - The screen (`statsView`/`statsLong`, `stats.go`; templates `stats`, `stats-long`, `stats-pages` in admin-home.html) has two views, **Week** and **Last 12 months** (`?view=long`).
 - **Week** shows one *finished* week (default last week; ‹ › step through `?week=<Monday>`, never the unfinished week, whose visitors are only a number),
@@ -229,14 +230,14 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
   - a By month table (looked at Join, filled in, paid, ride joins, first rides), the 12 months' pages and Came from, and Newsletter issues (all time).
 - Ride pages count one by one (`/calendar/ride/<key>`, the ride's own sub-pages such as loaner count as the ride; weeks before 2026-12 counted them all as `/calendar/ride`) and are one "Ride pages" line in page lists.
 - Joins and ride joins come from the club data, never matched to a visit.
-- Email opens and clicks moved to Email → Overview (docs/email.md).
+- Email opens and clicks moved to Communications → Overview (docs/email.md).
 - `-demo` makes up 26 weeks of counts (`seedDemoStats`), web joins in the last two months, ride joins on the weekly rides of the last 12 weeks and card ride joins in the last 12, comments in the last 6.
 
 ### Needs you buttons (`attentionAct` in attention.go, `needs-acts` template)
 
-- Home's Needs attention and the app's Needs you (a ride or loaner request whose ride has already left, `rolledOut`, drops off: no leader alert for this morning's ride; a ride with no time lasts the day) list each waiting thing on its own line with buttons that do it in place:
+- Both Home screens (a ride or loaner request whose ride has already left, `rolledOut`, drops off: no leader alert for this morning's ride; a ride with no time lasts the day) list each waiting thing on its own line with buttons that do it in place:
   - a held ride → Approve, a waiting loaner request → Confirm / Decline, a spending request this admin answers → Approve (Reject needs a reason, so it stays on Requests),
-  - and on the app only (the computer Home has its Members card) a website joiner not marked paid → Mark paid (board).
+  - The Members panel lists unpaid website signups separately for board admins.
 - Each posts `return=` the list it is on (`withReturn`; `/admin`, `/admin/app` or a Jobs screen, `listReturns` in appjobs.go) and the handler goes back there with its usual `ok=`/`err=` (`homeReturn`; any other `return` is ignored).
 - No Undo: each sends its email at once.
 - Board-only buttons are dropped for website admins in `attentionFor`.

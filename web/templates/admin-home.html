@@ -1,66 +1,113 @@
 {{/* Home → Overview and How the site works; Stats (attention.go, dashboard.go, stats.go). */}}
 
-{{define "attention"}}{{template "head" .}}{{with .Dashboard}}
+{{define "attention"}}{{template "head" .}}{{template "overview" .}}{{template "foot" .}}{{end}}
+
+{{define "overview"}}{{with .Dashboard}}
 {{if .SetupLogin}}<div class="setup-warn" role="alert">
   <p><strong>You’re still using the setup password.</strong></p>
-  <a class="btn" href="/admin/admins">Go to Admins</a>
+  <a class="btn ghost" href="/admin/admins">Go to Admins</a>
 </div>{{end}}
-<div class="title-row dash-title"><h1>Home</h1>
+<div class="title-row dash-title"><h1>Home</h1><span>{{.DateLabel}}</span>
   <nav class="wrap-row quick" aria-label="Quick actions">
-    <a class="btn ghost" href="/admin/members#add">{{icon "plus"}}Add member</a>
-    {{if not .Members.CardOnly}}<a class="btn ghost" href="/admin/members?dues=unpaid">{{icon "check"}}Mark paid</a>{{end}}
-    <a class="btn ghost" href="/admin/email">{{icon "mail"}}Email members</a>
-    <a class="btn ghost" href="/admin/rides/new">{{icon "plus"}}Add a ride</a>
+    <a class="btn ghost quick-cal" href="/admin/calendar">{{icon "calendar"}}Calendar</a>
+    <a class="btn ghost" href="/admin/email">{{icon "mail"}}<span>Email<span class="wide-label"> members</span></span></a>
+    {{if $.IsBoard}}<a class="btn ghost" href="/admin/email/alerts">{{icon "megaphone"}}<span class="wide-label">Phone alert</span><span class="short-label">Alert</span></a>{{end}}
+    <a class="btn" href="/admin/rides/new">{{icon "plus"}}<span>Add<span class="wide-label"> a</span> ride</span></a>
   </nav>
 </div>
-{{if .Intro}}<section class="card intro">
+{{if and .Intro (not $.App)}}<section class="wrap-row intro">
   <h2>Welcome to the admin portal</h2>
-  <div class="wrap-row intro-acts"><a class="btn" href="/admin/guide">How the site works</a>
-  <form method="post" action="/admin/intro"><button class="ghost">Got it</button></form></div>
+  <a href="/admin/guide">How the site works</a>
+  <form method="post" action="/admin/intro"><button class="mini ghost">Got it</button></form>
 </section>{{end}}
-
-<h2 class="glance-h">Needs attention</h2>
-{{if .Items}}<ul class="rows todo">{{range .Items}}<li><span>{{.Text}}</span><span class="act-row">{{template "needs-acts" .}}<a class="btn ghost" href="{{.Href}}">{{.Link}}</a></span></li>{{end}}</ul>
-{{else}}<p class="all-clear">{{icon "check"}}Nothing needs you right now.</p>{{end}}
-{{with .Nudges}}<h2 class="glance-h">Security</h2>
-<ul class="rows todo nudge">{{range .}}<li><span>{{.Text}}</span><a class="btn ghost" href="{{.Href}}">{{.Link}}</a></li>{{end}}</ul>{{end}}
-
 <div class="dash">
-{{with .Members}}<section class="card dash-card">
-  <div class="dash-head"><h2>Members</h2><a href="/admin/members">All members</a></div>
-  <dl class="nums">
-    <div><dt><a href="/admin/members?dues=paid">Current members</a></dt><dd><a href="/admin/members?dues=paid">{{.Paid}}</a></dd></div>
-    <div><dt><a href="/admin/members?dues=unpaid">Not paid yet</a></dt><dd><a href="/admin/members?dues=unpaid">{{.Unpaid}}</a></dd></div>
-    <div><dt><a href="/admin/members?dues=list">Email list only</a></dt><dd><a href="/admin/members?dues=list">{{.List}}</a></dd></div>
-    <div><dt>Joined in 30 days</dt><dd>{{.New}}</dd></div>
-  </dl>
-  <div class="plans">
-    <p><span>Individual plans</span><strong>{{.PaidIndividual}}</strong></p>
-    <p><span>Family plans</span><strong>{{.PaidFamily}}</strong></p>
-    <p><span>{{$.Year}} dues</span><strong>${{.Dues}}</strong></p>
+  <div class="overview-stats">
+    <a href="/admin/calendar"><span>{{icon "calendar"}}Rides &amp; events</span><strong>{{len .Rides}}</strong><small>{{.Going}} going · 7 days</small></a>
+    <a href="/admin/members?dues=paid"><span>{{icon "users"}}Current members</span><strong>{{.Members.Paid}}</strong><small>{{.Members.New}} joined in 30 days</small></a>
+    <a href="/admin/rides"><span>{{icon "bike"}}Leader slots filled</span><strong>{{.Filled}}<i> / {{.Slots}}</i></strong>{{if .Slots}}<span class="coverage"><span style="width:{{.Coverage}}%"></span></span>{{else}}<small>No slots</small>{{end}}</a>
+    <a href="/admin/app/approvals"><span>{{icon "clipboard"}}Approvals</span><strong>{{$.Nav.Approvals}}</strong><small>{{if $.Nav.Approvals}}Awaiting review{{else}}All clear{{end}}</small></a>
   </div>
-  <h3>Signed up, not {{if not .CardOnly}}marked {{end}}paid yet</h3>
-  {{if .Signups}}<ul class="signups">{{range .Signups}}<li>
-    <span><strong>{{.Name}}</strong><br><span class="muted small">{{.PlanName}} · joined {{date .Joined}}{{if .Unconfirmed}} · email not confirmed{{end}}</span></span>
-    {{if and $.IsBoard (not $.Dashboard.Members.CardOnly)}}<form method="post" action="/admin/members/{{.ID}}/paid"><input type="hidden" name="paid" value="1"><input type="hidden" name="return" value="/admin"><button class="mini">{{icon "check"}}Mark paid</button></form>{{end}}
-  </li>{{end}}</ul>
-  {{with .MoreSignups}}<p class="small"><a href="/admin/members?dues=unpaid">{{.}} more on the unpaid list</a></p>{{end}}
-  {{else}}<p class="muted small">Nobody.</p>{{end}}
-</section>{{end}}
-
-<section class="card dash-card">
-  <div class="dash-head"><h2>Rides this week</h2><a href="/admin/calendar">Calendar</a></div>
-  {{if .Rides}}<ul class="week">{{range .Rides}}<li>
-    <span class="when">{{.ShortDate}}{{with .TimeLabel}}<br><span class="muted small">{{.}}</span>{{end}}</span>
-    <span><a href="/admin/rides/{{.Key}}"><strong>{{.Name}}</strong></a><br>
-      <span class="lead {{.Status}}">{{.LeaderSummary}}</span> <span class="muted small">· {{.GoingLabel}}</span></span>
-  </li>{{end}}</ul>
-  {{else}}<p class="muted">No rides on the calendar in the next seven days.</p>{{end}}
-  {{with .Off}}<p class="small cancelled"><strong>Cancelled:</strong> {{range $i, $o := .}}{{if $i}}; {{end}}<a href="/admin/rides/{{$o.Key}}">{{$o.Name}}</a>, {{$o.ShortDate}}{{end}}</p>{{end}}
-</section>
+  <section class="panel schedule" id="week">
+    <div class="dash-head"><h2>Next 7 days</h2><a href="/admin/app/today">Rides today{{with .TodayCount}} ({{.}}){{end}}{{icon "chevron"}}</a></div>
+    {{if .Rides}}
+    <div class="week-list">
+      {{range $i, $o := .Rides}}<div class="departure{{if eq $i 0}} up-next{{end}}">
+        <div class="date-stamp"><span>{{.Badge.Wday}}</span><b>{{.Badge.Day}}</b><span>{{.Badge.Mon}}</span></div>
+        <div class="ride-info">
+          <div class="wrap-row ride-when"><strong>{{if eq .Date $.Dashboard.Today}}Today · {{else if eq .Date $.Dashboard.Tomorrow}}Tomorrow · {{end}}{{or .TimeLabel "All day"}}</strong>{{template "ride-state" .}}</div>
+          <a class="ride-name" href="/admin/rides/{{.Key}}">{{.Name}}</a>
+          {{template "ride-place" .}}
+        </div>
+        <div class="ride-numbers">{{template "ride-lead" .}}{{template "going" .}}</div>
+        <a class="open-ride" href="/admin/rides/{{.Key}}" aria-label="Open {{.Name}}">{{icon "chevron"}}</a>
+        {{if eq $i 0}}<div class="next-actions">
+          <details><summary>{{icon "check"}}Update status</summary>
+            <form method="post" action="/admin/rides/{{.Key}}/cancel" class="wrap-row status-controls"><input type="hidden" name="return" value="{{$.Nav.Home}}">{{template "status-buttons" .}}</form>
+          </details>
+          <a href="/admin/email?ride={{.Key}}">{{icon "mail"}}Email club</a>
+        </div>{{end}}
+      </div>{{end}}
+    </div>
+    {{if gt (len .Rides) 3}}<button type="button" class="week-toggle link" hidden>Show all {{len .Rides}} rides &amp; events</button>{{end}}
+    {{else}}<p class="empty">No upcoming rides or events this week.</p>{{end}}
+    {{with .Off}}<p class="cancelled"><strong>Cancelled:</strong> {{range $i, $o := .}}{{if $i}} · {{end}}<a href="/admin/rides/{{$o.Key}}">{{$o.Name}}</a>, {{$o.ShortDate}}{{end}}</p>{{end}}
+  </section>
+  <div class="dash-right">
+    <section class="panel inbox">
+      <div class="dash-head"><h2>Needs attention {{template "nav-badge" (len .Items)}}</h2><a href="/admin/app/approvals">Approvals{{icon "chevron"}}</a></div>
+      {{if .Items}}<ul class="tasks">{{range .Items}}<li>
+        <a href="{{.Href}}">{{icon .Icon}}<span>{{.Text}}</span>{{icon "chevron"}}</a>
+        {{if .Acts}}<div class="act-row">{{template "needs-acts" .}}</div>{{end}}
+      </li>{{end}}</ul>{{else}}<p class="all-clear">{{icon "check"}}Nothing needs you right now.</p>{{end}}
+    </section>
+    {{with .Nudges}}<section class="panel nudge"><div class="dash-head"><h2>Security</h2></div>
+    <ul class="tasks">{{range .}}<li><a href="{{.Href}}">{{icon "shield"}}<span>{{.Text}}</span>{{icon "chevron"}}</a></li>{{end}}</ul></section>{{end}}
+  </div>
+  {{with .Members}}<section class="panel member-snapshot">
+    <div class="dash-head"><h2>Members</h2><div class="wrap-row">
+      {{if $.IsBoard}}<a href="/admin/members#add">{{icon "plus"}}Add member</a>{{end}}
+      <a href="/admin/members">All members{{icon "chevron"}}</a>
+    </div></div>
+    <dl class="nums">
+      <div><dt><a href="/admin/members?dues=paid">Current members</a></dt><dd><a href="/admin/members?dues=paid">{{.Paid}}</a></dd></div>
+      <div><dt><a href="/admin/members?dues=unpaid">Not paid yet</a></dt><dd><a href="/admin/members?dues=unpaid">{{.Unpaid}}</a></dd></div>
+      <div><dt><a href="/admin/members?dues=list">Email list only</a></dt><dd><a href="/admin/members?dues=list">{{.List}}</a></dd></div>
+      <div><dt>Joined in 30 days</dt><dd>{{.New}}</dd></div>
+    </dl>
+    {{if $.IsBoard}}<div class="wrap-row plans">
+      <p><span>Individual plans</span><strong>{{.PaidIndividual}}</strong></p>
+      <p><span>Family plans</span><strong>{{.PaidFamily}}</strong></p>
+      <p><span>{{$.Year}} dues</span><strong>${{.Dues}}</strong></p>
+    </div>
+    <div class="dash-head"><h3>Signed up, not {{if not .CardOnly}}marked {{end}}paid yet</h3>{{if not .CardOnly}}<a href="/admin/app/paid">Mark paid{{icon "chevron"}}</a>{{end}}</div>
+    {{if .Signups}}<ul class="signups">{{range .Signups}}<li>
+      <span><a href="/admin/members/{{.ID}}"><strong>{{.Name}}</strong></a><br><span class="muted small">{{.PlanName}} · joined {{date .Joined}}{{if .Unconfirmed}} · email not confirmed{{end}}</span></span>
+      {{if not $.Dashboard.Members.CardOnly}}<form method="post" action="/admin/members/{{.ID}}/paid"><input type="hidden" name="paid" value="1"><input type="hidden" name="return" value="{{$.Nav.Home}}"><button class="mini ghost">{{icon "check"}}Mark paid</button></form>{{end}}
+    </li>{{end}}</ul>
+    {{with .MoreSignups}}<p class="small"><a href="/admin/members?dues=unpaid">{{.}} more on the unpaid list</a></p>{{end}}
+    {{else}}<p class="empty">No unpaid signups.</p>{{end}}{{end}}
+  </section>{{end}}
 </div>
-{{end}}
-{{template "foot" .}}{{end}}
+<script>
+(function(){
+  var b=document.querySelector('.week-toggle');if(!b)return;
+  var list=document.querySelector('.week-list'),label=b.textContent;
+  function expand(on){list.classList.toggle('compact',!on);b.setAttribute('aria-expanded',on);b.textContent=on?'Show fewer':label}
+  b.hidden=false;expand(false);
+  b.addEventListener('click',function(){expand(list.classList.contains('compact'))});
+})();
+</script>
+{{end}}{{end}}
+
+{{define "ride-place"}}{{if .IsVirtual}}<span class="ride-place">{{icon "globe"}}Virtual{{if .OnZwift}} · Zwift{{end}}</span>
+{{else if .Place}}<a class="ride-place" href="{{.Directions}}" target="_blank" rel="noopener">{{icon "pin"}}{{.Place}}</a>{{end}}{{end}}
+{{define "ride-state"}}{{if .Cancelled}}<span class="tag tag-no">Cancelled</span>{{else if .IsOn}}<span class="tag tag-on">On</span>{{end}}
+{{if .Unofficial}}<span class="tag">Community</span>{{end}}{{with .StatusNote}}<span class="muted">{{.}}</span>{{end}}{{end}}
+{{define "ride-lead"}}{{with .LeaderSummary}}<span class="lead {{$.Status}}">{{.}}</span>{{end}}{{end}}
+{{define "going"}}<span class="head-count">
+  {{if .RSVP}}<a href="/admin/rsvp/{{.RSVP.ID}}">{{.GoingCount}} going</a>{{else if .Riders}}<a href="/admin/rides/{{.Key}}#riders">{{.GoingCount}} going</a>{{else}}{{.GoingCount}} going{{end}}
+  {{if and .Strava .Strava.Going (not .RSVP)}}<small>{{.GoingLabel}}</small>{{end}}
+</span>{{end}}
 
 {{define "stats"}}{{template "head" .}}{{with .Stats}}
 <div class="title-row"><h1>Stats</h1><nav class="seg" aria-label="Stats for"><a class="btn ghost" href="/admin/stats"{{if not .Long}} aria-current="page"{{end}}>Week</a><a class="btn ghost" href="/admin/stats?view=long"{{if .Long}} aria-current="page"{{end}}>Last 12 months</a></nav></div>
@@ -218,7 +265,7 @@
   <div class="card"><h3>Dues and renewals</h3><ul>
     <li>On January 1 everyone shows as not paid.</li>
     <li>Filter <a href="/admin/members?dues=unpaid">Not paid</a> and email a reminder with <code>{pay_link}</code>.</li>
-    <li>Thank-you and ran-out emails go by themselves (Email → Automations).</li></ul></div>
+    <li>Thank-you and ran-out emails go by themselves (Communications → Automations).</li></ul></div>
   <div class="card"><h3>Waivers</h3><ul>
     <li>Members sign once a year on My Membership, with parents signing for riders under 18.</li>
     <li>First-time riders sign at <a href="/ride-waiver" target="_blank" rel="noopener">/ride-waiver</a>; loaner bikes add the club’s loaner agreement.</li>
@@ -232,7 +279,7 @@
 <h2 class="section" id="g-rides">Rides</h2>
 <div class="guide-flows">
   <div class="card"><h3>How rides get on the calendar</h3><ul>
-    <li>Weekly rides, set up on <a href="/admin/rides">Rides → Weekly rides</a>.</li>
+    <li>Weekly rides, set up on <a href="/admin/rides">Rides &amp; events → Weekly rides</a>.</li>
     <li>Strava club events, every hour.</li>
     <li>Anyone can <a href="/calendar/new" target="_blank" rel="noopener">add a ride</a>; it waits for <b>Approve</b> on <a href="/admin/calendar">Calendar</a> unless they typed the club PIN.</li></ul></div>
   <div class="card"><h3>Leaders</h3><ul>
@@ -252,18 +299,18 @@
 <h2 class="section" id="g-emails">Email</h2>
 <div class="guide-flows">
   <div class="card"><h3>Sending</h3><ul>
-    <li><a href="/admin/email">Email → Write</a>: pick who gets it, send yourself a test, then send.</li>
+    <li><a href="/admin/email">Communications → Write email</a>: pick who gets it, send yourself a test, then send.</li>
     <li>{{if .IsBoard}}<a href="/admin/newsletter">Newsletter</a>{{else}}Newsletter{{end}} (board): build an issue; the rides block stays live.</li>
     <li>Phone alert (on Write): a notification to everyone who turned on Club news, five a day at most.</li></ul></div>
   <div class="card"><h3>By itself</h3><ul>
-    <li>Welcome, renewal, finish-paying and RSVP reminder emails: {{if .IsBoard}}<a href="/admin/email/auto">Email → Automations</a>{{else}}Email → Automations{{end}} (board), where you can change the words or switch each off.</li>
+    <li>Welcome, renewal, finish-paying and RSVP reminder emails: {{if .IsBoard}}<a href="/admin/email/auto">Communications → Automations</a>{{else}}Communications → Automations{{end}} (board), where you can change the words or switch each off.</li>
     <li>Ride changes go to the club inbox.</li></ul></div>
   <div class="card" id="g-rsvp"><h3>Invitations (RSVPs)</h3><ol>
-    <li>Make one on <a href="/admin/rsvp">Email → RSVPs</a>: name, day, place, last day to answer.</li>
+    <li>Make one on <a href="/admin/rsvp">Rides &amp; events → RSVPs</a>: name, day, place, last day to answer.</li>
     <li>Press <b>Write the invitation email</b>; each member’s button opens their own answer page.</li>
     <li>The page adds up who’s coming, with guests and who’s bringing what. A reminder goes the day before.</li></ol></div>
   <div class="card" id="g-surveys"><h3>Surveys and polls</h3><ol>
-    <li>Make one on <a href="/admin/surveys">Email → Surveys</a>. <b>Anyone</b>: name optional. <b>Members only</b>: sign-in, one answer each; use it for votes.</li>
+    <li>Make one on <a href="/admin/surveys">Communications → Surveys</a>. <b>Anyone</b>: name optional. <b>Members only</b>: sign-in, one answer each; use it for votes.</li>
     <li>Add questions. For a design vote, pick <b>Pictures</b>, Save, then add the pictures.</li>
     <li>Share the link at the top of its page. It also shows on members’ My Membership while it’s open.</li>
     <li>Results add up as answers come in, with a spreadsheet.</li></ol></div>

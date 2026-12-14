@@ -237,10 +237,10 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 ### Admin look (`web/static/admin.css` top, `foot` script in admin.html)
 
-- the dark `.bar` is sticky and slides away on scroll down (`bar-hidden`; pinned rows use `top:var(--bar-top)`),
-- since iOS 26 home screen apps colour the status bar from a pinned top bar and ignore `theme-color` (an unpinned bar showed faded under it).
+- At 1080px and above the fixed rail holds the main groups and shortcuts. Below 1080px the sticky phone bar accounts for the top safe area. The bottom dock reserves room for fixed actions and editor save bars through `--dock`.
+- The frame sets `--bar-top` to the visible header height. Form toolbars stick below it.
 - tokens on `:root` (`--radius` = `--r-sm`, `--r-md`, `--radius-lg`, `--pill`, `--field` (input border), `--card`, `--tint`/`--tint-2` beige fills, `--ok`/`--err`/`--warn` with `-bg` and `-ink`, `--ring`, `--shadow-1`, `--shadow-2` (hover), `--shadow-pop`; names match site.css, no `--r` token (`--r` is the framing clip radius)): use them, not typed-out colours.
-- Sideways-scrolling menu rows fade at the edge with more (`more-l`/`more-r`); a group with one section shows no sub row.
+- The section row and membership filters scroll horizontally on small screens. The current tab is centered on load. The Tools popover links directly to every permitted section.
 - Three button kinds: primary (`button`/`.btn`, solid red), secondary (`.ghost`), list actions (`.link`, `.link.danger`); all lift on hover, shrink a little when pressed (`.link` too), show `--ring` on keyboard focus, fade when disabled.
 - Buttons drawn as something else (`.auto-open`, `.framer-open`, `.switch`, sort headings…) are listed in one `:is(...)` rule that keeps them flat.
 - Feedback: any form send marks its button `.is-busy` (spinner, double sends ignored, reset on back/after 15 s) unless the form's own script stopped the send
@@ -248,7 +248,6 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - errors (`.flash.err`, shake) and warnings (`.flash.warn`) have icons
 - `:target` rows glow (Undo links use `#id`).
 - `[hidden]` always hides.
-- In the admin app the server draws `.app-top` instead of `.bar` (`InApp`, appframe.go; docs/website.md); both are sticky, but only `.bar` slides away (`bar-hidden`): `.app-top` stays, since its `.app-back` pill (chevron + Home) is the app's only way back.
 
 #### Building blocks (admin.css, after `.card`; use them before writing a one-off)
 
@@ -256,7 +255,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - `.box` (flat card for read-only blocks: waiver copy, saved-meeting note),
 - `.field` (small label over its field) in a `.field-row` (auto-fit columns, `min(100%,11rem)`, gallery tools, photo review),
 - `.facts` (`dl` label/value list, pairs may be wrapped in a `div`; stacks under 480px: member details, waiver, automations),
-- `.rows` (list whose `li` ends in an `.act-row` of buttons that drops under the words under 600px; Needs attention is `rows todo`, the app's Needs you uses `act-row app-acts`),
+- `.rows` (list whose `li` ends in an `.act-row` of buttons that drops under the words under 600px),
 - `.wrap-row` (a line that wraps, was `.send-row`; a direct `input` grows, at least `min(100%,13rem)`).
 - A row with its own class sits on the block (`wrap-row money-top`, `act-row album-acts`) and its rule keeps only what differs (margin, `justify-content`, a border), never `display:flex;flex-wrap:wrap` or the gap again.
 - Don't reuse `.acts`: it is the table action column.
@@ -277,7 +276,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - it follows links from Home, the app Home, the public home page and the calendar (one page per kind, GET only; public pages are measured once),
   - loads each as a 320px and 375px frame in the normal admin and the app frame (it switches `pv_app` with `?app=0|1` and puts back the one you were in),
   - and prints a table of every element past the screen's edge that isn't inside a sideways scroller
-- an empty table means nothing runs off in Chrome (iPhone-only widths need a real iPhone).
+- the scan tracks redirected destinations and skips the intentionally hidden spam traps and the cropped image inside a photo frame. The frame itself must fit. Check iPhone-specific fields on a real phone.
 - Run it after any layout change, admin or public.
 
 #### No explanatory text

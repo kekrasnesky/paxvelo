@@ -17,7 +17,7 @@ import (
 // changes: the form answers the same, so it tells the bot nothing, and the
 // address can still be confirmed later.
 
-var unverifiedKinds = map[string]bool{mailConfirm: true, mailAlertConfirm: true}
+var unverifiedKinds = map[string]bool{mailConfirm: true, mailAlertConfirm: true, mailWaiverLink: true}
 
 const (
 	unverifiedPerDay      = 30 // the whole site, in 24 hours
@@ -40,7 +40,14 @@ type unverifiedSend struct {
 // mayMailUnverified reports whether a confirm email may go to this address
 // now, and counts it if so. The first call reads the last 30 days from the
 // sent log, so a restart doesn't start the counts again.
-func (m *Mailer) mayMailUnverified(email string) bool {
+func (m *Mailer) mayMailUnverified(email string) bool { return m.unverifiedRoom(email, true) }
+
+// canMailUnverified is whether a confirm email to this address would go now,
+// without counting one: a resend that changes the address's check only when
+// the new email will reach them (the old link keeps working otherwise).
+func (m *Mailer) canMailUnverified(email string) bool { return m.unverifiedRoom(email, false) }
+
+func (m *Mailer) unverifiedRoom(email string, take bool) bool {
 	g := &m.unverified
 	g.once.Do(func() {
 		if m.log == nil {
@@ -76,12 +83,14 @@ func (m *Mailer) mayMailUnverified(email string) bool {
 	}
 	g.sent = kept
 	if day >= unverifiedPerDay || inboxDay >= unverifiedPerInbox || inboxMonth >= unverifiedPerInboxMon {
-		if day >= unverifiedPerDay {
+		if day >= unverifiedPerDay && take {
 			log.Printf("confirm emails: %d in the last day, holding the rest", day)
 		}
 		return false
 	}
-	g.sent = append(g.sent, unverifiedSend{inbox, now})
+	if take {
+		g.sent = append(g.sent, unverifiedSend{inbox, now})
+	}
 	return true
 }
 

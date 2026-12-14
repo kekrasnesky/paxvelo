@@ -33,6 +33,7 @@ func (a *App) ridesAdmin(w http.ResponseWriter, r *http.Request) {
 // every ride opens its admin page.
 func (a *App) calendarAdmin(w http.ResponseWriter, r *http.Request) {
 	v := adminView{Title: "Calendar", Tab: "calendar", Month: a.month(r.URL.Query().Get("m")), Held: a.store.HeldRides()}
+	a.withRSVPsMonth(&v.Month)
 	v.Flash, v.Error = flashFrom(r)
 	a.renderAdmin(w, r, http.StatusOK, "calendar", v)
 }

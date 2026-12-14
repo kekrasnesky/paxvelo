@@ -19,17 +19,20 @@ DUES_FAMILY=45
 PAYPAL_INDIVIDUAL_URL=
 PAYPAL_FAMILY_URL=
 # Or card payments through Stripe, which mark members paid by themselves.
-# Easier: leave these four empty and type them on Treasurer → Payments →
-# Card and PayPal setup (treasurer or president). Once saved there, those
+# Or leave these four empty and use Security → Connections →
+# Card and PayPal setup (president only). Once saved there, those
 # replace what's here.
 # Both set = Pay buttons go to the site's pay page: card, plus PayPal while the
 # PAYPAL_* links above are filled in (Treasurer → Payments switches between
 # Card, PayPal and Both). In Stripe's dashboard:
-#   Developers > API keys > Create restricted key: Checkout Sessions "Write";
-#     PaymentIntents, Charges and Balance "Read" (for the exact fee)
+#   For a restricted API key allow Checkout Sessions and Subscriptions writes,
+#     invoice, PaymentIntent, charge and balance reads, and creating and
+#     reading refunds if using the refund buttons.
 #     -> STRIPE_SECRET_KEY (rk_live_..., or rk_test_/sk_test_ to try it)
-#   Developers > Webhooks > Add endpoint: https://paxvelo.club/stripe/webhook,
-#     events checkout.session.completed and checkout.session.async_payment_succeeded
+#   Developers > Webhooks > Add endpoint: https://www.paxvelo.club/stripe/webhook,
+#     events checkout.session.completed, checkout.session.async_payment_succeeded,
+#     invoice.paid, customer.subscription.deleted, refund.created,
+#     refund.updated and refund.failed
 #     -> its signing secret (whsec_...) is STRIPE_WEBHOOK_SECRET
 STRIPE_SECRET_KEY=
 STRIPE_WEBHOOK_SECRET=

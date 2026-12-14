@@ -172,9 +172,14 @@ func (s *Store) HasPresident() bool {
 }
 
 // SetPresident makes one admin the president, and the others not.
-func (s *Store) SetPresident(id int) error {
+func (s *Store) SetPresident(id int) error { return s.setPresident(id, false) }
+
+func (s *Store) setPresident(id int, firstOnly bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if firstOnly && s.adminWhere(func(u *AdminUser) bool { return u.President }) != nil {
+		return errors.New("president already appointed")
+	}
 	if s.adminWhere(func(u *AdminUser) bool { return u.ID == id }) == nil {
 		return errors.New("that admin was removed")
 	}
@@ -227,11 +232,20 @@ func (s *Store) AdminByResetLink(token string) (AdminUser, bool) {
 // SetAdminPassword saves a new password, uses up any password link, and logs
 // out the admin's other sessions.
 func (s *Store) SetAdminPassword(id int, hash string) (AdminUser, error) {
+	return s.setAdminPassword(id, hash, "")
+}
+
+var errResetExpired = errors.New("That link has expired or was already used.")
+
+func (s *Store) setAdminPassword(id int, hash, reset string) (AdminUser, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	u := s.adminWhere(func(u *AdminUser) bool { return u.ID == id })
 	if u == nil {
 		return AdminUser{}, errors.New("that admin was removed")
+	}
+	if reset != "" && (u.ResetExpires == nil || !time.Now().Before(*u.ResetExpires) || subtle.ConstantTimeCompare([]byte(u.ResetHash), []byte(tokenHash(reset))) != 1) {
+		return AdminUser{}, errResetExpired
 	}
 	u.PassHash, u.ResetHash, u.ResetExpires = hash, "", nil
 	u.Gen++
@@ -310,8 +324,7 @@ func (a *App) president(from string, h http.HandlerFunc) http.Handler {
 }
 
 // canNamePresident reports whether the logged-in admin may choose the
-// president: the president can hand it on, and until there is one, any admin
-// can name the first.
+// president. A first appointment also needs the setup password.
 func (a *App) canNamePresident(r *http.Request) bool {
 	return a.canManage(r) || (a.loggedIn(r) && !a.store.HasPresident())
 }
@@ -484,7 +497,11 @@ func (a *App) setPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	hash, err := hashPassword(pw)
 	if err == nil {
-		u, err = a.store.SetAdminPassword(u.ID, hash)
+		u, err = a.store.setAdminPassword(u.ID, hash, token)
+		if errors.Is(err, errResetExpired) {
+			a.renderAdmin(w, r, http.StatusOK, "forgot", adminView{Title: "Reset your password", Error: err.Error()})
+			return
+		}
 	}
 	if err != nil {
 		a.renderAdmin(w, r, http.StatusInternalServerError, "password", adminView{Title: "Choose a password", Token: token, Account: u, Error: "Couldn’t save it. Try again."})
@@ -599,7 +616,8 @@ func (a *App) removeAdmin(w http.ResponseWriter, r *http.Request) {
 // makePresident hands the president's role to another admin (or names the
 // first president).
 func (a *App) makePresident(w http.ResponseWriter, r *http.Request) {
-	if !a.canNamePresident(r) {
+	firstOnly := !a.canManage(r)
+	if !a.canNamePresident(r) || (firstOnly && (!a.limit.Allow("login:"+clientIP(r), 10, 15*time.Minute) || !samePassword(r.PostFormValue("setup"), a.cfg.AdminPassword))) {
 		back(w, r, "/admin/admins?err=president-only")
 		return
 	}
@@ -607,7 +625,7 @@ func (a *App) makePresident(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := a.store.SetPresident(u.ID); err != nil {
+	if err := a.store.setPresident(u.ID, firstOnly); err != nil {
 		back(w, r, "/admin/admins?err=save")
 		return
 	}

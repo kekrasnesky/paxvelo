@@ -774,6 +774,20 @@ func (s *Store) ChangeKitOrder(m Member, change func(want map[int]map[string]int
 // share it. Pieces the store no longer offers as they were ordered (hidden,
 // removed, a size or option changed) stay as they were in was, fewer if asked.
 func (k *KitShop) kitLines(want map[int]map[string]int, was []KitLine) []KitLine {
+	// Pieces kept at the member price (no longer offered as ordered) still
+	// use their share of it.
+	reserved := map[int]int{}
+	for _, l := range was {
+		if l.Full || l.Reg <= l.Each {
+			continue
+		}
+		q := min(l.Qty, want[l.Item][kitKey(l.Opts, l.Size)])
+		if q > 0 && !slices.ContainsFunc(k.Items, func(it *KitItem) bool {
+			return it.ID == l.Item && it.Shown() && slices.Contains(it.Sizes, l.Size) && slices.Contains(it.Variants(), l.Opts)
+		}) {
+			reserved[k.group(l.Item)] += q
+		}
+	}
 	var lines []KitLine
 	priced := map[int]map[string]bool{}
 	left := map[int]*int{} // member-price count left, by group
@@ -781,7 +795,7 @@ func (k *KitShop) kitLines(want map[int]map[string]int, was []KitLine) []KitLine
 		if it.Shown() {
 			g := k.group(it.ID)
 			if left[g] == nil {
-				n := it.Limit
+				n := max(0, it.Limit-reserved[g])
 				left[g] = &n
 			}
 			ls := it.pricedFrom(want[it.ID], left[g])
