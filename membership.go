@@ -423,6 +423,10 @@ func (a *App) resubscribe(w http.ResponseWriter, r *http.Request) {
 			a.renderMembership(w, http.StatusOK, membershipData{State: "invalid"})
 			return
 		}
+		if autosaved(r) && err == nil {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		http.Redirect(w, r, "/membership?t="+url.QueryEscape(t)+"&emails=saved#emails", http.StatusSeeOther)
 		return
 	}

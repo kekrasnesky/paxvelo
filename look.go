@@ -43,5 +43,13 @@ func (a *App) saveLook(w http.ResponseWriter, r *http.Request) {
 	if ok {
 		a.setSignedInMark(w, m, int(signinMaxAge.Seconds()))
 	}
+	if autosaved(r) && ok && err == nil {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	http.Redirect(w, r, "/membership#look", http.StatusSeeOther)
 }
+
+// autosaved is a switch saving in the background (site.js): it wants a plain
+// 204 when it worked, and anything else sends the form the old way.
+func autosaved(r *http.Request) bool { return r.Header.Get("X-Autosave") != "" }

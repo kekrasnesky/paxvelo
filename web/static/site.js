@@ -475,13 +475,23 @@
 
   // Switches that save as soon as they're changed (club emails on the
   // membership page, and on its card); without scripts, a Save button shows
-  // instead. The Dark mode switch turns the page at once, before its form
-  // saves it.
+  // instead. They save in the background (the server answers 204 to the
+  // X-Autosave header, no redirect), so the page and the card stay as they
+  // are; anything unexpected sends the form the old way. The Dark mode switch
+  // turns the page at once.
   d.addEventListener('change',function(e){
     var f=e.target.form;
     if(!f||!f.hasAttribute('data-autosave'))return;
-    if(e.target.hasAttribute('data-dark'))root.classList.toggle('dark',e.target.checked);
-    f.submit();
+    var dark=e.target.hasAttribute('data-dark');
+    if(dark)root.classList.toggle('dark',e.target.checked);
+    // only the plain switches; a form with a file (My routes' GPX) submits as it is
+    if(!window.fetch||!window.FormData||f.querySelector('input[type=file]')){f.submit();return}
+    fetch(f.action,{method:'POST',body:new URLSearchParams(new FormData(f)),credentials:'same-origin',headers:{'X-Autosave':'1'}})
+      .then(function(r){
+        if(r.status!==204)throw new Error(r.status);
+        if(!dark)toast('Saved');
+      })
+      .catch(function(){f.submit()});
   });
 
   // My Membership: a To do button (Sign, Add) opens its form, folded away

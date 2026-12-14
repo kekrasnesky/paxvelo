@@ -142,7 +142,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - Back, Esc, the down arrow, the strip again or the scrim shrink it (after a push it goes `history.back()` and `popstate` shrinks it; Forward opens it again).
 - A reload at `/membership` gets the full page.
 - The card's To do / Add an adult / rider / details links go to `/membership#id` as a real page load (the URL is put back to where the card was opened first, so Back returns there).
-- Its photo form gets the same crop (`myPhoto`); the email and Dark mode switches autosave by a delegated `change` listener.
+- Its photo form gets the same crop (`myPhoto`); the email and Dark mode switches autosave by a delegated `change` listener: it posts in the background with `X-Autosave: 1` and the server answers 204 (`autosaved()` in look.go; no redirect, so the card and page stay put, `TestSwitchesSaveInTheBackground`); anything else, or a form with a file input (My routes' GPX), submits the old way.
 - Join ride (`.mr-join`), You’re in (`.mr-out`, off the ride, "Got it. You’re off the list." toast) and comments (`.mr-cform`) on the ride part, on the card and on `/membership`,
   - post by fetch and never leave for the ride's page (Karl, 2026-12-10: it's all on the card): a `.cal-err` answer (full, closed) or a failure shows as a red toast (`toast(text, true)`, `.toast.bad`) and the button works again
 - after a good post the `.mm-ride` is swapped for the one in `/calendar/next?after=<key>` (green "You’re in", or the new comment, "Comment posted" toast), and if that fails the page reloads (no second post).
