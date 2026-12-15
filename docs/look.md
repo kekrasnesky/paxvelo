@@ -35,11 +35,12 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 #### Fields, buttons, messages
 
-- Every field gets one zero-weight rule (`:where(main) :where(input…,select,textarea)`: corners `--radius` × 1.2, focus ring, disabled, `:user-invalid`);
+- Every field gets one zero-weight rule (`:where(main) :where(input…,select,textarea)`: corners `--r-md`, 2px focus ring, disabled, `:user-invalid`);
 - checkboxes/radios are `--red-fill`;
 - `.pick` options are rounded tiles, the picked one outlined and tinted red.
 - Buttons (all pills): `.btn` (red, `--red-fill`, `--red-dark` on hover), `.btn-quiet` (outlined on the page), `.btn-line` (light outline on the bar, dark bands and photos), `.btn-sm`, `.link-button`.
-- Every button shrinks a little while pressed (`scale(.96)`: `.btn` and the listed links, plus a zero-weight `:where(button,…)` rule for the rest);
+- Primary and secondary buttons in main content press to 98.5% and show a moving highlight on the submitting button during in-place saves. Both respect reduced motion.
+- At 768px and up with hover, forms use tighter field padding and row gaps. Touch layouts give ride choices, form buttons, comment hearts and route actions 44px targets.
 - iPhones show `:active` only on a page with a touch listener, so site.js (and admin.html's top-bar script) adds an empty passive `touchstart`.
 - Messages (rounded tinted boxes, no side stripe): `.cal-msg` (green, check), `.cal-err` (red, !), `.cal-note` (amber); `.empty`, `.muted`, `.tag`.
 
@@ -140,8 +141,8 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 ### Ride cards look (`.ride-card` in site.css, redesign Dec 2026)
 
 - rows of a ride board like the home page's Coming up, not boxes: `.ride-cards` has a 2px `--ink` rule on top and an `--line` hairline under each row; rows tint `--card` under the pointer (no lift, no `--edge`/shadow; `TestCardsLookAlike` checks they stay boxless).
-- A 4-column grid: `.rc-day` (weekday over the day in `--display`, `aria-hidden`; the full date is an `.sr` span in `.rc-when`, which shows only the On / Cancelled pills) down the left,
-  - `.rc-head` (name `--display` 700, place muted) beside `.rc-mark` (2.6rem tinted square),
+- A 4-column grid: `.rc-day` (red weekday over the day number in `--display`, `aria-hidden`; the full date is an `.sr` span in `.rc-when`, which shows only the On / Cancelled pills) down the left,
+  - `.rc-head` (name `--display` 700, place muted) beside `.rc-mark` (2.6rem tinted square, 2.15rem on desktop),
   - `.rc-nums` one wrapping line of numbers (`.rc-k` labels are screen-reader only),
   - then `.rc-foot` (the pace bar, going, comments) with `.rc-in` in its own cell bottom right, so the name keeps the row's width.
 - **Pace bar** (`RideOcc.Pace`, `paceBar` in ridecard.go): `.pace` = `.pace-bar` (three `i` segments, `.lvl-social|intermediate|elite`, lit ones `.on` in `--lc`, the rest `--line`; `aria-hidden`) + `.pace-name` (Social, Intermediate–Elite, All levels; speeds in the tooltip)
@@ -201,8 +202,8 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 - a section like `.ride-sec` (h2 with a `.rc-n` count pill; `order:2` with About/Route on computers),
   - `.rc-item` rows of a 2rem round `.rc-face`, a `.rc-meta` line (name `--ink`, time muted, `.rc-del` Delete pushed right, red on hover)
-  - and the text in a bubble (`--card`, `--line`, corners `--radius` × 1.6 with a small top-left corner, `overflow-wrap:anywhere`; a `:target` comment is `--warn-bg`)
-- Both comment forms have one rounded border and an inset Post button. The heart sits beside the message or below it up to 420px. Signed-in members get a pressed state, a count and a short animation when motion is enabled.
+  - and the text below, with `--line` dividers and reactions aligned right. A `:target` comment uses `--warn-bg`.
+- Both comment forms have one rounded border and an inset Post button. The heart stays alongside the message on ride pages. On the membership card it wraps below up to 420px. The count updates immediately. Only a new like animates when motion is enabled.
 - Membership settings use full-width label rows with right-aligned switches and a save indicator per group.
 - Ride cards: `.ride-card .rc-count` (muted icon + number, like `.rc-going`).
 - My Membership card: the Comments `.mr-pill.mr-cbtn` (round 2.25rem, a pill with the count) opens the card at `#mr-comments`: the last 3 comments (`.mr-comments`, small faces) over `.mr-cform`, a one-row textarea + Post.

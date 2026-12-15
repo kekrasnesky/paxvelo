@@ -731,8 +731,8 @@ strong{font-weight:600}
 .rc-link:focus-visible{outline:0}
 .ride-card:has(.rc-link:focus-visible){box-shadow:var(--ring)}
 .ride-card [title]{position:relative;z-index:1;cursor:pointer}
-.rc-day{grid-area:day;display:flex;flex-direction:column;padding-top:.1rem;font-family:var(--display);line-height:1;color:var(--ink)}
-.rc-day span{color:var(--muted);font-size:.95rem;font-weight:600}
+.rc-day{grid-area:day;display:flex;flex-direction:column;align-items:center;border-right:1px solid var(--line);padding:.1rem .55rem 0 0;font-family:var(--display);line-height:1;color:var(--ink)}
+.rc-day span{color:var(--red);font:600 .75rem/1.2 var(--font);letter-spacing:.06em;text-transform:uppercase}
 .rc-day b{margin-top:.1rem;font-size:2.1rem;font-weight:700;font-variant-numeric:tabular-nums}
 .rc-head{grid-area:head;display:flex;flex-direction:column;align-items:flex-start;min-width:0}
 .rc-when{display:flex;flex-wrap:wrap;gap:.3rem}
@@ -751,8 +751,10 @@ strong{font-weight:600}
 .rc-mark-zwift{background:var(--warn-bg)}
 .rc-mark .rc-ic{width:1.5rem;height:1.5rem}
 .rc-mark .ic{width:1.8rem;height:1.8rem;margin:0;color:var(--ink)}
-.rc-nums{grid-area:nums;display:flex;flex-wrap:wrap;align-items:flex-start;gap:.4rem 1.3rem;margin-top:.6rem}
+.rc-nums{grid-area:nums;display:flex;flex-wrap:wrap;align-items:flex-start;gap:.45rem .75rem;margin-top:.55rem}
 .rc-num{display:flex;flex-direction:column;min-width:0}
+.rc-num:has(+.rc-num):first-child{min-width:4.5rem}
+.rc-num+.rc-num:not(.rc-wx){border-left:1px solid var(--field);padding-left:.75rem}
 .rc-k{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} /* Start, Distance, Weather: read out, not shown */
 .rc-v{display:flex;align-items:center;gap:.25rem;font-family:var(--display);font-size:1.4rem;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rc-v small{align-self:flex-end;margin:0 0 .05rem .1rem;color:var(--muted);font-family:var(--font);font-size:.78rem;font-weight:500}
@@ -800,7 +802,21 @@ strong{font-weight:600}
 .rc-in:focus-visible{outline:0;box-shadow:var(--ring)}
 .rc-in[aria-busy=true]{opacity:.6;pointer-events:none}
 @media (prefers-reduced-motion:reduce){.rc-in{transition:none}}
-.ride-card.cancelled .rc-day,.ride-card.cancelled .rc-name{color:var(--muted)}
+/* Narrow desktop sidebar. Keep the title, place and ride facts on distinct lines. */
+@media (min-width:768px) and (hover:hover){
+  .ride-card{padding:.6rem .25rem;column-gap:.65rem}
+  .rc-day b{font-size:1.85rem}
+  .rc-mark{width:2.15rem;height:2.15rem}
+  .rc-mark .ic{width:1.45rem;height:1.45rem}
+  .rc-name{font-size:1.18rem}
+  .rc-place{margin-top:.05rem;font-size:.85rem}
+  .rc-nums{margin-top:.3rem}
+  .rc-v{font-size:1.22rem}
+  .rc-foot,.ride-card>.rc-in{margin-top:.35rem}
+  .rc-foot{gap:.2rem .45rem}
+  .ride-card>.rc-in{padding:.25rem .7rem;min-height:1.8rem}
+}
+.ride-card.cancelled .rc-day span,.ride-card.cancelled .rc-day,.ride-card.cancelled .rc-name{color:var(--muted)}
 .ride-card.cancelled .rc-name{text-decoration:line-through}
 .ride-card.cancelled .rc-mark,.ride-card.cancelled .pace,.ride-card.cancelled .community-tag{filter:grayscale(1);opacity:.6}
 .ride-card.cancelled .rc-v{color:var(--muted)}
@@ -1053,31 +1069,36 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .host-club img{border-radius:var(--r-md)}
 .host-club strong{font-size:1.05rem}
 /* Comments (ridecomments): a face, then name, time and Delete over the text
-   in a soft bubble. Anyone reads them; signed-in members write. */
+   with reactions aligned down the right. Anyone reads them; signed-in members write. */
 .ride-comments{margin-top:2rem;scroll-margin-top:4.5rem}
 .ride-comments h2{display:flex;align-items:center;gap:.5rem;margin:0 0 .8rem;padding-top:.7rem;border-top:2px solid var(--ink);font-size:var(--fs-h3)}
 .ride-comments .rc-n{padding:.1rem .55rem;border-radius:var(--pill);background:var(--tint-2);color:var(--muted);font:600 .78rem/1.3 var(--font);font-variant-numeric:tabular-nums}
-.ride-comments .rc-list{display:grid;gap:.9rem;margin:0 0 1rem;padding:0;list-style:none}
+.ride-comments .rc-list{display:grid;gap:.55rem;margin:0 0 1rem;padding:0;list-style:none}
 .ride-comments .rc-item{display:flex;align-items:flex-start;gap:.6rem;min-width:0;margin:0;scroll-margin-top:4.5rem}
+.ride-comments .rc-item+.rc-item{border-top:1px solid var(--line);padding-top:.55rem}
 .ride-comments .rc-face{flex:none;width:2rem;height:2rem;margin-top:.1rem}
 .ride-comments .rc-face>*{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;object-fit:cover;background:var(--band);color:var(--ink);font-size:.7rem;font-weight:600}
 .ride-comments .rc-body{flex:1 1 auto;min-width:0}
-.ride-comments .rc-meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:.1rem .5rem;margin:0 0 .3rem;color:var(--muted);font-size:.85rem;line-height:1.3}
+.ride-comments .rc-meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:.1rem .5rem;margin:0;color:var(--muted);font-size:.85rem;line-height:1.3}
 .ride-comments .rc-meta b{min-width:0;color:var(--ink);font-weight:600;overflow-wrap:anywhere}
 .ride-comments .rc-meta time{font-size:.78rem;white-space:nowrap}
 .ride-comments .rc-del{margin:0 0 0 auto}
 .ride-comments .rc-del .link-button{color:var(--muted);font-size:.78rem;text-decoration:none}
 .ride-comments .rc-del .link-button:hover{color:var(--err);text-decoration:underline}
-.ride-comments .rc-text{width:fit-content;max-width:100%;margin:0;padding:.55rem .85rem;border:1px solid var(--line);border-radius:calc(var(--radius) * 1.6);border-top-left-radius:var(--r-sm);background:var(--card);color:var(--text);line-height:1.45;overflow-wrap:anywhere}
-.ride-comments .rc-item:target .rc-text{border-color:var(--warn-line);background:var(--warn-bg)}
+.ride-comments .rc-text{margin:0;padding:.2rem 0;font-size:1rem;color:var(--text);line-height:1.45;overflow-wrap:anywhere}
+.ride-comments .rc-item:target .rc-text{background:var(--warn-bg);box-shadow:0 0 0 3px var(--warn-bg)}
+.ride-comments .comment-line{justify-content:space-between;align-items:flex-start}
+.ride-comments .heart{min-height:2rem;min-width:4.1rem}
+.ride-comments .comment-line>.heart{flex:none}
 .comment-line{display:flex;align-items:center;gap:.55rem}
 .comment-line p{min-width:0}
 .comment-like{display:flex;flex:none;margin:0}
 @media (max-width:420px){
-  .comment-line{flex-wrap:wrap;gap:.1rem}
-  .comment-line p{flex:1 0 100%}
-  .comment-line .comment-like{margin-left:0}
-  .comment-line .heart{min-width:0}
+  .mr-body .comment-line{flex-wrap:wrap;gap:.1rem}
+  .mr-body .comment-line p{flex:1 0 100%}
+  .mr-body .comment-line .heart{min-width:0}
+  .ride-comments .comment-line{gap:.25rem}
+  .ride-comments .rc-meta{gap:.15rem .35rem}
 }
 .heart{display:inline-flex;align-items:center;justify-content:center;gap:.28rem;min-width:4.1rem;min-height:2.5rem;padding:.45rem .55rem;border:1px solid transparent;border-radius:var(--pill);background:transparent;color:var(--muted);font:600 .85rem/1 var(--font);font-variant-numeric:tabular-nums}
 .heart .ic{width:1.15rem;height:1.15rem;margin:0}
@@ -1088,8 +1109,8 @@ button.heart[aria-pressed=true] .ic{fill:currentColor}
 @media (prefers-reduced-motion:no-preference){
   button.heart,.mr-going,.mr-pill{transition:background .15s,color .15s,transform .12s}
   button.heart:active,.mr-going:active,.mr-pill:active{transform:scale(.94)}
-  button.heart[aria-pressed=true] .ic{animation:heart-pop .24s ease-out}
-  @keyframes heart-pop{50%{transform:scale(1.23)}}
+  button.heart.just-liked .ic{animation:heart-pop .22s ease-out}
+  @keyframes heart-pop{45%{transform:scale(1.16)}}
 }
 .comment-like[aria-busy] button,.mr-foot[aria-busy] button{cursor:progress}
 .mr-foot[aria-busy] button{opacity:.65}
@@ -1219,7 +1240,7 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .route-text{display:grid;min-width:0}
 .route-text strong{font-weight:600;line-height:1.25;overflow-wrap:anywhere}
 .route-text small{color:var(--muted);font-size:.82rem}
-.route-remove{display:inline-flex;padding:.45rem;border:0;border-radius:var(--r-sm);background:none;color:var(--muted);cursor:pointer}
+.route-remove{display:inline-flex;align-items:center;justify-content:center;padding:.45rem;border:0;border-radius:var(--r-sm);background:none;color:var(--muted);cursor:pointer}
 @media (hover:hover){.route-remove:hover{background:var(--tint-2);color:var(--ink)}.route-pick-list button.route-row:hover{background:var(--tint-2)}}
 .route-acts{display:flex;align-items:center;gap:.1rem}
 .route-use{grid-column:1/-1;justify-self:end}
@@ -1571,7 +1592,7 @@ form[aria-busy] button[type=submit]:not(.heart),.cal-main[aria-busy] .cal-nav a,
 .mm-switches .email-prefs{width:100%;gap:0;margin:0}
 .mm-switches .switch{width:100%;min-height:3rem;justify-content:space-between;flex-direction:row-reverse;font-size:1rem;touch-action:manipulation}
 .mm-switches .switch+.switch{border-top:1px solid var(--line)}
-.mm-switches .pref-status{position:absolute;top:.85rem;right:1.1rem;color:var(--ok-ink);font-weight:600;font-size:.83rem}
+.mm-switches .pref-status{transition:opacity .15s;position:absolute;top:.85rem;right:1.1rem;color:var(--ok-ink);font-weight:600;font-size:.83rem}
 .mm-switches [aria-busy] .pref-status{color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.mm-switches .switch-track,.mm-switches .switch-track::after{transition:none}}
 .mm-acts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.6rem 1rem;margin-top:.8rem;font-size:.95rem}
@@ -1651,7 +1672,7 @@ form[aria-busy] button[type=submit]:not(.heart),.cal-main[aria-busy] .cal-nav a,
 .btn.btn-strava{background:#fc4c02}
 .btn-sm,.spot-act .btn,.push-mail-row .btn{padding:.5rem .95rem;font-size:.875rem}
 @media (hover:hover){
-  .btn.btn-quiet:hover{border-color:var(--ink);background:var(--card);color:var(--ink)}
+  .btn.btn-quiet:hover{border-color:var(--muted);background:var(--tint-2);color:var(--ink)}
   .btn.btn-line:hover{border-color:var(--paper);background:var(--bar-hover)}
   .btn.btn-strava:hover{background:#e04300}
   .btn.push-btn.is-on:hover{background:var(--ok-bg);border-color:var(--ok-ink);color:var(--ok-ink)}
@@ -1663,14 +1684,14 @@ form[aria-busy] button[type=submit]:not(.heart),.cal-main[aria-busy] .cal-nav a,
    roomy, rounded a little more than chips, the jersey red when in use.
    :where keeps these at no weight, so a form's own sizes still win. */
 :where(main) :where(input:not([type=checkbox],[type=radio],[type=file],[type=range],[type=submit],[type=button],[type=hidden],[type=image],[type=color]),select,textarea){
-  width:100%;max-width:100%;min-width:0;padding:.75rem .95rem;border:1px solid var(--field);border-radius:calc(var(--radius) * 1.2);background:var(--card);color:var(--ink);font:500 1rem/1.4 var(--font);transition:border-color .15s,box-shadow .15s}
+  width:100%;max-width:100%;min-width:0;padding:var(--input-pad,.75rem .85rem);border:1px solid var(--field);border-radius:var(--r-md);background:var(--card);color:var(--ink);font:500 1rem/1.4 var(--font);transition:border-color .15s,box-shadow .15s}
 /* iPhones give date and time fields a width of their own that ignores
    width:100% until the native look is dropped (same rule in admin.css) */
 :where(main) :where(input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week])){-webkit-appearance:none;appearance:none;display:block}
 :where(main) ::-webkit-date-and-time-value{min-height:1.4em;margin:0;text-align:left}
 :where(main) :where(textarea){resize:vertical}
 @media (hover:hover){:where(main) :where(input,select,textarea):hover:not(:focus,:disabled){border-color:var(--muted)}}
-:where(main) :where(input,select,textarea):focus{outline:0;border-color:var(--red);box-shadow:var(--ring)}
+:where(main) :where(input,select,textarea):focus{outline:2px solid transparent;border-color:var(--red);box-shadow:0 0 0 2px color-mix(in srgb,var(--red) 18%,transparent)}
 :where(main) :where(input,select,textarea):disabled{background:var(--tint-2);color:var(--muted);cursor:not-allowed}
 :where(main) :where(input,select,textarea):user-invalid,:where(main) [aria-invalid=true]{border-color:var(--err)}
 :where(main) ::placeholder{color:var(--muted);opacity:.8}
@@ -1680,7 +1701,7 @@ form[aria-busy] button[type=submit]:not(.heart),.cal-main[aria-busy] .cal-nav a,
 /* Tap feedback: phones never show hover, so buttons press in and links in
    lists darken for the moment a finger is on them */
 .btn,.nav a,.dd-btn,.cal-nav a,.cal-add,.cal-ride,.social a,.share-x,.gal-view button,.gal-view a,.albums a,.gal a{-webkit-tap-highlight-color:transparent}
-.btn:active,.cal-nav a:active,.cal-add:active,.social a:active,.share-x:active,.gal-view button:active,.gal-view a:active{transform:scale(.96)}
+.cal-nav a:active,.cal-add:active,.social a:active,.share-x:active,.gal-view button:active,.gal-view a:active{transform:scale(.96)}
 /* Every other button shrinks a little when pressed too (site.js listens for
    touches so iPhones show it). */
 :where(button,input[type=submit],input[type=button]){transition:transform .1s}
@@ -1688,10 +1709,19 @@ form[aria-busy] button[type=submit]:not(.heart),.cal-main[aria-busy] .cal-nav a,
 .nav>a:not(.nav-join):active,.dd-btn:active,.dd-menu a:active{background:var(--bar-line)}
 .cal-ride:active{background:var(--band)}
 .albums a:active img,.gal a:active img{opacity:.75}
+main .btn:active:not(:disabled){transform:scale(.985)}
+main form[aria-busy] .btn[type=submit],main .btn[data-pending]{cursor:progress;opacity:.75}
+main .btn[data-pending]{background-image:linear-gradient(105deg,transparent 35%,color-mix(in srgb,currentColor 20%,transparent) 50%,transparent 65%);background-size:250% 100%;animation:submit-sweep 1s linear infinite}
+@keyframes submit-sweep{from{background-position:100% 0}to{background-position:0 0}}
+@media (prefers-reduced-motion:reduce){
+  main .btn,main .mm-switches .pref-status,main :is(input,textarea,select){transition:none}
+  main .btn:active:not(:disabled){transform:none}
+  main .btn[data-pending]{animation:none;background-image:none}
+}
 .btn:disabled{opacity:.6;cursor:wait} /* buttons are disabled while their form sends (site.js) */
 .btn[aria-disabled=true]{opacity:.55;cursor:not-allowed;pointer-events:none}
-.join{display:grid;gap:1.1rem;max-width:36rem;margin-top:1.2rem}
-.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:1.1rem}
+.join{display:grid;gap:var(--form-gap,1.1rem);max-width:36rem;margin-top:1.2rem}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:var(--form-gap,1.1rem)}
 .page .perks{display:flex;flex-wrap:wrap;gap:.5rem;max-width:36rem;margin:.8rem 0 0;padding:0;list-style:none}
 .perks li{display:inline-flex;align-items:center;gap:.45rem;margin:0;padding:.4rem .9rem .4rem .5rem;border:1px solid var(--edge);border-radius:var(--pill);background:var(--card);color:var(--ink);font-size:.92rem;font-weight:600;line-height:1.3}
 .perks li::before{content:"";flex:none;width:1.25em;height:1.25em;border-radius:50%;background:var(--red-fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.6 8.4l2.9 2.9 5.9-6.6' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/70% no-repeat}
@@ -1811,7 +1841,7 @@ form[aria-busy] button[type=submit]:not(.heart),.cal-main[aria-busy] .cal-nav a,
 .form-page{--fp:clamp(1.1rem,4.5vw,1.75rem)}
 .form-page>h1,.join-intro h1{margin-bottom:.6rem}
 .form-page>.lead,.join-intro .lead{color:var(--muted)}
-.form-page :is(.join,.joined),.form-card{display:grid;gap:1.1rem;max-width:none;margin:1.4rem 0 0;padding:var(--fp);border:1px solid var(--edge);border-radius:calc(var(--radius) * 2);background:var(--card);box-shadow:var(--shadow-1)}
+.form-page :is(.join,.joined),.form-card{display:grid;gap:var(--form-gap,1.1rem);max-width:none;margin:1.4rem 0 0;padding:var(--fp);border:1px solid var(--line);border-radius:var(--radius);background:var(--card);box-shadow:var(--shadow-1)}
 .form-page :is(.join,.joined,.form-card)>:is(p,form,div,label,.cal-msg,.cal-note){margin:0}
 .form-page :is(.join,.joined,.form-card)>:is(.cal-msg,.cal-note,.msg.err){margin:0!important}
 .form-page :is(.join,.form-card)>.lead{color:var(--text)}
@@ -1819,7 +1849,7 @@ form[aria-busy] button[type=submit]:not(.heart),.cal-main[aria-busy] .cal-nav a,
 .form-page .join>:is(.emergency,.terms){margin-inline:calc(-1 * var(--fp));padding-inline:var(--fp)}
 /* The one thing to do: a full-width red pill at the foot of the card */
 .form-page .join>button.btn,.form-card>button.btn,.form-card>p>.btn:only-child{justify-self:stretch;width:100%;min-height:3.1rem;font-size:1.05rem}
-.form-page .join>.msg:empty{min-height:0;margin-top:-1.1rem}
+.form-page .join>.msg:empty{min-height:0;margin-top:calc(-1 * var(--form-gap,1.1rem))}
 .form-page .joined>.joined-title{margin:0!important;padding:.8rem 1rem}
 .form-page .joined{font-size:1rem}
 .form-page .joined:not(:has(>:nth-child(2))){padding:0;border:0;background:none;box-shadow:none} /* just "Signed" or "Requested": the message on its own */
@@ -1988,6 +2018,30 @@ html:has(.gal-view[open]){overflow:hidden} /* the page behind stays put */
   .status-act{grid-column:2;justify-self:start}
 }
 
+/* Desktop forms use the extra width, touch layouts keep full-height controls. */
+@media (min-width:768px) and (hover:hover){
+  main{--input-pad:.48rem .7rem;--form-gap:.75rem}
+  .form-page{--fp:1.15rem}
+  .join label{gap:.2rem}
+  .form-page .join>button.btn,.form-card>button.btn{min-height:2.5rem;font-size:1rem}
+  .mm-switches .switch{min-height:2.45rem;font-size:.94rem}
+  .mm-facts>.mm-switches{padding-block:.7rem .35rem}
+  .mm-switches .pref-status{top:.7rem}
+  .join.route-add{grid-template-columns:minmax(0,1fr) auto;align-items:end}
+  .route-add .msg{grid-column:1/-1}
+  .route-add .btn{min-height:2.5rem;padding-block:.5rem}
+}
+.mm-switches .pref-status:empty{opacity:0}
+.mm-switches form:not([aria-busy]) .pref-status:not(:empty)::before{content:"✓ ";color:var(--ok)}
+.route-remove .ic{width:1.1rem;height:1.1rem;margin:0}
+@media (max-width:767px),(pointer:coarse){
+  main :is(.join .btn,.route-file label,.route-remove,.route-item .btn,.rc-form .btn,.mr-cform .btn){min-height:44px;min-width:44px}
+  main .ride-comments .heart,main .mr-body .heart{min-height:44px}
+  .kind-pick span{display:flex;align-items:center;min-height:44px}
+  .ride-comments .rc-del button{position:relative}
+  .ride-comments .rc-del button::after{content:"";position:absolute;inset:-.65rem -.3rem -.3rem}
+  .route-acts{gap:.25rem}
+}
 /* ---------- Phones ---------- */
 @media (max-width:767px){
   :root{--pad:16px}

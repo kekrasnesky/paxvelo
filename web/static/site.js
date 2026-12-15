@@ -97,9 +97,11 @@
       e.preventDefault();
       if(f.hasAttribute('aria-busy'))return;
       f.setAttribute('aria-busy','true');
-      try{await update(f,e.submitter)}
+      var button=e.submitter;
+      if(button)button.setAttribute('data-pending','');
+      try{await update(f,button)}
       catch(err){toast(err instanceof TypeError?'Couldn’t save. Check your connection.':err.message,true)}
-      finally{f.removeAttribute('aria-busy')}
+      finally{f.removeAttribute('aria-busy');if(button)button.removeAttribute('data-pending')}
     });
   }
 
@@ -1271,6 +1273,7 @@
     busy.setAttribute('aria-busy','true');
     if(like){
       var was=body.get('on')==='0',count=parseInt(btn.querySelector('span').textContent,10)||0;
+      btn.classList.toggle('just-liked',!was);
       paintLike(f,!was,count+(was?-1:1));
     }else btn.disabled=true;
     var problem;
@@ -1313,7 +1316,7 @@
       if(!editor&&d.activeElement===d.body)thread.querySelector('textarea')?.focus({preventScroll:true});
       toast(result.message);
     }catch(err){
-      if(like)paintLike(f,was,count);
+      if(like){btn.classList.remove('just-liked');paintLike(f,was,count)}
       toast(problem||'Couldn’t update comments. Try again.',true);
     }finally{
       busy.removeAttribute('aria-busy');
