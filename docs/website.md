@@ -142,10 +142,8 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - Back, Esc, the down arrow, the strip again or the scrim shrink it (after a push it goes `history.back()` and `popstate` shrinks it; Forward opens it again).
 - A reload at `/membership` gets the full page.
 - The card's To do / Add an adult / rider / details links go to `/membership#id` as a real page load (the URL is put back to where the card was opened first, so Back returns there).
-- Its photo form gets the same crop (`myPhoto`); the email and Dark mode switches autosave by a delegated `change` listener: it posts in the background with `X-Autosave: 1` and the server answers 204 (`autosaved()` in look.go; no redirect, so the card and page stay put, `TestSwitchesSaveInTheBackground`); anything else, or a form with a file input (My routes' GPX), submits the old way.
-- Join ride (`.mr-join`), You’re in (`.mr-out`, off the ride, "Got it. You’re off the list." toast) and comments (`.mr-cform`) on the ride part, on the card and on `/membership`,
-  - post by fetch and never leave for the ride's page (Karl, 2026-12-10: it's all on the card): a `.cal-err` answer (full, closed) or a failure shows as a red toast (`toast(text, true)`, `.toast.bad`) and the button works again
-- after a good post the `.mm-ride` is swapped for the one in `/calendar/next?after=<key>` (green "You’re in", or the new comment, "Comment posted" toast), and if that fails the page reloads (no second post).
+- Photos and profile details update in place. Email and Dark mode switches show save status beside the group heading. A form sends one snapshot at a time with `X-Autosave` and coalesces rapid changes. A 204 confirms the last snapshot. A failed save restores the previous settings and shows an error without resubmitting.
+- Joining or leaving a ride updates the attendance row, including faces, in the POST response. Matching home and calendar buttons use the same count. The open card, scroll position and discussion stay in place. A failed request shows a toast.
 - No focus moved on load.
 - Dragging works too (touch): up on the closed card grows it with the finger (`.mm-drag` shows the rest meanwhile) and opens the sheet past 70px, else it settles back
 - dragged all the way up (within 24px of its tallest) or flicked (over 0.9px/ms, 40px+) it fills the screen (`.mm-go`, .26s) and opens the `/membership` page itself (`mmToPage`; Back brings the home page and the card back)
@@ -160,10 +158,9 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 ### Ride comments, browser side (site.js)
 
-- `.nr-cbtn` toggles the card's `.nr-cform` (`aria-expanded`, focuses the textarea; Esc in it shuts only the form, stopping the card's Esc).
-- Posting it is by fetch like `.nr-form` (`.cal-err` or failure: normal submit; then `/calendar/next?after=<key>` is swapped in, focus goes to the new button and the shared `toast()` says Comment posted; if the swap fails it goes to where the post landed).
-- While the form is open, `visualViewport` resize/scroll set `--nr-kb` (keyboard height) and `--nr-vh` on the card so it stays above an iPhone keyboard.
-- The ride page's `.rc-form` posts normally (sent once, reset on `pageshow`); Ctrl/Cmd+Enter posts either form.
+- Ctrl/Cmd+Enter posts from either composer. Both accept normal forms. With scripts, posting or deleting replaces only the comment list and counts. Typing while the post is on its way starts the next draft.
+- Signed-in viewers can like or unlike from the page or card. The heart updates immediately, then takes the server's count or rolls back on failure. The comment author can delete on the full ride page.
+- Same-page actions use delegated form handlers, including RSVPs, ride management, My routes and the kit cart. Forms that lead somewhere else, including sign-in, payment and adding a route for a ride draft, still navigate.
 
 ### Admin app (`adminapp.go`, `admin-app` template, `.app-*` in admin.css)
 

@@ -101,7 +101,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - in Leading this ride? a coming club ride (`canMail`: not community, cancelled, waiting or past) has Message to the club (≤600), Replies to (optional) and **Email the club** (name + PIN, `/calendar/ride/{key}/mail`, 10/hour/IP), with how many members it goes to (`EmailableFor(topicEvents)`).
 - It waits `rideMailDelay` (10 min); the admins get a **Rides** alert with Don't send.
 - The browser that pressed it gets an HttpOnly `pv_mail` cookie (path = the ride, 2 h; only its hash is kept in `RideMail.Code`),
-  - and only that browser sees the waiting box at the top of the ride page (`club-mail`: countdown from `data-left` in site.js, which reloads the page once it has gone;
+  - and only that browser sees the waiting box at the top of the ride page (`club-mail`: countdown from `data-left` in site.js, which checks the updated email status in place when the timer runs out;
     - Message, Replies to, and on a one-off made on the website (`mailEditsRide`) Start time and Start, which change the ride and tell the club inbox;
     - Save, Preview (`/mail/preview`, also for admins), Send now (saves first), Don't send).
 - Another browser with the PIN can press Email the club again and takes it over.
@@ -392,7 +392,9 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - signed in a `form.rc-form` (textarea ≤500, `ft`, honeypot, Post), signed out **Sign in to comment** (`/signin?next=/calendar/ride/KEY%23comments`).
 - Its ok/err (`commented`, `uncommented`, `comment…`) shows in the section, not the top.
 - Comments open (`commentsOpen`): not held, up to 30 days after the ride (cancelled too; "thanks all").
+- Comment forms accept `application/json` for in-place updates. Likes return the confirmed state and count. Posting and deleting return the visible count and rendered list, limited to the latest three on the card. Plain forms redirect.
 - `POST /calendar/ride/{key}/comment`: same origin, honeypot, `riderToken` (any age, signed in), text trimmed, line breaks kept, a run of blank lines → one (3 at most), cut to 500 letters (`cleanComment`); 20/hour/IP and 10/hour/member; 200 per ride; back to `#comments` (also with `from=card`).
+- `POST …/comment/{id}/like` sets or clears the signed-in member's like (`on=1` or `0`) on a visible, open comment. Same-origin, form token and honeypot checks apply. Limits are 120 requests per member and 360 per IP per hour. Member IDs stay in the comment's optional `likes` array. Views expose only the total and the viewer's own state. Likes expire with their comment and never trigger comment mail.
 - `POST …/comment/{id}/delete`: its author only (the admin session's cookie isn't sent on public pages); admins remove any on the ride's admin page (Comments card, `POST /admin/rides/{key}/comments/{id}/remove`, every admin).
 - The page is `no-store` and `X-Signed-In` pages aren't kept by sw.js, so one member's Delete buttons aren't cached.
 

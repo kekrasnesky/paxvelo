@@ -134,6 +134,8 @@ var calError = map[string]string{
 	"commentexpired": "This page was open a long time. Try again.",
 	"commenttext":    "Type a comment.",
 	"commentlimit":   "Too many comments. Wait a bit and try again.",
+	"commentlikes":   "Too many likes. Try again later.",
+	"commentsave":    "Couldn’t save your change. Try again.",
 	"commentclosed":  "Comments are closed on this ride.",
 	// Send to Garmin (garmin.go).
 	"garmin-route":  "This ride has no route to send.",

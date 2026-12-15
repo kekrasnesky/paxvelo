@@ -566,7 +566,7 @@ func (a *App) cachedGPX(ctx context.Context, id string) ([]byte, error) {
 
 // ---- Pages ----
 
-// wantsJSON says the request came from site.js's Send to Garmin.
+// wantsJSON says the caller asked for a JSON response.
 func wantsJSON(r *http.Request) bool {
 	return strings.Contains(r.Header.Get("Accept"), "application/json")
 }

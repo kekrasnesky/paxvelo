@@ -19,8 +19,13 @@ func (s *Store) SetDark(id int, on bool) (Member, bool, error) {
 	if m == nil {
 		return Member{}, false, nil
 	}
+	previous := m.Dark
 	m.Dark = on
-	return *m, true, s.save()
+	if err := s.save(); err != nil {
+		m.Dark = previous
+		return *m, true, err
+	}
+	return *m, true, nil
 }
 
 // saveLook is the Dark mode switch on the membership page. It changes the
@@ -51,5 +56,5 @@ func (a *App) saveLook(w http.ResponseWriter, r *http.Request) {
 }
 
 // autosaved is a switch saving in the background (site.js): it wants a plain
-// 204 when it worked, and anything else sends the form the old way.
+// 204 when it worked. The browser restores the last saved state on failure.
 func autosaved(r *http.Request) bool { return r.Header.Get("X-Autosave") != "" }

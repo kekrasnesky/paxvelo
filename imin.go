@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -280,7 +282,7 @@ func (a *App) imIn(w http.ResponseWriter, r *http.Request) {
 		check = randHex(24)
 	}
 	tell, added := false, false
-	_, err := a.store.UpdateRide(key, func(c *CalRide) error {
+	o, err := a.store.UpdateRide(key, func(c *CalRide) error {
 		if !a.canJoin(*c) {
 			return errClosed
 		}
@@ -326,6 +328,10 @@ func (a *App) imIn(w http.ResponseWriter, r *http.Request) {
 	if tell { // once per person per ride, however often they change their mind
 		a.tellJoined(key, device, m.ID)
 	}
+	if wantsJSON(r) && member {
+		a.attendanceReply(w, r, o, m)
+		return
+	}
 	if first {
 		rideBack(w, r, key, "ok=infirst#going")
 		return
@@ -346,11 +352,36 @@ func (a *App) imOut(w http.ResponseWriter, r *http.Request) {
 		rideBack(w, r, key, "#going")
 		return
 	}
-	a.store.UpdateRide(key, func(c *CalRide) error {
+	o, err := a.store.UpdateRide(key, func(c *CalRide) error {
 		c.Riders = dropRiders(c.Riders, func(x RideRider) bool { return x.isMe(device, m.ID) })
 		return nil
 	})
+	if err != nil {
+		rideBack(w, r, key, "err=noride#going")
+		return
+	}
+	if wantsJSON(r) && m.ID != 0 {
+		a.attendanceReply(w, r, o, m)
+		return
+	}
 	rideBack(w, r, key, "ok=out#going")
+}
+
+// Signed-in ride cards share the count. If the membership card is showing
+// this ride too, include its new buttons and faces in the same round trip.
+func (a *App) attendanceReply(w http.ResponseWriter, r *http.Request, o RideOcc, m Member) {
+	var foot bytes.Buffer
+	if r.FormValue("foot") == "1" && a.nextRideFor(m) {
+		if v := a.nextRideOf(r, m, o.Key); v != nil {
+			if err := a.site.dynamic["membership"].ExecuteTemplate(&foot, "mr-foot", v); err != nil {
+				log.Printf("ride buttons: %v", err)
+				foot.Reset()
+			}
+		}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(map[string]any{"count": o.GoingCount(), "foot": foot.String()})
 }
 
 // removeRiderAdmin takes someone off a ride from its admin page.

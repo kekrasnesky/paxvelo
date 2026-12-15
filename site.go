@@ -248,7 +248,7 @@ func newSite(cfg Config) (*Site, error) {
 			return s.pinLink(place)
 		},
 	}
-	base, err := template.New("").Funcs(funcs).ParseFS(webFS, "web/templates/layout.html", "web/templates/signature.html", "web/templates/rsvp-parts.html")
+	base, err := template.New("").Funcs(funcs).ParseFS(webFS, "web/templates/layout.html", "web/templates/signature.html", "web/templates/rsvp-parts.html", "web/templates/comments.html")
 	if err != nil {
 		return nil, err
 	}

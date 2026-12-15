@@ -39,7 +39,7 @@ func TestSwitchesSaveInTheBackground(t *testing.T) {
 	if mark := cookieNamed(w, signedInMark); mark == nil || mark.Value != "PR%7CPat%7Cdark" {
 		t.Errorf("the 204 still carries the new pv_in: %+v", mark)
 	}
-	// Signed out, it must not look saved: the page sends the form the old way.
+	// Signed out, it must not look saved: the page rolls the switch back.
 	if w := post("/membership/look", url.Values{"dark": {"yes"}}, false); w.Code == http.StatusNoContent {
 		t.Error("a signed-out device must not get a 204")
 	}
@@ -53,6 +53,18 @@ func TestSwitchesSaveInTheBackground(t *testing.T) {
 	}
 	if w := post("/membership/emails", url.Values{"t": {"nope"}, "do": {"topics"}}, false); w.Code == http.StatusNoContent {
 		t.Error("a bad link must not get a 204")
+	}
+
+	// A failed save must leave the same state on screen and in memory.
+	path := a.store.path
+	a.store.path = t.TempDir() + "/missing/store"
+	if post("/membership/look", url.Values{}, true).Code == http.StatusNoContent ||
+		post("/membership/emails", url.Values{"t": {m.Token}, "do": {"topics"}, "events": {"yes"}}, true).Code == http.StatusNoContent {
+		t.Fatal("failed writes should not be acknowledged")
+	}
+	a.store.path = path
+	if got, _ := a.store.MemberByID(m.ID); !got.Dark || !got.NoEvents || got.NoNewsletter {
+		t.Error("failed writes must leave the previous preferences intact")
 	}
 
 	js, err := os.ReadFile("web/static/site.js")

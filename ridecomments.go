@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"html/template"
 	"log"
@@ -32,7 +34,8 @@ type RideComment struct {
 	Text   string    `json:"text"`
 	Added  time.Time `json:"added"`
 	// Hidden: its author is shadowbanned, so only they see it.
-	Hidden bool `json:"hidden,omitempty"`
+	Hidden bool  `json:"hidden,omitempty"`
+	Likes  []int `json:"likes,omitempty"` // member IDs, never included in a public response
 }
 
 // SetCommentsHidden shadowbans a member, or lifts it: their comments on
@@ -140,6 +143,9 @@ type commentView struct {
 	Text                      template.HTML // escaped, line breaks as <br>
 	When, Full, ISO           string        // "Dec 10, 3:04 PM", the whole date, RFC 3339
 	Mine                      bool          // the viewer wrote it, so may delete it
+	Key, Token                string
+	Likes                     int
+	Liked                     bool
 }
 
 // commentViews are a ride's comments for the page, oldest first, with
@@ -150,8 +156,12 @@ func (a *App) commentViews(r *http.Request, o RideOcc) []commentView {
 	}
 	m, in := a.signedIn(r)
 	var photos map[int]string
+	var token string
 	if in {
 		photos = a.store.memberPhotos()
+		if a.commentsOpen(o.CalRide) {
+			token = a.formToken()
+		}
 	}
 	out := make([]commentView, 0, len(o.Comments))
 	for _, c := range o.Comments {
@@ -160,6 +170,7 @@ func (a *App) commentViews(r *http.Request, o RideOcc) []commentView {
 		}
 		t := c.Added.In(a.cfg.Location)
 		v := commentView{ID: c.ID, Name: c.Name, Initials: initials(c.Name), Photo: photos[c.Member],
+			Key: o.Key, Token: token, Likes: len(c.Likes), Liked: in && slices.Contains(c.Likes, m.ID),
 			Text: commentHTML(c.Text), When: t.Format("Jan 2, 3:04 PM"), Full: t.Format("Monday, January 2, 2006 at 3:04 PM"), ISO: t.Format(time.RFC3339),
 			Mine: in && c.Member != 0 && c.Member == m.ID}
 		out = append(out, v)
@@ -188,8 +199,120 @@ func (o RideOcc) CommentCount() int {
 	return n
 }
 
-// postComment is POST /calendar/ride/{key}/comment, from the ride page or
-// the next ride card (from=card; the card's script only checks it worked).
+// commentError keeps the ordinary form redirect for browsers without scripts.
+func commentError(w http.ResponseWriter, r *http.Request, code string) {
+	if !wantsJSON(r) {
+		rideBack(w, r, r.PathValue("key"), "err="+code+"#comments")
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusBadRequest)
+	json.NewEncoder(w).Encode(map[string]string{"error": calError[code]})
+}
+
+// After posting or deleting, redraw only the visible thread. Keep the editor
+// in the browser so the next draft and keyboard focus survive the update.
+func (a *App) commentList(w http.ResponseWriter, r *http.Request, o RideOcc, code string) {
+	if !wantsJSON(r) {
+		rideBack(w, r, o.Key, "ok="+code+"#comments")
+		return
+	}
+	views := a.commentViews(r, o)
+	count, name := len(views), "ride-list"
+	if r.PostFormValue("from") == "card" {
+		name = "recent-list"
+		views = views[max(0, count-recentComments):]
+	}
+	var buf bytes.Buffer
+	if err := a.site.dynamic["ride"].ExecuteTemplate(&buf, name, views); err != nil {
+		log.Printf("comment list: %v", err)
+		http.Error(w, "Couldn’t display comments.", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(map[string]any{"html": buf.String(), "count": count, "message": calFlash[code]})
+}
+
+// likeComment sets the requested state, so a repeated POST can't undo a like.
+func (a *App) likeComment(w http.ResponseWriter, r *http.Request) {
+	if !sameOrigin(r) {
+		http.Error(w, "Blocked a request from another website.", http.StatusForbidden)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	m, in := a.signedIn(r)
+	if !in {
+		commentError(w, r, "commentsignin")
+		return
+	}
+	on := r.PostFormValue("on")
+	if (on != "1" && on != "0") || r.PostFormValue("website") != "" || !a.riderToken(r.PostFormValue("ft"), true) {
+		commentError(w, r, "commentexpired")
+		return
+	}
+	if !a.limit.Allow("like:"+clientIP(r), 360, time.Hour) || !a.limit.Allow("like-m:"+strconv.Itoa(m.ID), 120, time.Hour) {
+		commentError(w, r, "commentlikes")
+		return
+	}
+	key, id := r.PathValue("key"), r.PathValue("id")
+	count, err := a.store.setCommentLike(key, id, m.ID, on == "1", a.commentCut())
+	switch {
+	case errors.Is(err, errCommentsClosed):
+		commentError(w, r, "commentclosed")
+	case errors.Is(err, errNotYourComment), errors.Is(err, errNoRide):
+		commentError(w, r, "commentgone")
+	case err != nil:
+		commentError(w, r, "commentsave")
+	case wantsJSON(r):
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		json.NewEncoder(w).Encode(map[string]any{"liked": on == "1", "count": count})
+	default:
+		http.Redirect(w, r, "/calendar/ride/"+url.PathEscape(key)+"#c-"+url.PathEscape(id), http.StatusSeeOther)
+	}
+}
+
+// setCommentLike never changes a slice held by another reader. A duplicate
+// request is read-only, and a failed write restores the last saved count.
+func (s *Store) setCommentLike(key, id string, member int, on bool, cut string) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, err := s.ride(key, false)
+	if err != nil {
+		return 0, err
+	}
+	if r.Held || r.Date < cut {
+		return 0, errCommentsClosed
+	}
+	i := slices.IndexFunc(r.Comments, func(x RideComment) bool {
+		return x.ID == id && (!x.Hidden || x.Member == member)
+	})
+	if i < 0 {
+		return 0, errNotYourComment
+	}
+	likes := r.Comments[i].Likes
+	j := slices.Index(likes, member)
+	if (j >= 0) == on {
+		return len(likes), nil
+	}
+	if on {
+		likes = append(slices.Clone(likes), member)
+	} else {
+		likes = slices.Delete(slices.Clone(likes), j, j+1)
+	}
+	old := r.Comments
+	r.Comments = slices.Clone(old)
+	r.Comments[i].Likes = likes
+	if err := s.save(); err != nil {
+		r.Comments = old
+		return 0, err
+	}
+	return len(likes), nil
+}
+
+// postComment is POST /calendar/ride/{key}/comment, from the ride page or the card.
 func (a *App) postComment(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("key")
 	if !sameOrigin(r) {
@@ -199,23 +322,23 @@ func (a *App) postComment(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
 	m, in := a.signedIn(r)
 	if !in {
-		rideBack(w, r, key, "err=commentsignin#comments")
+		commentError(w, r, "commentsignin")
 		return
 	}
 	if r.FormValue("website") != "" || !a.riderToken(r.FormValue("ft"), true) {
-		rideBack(w, r, key, "err=commentexpired#comments")
+		commentError(w, r, "commentexpired")
 		return
 	}
 	text := cleanComment(r.FormValue("text"))
 	if text == "" {
-		rideBack(w, r, key, "err=commenttext#comments")
+		commentError(w, r, "commenttext")
 		return
 	}
 	if !a.limit.Allow("comment:"+clientIP(r), 20, time.Hour) || !a.limit.Allow("comment-m:"+strconv.Itoa(m.ID), 10, time.Hour) {
-		rideBack(w, r, key, "err=commentlimit#comments")
+		commentError(w, r, "commentlimit")
 		return
 	}
-	_, err := a.store.UpdateRide(key, func(c *CalRide) error {
+	o, err := a.store.UpdateRide(key, func(c *CalRide) error {
 		if !a.commentsOpen(*c) {
 			return errCommentsClosed
 		}
@@ -227,16 +350,16 @@ func (a *App) postComment(w http.ResponseWriter, r *http.Request) {
 	})
 	switch {
 	case errors.Is(err, errCommentsFull):
-		rideBack(w, r, key, "err=commentfull#comments")
+		commentError(w, r, "commentfull")
 		return
 	case err != nil:
-		rideBack(w, r, key, "err=commentclosed#comments")
+		commentError(w, r, "commentclosed")
 		return
 	}
 	if a.stats != nil {
 		a.stats.Comment(time.Now()) // a count only
 	}
-	rideBack(w, r, key, "ok=commented#comments")
+	a.commentList(w, r, o, "commented")
 }
 
 // deleteComment is POST /calendar/ride/{key}/comment/{id}/delete: its
@@ -250,10 +373,11 @@ func (a *App) deleteComment(w http.ResponseWriter, r *http.Request) {
 	}
 	m, in := a.signedIn(r)
 	if !in {
-		rideBack(w, r, key, "err=commentsignin#comments")
+		commentError(w, r, "commentsignin")
 		return
 	}
-	_, err := a.store.UpdateRide(key, func(c *CalRide) error {
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	o, err := a.store.UpdateRide(key, func(c *CalRide) error {
 		i := slices.IndexFunc(c.Comments, func(x RideComment) bool { return x.ID == id && x.Member == m.ID })
 		if i < 0 {
 			return errNotYourComment
@@ -262,10 +386,10 @@ func (a *App) deleteComment(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	if err != nil {
-		rideBack(w, r, key, "err=commentgone#comments")
+		commentError(w, r, "commentgone")
 		return
 	}
-	rideBack(w, r, key, "ok=uncommented#comments")
+	a.commentList(w, r, o, "uncommented")
 }
 
 // removeCommentAdmin takes a comment off from the ride's admin page.

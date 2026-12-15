@@ -73,6 +73,36 @@
     openHash();addEventListener('hashchange',openHash);
   }
 
+  // Same-page actions reuse the server's rendered controls and validation.
+  // Keep real forms for browsers without scripts. Never retry a POST on error.
+  async function postPage(f,body,url){
+    var r=await fetch(url||f.action,{method:'POST',body:body||new URLSearchParams(new FormData(f))});
+    var page=new DOMParser().parseFromString(await r.text(),'text/html');
+    var error=page.querySelector('.cal-err,.msg.err');
+    if(error&&error.textContent.trim()&&!error.closest('#dues'))throw new Error(error.textContent.trim());
+    if(!r.ok)throw new Error('Couldn’t save. Try again.');
+    return page;
+  }
+  function swap(page,selector){
+    var old=d.querySelector(selector),fresh=page.querySelector(selector);
+    if(!old||!fresh)throw new Error('Couldn’t update this view. Check your sign-in.');
+    old.replaceWith(fresh);
+    return fresh;
+  }
+  function inPlace(selector,update,skip){
+    if(!window.fetch||!window.DOMParser)return;
+    d.addEventListener('submit',async function(e){
+      var f=e.target;
+      if(e.defaultPrevented||!f.matches(selector)||(skip&&skip(f)))return;
+      e.preventDefault();
+      if(f.hasAttribute('aria-busy'))return;
+      f.setAttribute('aria-busy','true');
+      try{await update(f,e.submitter)}
+      catch(err){toast(err instanceof TypeError?'Couldn’t save. Check your connection.':err.message,true)}
+      finally{f.removeAttribute('aria-busy')}
+    });
+  }
+
   // A kit piece's − and + beside How many (on the cart page they're buttons that save).
   d.querySelectorAll('.kit-qty').forEach(function(q){var n=q.querySelector('input');
     q.addEventListener('click',function(e){var b=e.target.closest('[data-step]');if(!b)return;
@@ -87,11 +117,10 @@
     b._v=new Promise(function(ok,no){if(window.kit3d)return ok();
       var s=d.createElement('script');s.src='/static/kit3d.js?v=__V__';s.onload=ok;s.onerror=no;d.head.appendChild(s)})
       .then(function(){return window.kit3d(box,b.dataset.kit3d,b.dataset.print)}).catch(fail)})});
-  // The cart page: a new number in How many saves it, without the Update button.
-  d.querySelectorAll('.kit-qty-form input[name=n]').forEach(function(n){
-    function save(){if(n.form.requestSubmit)n.form.requestSubmit();else n.form.submit()}
-    n.addEventListener('change',save);
-    n.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();save()}})});
+  // Delegate so newly rendered quantity rows work too.
+  d.addEventListener('change',function(e){
+    if(e.target.matches('.kit-qty-form input[name=n]'))e.target.form.querySelector('.kit-update').click();
+  });
   // The kit's cart drawer: Cart in the store's bar opens it over the page;
   // Esc, the close button or a tap outside closes it. Without scripts Cart
   // goes to the cart page.
@@ -107,6 +136,57 @@
     d.addEventListener('keydown',function(e){if(e.key==='Escape'&&!drawer.hidden)shut()});
     if(!drawer.hidden)panel.focus();
   }
+
+  // Update the cart without resetting the product options, the drawer
+  // scroll position or a note that the member is still writing.
+  inPlace('.kit-buy,.kit-qty-form,.kit-note-form,form[action="/kit/remove"]',async function(f,button){
+    var shop=d.querySelector('article.kit');
+    if(shop.hasAttribute('aria-busy'))return;
+    var body=new URLSearchParams(new FormData(f));
+    if(button&&button.name)body.set(button.name,button.value);
+    shop.setAttribute('aria-busy','true');
+    try{
+      var page=await postPage(f,body);
+      if(!page.querySelector('.kit-cart-btn'))throw new Error('Check your sign-in to update the cart.');
+      if(shop.matches('.kit-cartpage')){
+        var old=shop.querySelector('.kit-cart-grid'),next=page.querySelector('.kit-cart-grid,.kit-empty-cart');
+        if(!next)throw new Error('Couldn’t update the cart.');
+        var note=old.querySelector('.kit-note-form'),fresh=next.querySelector('.kit-note-form');
+        if(note&&fresh)fresh.replaceWith(note);
+        var index=Array.from(old.querySelectorAll('.kit-cline')).indexOf(f.closest('.kit-cline'));
+        old.replaceWith(next);
+        shop.querySelectorAll(':scope > .cal-msg').forEach(function(m){m.remove()});
+        if(index>=0&&f.matches('.kit-qty-form')){
+          var row=next.querySelectorAll('.kit-cline')[index];
+          var target=row&&row.querySelector(button&&button.name?'button[aria-label="'+button.getAttribute('aria-label')+'"]':'input[name=n]');
+          if(target)target.focus({preventScroll:true});
+        }
+        toast('Cart updated');
+      }else{
+        var freshPanel=page.querySelector('.kit-drawer-panel');
+        if(!freshPanel)throw new Error('Couldn’t update the cart.');
+        var lines=panel.querySelector('.kit-dlines'),top=lines?lines.scrollTop:0;
+        panel.replaceChildren(...freshPanel.childNodes);
+        if(f.matches('.kit-buy')){
+          opener=button;drawer.hidden=false;drawer.classList.add('open');
+        }else{
+          panel.querySelector('h2').textContent='Your cart';
+          lines=panel.querySelector('.kit-dlines');
+          if(lines)lines.scrollTop=top;
+        }
+        if(!drawer.hidden)panel.focus({preventScroll:true});
+        var cards=page.querySelectorAll('.kit-card,.kit-pdp-info');
+        shop.querySelectorAll('.kit-card,.kit-pdp-info').forEach(function(card,i){
+          var badge=cards[i]&&cards[i].querySelector('.kit-in'),old=card.querySelector('.kit-in');
+          if(old)old.remove();
+          if(badge)card.querySelector('.kit-price').after(badge);
+        });
+      }
+      var cart=shop.querySelector('.kit-cart-btn'),updated=page.querySelector('.kit-cart-btn');
+      cart.replaceChildren(...updated.childNodes);
+      cart.setAttribute('aria-label',updated.getAttribute('aria-label'));
+    }finally{shop.removeAttribute('aria-busy')}
+  });
 
   // The header slides away while you scroll down the page and comes back as
   // soon as you scroll up, so phones get the whole screen for reading. It
@@ -165,18 +245,23 @@
   // the page stays where it is instead of jumping back to the top.
   var calMain=d.querySelector('.cal-main');
   if(calMain&&window.fetch&&window.DOMParser){
+    var monthRequest=0;
     var calGo=function(url,push){
+      var current=++monthRequest;
       closePop();
+      calMain.setAttribute('aria-busy','true');
       fetch(url,{credentials:'same-origin'})
         .then(function(r){if(!r.ok)throw new Error(r.status);return r.text()})
         .then(function(html){
+          if(current!==monthRequest)return;
           var nm=new DOMParser().parseFromString(html,'text/html').querySelector('.cal-main');
           if(!nm)throw new Error('no month');
           calMain.innerHTML=nm.innerHTML;
           rcPaint(); // the month's pop-up cards (Join ride on ride cards, below)
           if(push)history.pushState({cal:1},'',url);
         })
-        .catch(function(){location.href=url});
+        .catch(function(){if(current===monthRequest)toast('Couldn’t load this month. Try again.',true)})
+        .finally(function(){if(current===monthRequest)calMain.removeAttribute('aria-busy')});
     };
     calMain.addEventListener('click',function(e){
       var a=e.target.closest('.cal-nav a, .cal-list .cal-none a');
@@ -255,10 +340,11 @@
   // Ride forms remember the name typed, so a leader types it once per browser
   var NAME='pv-leader-name';
   function savedName(){try{return localStorage.getItem(NAME)||''}catch(e){return ''}}
-  d.querySelectorAll('input[name=leader_name]').forEach(function(el){
+  d.querySelectorAll('input[name=leader_name]').forEach(rememberLeader);
+  function rememberLeader(el){
     if(!el.value)el.value=savedName();
     if(el.form)el.form.addEventListener('submit',function(){var v=el.value.trim();if(v)try{localStorage.setItem(NAME,v)}catch(e){}});
-  });
+  }
 
   // Add to the Calendar keeps what was typed when My routes or Sign in is
   // opened from it (this tab only), and puts it back on the way back. A
@@ -299,10 +385,23 @@
     });
   });
 
+  // Adding from a ride form still navigates back to that form with its route.
+  inPlace('.route-add,.route-file,.route-item form,.route-conns form[action$="/disconnect"]',async function(f){
+    var file=f.matches('.route-file'),route=d.querySelector('.route-add input[name=route]');
+    var page=await postPage(f,file?new FormData(f):null);
+    if(!page.querySelector('.route-add'))throw new Error('Sign in again to change your routes.');
+    var area=page.querySelector('.my-page');
+    if(!f.matches('.route-add'))area.querySelector('input[name=route]').value=route.value;
+    var msg=area.querySelector('.cal-msg');
+    if(msg){toast(msg.textContent.trim());msg.remove()}
+    swap(page,'.my-page');
+  },function(f){return f.matches('.route-add,.route-file')&&f.elements.back});
+
   // The Route box's picker (myroutes.go): the member's own routes, most
   // recent first, each with its shape. Picking one fills the box,
   // and the route shows above the button.
-  d.querySelectorAll('[data-route-pick]').forEach(function(wrap){
+  d.querySelectorAll('[data-route-pick]').forEach(routePicker);
+  function routePicker(wrap){
     var form=wrap.closest('form'),box=form&&form.querySelector('input[name=route]');
     if(!box)return;
     wrap.hidden=false;
@@ -356,24 +455,65 @@
       else if(e.key==='Escape'){toggle(false);open.focus()}
     });
     box.addEventListener('input',function(){if(data)showChosen()});
-    var back=new URLSearchParams(location.search).get('route'); // a route just added on My routes
+    var back=wrap.isConnected&&new URLSearchParams(location.search).get('route'); // a route just added on My routes
     if(back&&!form.hasAttribute('data-draft')){
       box.value=back;var det=wrap.closest('details');if(det)det.open=true;
       box.scrollIntoView({block:'center'});
     }
     if(box.value.trim())load().then(showChosen);
+  }
+
+  // RSVPs share one form on the event and the invitation page.
+  inPlace('.rsvp-form,.rsvp-link',async function(f){
+    var page=await postPage(f),section=f.closest('.rsvp-cal')?'.rsvp-cal':'article.rsvp';
+    var area=swap(page,section);
+    area.querySelector('.rsvp-saved')?.focus({preventScroll:true});
   });
 
-  // The leader's club email: the time left before it goes; the page
-  // reloads once it has gone
-  d.querySelectorAll('[data-left]').forEach(function(el){
+  // A change of leader or status can affect the entire ride, including
+  // available actions. Keep the live discussion, RSVP and Share controls.
+  inPlace('.lead-form,.ride-manage-form',async function(f,button){
+    var body=new URLSearchParams(new FormData(f));
+    if(button&&button.name)body.set(button.name,button.value);
+    var page=await postPage(f,body,button&&button.hasAttribute('formaction')?button.formAction:f.action);
+    var ride=page.querySelector('.ride-page'),message=ride&&ride.querySelector('.ride-a > .cal-msg');
+    if(!message)throw new Error('Couldn’t confirm the change. Check the ride.');
+    message.remove();
+    ride.querySelectorAll('[data-route-pick]').forEach(routePicker);
+    ride.querySelectorAll('input[name=leader_name]').forEach(rememberLeader);
+    ['#comments','.rsvp-cal','.ride-share'].forEach(function(selector){
+      var live=d.querySelector(selector),target=ride.querySelector(selector);
+      if(live&&target)target.replaceWith(live);
+    });
+    if(f.closest('details[open]')&&ride.querySelector('.ride-manage'))ride.querySelector('.ride-manage').open=true;
+    swap(page,'.ride-page');
+    ride.querySelectorAll('[data-left]').forEach(mailTimer);
+    toast(message.textContent.trim());
+  });
+
+  // Check the scheduled email in place instead of reloading over a draft.
+  d.querySelectorAll('[data-left]').forEach(mailTimer);
+  function mailTimer(el){
     var end=Date.now()+(+el.getAttribute('data-left'))*1000;
     (function tick(){
+      if(!el.isConnected)return;
       var s=Math.max(0,Math.round((end-Date.now())/1000));
       el.textContent=Math.floor(s/60)+':'+('0'+s%60).slice(-2);
-      if(s>0)setTimeout(tick,1000);else setTimeout(function(){location.replace(location.pathname)},25000);
+      if(s>0){setTimeout(tick,1000);return}
+      setTimeout(async function(){
+        if(!el.isConnected)return;
+        try{
+          var r=await fetch(location.pathname,{cache:'no-store'});
+          if(!r.ok)throw new Error(r.status);
+          var page=new DOMParser().parseFromString(await r.text(),'text/html');
+          if(!page.querySelector('.ride-page')||page.querySelector('.club-mail'))return tick();
+          el.closest('.club-mail')?.remove();
+          var sent=page.querySelector('.ride-manage-mail'),current=d.querySelector('.ride-manage-mail');
+          if(sent&&current)current.replaceWith(sent);
+        }catch(err){tick()}
+      },25000);
     })();
-  });
+  }
 
   // Forms that ask first (step down, cancel a ride): the question is in
   // data-confirm, on the form or the button pressed, since the page's
@@ -381,7 +521,7 @@
   d.addEventListener('submit',function(e){
     var q=(e.submitter&&e.submitter.getAttribute('data-confirm'))||e.target.getAttribute('data-confirm');
     if(q&&!confirm(q))e.preventDefault();
-  });
+  },true); // before any delegated in-place submit handler
 
   // Waiver signatures: drawn with a finger, stylus or mouse (pointer events
   // cover all three). The strokes are kept as fractions of the box, so they
@@ -473,25 +613,44 @@
     es.forEach(function(e){if(e.intersectionRatio>=.15){var p=heroVid.play();if(p&&p.catch)p.catch(function(){})}else heroVid.pause()});
   },{threshold:[0,.15]}).observe(heroVid);
 
-  // Switches that save as soon as they're changed (club emails on the
-  // membership page, and on its card); without scripts, a Save button shows
-  // instead. They save in the background (the server answers 204 to the
-  // X-Autosave header, no redirect), so the page and the card stay as they
-  // are; anything unexpected sends the form the old way. The Dark mode switch
-  // turns the page at once.
+  // Keep one save in flight per form. A burst of changes sends only its
+  // latest snapshot next. defaultChecked tracks the last confirmed state.
+  async function saveSwitches(f){
+    if(f.hasAttribute('aria-busy'))return;
+    f.setAttribute('aria-busy','true');
+    var boxes=Array.from(f.querySelectorAll('input[type=checkbox]')),status=f.querySelector('.pref-status');
+    clearTimeout(status.timer);
+    status.textContent='Saving…';
+    do{
+      var body=new URLSearchParams(new FormData(f)),saved=false;
+      try{
+        var r=await fetch(f.action,{method:'POST',body:body,redirect:'error',headers:{'X-Autosave':'1'}});
+        saved=r.status===204;
+      }catch(err){}
+      if(saved)boxes.forEach(function(x){x.defaultChecked=body.has(x.name)});
+    }while(boxes.some(function(x){return x.checked!==body.has(x.name)}));
+    f.removeAttribute('aria-busy');
+    if(!saved){
+      boxes.forEach(function(x){
+        x.checked=x.defaultChecked;
+        if(x.hasAttribute('data-dark'))root.classList.toggle('dark',x.checked);
+      });
+      status.textContent='';
+      toast('Settings couldn’t be saved. Try again.',true);
+    }else{
+      status.textContent='Saved';
+      status.timer=setTimeout(function(){status.textContent=''},1600);
+    }
+  }
   d.addEventListener('change',function(e){
     var f=e.target.form;
     if(!f||!f.hasAttribute('data-autosave'))return;
-    var dark=e.target.hasAttribute('data-dark');
-    if(dark)root.classList.toggle('dark',e.target.checked);
-    // only the plain switches; a form with a file (My routes' GPX) submits as it is
-    if(!window.fetch||!window.FormData||f.querySelector('input[type=file]')){f.submit();return}
-    fetch(f.action,{method:'POST',body:new URLSearchParams(new FormData(f)),credentials:'same-origin',headers:{'X-Autosave':'1'}})
-      .then(function(r){
-        if(r.status!==204)throw new Error(r.status);
-        if(!dark)toast('Saved');
-      })
-      .catch(function(){f.submit()});
+    if(e.target.hasAttribute('data-dark'))root.classList.toggle('dark',e.target.checked);
+    if(f.requestSubmit)f.requestSubmit();else f.querySelector('button[type=submit]').click();
+  });
+  d.addEventListener('submit',function(e){
+    if(e.defaultPrevented||!window.fetch||!e.target.matches('.email-prefs[data-autosave]'))return;
+    e.preventDefault();saveSwitches(e.target);
   });
 
   // My Membership: a To do button (Sign, Add) opens its form, folded away
@@ -517,6 +676,82 @@
   if(location.hash)openAt(location.hash.slice(1));
   if(d.readyState==='complete')toMistake();else addEventListener('load',toMistake);
 
+  // Dues may show a retry button after a partial cancellation. Always
+  // render the server's outcome, never assume a subscription was stopped.
+  inPlace('#dues form',async function(f){
+    var page=await postPage(f);
+    if(!page.querySelector('#dues [role=status],#dues [role=alert]'))throw new Error('Couldn’t confirm auto-renew. Check your membership.');
+    swap(page,'#dues');
+  });
+  inPlace('form[action="/membership/household#household"]',async function(f){
+    var page=await postPage(f),msg=page.querySelector('#membership > .cal-msg');
+    if(!msg)throw new Error('Couldn’t confirm this change. Check your membership.');
+    toast(msg.textContent.trim());
+    if(f.elements.do.value==='send')return;
+    if(mm){
+      page.querySelectorAll('#todo a[data-open],#household a[data-open]').forEach(function(a){a.href='/membership'+a.hash});
+      var count=page.querySelector('#todo .mm-n'),due=mm.querySelector('.mm-due,.mm-ok');
+      if(due){
+        due.className=count?'mm-due':'mm-ok';
+        due.textContent=count?count.textContent+' to do':'All set';
+      }
+    }else{
+      var old=d.querySelector('#add-adult'),next=page.querySelector('#add-adult');
+      if(!next)old?.remove();
+      else if(!old)d.querySelector('#minor-sign').before(next);
+      else if(f.elements.do.value==='add')old.replaceWith(next);
+    }
+    swap(page,'#household');
+    swap(page,'#todo,.mm-allset');
+    mmFit();
+  });
+
+  // The profile form leaves the ride, settings and other unfinished forms alone.
+  inPlace('#details form[action="/membership#details"]',async function(f){
+    var page=await postPage(f);
+    if(!page.querySelector('#saved'))throw new Error('Couldn’t save your details. Check your sign-in.');
+    var photo=d.querySelector('.mm-photo'),incoming=page.querySelector('.mm-photo');
+    if(photo&&incoming)incoming.replaceWith(photo);
+    var account=swap(page,'#account');
+    swap(page,'#todo,.mm-allset');
+    account.querySelectorAll('input[type=tel][pattern]').forEach(phoneFormat);
+    account.querySelector('[data-open]')?.focus({preventScroll:true});
+    if(location.hash==='#details')history.replaceState(null,'',location.pathname+location.search+'#account');
+  });
+  inPlace('#settings form[action="/unsubscribe"],#settings form[action^="/membership/emails"]:not([data-autosave])',async function(f){
+    var emails=d.querySelector('#settings .mm-switches dd'),off=f.matches('[action="/unsubscribe"]');
+    if(emails.querySelector('[aria-busy]'))throw new Error('Please wait for settings to save.');
+    var page=await postPage(f);
+    if(off){
+      var back=page.querySelector('.form-card form[action^="/membership/emails"]');
+      if(!back)throw new Error('Couldn’t update emails. Check your sign-in.');
+      emails.replaceChildren('Off',back);
+      f.remove();
+      back.querySelector('button').focus({preventScroll:true});
+    }else{
+      var prefs=page.querySelector('.email-prefs[data-autosave]:not(#look)'),unsub=page.querySelector('#settings form[action="/unsubscribe"]');
+      if(!prefs||!unsub||!page.querySelector('#emails'))throw new Error('Couldn’t update emails. Check your sign-in.');
+      emails.replaceChildren(prefs);
+      d.querySelector('#settings .mm-acts').prepend(unsub);
+      prefs.querySelector('input[type=checkbox]').focus({preventScroll:true});
+    }
+    d.querySelector('#settings .cal-msg')?.remove();
+    toast(off?'Club emails are off.':page.querySelector('#emails').textContent.trim());
+  });
+
+  async function updatePhoto(f,body){
+    var page=await postPage(f,body);
+    if(!page.querySelector('#account .cal-msg'))throw new Error('Couldn’t update your photo.');
+    var face=d.querySelector('.mm-bar .mm-face'),fresh=page.querySelector('.mm-bar .mm-face');
+    if(face.matches('label'))face.replaceWith(fresh);
+    else face.replaceChildren(fresh.querySelector('img')||page.querySelector('.mm-photo .mm-face').textContent);
+    var photo=swap(page,'.mm-photo');
+    myPhoto(photo.querySelector('form[data-photo]'));
+    d.querySelectorAll('#account > .cal-msg,#account > .msg.err').forEach(function(m){m.remove()});
+    toast(page.querySelector('#account .cal-msg').textContent);
+  }
+  inPlace('.mm-photo form:not([data-photo])',function(f){return updatePhoto(f,new FormData(f))});
+
   // My Membership's photo: picking one opens a round crop (drag to move,
   // slider to zoom), and Save sends that square as a JPG. Without scripts
   // the picked file goes as it is, and the server takes its middle square.
@@ -527,7 +762,7 @@
     file.addEventListener('change',function(){
       var pick=file.files&&file.files[0];if(!pick)return;
       var url=URL.createObjectURL(pick),img=new Image();
-      img.onerror=function(){URL.revokeObjectURL(url);f.submit()}; // let the server say what's wrong
+      img.onerror=function(){URL.revokeObjectURL(url);file.value='';toast('Choose a JPG or PNG photo.',true)};
       img.onload=function(){sheet(img,url)};
       img.src=url;
     });
@@ -573,15 +808,8 @@
         var o=d.createElement('canvas');o.width=o.height=OUT;draw(o,OUT);
         o.toBlob(function(b){
           var fd=new FormData();fd.append('t',f.querySelector('[name=t]').value);fd.append('photo',b,'photo.jpg');
-          fetch(f.action,{method:'POST',body:fd,credentials:'same-origin'})
-            .then(function(r){
-              if(!r.ok)throw new Error(r.status);
-              // Back on the page it was sent from (a second change): the
-              // same address only scrolls, so load it again to show the photo.
-              var to=r.url.split('#')[0];
-              if(to===location.href.split('#')[0])location.reload();else location.href=to+'#account';
-            })
-            .catch(function(){save.disabled=false;err.hidden=false;err.textContent='That didn’t save. Try again.'});
+          updatePhoto(f,fd).then(close)
+            .catch(function(e){save.disabled=false;err.hidden=false;err.textContent=e instanceof TypeError?'That didn’t save. Try again.':e.message});
         },'image/jpeg',.9);
       });
       dlg.showModal();
@@ -611,7 +839,8 @@
 
   // Join form: write phone numbers as 301-555-0123 while they're typed. One
   // from another country, typed with its + code, stays as it's typed.
-  d.querySelectorAll('form.join input[type=tel][pattern]').forEach(function(el){
+  d.querySelectorAll('form.join input[type=tel][pattern]').forEach(phoneFormat);
+  function phoneFormat(el){
     function fmt(){
       if(/^\s*\+(?!\s*1)/.test(el.value))return;
       // Count the digits before the cursor, so it can go back after the same
@@ -628,7 +857,7 @@
     }
     el.addEventListener('input',fmt);
     if(el.value)fmt();
-  });
+  }
 
   // Join form: the signature's printed name follows the first and last name
   // typed above, until it's changed by hand
@@ -900,6 +1129,7 @@
       each('.push-on',function(x){x.hidden=v||!can||Notification.permission==='denied'});
     }
     function show(t){boxes().forEach(function(x){x.checked=t.indexOf(x.value)>=0})}
+    var confirmedTopics=['changes','news'];
     function key(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';var r=atob(s),a=new Uint8Array(r.length);for(var i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return a}
     function post(path,body){return fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}
     function busy(v){btns.forEach(function(x){x.disabled=v});each('.push-panel button,.push-panel input',function(x){x.disabled=v})}
@@ -910,7 +1140,7 @@
       return post('/push/topics',t?{endpoint:s.endpoint,topics:t}:{endpoint:s.endpoint}).then(function(r){
         if(r.status===404)return gone(s).then(function(){throw 404});
         if(!r.ok)throw r.status;
-        return r.json().then(function(j){show(j.topics||[])});
+        return r.json().then(function(j){confirmedTopics=j.topics||[];show(confirmedTopics)});
       });
     }
     set(false);
@@ -946,14 +1176,14 @@
         fetch('/push/key').then(function(r){return r.json()}).then(function(k){
           return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key(k.key)});
         }).then(function(s){
-          return post('/push/subscribe',s.toJSON()).then(function(r){if(!r.ok){s.unsubscribe();throw r.status}show(['changes','news']);set(true)});
+          return post('/push/subscribe',s.toJSON()).then(function(r){if(!r.ok){s.unsubscribe();throw r.status}confirmedTopics=['changes','news'];show(confirmedTopics);set(true)});
         }).catch(function(){set(false)}).then(function(){busy(false)});
       })});
       boxes().forEach(function(x){x.addEventListener('change',function(){
         var p=x.closest('.push-panel'),t=boxes().filter(function(y){return y.closest('.push-panel')===p&&y.checked}).map(function(y){return y.value});
         show(t);busy(true);
         reg.pushManager.getSubscription().then(function(s){if(!s)return set(false);return topics(s,t)})
-          .catch(function(){}).then(function(){busy(false)});
+          .catch(function(){show(confirmedTopics);toast('Couldn’t save alerts. Try again.',true)}).then(function(){busy(false)});
       })});
       each('.push-off',function(o){o.addEventListener('click',function(){
         busy(true);
@@ -966,13 +1196,10 @@
   })();
   d.querySelectorAll('[data-reload]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();location.reload()})});
 
-  // Join ride (imin.go). On phones and tablets the bar along the bottom opens
-  // the form as a sheet; everywhere, the form and Can't make it send without
-  // leaving the page: the answer is the ride page itself, so Who's going and
-  // the bar are swapped for the new ones and its message shows as a toast.
-  // Anything unexpected sends the form the old way.
   // A short message at the top that slides away (Join ride, comments)
   var toast=function(text,bad){ // bad: a problem (a ! instead of the check)
+    var previous=d.querySelector('.toast');
+    if(previous)previous.remove();
     var t=d.createElement('div');
     t.className=bad?'toast bad':'toast';t.setAttribute('role',bad?'alert':'status');
     t.innerHTML='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="'+(bad?'M12 7v6M12 17h.01':'M20 6 9 17l-5-5')+'"/></svg>';
@@ -987,16 +1214,92 @@
     var f=e.target.closest&&e.target.closest('.rc-form,.mr-cform');
     if(!f||e.target.tagName!=='TEXTAREA')return;
     e.preventDefault();
-    if(f.requestSubmit)f.requestSubmit();else if(f.reportValidity())f.submit();
+    if(f.requestSubmit)f.requestSubmit();else f.querySelector('button').click();
   });
-  // the ride page's form posts the old way: once
-  d.addEventListener('submit',function(e){
+  // The heart responds immediately. The server confirms the count without
+  // sending other members' identities or reloading the ride.
+  function paintLike(f,liked,count){
+    var b=f.querySelector('button');
+    f.elements.on.value=liked?'0':'1';
+    b.setAttribute('aria-pressed',liked);
+    b.title=liked?'Unlike':'Like';
+    b.querySelector('span').textContent=count||'Like';
+    f.querySelector('[role=status]').textContent=count+(count===1?' like':' likes');
+  }
+  function setCount(el,selector,n){
+    if(!el)return;
+    var badge=el.querySelector(selector);
+    if(!n){if(badge)badge.remove();return}
+    if(!badge){
+      badge=d.createElement('span');
+      if(selector[0]==='.')badge.className=selector.slice(1);
+      el.appendChild(badge);
+    }
+    badge.textContent=n;
+  }
+  d.addEventListener('submit',async function(e){
     var f=e.target;
-    if(e.defaultPrevented||!f.matches('.rc-form'))return;
-    if(f.dataset.sent)e.preventDefault();else f.dataset.sent='1';
+    if(e.defaultPrevented||!window.fetch||!f.matches('.rc-form,.mr-cform,.rc-del,.comment-like'))return;
+    e.preventDefault();
+    var thread=f.closest('#comments,#mr-comments'),like=f.matches('.comment-like');
+    if(thread.hasAttribute('aria-busy')||f.hasAttribute('aria-busy'))return;
+    var body=new URLSearchParams(new FormData(f)),editor=f.querySelector('textarea');
+    var btn=f.querySelector('button'),busy=like?f:thread;
+    if(editor&&!editor.value.trim()){editor.focus();toast('Type a comment.',true);return}
+    busy.setAttribute('aria-busy','true');
+    if(like){
+      var was=body.get('on')==='0',count=parseInt(btn.querySelector('span').textContent,10)||0;
+      paintLike(f,!was,count+(was?-1:1));
+    }else btn.disabled=true;
+    var problem;
+    try{
+      var r=await fetch(f.action,{method:'POST',body:body,headers:{Accept:'application/json'},redirect:'error'});
+      var result=await r.json();
+      if(!r.ok||result.error){problem=result.error;throw new Error(r.status)}
+      if(like){
+        paintLike(f,result.liked,result.count);
+        return;
+      }
+      var card=thread.id==='mr-comments',list=thread.querySelector('ol');
+      var temp=d.createElement('template');
+      temp.innerHTML=result.html;
+      var next=temp.content.querySelector('ol');
+      // Preserve any heart that was already being saved when the post began.
+      list.querySelectorAll('.comment-like[aria-busy]').forEach(function(pending){
+        var match=Array.from(next.querySelectorAll('.comment-like')).find(function(x){return x.getAttribute('action')===pending.getAttribute('action')});
+        if(match)match.replaceWith(pending);
+      });
+      list.replaceWith(next);
+      thread.querySelectorAll('.cal-msg').forEach(function(el){el.remove()});
+      setCount(thread.querySelector('h2,h3'),card?'.mm-n':'.rc-n',result.count);
+      if(card){
+        var ride=thread.closest('.mm-ride'),pill=ride.querySelector('.mr-cbtn');
+        setCount(pill,'span',result.count);
+        d.querySelectorAll('.ride-card .rc-link').forEach(function(link){
+          if(link.pathname!=='/calendar/ride/'+ride.dataset.key)return;
+          var foot=link.closest('.ride-card').querySelector('.rc-foot'),badge=foot.querySelector('.rc-count');
+          if(!badge){badge=d.createElement('span');badge.className='rc-count';foot.appendChild(badge)}
+          badge.replaceChildren(pill.querySelector('svg').cloneNode(true),String(result.count));
+          badge.title=result.count+(result.count===1?' comment':' comments');
+        });
+        mmFit();mmPeek();
+      }
+      if(editor&&editor.value===body.get('text')){
+        editor.value='';
+        if(!card||!mm||mmIsOpen())f.scrollIntoView({block:'nearest'});
+      }
+      if(!editor&&d.activeElement===d.body)thread.querySelector('textarea')?.focus({preventScroll:true});
+      toast(result.message);
+    }catch(err){
+      if(like)paintLike(f,was,count);
+      toast(problem||'Couldn’t update comments. Try again.',true);
+    }finally{
+      busy.removeAttribute('aria-busy');
+      btn.disabled=false;
+    }
   });
-  addEventListener('pageshow',function(){d.querySelectorAll('.rc-form[data-sent]').forEach(function(f){delete f.dataset.sent})});
-  if(d.querySelector('.going-act')&&window.fetch&&window.DOMParser){
+  // Join ride on the ride page. Swap the list and action bar in place.
+  if(d.querySelector('.ride-page')&&window.fetch&&window.DOMParser){
     var phone=matchMedia('(max-width:1099px)'),scrim=null,opener=null;
     var setSheet=function(open){
       var f=d.getElementById('in-form');
@@ -1022,7 +1325,9 @@
       var f=e.target;
       if(e.defaultPrevented||!(f.matches('.in-form')||f.matches('.out-form')))return;
       e.preventDefault();
-      var btn=f.querySelector('[type=submit]');if(btn)btn.disabled=true;
+      var btn=f.querySelector('[type=submit]');
+      if(btn&&btn.disabled)return;
+      if(btn)btn.disabled=true;
       fetch(f.action,{method:'POST',body:new URLSearchParams(new FormData(f)),credentials:'same-origin'})
         .then(function(r){if(!r.ok||r.url.indexOf('/calendar/ride/')<0)throw new Error(r.status);return r.text()})
         .then(function(html){
@@ -1042,7 +1347,7 @@
           var ok=nd.querySelector('.cal-msg:not(.cal-err)');
           if(ok)toast(ok.textContent);
         })
-        .catch(function(){f.submit()});
+        .catch(function(){if(btn)btn.disabled=false;toast('Couldn’t update this ride. Try again.',true)});
     });
   }
 
@@ -1247,34 +1552,59 @@
       if(!root.classList.contains('menu-open')&&!(dd&&dd.classList.contains('open')))mmDismiss();
     },true);
   }
-  // Join ride, You're in (tap again: off the ride) and comments on the ride
-  // part (the card, and /membership): sent without leaving the page, then the
-  // ride is drawn again (?after=). It never goes to the ride's page (all of it is here): a .cal-err answer (ride full,
-  // closed) or a failure shows as a toast and the button works again; once it
-  // went through, a failure to redraw reloads this page (never a second post).
+  // Update all copies of this ride together. Only the attendance row
+  // changes on the membership card, keeping the map and comment draft.
+  var joining=new Set();
+  async function changeAttendance(url,body,key,on){
+    if(joining.has(key))return;
+    joining.add(key);
+    var ride=d.querySelector('.mm-ride'),problem;
+    if(ride&&ride.dataset.key!==key)ride=null;
+    if(ride)body.set('foot','1');
+    var buttons=Array.from(d.querySelectorAll('.rc-in')).filter(function(b){return b.dataset.key===key});
+    if(ride)buttons.push(ride.querySelector('.mr-foot'));
+    buttons.forEach(function(b){b.setAttribute('aria-busy','true')});
+    try{
+      var r=await fetch(url,{method:'POST',body:body,headers:{Accept:'application/json'}});
+      if(!r.ok||r.redirected){
+        var err=new DOMParser().parseFromString(await r.text(),'text/html').querySelector('.cal-err');
+        if(err)problem=err.textContent.trim();
+        throw new Error(r.status);
+      }
+      var result=await r.json();
+      if(mine){
+        var i=mine.in.indexOf(key);
+        if(on){if(i>=0)mine.in.splice(i,1)}else if(i<0)mine.in.push(key);
+      }
+      d.querySelectorAll('.rc-in').forEach(function(x){
+        if(x.dataset.key!==key)return;
+        rcSet(x,!on);rcCount(x.closest('.ride-card'),result.count);
+      });
+      if(ride){
+        if(!result.foot){toast('Ride updated. Check the ride page for the latest list.');return}
+        var old=ride.querySelector('.mr-foot'),comments=old.querySelector('.mr-cbtn');
+        var focus=old.contains(d.activeElement);
+        var temp=d.createElement('template');
+        temp.innerHTML=result.foot;
+        var foot=temp.content.querySelector('.mr-foot');
+        if(comments&&foot.querySelector('.mr-cbtn'))foot.querySelector('.mr-cbtn').replaceWith(comments);
+        ride.classList.toggle('is-in',!on);
+        old.replaceWith(foot);
+        if(focus)foot.querySelector('button,a.mr-waiver')?.focus({preventScroll:true});
+        mmFit();mmPeek();
+      }
+      toast(on?'Got it. You\u2019re off the list.':'You\u2019re in. See you there!');
+    }catch(err){toast(problem||'Couldn’t update this ride. Try again.',true)}
+    finally{
+      buttons.forEach(function(b){b.removeAttribute('aria-busy')});
+      joining.delete(key);
+    }
+  }
   d.addEventListener('submit',function(e){
-    var f=e.target,ride=f.closest&&f.closest('.mm-ride');
-    if(e.defaultPrevented||!ride||!f.matches('.mr-join,.mr-out,.mr-cform')||!window.fetch||!window.DOMParser)return;
+    var f=e.target;
+    if(e.defaultPrevented||!f.matches('.mr-join,.mr-out')||!window.fetch)return;
     e.preventDefault();
-    var btn=f.querySelector('button,[type=submit]');
-    if(btn&&btn.disabled)return; // already sending
-    if(btn)btn.disabled=true;
-    var key=ride.getAttribute('data-key')||'',said=f.matches('.mr-cform'),out=f.matches('.mr-out');
-    var failed=function(text){if(btn)btn.disabled=false;toast(text||'That didn\u2019t go through. Try again.',true)};
-    fetch(f.action,{method:'POST',body:new URLSearchParams(new FormData(f)),credentials:'same-origin'})
-      .then(function(r){return r.text().then(function(html){return {ok:r.ok,html:html}})})
-      .then(function(a){
-        var err=new DOMParser().parseFromString(a.html,'text/html').querySelector('.cal-err');
-        if(err||!a.ok){failed(err&&err.textContent.trim());return}
-        return mmGet('?after='+encodeURIComponent(key)).then(function(el){
-          var n=el&&el.querySelector('.mm-ride');
-          if(!n||!d.contains(ride))throw new Error('gone');
-          n=d.importNode(n,true);ride.replaceWith(n);mmFit();mmPeek();
-          if(said){var c=n.querySelector('#mr-comments');if(c)c.scrollIntoView({block:'nearest'});toast('Comment posted')}
-          if(out)toast('Got it. You\u2019re off the list.');
-        }).catch(function(){location.reload()});
-      })
-      .catch(function(){failed()});
+    changeAttendance(f.action,new URLSearchParams(new FormData(f)),f.closest('.mm-ride').dataset.key,f.matches('.mr-out'));
   });
 
   // Send to Garmin (garmin.go), on the ride page and the My Membership card:
@@ -1319,10 +1649,9 @@
     d.querySelectorAll('.rc-in').forEach(function(b){rcSet(b,mine.in.indexOf(b.getAttribute('data-key'))>=0)});
   }
   // the card's "N going", when it counts ride joins (not an event's RSVP)
-  function rcCount(card,by){
+  function rcCount(card,n){
     var g=card&&card.querySelector('.rc-going[data-in]'),t=g&&g.lastChild;
     if(!t||t.nodeType!==3)return;
-    var n=Math.max(0,(parseInt(t.nodeValue,10)||0)+by);
     t.nodeValue=n+' going';g.hidden=!n;
   }
   var rode=function(v){try{if(v===undefined)return localStorage.getItem('pv_rode')==='1';if(v)localStorage.setItem('pv_rode','1');else localStorage.removeItem('pv_rode')}catch(e){}return false};
@@ -1341,20 +1670,7 @@
       e.preventDefault();
       if(b.getAttribute('aria-busy'))return; // already sending
       var key=b.getAttribute('data-key')||'',on=b.classList.contains('is-in');
-      b.setAttribute('aria-busy','true');
-      fetch('/calendar/ride/'+encodeURIComponent(key)+(on?'/out':'/in'),{method:'POST',body:new URLSearchParams({ft:mine.ft,website:''}),credentials:'same-origin'})
-        .then(function(r){
-          if(!r.ok||!(on?/[?&]ok=out(&|$)/:/[?&]ok=in(first)?(&|$)/).test(r.url))throw new Error('no');
-          var i=mine.in.indexOf(key);
-          if(on){if(i>=0)mine.in.splice(i,1)}else if(i<0)mine.in.push(key);
-          d.querySelectorAll('.rc-in').forEach(function(x){
-            if(x.getAttribute('data-key')!==key)return;
-            rcSet(x,!on);rcCount(x.closest('.ride-card'),on?-1:1);
-          });
-          b.removeAttribute('aria-busy');
-          toast(on?'Got it. You\u2019re off the list.':'You\u2019re in. See you there!');
-        })
-        .catch(function(){location.assign(b.href)});
+      changeAttendance('/calendar/ride/'+encodeURIComponent(key)+(on?'/out':'/in'),new URLSearchParams({ft:mine.ft,website:''}),key,on);
     });
     // a link acting as a button: Space presses it too
     d.addEventListener('keydown',function(e){

@@ -223,6 +223,7 @@ page's messages. */}}
           <input type="hidden" name="t" value="{{.Token}}"><input type="hidden" name="do" value="topics">
           <label class="switch"><input type="checkbox" name="newsletter" value="yes"{{if $m.Wants "newsletter"}} checked{{end}}><span class="switch-track" aria-hidden="true"></span><span>Newsletter</span></label>
           <label class="switch"><input type="checkbox" name="events" value="yes"{{if $m.Wants "events"}} checked{{end}}><span class="switch-track" aria-hidden="true"></span><span>Calendar events</span></label>
+          <span class="pref-status" role="status"></span>
           <button class="btn btn-quiet save-prefs" type="submit">Save</button>
         </form>
         {{else if $m.Unconfirmed}}Off until you confirm your email
@@ -231,6 +232,7 @@ page's messages. */}}
       <div class="mm-switches signed-only"><dt>Display</dt><dd>
         <form class="email-prefs" id="look" method="post" action="/membership/look#look" data-autosave>
           <label class="switch"><input type="checkbox" name="dark" value="yes" data-dark{{if $m.Dark}} checked{{end}}><span class="switch-track" aria-hidden="true"></span><span>Dark mode</span></label>
+          <span class="pref-status" role="status"></span>
           <button class="btn btn-quiet save-prefs" type="submit">Save</button>
         </form>
       </dd></div>
@@ -277,7 +279,7 @@ The closed card shows the top and foot; open, .mr-more too. */}}
       {{with .When}}<span class="mr-when">{{.}}</span>{{end}}
     </div>
   </div>
-  <div class="mr-foot">
+  {{block "mr-foot" .}}{{$r := .Ride}}<div class="mr-foot">
     {{with .Faces}}<span class="mr-faces" aria-hidden="true">{{range .}}{{if .Photo}}<img src="{{.Photo}}" alt="">{{else}}<span>{{.Initials}}</span>{{end}}{{end}}{{with $.More}}<span class="mr-plus">+{{.}}</span>{{end}}</span>{{end}}
     {{with .Going}}<span class="mr-count">{{.}} going</span>{{end}}
     {{if or .Comments .CanComment}}<a class="mr-pill mr-cbtn" href="#mr-comments" title="Comments">{{icon "message"}}{{with .Comments}}<span>{{.}}</span>{{end}}</a>{{end}}
@@ -288,7 +290,7 @@ The closed card shows the top and foot; open, .mr-more too. */}}
       <span class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></span>
       <button class="btn mr-act">Join ride</button>
     </form>{{end}}
-  </div>
+  </div>{{end}}
   <div class="mr-more">
     <div class="mr-links"><a class="mr-pill mr-cal" href="/calendar">{{icon "calendar"}}<span>Full calendar</span></a>{{if not .Map}}{{with .Directions}}<a class="mr-pill mr-dir" href="{{.}}" target="_blank" rel="noopener">{{icon "pin"}}<span>Directions</span></a>{{end}}{{end}}{{with .Garmin}}<form class="garmin-send" method="post" action="{{.}}"><button class="mr-pill mr-garmin" type="submit">{{icon "send"}}<span>Send to Garmin</span></button></form>{{end}}</div>
     {{with .Map}}<a class="mr-map" href="{{$.Directions}}" target="_blank" rel="noopener"><img src="{{.}}" alt="Map of the start{{with $r.Place}}: {{.}}{{end}}" loading="lazy"><span>Directions</span></a>{{end}}
@@ -298,7 +300,7 @@ The closed card shows the top and foot; open, .mr-more too. */}}
     </div>{{end}}
     {{if or .Recent .CanComment}}<div class="mr-sec" id="mr-comments">
       <h3>Comments{{with .Comments}} <span class="mm-n">{{.}}</span>{{end}}</h3>
-      {{with .Recent}}<ol class="mr-comments">{{range .}}<li><span class="mr-face">{{if .Photo}}<img src="{{.Photo}}" alt="">{{else}}{{.Initials}}{{end}}</span><div><p class="mr-meta"><b>{{.Name}}</b> <time datetime="{{.ISO}}" title="{{.Full}}">{{.When}}</time></p><p class="mr-text">{{.Text}}</p></div></li>{{end}}</ol>{{end}}
+      {{template "recent-list" .Recent}}
       {{if .CanComment}}<form class="mr-cform" method="post" action="/calendar/ride/{{$r.Key}}/comment"><textarea name="text" maxlength="500" rows="1" required placeholder="Add a comment" aria-label="Comment"></textarea><input type="hidden" name="ft" value="{{.Token}}"><input type="hidden" name="from" value="card"><span class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></span><button class="btn btn-sm">Post</button></form>{{end}}
     </div>{{end}}
   </div>

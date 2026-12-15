@@ -89,18 +89,9 @@
   {{if or .Comments .CanComment}}<section class="ride-comments" id="comments">
     <h2>Comments{{with len .Comments}} <span class="rc-n">{{.}}</span>{{end}}</h2>
     {{with .CommentMsg}}<p class="cal-msg" role="status">{{.}}</p>{{end}}{{with .CommentErr}}<p class="cal-msg cal-err" role="alert">{{.}}</p>{{end}}
-    {{with .Comments}}<ol class="rc-list">{{range .}}
-      <li class="rc-item" id="c-{{.ID}}">
-        <span class="rc-face">{{with .Photo}}<img src="{{.}}" alt="">{{else}}<span>{{.Initials}}</span>{{end}}</span>
-        <div class="rc-body">
-          <div class="rc-meta"><b>{{.Name}}</b> <time datetime="{{.ISO}}" title="{{.Full}}">{{.When}}</time>{{if .Mine}}
-            <form class="rc-del" method="post" action="/calendar/ride/{{$r.Key}}/comment/{{.ID}}/delete"><button class="link-button" data-confirm="Delete this comment?">Delete</button></form>{{end}}</div>
-          <p class="rc-text">{{.Text}}</p>
-        </div>
-      </li>{{end}}
-    </ol>{{end}}
+    {{template "ride-list" .Comments}}
     {{if .CanComment}}{{if .SignedName}}<form class="rc-form" method="post" action="/calendar/ride/{{$r.Key}}/comment">
-      <textarea name="text" maxlength="500" rows="2" required placeholder="Add a comment" aria-label="Comment"></textarea>
+      <textarea name="text" maxlength="500" rows="1" required placeholder="Add a comment" aria-label="Comment"></textarea>
       <input type="hidden" name="ft" value="{{.Token}}">
       <span class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></span>
       <button class="btn btn-sm">Post</button>

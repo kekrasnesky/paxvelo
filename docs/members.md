@@ -49,6 +49,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
   - **Membership** (Dues with the date an admin marked them paid, `Member.PaidOn`, and Turn off auto-renew; Waiver; Other adults; Riders under 18)
   - **My details** (`#account`: Photo, Email, Phone, Emergency, Riding with Update my details)
   - and **Settings** (`#settings`: the email switches, Dark mode; Unsubscribe from everything and Sign out under it).
+  - With scripts, profile edits, photo changes, household actions, email choices and turning off auto-renew update the relevant section in place. Sign out and waiver forms still navigate.
 - The long forms (waiver, details, Add an adult, Sign for a rider under 18) are folded `details.mm-form` under their box,
   - hidden while closed (`.js .mm-form:not([open])`; without scripts their line shows and opens them) and opened only by the link in their row (Waiver's Sign the waiver, Riding's Update my details, Other adults' Add an adult, Riders under 18's Sign for a rider under 18) or their To do button
 - open, their line is the form's title and closes it (the card leaves them out and the messages too: its links open `/membership#id`), opened by their To do button or link (`a[data-open]` in site.js, or the page opened at their `#id`),
@@ -324,6 +325,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 #### `/kit/cart`
 
+- Cart actions update the drawer, quantities and totals in place. Changing quantities preserves an unsaved note. Checkout still opens its own page.
 - the lines with − and + (`POST /kit/qty`, the buttons' `qty` or the box's `n`; 0 takes it out), Remove (`/kit/remove`, from the drawer with `back` to the page it was on), the note (`/kit/order`) and the order summary with **Check out** (`CanCheckout`)
 
 #### `/kit/checkout` (on phones the order shows first, above Contact)

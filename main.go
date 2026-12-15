@@ -267,6 +267,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /calendar/ride/{key}/comment", a.postComment)   // ridecomments.go
 	mux.HandleFunc("POST /calendar/ride/{key}/garmin", a.sendGarmin)     // garmin.go
 	mux.HandleFunc("POST /calendar/ride/{key}/comment/{id}/delete", a.deleteComment)
+	mux.HandleFunc("POST /calendar/ride/{key}/comment/{id}/like", a.likeComment)
 	mux.HandleFunc("GET /calendar/ride/{key}/comments/stop", a.commentStopPage)
 	mux.HandleFunc("POST /calendar/ride/{key}/comments/stop", a.commentStopPost)
 

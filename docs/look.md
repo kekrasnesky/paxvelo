@@ -202,7 +202,8 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - a section like `.ride-sec` (h2 with a `.rc-n` count pill; `order:2` with About/Route on computers),
   - `.rc-item` rows of a 2rem round `.rc-face`, a `.rc-meta` line (name `--ink`, time muted, `.rc-del` Delete pushed right, red on hover)
   - and the text in a bubble (`--card`, `--line`, corners `--radius` × 1.6 with a small top-left corner, `overflow-wrap:anywhere`; a `:target` comment is `--warn-bg`)
-- `.rc-form` textarea and pill Post wrap onto two rows on phones.
+- Both comment forms have one rounded border and an inset Post button. The heart sits beside the message or below it up to 420px. Signed-in members get a pressed state, a count and a short animation when motion is enabled.
+- Membership settings use full-width label rows with right-aligned switches and a save indicator per group.
 - Ride cards: `.ride-card .rc-count` (muted icon + number, like `.rc-going`).
 - My Membership card: the Comments `.mr-pill.mr-cbtn` (round 2.25rem, a pill with the count) opens the card at `#mr-comments`: the last 3 comments (`.mr-comments`, small faces) over `.mr-cform`, a one-row textarea + Post.
 

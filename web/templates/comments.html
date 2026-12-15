@@ -1,0 +1,29 @@
+{{/* Only the viewer's own state and the total leave the server. */}}
+{{define "comment-like"}}
+  {{if .Token}}<form class="comment-like" method="post" action="/calendar/ride/{{.Key}}/comment/{{.ID}}/like">
+    <input type="hidden" name="ft" value="{{.Token}}">
+    <input type="hidden" name="on" value="{{if .Liked}}0{{else}}1{{end}}">
+    <span class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></span>
+    <button class="heart" type="submit" aria-pressed="{{.Liked}}" aria-label="Like comment by {{.Name}}" title="{{if .Liked}}Unlike{{else}}Like{{end}}">{{icon "heart"}}<span aria-hidden="true">{{if .Likes}}{{.Likes}}{{else}}Like{{end}}</span></button>
+    <span class="sr" role="status">{{.Likes}} {{if eq .Likes 1}}like{{else}}likes{{end}}</span>
+  </form>{{else if .Likes}}<span class="heart">{{icon "heart"}}{{.Likes}}<span class="sr">{{if eq .Likes 1}}like{{else}}likes{{end}}</span></span>{{end}}
+{{end}}
+
+{{define "ride-list"}}<ol class="rc-list">{{range .}}
+  <li class="rc-item" id="c-{{.ID}}">
+    <span class="rc-face">{{with .Photo}}<img src="{{.}}" alt="">{{else}}<span>{{.Initials}}</span>{{end}}</span>
+    <div class="rc-body">
+      <div class="rc-meta"><b>{{.Name}}</b> <time datetime="{{.ISO}}" title="{{.Full}}">{{.When}}</time>{{if .Mine}}
+        <form class="rc-del" method="post" action="/calendar/ride/{{.Key}}/comment/{{.ID}}/delete"><button class="link-button" data-confirm="Delete this comment?">Delete</button></form>{{end}}</div>
+      <div class="comment-line"><p class="rc-text">{{.Text}}</p>{{template "comment-like" .}}</div>
+    </div>
+  </li>{{end}}</ol>{{end}}
+
+{{define "recent-list"}}<ol class="mr-comments">{{range .}}
+  <li>
+    <span class="mr-face">{{if .Photo}}<img src="{{.Photo}}" alt="">{{else}}{{.Initials}}{{end}}</span>
+    <div class="mr-body">
+      <p class="mr-meta"><b>{{.Name}}</b> <time datetime="{{.ISO}}" title="{{.Full}}">{{.When}}</time></p>
+      <div class="comment-line"><p class="mr-text">{{.Text}}</p>{{template "comment-like" .}}</div>
+    </div>
+  </li>{{end}}</ol>{{end}}

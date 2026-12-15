@@ -1070,9 +1070,30 @@ td:hover .cal-add,.cal-add:focus-visible{opacity:1}
 .ride-comments .rc-del .link-button:hover{color:var(--err);text-decoration:underline}
 .ride-comments .rc-text{width:fit-content;max-width:100%;margin:0;padding:.55rem .85rem;border:1px solid var(--line);border-radius:calc(var(--radius) * 1.6);border-top-left-radius:var(--r-sm);background:var(--card);color:var(--text);line-height:1.45;overflow-wrap:anywhere}
 .ride-comments .rc-item:target .rc-text{border-color:var(--warn-line);background:var(--warn-bg)}
-.ride-comments .rc-form{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:flex-end;gap:.6rem}
-.ride-comments .rc-form textarea{flex:1 1 16rem;min-height:2.9rem;border-radius:calc(var(--radius) * 1.6)}
-.ride-comments .rc-form .btn{flex:none;border-radius:var(--pill)}
+.comment-line{display:flex;align-items:center;gap:.55rem}
+.comment-line p{min-width:0}
+.comment-like{display:flex;flex:none;margin:0}
+@media (max-width:420px){
+  .comment-line{flex-wrap:wrap;gap:.1rem}
+  .comment-line p{flex:1 0 100%}
+  .comment-line .comment-like{margin-left:0}
+  .comment-line .heart{min-width:0}
+}
+.heart{display:inline-flex;align-items:center;justify-content:center;gap:.28rem;min-width:4.1rem;min-height:2.5rem;padding:.45rem .55rem;border:1px solid transparent;border-radius:var(--pill);background:transparent;color:var(--muted);font:600 .85rem/1 var(--font);font-variant-numeric:tabular-nums}
+.heart .ic{width:1.15rem;height:1.15rem;margin:0}
+button.heart{cursor:pointer;touch-action:manipulation}
+button.heart[aria-pressed=true]{color:var(--red);background:color-mix(in srgb,var(--red) 9%,transparent)}
+button.heart[aria-pressed=true] .ic{fill:currentColor}
+@media (hover:hover){button.heart:hover{color:var(--red);border-color:var(--rule)}}
+@media (prefers-reduced-motion:no-preference){
+  button.heart,.mr-going,.mr-pill{transition:background .15s,color .15s,transform .12s}
+  button.heart:active,.mr-going:active,.mr-pill:active{transform:scale(.94)}
+  button.heart[aria-pressed=true] .ic{animation:heart-pop .24s ease-out}
+  @keyframes heart-pop{50%{transform:scale(1.23)}}
+}
+.comment-like[aria-busy] button,.mr-foot[aria-busy] button{cursor:progress}
+.mr-foot[aria-busy] button{opacity:.65}
+.ride-comments .rc-list:empty,.mr-comments:empty{display:none}
 .ride-comments .rc-signin{border-radius:var(--pill)}
 @media (max-width:767px){.ride-comments{margin-top:1.4rem}}
 .spot-role{display:block;color:var(--muted);font-size:.8rem;font-weight:400}
@@ -1253,8 +1274,10 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .in-head,.in-dock{display:none}
 .in-err{grid-column:1/-1;margin:0!important}
 /* "You're in", without leaving the page (site.js) */
-.toast{position:fixed;left:1rem;right:1rem;top:calc(.8rem + env(safe-area-inset-top,0px));z-index:60;display:flex;align-items:center;gap:.45rem;width:max-content;max-width:calc(100% - 2rem);margin-inline:auto;padding:.55rem 1rem .55rem .65rem;border-radius:var(--pill);background:var(--card);box-shadow:var(--shadow-pop);color:var(--ok-ink);font-size:.92rem;font-weight:600;transform:translateY(-180%);transition:transform .25s ease}
+form[aria-busy] button[type=submit]:not(.heart),.cal-main[aria-busy] .cal-nav a,.kit[aria-busy] .kit-qty{opacity:.65;cursor:progress}
+.toast{position:fixed;left:1rem;right:1rem;top:calc(.8rem + env(safe-area-inset-top,0px));z-index:70;display:flex;align-items:center;gap:.45rem;width:max-content;max-width:calc(100% - 2rem);margin-inline:auto;padding:.55rem 1rem .55rem .65rem;border-radius:var(--pill);background:var(--card);box-shadow:var(--shadow-pop);color:var(--ok-ink);font-size:.92rem;font-weight:600;transform:translateY(-180%);transition:transform .25s ease}
 .toast.show{transform:none}
+.toast.bad{color:var(--err-ink)}
 .toast.bad .ic{background:var(--err-bg);color:var(--err)}
 .toast .ic{flex:none;width:1.25rem;height:1.25rem;padding:.15rem;border-radius:50%;background:var(--ok-bg);color:var(--ok);stroke-width:3;margin:0}
 /* Phones and tablets: Join ride sits in a bar along the bottom, and its form
@@ -1470,13 +1493,16 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .mr-face{display:grid;place-items:center;flex:none;width:1.8rem;height:1.8rem;overflow:hidden;border-radius:50%;background:var(--tint-2);color:var(--ink);font-size:.62rem;font-weight:700}
 .mr-face img{width:100%;height:100%;object-fit:cover}
 .mr-comments div{min-width:0}
-.mr-meta{margin:0;color:var(--muted);font-size:.82rem}
+.mr-body{flex:1}
+.mr-meta{margin:0;color:var(--muted);font-size:.82rem;overflow-wrap:anywhere}
 .mr-meta b{color:var(--ink)}
 .mr-text{margin:.1rem 0 0;font-size:.95rem;line-height:1.4;overflow-wrap:anywhere}
-.mr-cform{display:flex;align-items:flex-end;gap:.5rem;min-width:0;margin:0}
-.mr-cform textarea{flex:1 1 auto;width:auto;min-width:0;min-height:2.6rem;max-height:9rem;box-sizing:border-box;padding:.55rem .85rem;border:1px solid var(--field);border-radius:1.3rem;background:var(--card);color:var(--ink);font:500 1rem/1.4 var(--font);resize:none} /* 1rem: smaller and iPhones zoom in */
-.mr-cform textarea:focus{outline:0;border-color:var(--red);box-shadow:var(--ring)}
-.mr-cform .btn{flex:none}
+@media (min-width:421px){.mr-body .comment-like{margin-left:auto}}
+:is(.rc-form,.mr-cform){display:flex;align-items:flex-end;gap:.35rem;min-width:0;margin:0;padding:.32rem;border:1px solid var(--field);border-radius:1.6rem;background:var(--card);transition:border-color .15s,box-shadow .15s}
+:is(.rc-form,.mr-cform):focus-within{border-color:var(--red);box-shadow:var(--ring)}
+:is(.rc-form,.mr-cform) textarea{flex:1;width:auto;min-width:0;min-height:2.5rem;max-height:10rem;padding:.55rem .6rem;border:0;border-radius:1.25rem;background:transparent;color:var(--ink);font:500 1rem/1.4 var(--font);resize:none;field-sizing:content}
+:is(.rc-form,.mr-cform) textarea:focus{outline:0;box-shadow:none}
+:is(.rc-form,.mr-cform) .btn{flex:none;min-height:2.5rem}
 
 /* The rest of the page: To do (or All set), Club tiles, Membership and
    Account, each a heading over a box. A To do row is what's left and its
@@ -1529,7 +1555,14 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .mm-face-sm{width:2.25rem;height:2.25rem;font-size:.8rem}
 .mm-photo label.link-button{color:var(--red);font-weight:600}
 .mm-photo label.link-button:focus-within{outline:2px solid var(--gold);outline-offset:2px}
-.mm-switches .email-prefs{gap:.5rem;margin:0}
+.mm-facts>.mm-switches{position:relative;grid-template-columns:minmax(0,1fr);padding:.9rem 1.1rem .5rem}
+.mm-switches dt{font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.075em}
+.mm-switches .email-prefs{width:100%;gap:0;margin:0}
+.mm-switches .switch{width:100%;min-height:3rem;justify-content:space-between;flex-direction:row-reverse;font-size:1rem;touch-action:manipulation}
+.mm-switches .switch+.switch{border-top:1px solid var(--line)}
+.mm-switches .pref-status{position:absolute;top:.85rem;right:1.1rem;color:var(--ok-ink);font-weight:600;font-size:.83rem}
+.mm-switches [aria-busy] .pref-status{color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.mm-switches .switch-track,.mm-switches .switch-track::after{transition:none}}
 .mm-acts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.6rem 1rem;margin-top:.8rem;font-size:.95rem}
 .mm-acts form{margin:0}
 .mm-acts .my-signout{margin:0}

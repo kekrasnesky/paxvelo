@@ -51,8 +51,13 @@ func (s *Store) SetTopics(token string, newsletter, events bool) (Member, bool, 
 	if m == nil {
 		return Member{}, false, nil
 	}
+	oldNewsletter, oldEvents := m.NoNewsletter, m.NoEvents
 	m.NoNewsletter, m.NoEvents = !newsletter, !events
-	return *m, true, s.save()
+	if err := s.save(); err != nil {
+		m.NoNewsletter, m.NoEvents = oldNewsletter, oldEvents
+		return *m, true, err
+	}
+	return *m, true, nil
 }
 
 // StopTopic turns one topic off, from the unsubscribe page or the one-click
