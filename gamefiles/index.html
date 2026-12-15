@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>TNR · Tuesday Night Race | PaxVelo</title>
+<style>
+
+*{box-sizing:border-box}body{margin:0;user-select:none;-webkit-user-select:none}button{font:inherit;color:inherit;border:0;padding:0;cursor:pointer;touch-action:manipulation;background:none;-webkit-tap-highlight-color:transparent}button:focus-visible{outline:3px solid white;outline-offset:5px}button:active{translate:0 2px}button svg{width:22px;height:22px;fill:currentColor}
+[hidden]{display:none!important}#game{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;pointer-events:none}
+dialog{color:var(--paper);background:var(--panel);border:4px solid var(--ink);border-radius:15px;box-shadow:0 7px var(--ink);padding:26px;width:min(92vw,460px);max-height:92svh}dialog::backdrop{background:#05122caa}dialog h2{font:40px/1 race;color:var(--gold);margin-bottom:18px;text-align:center}dialog .action{width:100%;margin-top:19px;min-width:0;font-size:29px;height:59px}.back{width:100%;margin-top:14px}.instructions p,dialog p{font:16px/1.4 dm;margin:10px 0;color:#deecff}strong{color:var(--gold)}#guide p{padding-bottom:10px;border-bottom:1px solid #ffffff22}#guide p:last-of-type{border:0;padding:0}
+#race{position:fixed;inset:0;touch-action:none;padding: max(14px,env(safe-area-inset-top)) 2vw max(17px,env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:space-between;pointer-events:auto}#race button{pointer-events:auto;touch-action:none}
+.hudrow{justify-content:space-between;align-items:start;gap:9px}.place,.course,.data,.wheel button,.actions button{background:#0e1933f5;border:3px solid var(--ink);box-shadow:0 4px #070e21;border-radius:9px}.place{font:28px race;padding:2px 15px}.place b{font:42px race;color:var(--gold);margin-right:4px}.course{width:min(51vw,540px);padding:7px 14px 11px}.trackname{justify-content:space-between;gap:6px;font-size:16px}.trackname small{color:#bddaff;font-size:14px}
+#track,#fuel{height:8px;background:#445575;position:relative;border-radius:2px;margin-top:8px}#track i,#fuel i{background:var(--gold);height:100%;display:block}#track b{position:absolute;width:6px;height:14px;top:-3px;border:1px solid var(--ink)}
+.controls{justify-content:space-between;gap:10px}.wheel,.actions{gap:10px}.wheel button,.actions button{width:75px;height:66px;font:24px race;display:grid;place-items:center;box-shadow:0 4px var(--ink),inset 0 0 0 2px #43516e}.wheel svg{width:32px;height:32px}.actions #boost{background:var(--gold);color:var(--ink);box-shadow:0 4px var(--ink),inset 0 -4px #fa8a23;width:105px}.controls button.pressed{translate:0 4px;filter:brightness(1.4);outline:3px solid white}.data{display:block;width:300px;padding:6px 12px 10px}.metric{font:31px/1 race;justify-content:space-between}.metric small{font:12px dm;color:#b5d5f8}.energy{font-size:13px;display:flex;justify-content:space-between;margin-top:6px}#fuel i{background:#5bf8bf}#fuel{margin-top:4px;height:10px}
+#notice{position:absolute;top:18%;left:50%;transform:translateX(-50%) skew(-6deg);background:var(--ink);font:clamp(21px,3vw,36px)/1.12 race;color:var(--gold);max-width:94vw;width:max-content;text-align:center;padding:7px 15px;border-radius:4px}#notice:empty{display:none}
+#results{text-align:center}#results .line{display:flex;align-items:center;gap:10px;background:var(--ink);margin:6px auto;border-radius:6px;font-size:16px;padding:7px 14px}.line img{width:42px;image-rendering:pixelated}.line span:last-child{margin-left:auto}.line.you{color:var(--gold);outline:2px solid var(--gold)}
+@media(max-width:850px) and (min-width:681px){}
+@media(max-width:680px) and (orientation:portrait){
+ .tools{gap:6px}.minor,.sound{height:35px;font-size:13px}.sound{width:37px}.tools svg{width:18px}
+}
+@media(max-width:760px),(max-height:540px){
+ .hudrow{gap:5px}.place{padding:3px 7px;font-size:18px}.place b{font-size:30px}.course{padding:6px 8px;width:min(57vw,420px)}.trackname,.trackname small{font-size:12px}#race .tools{gap:5px}#race .sound{height:35px;width:34px}
+ .controls{flex-wrap:wrap}.data{order:-1;width:min(80vw,310px);margin:0 auto 4px;padding:6px 10px}.metric{font-size:23px}.energy{margin-top:3px;font-size:12px}#fuel{height:7px}
+ .wheel,.actions{gap:7px}.wheel button,.actions button{width:clamp(49px,16vw,72px);height:57px;font-size:20px}.actions #boost{width:clamp(74px,22vw,96px)}
+}
+@media(max-width:760px) and (orientation:portrait){#race{padding-inline:3vw}.data{position:absolute;bottom:max(93px,calc(env(safe-area-inset-bottom) + 73px));left:50%;transform:translateX(-50%)}}
+@media(orientation:landscape) and (max-height:600px){.minor,.sound{height:33px}.controls{flex-wrap:nowrap}.controls .data{order:0;width:35vw}.wheel button,.actions button{width:49px;height:45px;font-size:17px}.actions #boost{width:65px}.metric{font-size:18px}.metric small{font-size:10px}
+}
+
+#gap{position:absolute;top:96px;left:50%;transform:translateX(-50%);font:17px race;color:var(--ink);background:#fffbe5ed;padding:2px 10px 4px;border-radius:5px;white-space:nowrap}
+#gap:empty{display:none}
+@media(max-width:760px){#gap{top:80px;font-size:15px}}
+@media(max-height:610px){#gap{display:none}#notice{top:22%}}
+@media(max-width:355px) and (orientation:portrait),(max-height:625px) and (orientation:portrait){
+ .bio{padding:2px}.trackname{flex-wrap:wrap;gap:1px}
+}
+@media(orientation:portrait) and (max-height:660px){.data{padding:3px 8px;margin:0}.controls .data{bottom:79px}.wheel button,.actions button{height:50px}}
+
+@media(orientation:landscape) and (max-height:410px){.bio{padding:0 0 2px}.tools{gap:4px}}
+.portrait{background-image:url(pack.webp);background-position:var(--crop);background-repeat:no-repeat;background-size:200% 200%;aspect-ratio:5 / 4;display:block}
+.p0{--crop:left top}.p1{--crop:right top}.p2{--crop:left bottom}.p3{--crop:right bottom}
+.face .portrait{width:100%}
+.line .portrait{width:46px;border-radius:4px}
+#use{min-width:128px;padding:0 8px;font:20px race;text-transform:uppercase;line-height:1.08;gap:3px;align-content:center}
+#use small{font:12px dm;text-transform:none;display:block}
+#use:disabled{color:#b4c5df;background:#182849;cursor:default}
+#use:not(:disabled){color:var(--ink);background:var(--item);box-shadow:0 4px var(--ink),inset 0 -4px #09005244,inset 0 3px #fff7}
+#use:not(:disabled):active{translate:0 4px}
+#effects{font:17px race;color:#ffed69;margin-top:2px;text-align:center}
+#draft{color:#73ffe5;font:17px race;text-align:center;margin-top:3px}
+#draft:empty,#effects:empty{display:none}
+#draft:not(:empty){background:linear-gradient(90deg,#155864 var(--charge),#0e1933 var(--charge));border:1px solid #49cbb6;border-radius:3px}
+#ostro{display:block;background:#0c1a37;border:2px solid #4ae2ff;box-shadow:0 4px var(--ink);margin:0 auto 12px;border-radius:9px;max-width:100%;width:260px;image-rendering:pixelated}
+#race #ostro{position:absolute;left:50%;transform:translateX(-50%);top:10%;width:min(25vh,44vw)}
+#race:has(#ostro:not([hidden])) #notice{left:12%;top:23%}
+#itemHelp{font-size:14px;color:#ffdc29}
+@media(orientation:portrait),(max-height:600px){
+.face .portrait{height:100%;width:100%;max-width:calc(1.55 * var(--picH,99vh));margin:auto}
+}
+
+
+
+@media(max-width:950px){.wheel,.actions{gap:6px}.wheel button,.actions button{width:52px}.actions #boost{width:76px}#use{min-width:94px;font-size:16px;padding:0 4px}#use small{font-size:11px}}
+@media(orientation:portrait) and (max-width:850px){
+ .controls{flex-wrap:nowrap;gap:3px}
+ .data{position:absolute;bottom:max(92px,calc(env(safe-area-inset-bottom) + 72px));left:50%;transform:translateX(-50%);width:min(82vw,325px)}
+ .wheel button,.actions button{width:14vw;font-size:18px}.actions #boost{width:18vw}.wheel,.actions{gap:1.2vw}
+ #use{width:28vw;min-width:0;font-size:clamp(14px,4.1vw,19px);padding:0 1px}
+ #use small{font-size:11px}
+ .controls #draft,.controls #effects{font-size:15px}
+}
+@media(orientation:landscape) and (max-width:790px){
+ .controls{flex-wrap:nowrap;gap:3px}.controls .data{width:34vw;order:0;margin:0}
+ .wheel button,.actions button{width:8vw}.actions #boost{width:12vw}
+ #use{width:17vw;min-width:0;font-size:15px}
+ .controls #draft,.controls #effects{font-size:13px}
+ .metric{font-size:18px}
+}
+@media(orientation:landscape) and (max-height:550px){#race #ostro{top:24%;width:30vh}.controls .data{padding:3px 7px}.controls .energy{margin-top:0}#draft:not(:empty){margin-top:0}.controls #draft,.controls #effects{font-size:12px}}
+.portrait.p1{background-image:url(gabe.webp);background-size:100% 100%;background-position:center}
+#chat{position:absolute;top:max(94px,calc(env(safe-area-inset-top) + 78px));left:2vw;display:flex;align-items:center;gap:11px;padding:7px 12px 7px 7px;background:#fffcef;color:var(--ink);border:3px solid var(--ink);border-radius:12px;box-shadow:0 4px var(--ink);width:min(362px,32vw);font-size:16px;line-height:1.21;z-index:2}
+#chat::after{content:"";position:absolute;width:14px;height:14px;bottom:-11px;left:34px;background:#fffcef;border:solid var(--ink);border-width:0 4px 4px 0;transform:rotate(45deg)}
+#chat strong{font:21px/1 race;text-transform:uppercase;display:inline-block;color:var(--ink);background:var(--speaker);transform:skew(-6deg);padding:1px 7px 2px;margin-right:6px}
+#headshot{width:74px;flex-shrink:0;border-radius:6px;border:2px solid var(--ink)}
+@media(min-width:1151px){
+ #race:has(#chat:not([hidden])) #notice{max-width:52vw;left:63%;top:16%;font-size:clamp(22px,2.2vw,33px)}
+}
+@media(max-width:1150px),(max-height:640px){
+ #chat{width:min(450px,94vw);left:50%;transform:translateX(-50%);top:max(88px,calc(env(safe-area-inset-top) + 73px));font-size:15px;padding:6px 9px 6px 6px;gap:8px}
+ #headshot{width:60px}
+ #chat strong{font-size:18px}
+ #race:has(#chat:not([hidden])) #gap{display:none}
+ #race:has(#chat:not([hidden])) #notice{top:max(172px,calc(env(safe-area-inset-top) + 164px));font-size:20px}
+}
+@media(max-width:760px) and (orientation:portrait){
+ #chat{top:max(76px,calc(env(safe-area-inset-top) + 62px));font-size:14px}
+ #race:has(#chat:not([hidden])) #notice{top:max(167px,calc(env(safe-area-inset-top) + 152px));font-size:18px;padding:4px 8px}
+}
+@media(max-width:355px) and (orientation:portrait){
+ #chat{top:91px;font-size:13px;line-height:1.1}#headshot{width:46px}#chat strong{font-size:15px}#chat::after{display:none}
+ #race:has(#chat:not([hidden])) #notice{top:165px;font-size:16px}
+}
+@media(orientation:landscape) and (max-height:660px){
+ #race:has(#chat:not([hidden])) .course{visibility:hidden}
+ #chat{top:max(7px,env(safe-area-inset-top));width:min(460px,60vw);font-size:14px;line-height:1.12;padding:4px 8px 4px 4px}
+ #chat::after{display:none}
+ #headshot{width:54px}
+ #chat strong{font-size:16px}
+ #race:has(#chat:not([hidden])) #notice{top:78px;padding:3px 9px;font-size:17px}
+}
+
+#map{position:absolute;top:83px;right:2vw;width:clamp(112px,10.5vw,154px);background:#0e1933e8;border:3px solid var(--ink);border-radius:10px;box-shadow:0 3px #070e21;overflow:hidden}
+#map svg{display:block;width:100%;height:auto}
+#map polyline{fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+#mapRoad{stroke:#96b0d1}#mapTrail{stroke:var(--gold)}
+#map text{font:13px race;fill:var(--paper);letter-spacing:.5px}
+#guide a{font-size:13px;color:#a8dcff}
+.trackname small{white-space:nowrap}
+@media(max-width:760px){#map{top:auto;bottom:calc(103px + env(safe-area-inset-bottom));width:88px}}
+@media(orientation:portrait) and (max-width:850px){#map{top:78px;bottom:auto;width:79px}
+#chat{left:3vw;transform:none;width:calc(93vw - 83px);font-size:13px;line-height:1.14}
+#headshot{width:43px}#chat strong{font-size:16px}
+#race:has(#chat:not([hidden])) #notice{top:194px}
+#gap{max-width:50vw;text-align:center}
+}
+@media(max-height:600px) and (orientation:landscape){#map{top:65px;bottom:auto;width:74px}}
+@media(max-width:430px){.trackname{font-size:11px}.trackname small{font-size:11px}.course{padding-inline:5px}.trackname{flex-wrap:wrap;gap:1px 5px}}
+@media(max-width:355px) and (orientation:portrait){#map{top:92px;width:64px}}
+@font-face{font-family:race;src:url(barlow-semi-condensed-700.woff2);font-weight:100 1000;font-display:swap}
+@font-face{font-family:dm;src:url(barlow-600.woff2);font-weight:100 1000;font-display:swap}
+:root{--ink:#111213;--panel:#202123;--paper:#f5f5f3;--gold:#f5c20d;--red:#d42a20;color:var(--paper);background:#101112;font-family:dm,Arial,sans-serif}
+button,input{font-family:inherit}
+header,.tools,.brand,.action,.minor,.sound,.hudrow,.trackname,.data,.controls,.wheel,.actions,.back,.metric,.location,.roster-heading,.setup,#bikePick,.bikeOpt{display:flex;align-items:center}
+.inner,header{width:min(90%,1170px);margin:auto}
+header{position:absolute;top:max(20px,env(safe-area-inset-top));left:0;right:0;z-index:3;justify-content:space-between}
+.brand{font:italic 700 25px/1 race;letter-spacing:.015em;gap:10px}
+.brand img{width:74px;display:block}
+.tools{gap:10px}.tools button,.back{justify-content:center;gap:8px;background:#161718eb;color:#fff;height:42px;border:1px solid #ffffff47;border-radius:8px;font-size:15px}.tools button:hover,.back:hover{background:#343638}.sound{width:42px}.minor{padding:0 16px}
+main{position:relative;display:flex;flex-direction:column;min-height:100svh;isolation:isolate;background:#101112}
+main:before{content:"";position:absolute;inset:0;opacity:.16;background:url(tarmac.jpg) repeat;background-size:540px;z-index:-2}
+.mast{display:flex;align-items:center;position:relative;flex:1 0 auto;min-height:clamp(340px,54svh,950px);padding:80px 0 24px;isolation:isolate}
+.mast:before{position:absolute;content:"";inset:0 0 -19%;z-index:-1;background:linear-gradient(0deg,#121314 1%,#121314ed 8%,transparent 33%),linear-gradient(90deg,#090622a8 0%,#09062294 22%,#09062266 34%,transparent 52%),linear-gradient(#0007,transparent 38%),url(river-sunset.png) 56% 46%/cover no-repeat}
+.mast .inner{position:relative}
+h1,h2,p{margin:0}
+h1{position:relative;width:min(41vw,72svh,514px)}
+.mast h1,.location{text-shadow:0 3px 4px #100929}.wordmark{display:block;width:100%;filter:drop-shadow(0 5px 0 #180d36)}
+h1 span{display:block;font:italic 700 clamp(24px,min(3.54vw,6.1svh),44px)/1.1 race;letter-spacing:.048em;text-transform:uppercase;margin-top:5px}
+.location{gap:11px;margin-top:clamp(14px,2.7svh,28px);font-size:clamp(16px,1.55vw,21px);color:#fff}
+.location img{width:29px;border-radius:2px;box-shadow:0 0 0 1px #fff4}
+.location i{width:5px;height:5px;background:var(--gold);border-radius:50%}
+.grid{position:relative;margin:0 auto;padding:8px 0 max(5svh,24px,env(safe-area-inset-bottom))}
+.roster-heading{justify-content:space-between;gap:10px;margin-bottom:16px}
+.roster-heading h2{font:700 clamp(23px,2.3vw,30px)/1.1 race;text-transform:uppercase;letter-spacing:.025em}
+#pb{font-size:15px;color:#ffda58}
+#roster{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(10px,1.2vw,18px)}
+.card{isolation:isolate;position:relative;display:flex;align-items:center;min-width:0;text-align:left;overflow:hidden;border:2px solid #ffffff29;border-radius:10px;background:#242527;transition:transform .15s,border-color .15s}
+.card:hover{transform:translateY(-3px);border-color:#fff9}
+.card[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold);background:#373126}
+.face{width:49%;position:relative;overflow:hidden;align-self:stretch;background:linear-gradient(135deg,var(--sky),var(--accent));clip-path:polygon(0 0,100% 0,87% 100%,0 100%);min-height:clamp(86px,14svh,127px)}
+.card .face .portrait{position:absolute;height:100%;width:auto;max-width:none;left:45%;bottom:0;transform:translateX(-50%)}
+.bio{display:grid;gap:5px;padding-left:2%}
+.name{font:italic 700 clamp(24px,2.6vw,36px)/1 race}
+.role{font-size:clamp(14px,1.2vw,17px);color:#d2d2d2}
+.tick{display:none;position:absolute;right:0;top:0;align-items:center;justify-content:center;width:25px;height:23px;background:var(--gold);color:#181818;border-radius:0 0 0 9px}
+.tick svg{width:15px}
+[aria-pressed=true] .tick{display:flex}
+.setup{display:grid;grid-template-columns:1.35fr 1fr 1.2fr;gap:clamp(14px,2.1vw,30px);margin-top:clamp(20px,3.8vh,44px);--height:clamp(62px,8.8svh,80px)}
+#bikePick{height:var(--height);border-radius:9px;border:1px solid #ffffff47;background:#171819}
+#bikePick:hover,.bikeOpt:hover{background:#353638}
+#bikePick{justify-content:center;gap:10px;font:700 21px/1 race}
+#bikePick svg,.bikeOpt svg{height:44px;width:44px;color:var(--gold);flex:none}
+#bikePick .down{width:16px;height:16px;color:inherit}
+.action{height:60px;justify-content:center;gap:14px;text-transform:uppercase;font:italic 700 28px/1 race;letter-spacing:.03em;background:var(--red);box-shadow:inset 0 -4px #8a1817;border-radius:9px;color:white}
+.action:hover{background:#eb3528}.action svg{width:28px;height:28px}#start{height:var(--height);font-size:clamp(25px,2.4vw,36px)}
+#bikes .bikeOpt{width:100%;gap:18px;padding:14px;margin:10px 0;border-radius:8px;border:2px solid #ffffff29;background:#171819;font-size:16px;text-align:left}
+#bikes .bikeOpt[aria-pressed=true]{border-color:var(--gold)}
+.bikeOpt b{display:block;font:700 22px/1.25 race;color:var(--gold)}
+body:has(main:not([hidden])) #game{visibility:hidden}
+#race .course,#race .place,#race .data{background:#141518f7}
+#race .course{border-top:3px solid #e5332a}
+#race #notice{max-width:min(620px,86vw)}
+#race #gap{background:#151619e8;color:#fff;padding:4px 12px}
+#race #map{background:#141518ee}
+#race #boost{background:var(--red);color:#fff;box-shadow:inset 0 -4px #8a1817}
+#race #chat strong{font-weight:700}
+#primelist{font-size:16px;color:#ffdb43;margin:10px 0}
+#race #clubClock{font-variant-numeric:tabular-nums;color:#fff;font-size:14px}
+#track em{position:absolute;top:-3px;width:3px;height:14px;background:white;transform:skewX(-15deg)}
+#track em.won{background:var(--gold)}
+@media(min-aspect-ratio:2/1){.mast:before{background-position:center,center,center,100% 39%}}
+@media(max-aspect-ratio:6/5){.mast:before{background-size:auto,auto,auto,cover;background-position:center,center,center,58% 45%}}
+@media(max-width:920px){
+.inner,header{width:93%}.role{font-size:13px}.tick{height:20px;width:21px}
+.setup{grid-template-columns:1.25fr 1fr 1fr}#bikePick{gap:6px;font-size:18px}#bikePick svg{width:34px}
+}
+@media(max-width:760px) and (orientation:portrait){
+.inner,header{width:91%}header{top:max(env(safe-area-inset-top),14px)}.brand img{width:52px}.brand{gap:6px;font-size:20px}.tools{gap:6px}.tools button{height:36px;font-size:14px}.sound{width:36px}.minor{padding:0 10px}.minor svg{display:none}
+.mast{min-height:max(272px,39svh);padding:65px 0 12px;align-items:end}
+.mast .inner{margin:0 auto}
+.mast:before{inset:0 0 -12%;background:linear-gradient(0deg,#121314 4%,#121314bb 23%,#13141615 68%,#09090a99),linear-gradient(90deg,#0506078c,transparent 67%),url(river-sunset.png) 62% 40%/cover no-repeat}
+h1{width:min(59vw,310px)}h1 span{font-size:clamp(20px,5vw,28px)}
+.location{font-size:15px;gap:8px;margin-top:10px}.location img{width:23px}
+.grid{padding:15px 0 max(16px,env(safe-area-inset-bottom))}.roster-heading{margin-bottom:12px}.roster-heading h2{font-size:20px}
+#roster{grid-template-columns:1fr 1fr;gap:10px}.face{min-height:clamp(71px,10.4svh,106px);width:46%}.name{font-size:23px}.role{font-size:13px}.bio{gap:3px}
+.setup{margin-top:16px;gap:12px 10px;grid-template-columns:1.3fr 1fr;--height:57px}
+#start{grid-column:1/-1}#bikePick{font-size:16px;gap:5px}#bikePick .down{width:12px}#bikePick svg{width:29px}
+#pb{font-size:13px}
+}
+@media(max-width:365px) and (orientation:portrait){
+.face{width:43%}.role{font-size:12px}.name{font-size:21px}.brand{font-size:17px}.location{font-size:14px}#bikePick{font-size:15px}.tick{width:17px;height:16px}
+}
+@media(orientation:landscape) and (max-height:580px){
+header{top:7px}.brand{font-size:18px}.brand img{width:50px}.tools button{height:32px}
+.mast{min-height:153px;padding:43px 0 4px}.mast .inner{display:flex;align-items:center;gap:20px}
+h1{width:min(36vw,54svh)}h1 span{font-size:clamp(15px,4.5svh,23px)}.location{font-size:14px;gap:6px;margin:0;align-self:end;text-shadow:1px 1px 3px black}
+.grid{padding:0 0 9px}.roster-heading h2{font-size:17px}.roster-heading{margin-bottom:6px}.face{min-height:clamp(60px,18svh,96px)}
+.setup{--height:49px;gap:12px;margin-top:12px}.role{font-size:12px}.name{font-size:21px}.tick{width:17px;height:15px}
+#bikePick{font-size:16px}#start{font-size:22px}
+}
+
+
+#race[hidden],main[hidden],header[hidden],#ostro[hidden]{display:none!important}
+dialog{background:#222325}dialog p,#guide p{color:#f0efec}
+#race .place,#race .metric,#race #notice,#race .actions button,.back{font-weight:700}
+.back{min-height:43px}
+#map svg{width:100%;height:auto}
+#race #clubClock{font-size:clamp(12px,1vw,15px)}
+@media(max-height:550px) and (orientation:landscape){#race #clubClock{display:none}}
+@media(max-width:760px){#race #clubClock{font-size:12px}.tools .sound{width:35px}}
+@media(max-width:600px) and (orientation:landscape){.face{width:36%}.name{font-size:18px}.role{font-size:11px}#roster{gap:6px}}
+@media(max-width:360px) and (orientation:portrait){#race #clubClock{display:none}}
+#bikePick svg,.bikeOpt svg{fill:none}#race #clubClock{font-family:dm}
+ #race .data{min-width:0}#race .metric{font-variant-numeric:tabular-nums}
+ @media(max-height:700px) and (orientation:portrait){#race #notice{top:25%;max-width:90vw;font-size:17px}#race #chat{font-size:12px}}
+ @media(orientation:portrait) and (max-width:760px){.mast:before{background-position:center,center,62% 38%}.card .face .portrait{left:48%}}
+ @media(min-width:761px) and (max-width:980px){.card .face{width:45%}.card .face .portrait{height:min(12vw,100%)}.role{font-size:13px}.card .name{font-size:23px}}
+ @media(orientation:landscape) and (max-height:550px){#race .metric{font-size:18px}}
+ @media(min-width:761px) and (min-aspect-ratio:2/1){.mast:before{background-position:center,center,center,100% 38%}}
+ @media(min-width:761px) and (max-aspect-ratio:6/5){.mast:before{background-position:center,center,center,58% 42%}}
+ #race .wheel button,#race .actions button{touch-action:none}#race .metric{gap:5px}#race .place{white-space:nowrap}#race .metric span{white-space:nowrap}
+#game{image-rendering:auto;background:radial-gradient(circle at 38% 14%,#fffbab 0 4.5%,#ffb85888 4.7%,transparent 15%),linear-gradient(#7366db,#ff9285 20%,#ffda81 37%,#6a88ae 39%)}
+.wheel svg{transform:rotate(90deg)}
+.card .face .portrait{bottom:-23%;height:125%;background-color:white}
+#race #ostro{display:none}
+#race .controls .data{display:block}
+#race .metric,#race .energy{display:flex;justify-content:space-between}
+/* Match the kit on the selector, commentary and podium. */
+.portrait{position:relative;overflow:hidden}
+.portrait::after{content:"";position:absolute;inset:0;background:inherit;filter:grayscale(1) brightness(3.3);clip-path:polygon(0 74%,32% 61%,43% 69%,57% 70%,66% 61%,100% 75%,100% 100%,0 100%)}
+.portrait.p1::after{clip-path:polygon(0 74%,33% 64%,45% 80%,57% 80%,68% 63%,100% 75%,100% 100%,0 100%)}
+.portrait.p2::after{clip-path:polygon(0 68%,31% 53%,41% 70%,56% 69%,62% 53%,100% 65%,100% 100%,0 100%)}
+.portrait.p3::after{display:none}
+.setup{grid-template-columns:1fr 1.3fr}#start{grid-column:auto}@media(max-width:420px){.setup{grid-template-columns:1fr}}
+#game{background:#65605c url(waterfront.png) repeat-x top}
+#race #map,#race #ostro,#race #grade,#race #clubClock{display:none}
+#race .data,#race .place,#race .course,#race .wheel button,#race .actions button,#race .sound{
+ background:#0b111deb;border:1px solid #ffffff47;border-radius:9px;box-shadow:0 3px 9px #12142030}
+#race .place,#race #mph,#race .actions button{font-style:italic}
+#race .course{max-width:560px}
+#race #boost{background:#e3291d;border:2px solid #ffede0;color:white;min-width:clamp(80px,11vw,146px)}
+#race #boost.pressed{background:#ffbc21;color:#160f17;transform:translateY(2px)}
+#race #fuel{height:7px;border-radius:4px;overflow:hidden}
+#race .controls .data{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;align-items:center;min-width:0;width:min(340px,35vw);padding:9px 14px}
+#race .metric{grid-row:span 2;font-size:26px}
+#race .energy{margin:0;gap:8px}
+#race #fuel{margin:0}
+#race #effects,#race #draft{grid-column:1/-1}
+#race #chat{left:50%;transform:translateX(-50%);width:min(440px,90vw);background:#101626df;color:white;border:none;border-radius:9px;box-shadow:none;font-size:14px;top:max(83px,calc(env(safe-area-inset-top) + 68px))}
+#race #chat:after,#race:has(#chat:not([hidden])) #gap{display:none}
+#race #speaker{color:#ffd438}
+#race #notice{top:24%;border:0;box-shadow:none;border-radius:5px;font-style:italic}
+#returnRace{position:fixed;bottom:10%;left:50%;transform:translateX(-50%);z-index:50;background:#111b;color:white;padding:14px;border-radius:8px;white-space:nowrap}
+#results{max-height:92dvh;overflow:auto}#replay{color:#ffd53b}
+@media(max-width:760px) and (orientation:portrait){
+ #race .controls .data{width:96%;margin:auto;max-width:420px}
+ #race .controls{gap:8px}
+ #race .metric{font-size:21px}
+ #race #notice{top:22%}
+}
+@media(orientation:landscape) and (max-height:550px){
+ #race{padding:6px max(12px,env(safe-area-inset-left)) max(7px,env(safe-area-inset-bottom))}
+ #race .controls .data{width:34vw;padding:5px 8px;gap:3px 7px}
+ #race .metric{font-size:18px}
+ #race .energy{font-size:12px}
+ #race .actions button,#race .wheel button{width:52px;height:46px;font-size:15px}
+ #race #chat{top:7px;font-size:12px;width:52vw}
+ #race #notice,#race #gap{top:18%;font-size:15px}
+}
+@media(max-width:375px) and (orientation:portrait){
+ #race #use{width:23vw}#race #boost{min-width:20vw;font-size:16px}
+ #race .controls .data{padding:6px 8px;gap:2px 6px}
+}
+@media(max-width:740px) and (orientation:landscape){
+ #race .controls .data{width:30vw;margin:0;padding:4px}
+ #race .controls .metric{font-size:15px}
+ #race .controls .energy{font-size:10px}
+ #race #use{width:13vw}#race #boost{min-width:12vw}
+ #race .controls button{width:7.6vw;font-size:13px}
+}
+ .formats{display:flex;gap:5px;margin-top:12px;padding:4px;border:1px solid #ffffff36;border-radius:10px;background:#191a1d}
+.formats button{flex:1;font:700 18px race;padding:7px;border-radius:6px}
+.formats [aria-pressed=true]{background:#f8f4e9;color:#181922}
+.setup{margin-top:10px}
+#levels,#rideStats,#nearby,#race.roadRace #use,#race.roadRace #ease,#race.roadRace #gap{display:none}
+#race.roadRace .wheel svg{transform:none}
+#race.roadRace #levels,#race.roadRace #rideStats{display:flex;align-items:center;gap:6px}
+#levels span{font:11px dm;text-align:center}#levels b{display:block;font:22px race}
+#levels,#rideStats,#nearby{background:#101b2bed;color:white;border-radius:9px;padding:5px}
+#race.roadRace #levels button{width:46px;height:46px;font:28px race}
+#rideStats,#nearby{position:absolute;top:calc(85px + env(safe-area-inset-top));font:17px race}
+#rideStats{left:2vw;padding:9px 13px}#rideStats span+span{padding-left:9px;border-left:1px solid #ffffff66}
+#race.roadRace #nearby{display:block;right:2vw;padding:7px 12px;white-space:pre;font:15px/1.5 dm}
+.roadRace #notice{pointer-events:none}
+@media(max-width:760px),(max-height:550px){
+ #race.roadRace #levels button{width:36px;height:42px}
+ #race.roadRace .wheel button{width:11vw;max-width:48px;height:50px}
+ #race.roadRace #boost{width:21vw;min-width:0;max-width:86px;height:52px;font-size:16px}
+ #levels{gap:2px;padding:3px}#levels span{font-size:9px}#levels b{font-size:18px}
+ #race.roadRace #nearby,#rideStats{top:calc(65px + env(safe-area-inset-top));font-size:12px;padding:5px 8px}
+ #race.roadRace #notice{top:29%;left:50%}
+}
+@media(max-width:380px){#race.roadRace #levels button{width:31px}}
+#champion{position:fixed;top:6%;left:50%;transform:translateX(-50%) rotate(-4deg);font:italic 700 clamp(26px,min(9vw,9vh),88px) race;color:white;text-shadow:3px 4px #1d142b;white-space:nowrap;pointer-events:none}
+#champion:not([hidden])+#returnRace{bottom:3%;padding:8px 12px}
+</style></head>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="sound" viewBox="0 0 24 24"><path d="M2 8h4l6-5v18l-6-5H2z"/><path d="M15 8q4 4 0 8m3-11q7 7 0 14" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="off" viewBox="0 0 24 24"><path d="M2 8h4l6-5v18l-6-5H2z"/><path d="M15 9l6 6m0-6l-6 6" stroke="currentColor" stroke-width="2"/></symbol>
+<symbol id="flag" viewBox="0 0 24 24"><path d="M4 2h2v20H4zM6 2h4v4H6zm8 0h4v4h-4zM10 6h4v4h-4zm8 0h4v4h-4zM6 10h4v4H6zm8 0h4v4h-4z" transform="skewX(-9) translate(2 0)"/></symbol>
+<symbol id="bike-road" viewBox="0 0 24 24"><g fill="none" stroke="currentColor"><g stroke-width="1.3" stroke-linecap="butt" stroke-linejoin="miter"><mask id="bk-road"><rect x="-1" y="-1" width="26" height="26" fill="#fff"/><path d="M5 14.5 8.1 7.3H15.7L12.2 14.5ZM6.4 4.3 12.2 14.5M14.65 5.15 19 14.5M4.4 4.3H9M14.2 5.15H16.9A1.1 1.1 0 0 1 16.9 7.35H16.3" fill="none" stroke="#000" stroke-width="3.3"/></mask><g mask="url(#bk-road)"><circle cx="5" cy="14.5" r="4.25"/><circle cx="19" cy="14.5" r="4.25"/></g><path d="M5 14.5 8.1 7.3H15.7L12.2 14.5ZM6.4 4.3 12.2 14.5M14.65 5.15 19 14.5M4.4 4.3H9M14.2 5.15H16.9A1.1 1.1 0 0 1 16.9 7.35H16.3"/></g></g></symbol>
+<symbol id="bike-gravel" viewBox="0 0 24 24"><g fill="none" stroke="currentColor"><g stroke-width="1.3" stroke-linecap="butt" stroke-linejoin="miter"><mask id="bk-gravel"><rect x="-1" y="-1" width="26" height="26" fill="#fff"/><path d="M5 14.5 8.1 7.3H15.7L12.2 14.5ZM6.4 4.3 12.2 14.5M14.65 5.15 19 14.5M4.4 4.3H9M14.2 5.15H16.9A1.1 1.1 0 0 1 16.9 7.35H16.3" fill="none" stroke="#000" stroke-width="3.3"/></mask><g mask="url(#bk-gravel)"><circle cx="5" cy="14.5" r="4.25"/><circle cx="19" cy="14.5" r="4.25"/></g><path d="M5 14.5 8.1 7.3H15.7L12.2 14.5ZM6.4 4.3 12.2 14.5M14.65 5.15 19 14.5M4.4 4.3H9M14.2 5.15H16.9A1.1 1.1 0 0 1 16.9 7.35H16.3"/><path d="M1.5 21.6h1.5M6 21.6h1.5M10.5 21.6h1.5M15 21.6h1.5M19.5 21.6h1.5"/></g></g></symbol>
+<symbol id="bike-mtb" viewBox="0 0 24 24"><g fill="none" stroke="currentColor"><g stroke-width="1.3" stroke-linecap="butt" stroke-linejoin="miter"><mask id="bk-mtb"><rect x="-1" y="-1" width="26" height="26" fill="#fff"/><path d="M8.6 9 5 14.5H12.2L15.65 6.9 9.13 9.8M6.2 5.3 12.2 14.5M14.9 5.2 19 14.5M4.2 5.3H8.8M13.6 5.2H17.6" fill="none" stroke="#000" stroke-width="3.3"/></mask><g mask="url(#bk-mtb)"><circle cx="5" cy="14.5" r="3.8"/><circle cx="19" cy="14.5" r="3.8"/><g stroke-width=".75" stroke-dasharray=".6 .5"><circle cx="5" cy="14.5" r="4.45"/><circle cx="19" cy="14.5" r="4.45"/></g></g><path d="M8.6 9 5 14.5H12.2L15.65 6.9 9.13 9.8M6.2 5.3 12.2 14.5M14.9 5.2 19 14.5M4.2 5.3H8.8M13.6 5.2H17.6"/><path d="M.5 22.8 4 20.8 7.5 22.4 11.5 20.4 15.5 22.2 19 20.8 23.5 22.8"/></g></g></symbol>
+</defs></svg>
+<canvas id="game" aria-label="St. Mary’s City race course in Southern Maryland"></canvas>
+<header><div class="brand"><img src="logo-light.svg" alt="">PAXVELO</div>
+<div class="tools"><button class="sound"></button><button class="minor" id="help"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6h10c3 0 4 3 5 10q0 5-6 0H8q-6 5-6 0C3 9 4 6 7 6Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 9v6M5 12h6m4-1h2m0 2h2" stroke="currentColor" stroke-width="2"/></svg>How to play</button></div></header>
+<main>
+<section class="mast">
+<div class="inner">
+<h1 aria-label="TNR · Tuesday Night Race">
+<svg class="wordmark" viewBox="0 0 456 120" aria-hidden="true">
+<g transform="translate(32 3) skewX(-15)" fill="#fff">
+<path d="M0 0h111v29H76v83H37V29H0Z"/>
+<path d="M118 0h41l36 58V0h35v112h-40l-37-58v58h-35Z"/>
+<path fill-rule="evenodd" d="M240 0h96q23 0 23 22v28q0 18-21 23l25 39h-46l-22-37h-16v37h-39ZM279 26v24h33q8 0 8-7v-10q0-7-8-7Z"/>
+<path fill="#e5332a" d="M367 0h54v30h-54Z"/><path fill="#f5c20d" d="M367 41h43v30h-43Z"/><path d="M367 82h32v30h-32Z"/>
+</g></svg>
+<span>Tuesday Night Race</span></h1>
+<div class="location"><img src="md-flag.svg" alt="Maryland">St. Mary’s City <i></i> 1,525 m</div>
+</div>
+</section>
+<section class="grid inner">
+<div class="roster-heading"><h2>Choose your rider</h2><span id="pb"></span></div>
+<div id="roster"></div>
+<div class="formats"><button id="roadChoice" aria-pressed="true">Road Race</button><button id="arcadeChoice" aria-pressed="false">Arcade</button></div>
+<div class="setup">
+
+<button id="bikePick" aria-haspopup="dialog"><svg aria-hidden="true"><use id="bikeIcon" href="#bike-road"/></svg><span id="bikeName">Road bike</span><svg class="down" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+<button id="start" class="action"><svg><use href="#flag"/></svg>Start race</button>
+</div>
+</section>
+</main>
+<dialog id="bikes"><h2>Choose your bike</h2>
+<button class="bikeOpt" data-bike="0"><svg><use href="#bike-road"/></svg><span><b>Road bike</b>Fastest sprint. Save it for the riverfront.</span></button>
+<button class="bikeOpt" data-bike="1"><svg><use href="#bike-gravel"/></svg><span><b>Gravel bike</b>Quicker out of corners. Lose less speed on a hit.</span></button>
+<button class="bikeOpt" data-bike="2"><svg><use href="#bike-mtb"/></svg><span><b>Mountain bike</b><span id="mtbNote">Recover faster in the draft.</span></span></button>
+<button id="closeBike" class="back">Back to the start</button></dialog>
+<section id="race" hidden>
+<div class="hudrow"><div class="place"><b id="pos">1st</b>/4</div><div class="course"><div class="trackname"><span id="town"></span><small id="left"></small></div><div id="track"><i></i><em id="split0" style="left:16.39%"></em><em id="split1" style="left:51.14%"></em></div></div>
+<div class="tools"><button class="sound"></button><button id="pause" class="sound" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg></button></div></div>
+<div id="map"><svg viewBox="0 0 120 128" role="img" aria-label="St. Mary’s City course and your position">
+<path d="M0 0H41L34 10 27 14 11 32 0 49Z" fill="#2279ab"/><path d="M0 5h23M5 12h10M0 19h7" stroke="#66d4f8" stroke-width="2"/>
+<polyline id="mapRoad"/><polyline id="mapTrail"/>
+<path d="M49 14V3h14v8H49" fill="white" stroke="#091227" stroke-width="1.5"/>
+<path d="M50 4h4v3h-4zm4 3h4v3h-4zm4-3h4v3h-4z" fill="#101a35"/>
+<text x="88" y="23" text-anchor="middle">MD 5</text>
+<circle cx="108" cy="116" r="4" fill="#ff7744" stroke="#fff4cc" stroke-width="2"/>
+<g id="mapRider"><circle r="7.2" fill="#101a35"/><circle r="4.7" fill="#ffdc29" stroke="white" stroke-width="2"/></g>
+</svg></div><canvas id="ostro" width="176" height="90" aria-label="Karl’s blue Factor Ostro VAM" hidden></canvas><aside id="chat" role="status" hidden><span id="headshot" aria-hidden="true"></span><div><strong id="speaker"></strong><span id="quip"></span></div></aside><div id="gap"></div><div id="notice" role="status"></div>
+<div id="rideStats"><span id="rpm"></span><span id="slope"></span><span id="timeRoad"></span></div>
+<div id="nearby"></div><div class="controls">
+<div class="wheel"><button id="prev" aria-label="Move up"><svg viewBox="0 0 24 24"><path d="M16 2L5 12l11 10v-6l-5-4 5-4z"/></svg></button><button id="next" aria-label="Move down"><svg viewBox="0 0 24 24"><path d="M8 2l11 10L8 22v-6l5-4-5-4z"/></svg></button></div>
+<div class="data"><div class="metric"><span id="mph"></span><span id="clubClock"></span><span id="grade"></span></div><div class="energy"><span id="mode"></span><span id="percent"></span></div><div id="fuel"><i></i></div><div id="draft"></div><div id="effects"></div></div>
+<div class="actions"><div id="levels"><button id="softer" aria-label="Decrease effort">−</button><span>EFFORT<b id="effortLevel">3/5</b></span><button id="harder" aria-label="Increase effort">+</button></div><button id="use" disabled><span id="itemName">? BAG</span><small id="itemHint">Empty</small></button><button id="ease">EASE</button><button id="boost">SPRINT</button></div></div></section>
+<dialog id="guide"><h2>HOW TO PLAY</h2><div id="roadGuide"><p>Race the 1,525 m loop in St. Mary’s City. The bike follows the bends. Steer left or right to sit on a wheel or pass.</p><p>Tap − or + to set effort. Levels 1–2 recover energy, 3 holds tempo, and 4–5 push the pace. Draft close behind a rider to save energy. Hold Sprint for a short attack.</p><p>Keyboard · ← → steer, ↑ ↓ adjust effort, Space sprints. Swipe in the same directions on a phone.</p></div><div id="arcadeGuide" hidden><p><strong>Tuesday Night Race</strong> covers 1,525 m in St. Mary’s City. Climb Trinity Church Road, swing left onto Old State House Road, then take MD 5 out and back to the river. You pedal and corner automatically.</p><p><strong>Steer</strong> with ↑ ↓ or A / D. Tap once per lane, or swipe up or down. Follow a wheel closely to draft. A thin turquoise line shows the gap. Your energy bar shows whose wheel you’re on. Once charged, move into a free lane to slingshot past. Hitting a rear wheel slows you down.</p><p><strong>Hold Sprint</strong> or Space to attack. Hold Ease or S to recover. Let go to ride at your regular pace.</p><p><strong>Win the hill and sprint.</strong> Be first across the striped lines at 250 m and 780 m for extra energy. The finish still decides the race.</p><p>Grab yellow bottles for energy. Watch for pedestrians on striped crossings, swerving trucks, Scooter Bro and a skateboarder. Red lane markers mark danger ahead. Clear three hazards in a row for a shield. Steer clear of buggies and crabs, too.</p><p><strong>Grab a pink ? bag.</strong> Tap the item or press E to use it. You can hold one at a time. Riders who fall behind can get a tow. The other three also get a chase boost until the final 100 m.</p>
+<details><summary id="itemHelp">What’s in the bags?</summary><p>Espresso gel gives you four seconds of free sprinting. Aero socks cut drag for six seconds. A pool noodle gives you a shield against one mishap. Bakery bait distracts the nearest rider ahead, or the chaser if you’re first. A sticky bottle pulls you toward the pack.</p></details></div><p id="advice"></p><p><a href="https://www.paxvelo.club/rides" target="_blank" rel="noopener">Ride with PaxVelo</a></p><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Course data © OpenStreetMap contributors</a><button class="action" id="ready">GOT IT</button></dialog>
+<dialog id="break"><h2>RACE PAUSED</h2><p id="tip"></p><p id="pauseGuide"></p><button id="resume" class="action">RESUME</button><button class="back retry">Restart race</button><button class="back home">Choose rider</button></dialog>
+<div id="champion" hidden></div><button hidden id="returnRace">SLOW MOTION · Back to results</button><dialog id="results"><h2></h2><p id="summary"></p><div id="order"></div><div id="primelist"></div><p id="effort"></p><p id="record"></p><p id="duel"></p><button class="back" id="celebrate">Replay victory</button><button class="back" id="replay">Watch finish</button><button class="action retry">RACE AGAIN</button><button class="back home">Choose rider</button></dialog>
+<script src="three.min.js"></script><script src="art.js"></script><script src="course.js"></script><script src="campus.js"></script><script src="play.js"></script></body></html>

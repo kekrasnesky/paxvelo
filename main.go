@@ -181,6 +181,7 @@ func (a *App) routes() http.Handler {
 		w.Write([]byte("User-agent: *\nDisallow: /admin\nDisallow: /unsubscribe\nDisallow: /membership\nDisallow: /strava/\nDisallow: /calendar/new\nDisallow: /e/\nSitemap: " + a.cfg.SiteURL + "/sitemap.xml\n"))
 	})
 	mux.HandleFunc("GET /sitemap.xml", a.sitemap)
+	mux.HandleFunc("GET /tnr/", raceGame)
 	// Proves to Bing Webmaster Tools that the club owns the site.
 	mux.HandleFunc("GET /BingSiteAuth.xml", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/xml; charset=utf-8")

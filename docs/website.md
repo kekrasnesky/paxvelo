@@ -240,3 +240,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - Board-only buttons are dropped for website admins in `attentionFor`.
 - Rides this week with an open leader spot are listed too, except events, cancelled rides and community rides (not the club's to lead).
 
+
+### Tuesday Night Race
+
+The unlisted /tnr/ page serves local Three.js game files embedded from gamefiles/. Anyone with the link can play. Keep it out of navigation and the sitemap. The handler sets X-Robots-Tag on the entire directory.
