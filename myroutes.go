@@ -89,6 +89,24 @@ func (s *Store) SaveRoute(member int, id string, used bool) error {
 	return s.save()
 }
 
+// Older uploads have no recorded owner. Only allow edits when there is
+// one unambiguous shelf. New uploads record their uploader explicitly.
+// Caller holds s.mu and has checked the member's shelf.
+func (s *Store) canRenameGPX(member int, rt *Route) bool {
+	if member == 0 || rt == nil || !isGPX(rt.ID) {
+		return false
+	}
+	if rt.Uploader != 0 {
+		return rt.Uploader == member
+	}
+	for _, sr := range s.d.SavedRoutes {
+		if sr.Member != member && sr.Route == rt.ID {
+			return false
+		}
+	}
+	return true
+}
+
 // RemoveSavedRoute takes a route off a member's shelf.
 func (s *Store) RemoveSavedRoute(member int, id string) error {
 	s.mu.Lock()
@@ -124,7 +142,9 @@ func (s *Store) SavedRoutes(member int) []routeChoice {
 		if k := s.d.Routes[sr.Route]; k != nil {
 			r = *k
 		}
-		out = append(out, choiceOf(r))
+		c := choiceOf(r)
+		c.CanRename = s.canRenameGPX(member, s.d.Routes[sr.Route])
+		out = append(out, c)
 	}
 	return out
 }
@@ -147,15 +167,16 @@ func (s *Store) savedRouteIDs() []string {
 
 // routeChoice is one route on My routes or in the picker.
 type routeChoice struct {
-	ID      string  `json:"-"`
-	URL     string  `json:"url"`
-	Name    string  `json:"name"`
-	Stats   string  `json:"stats,omitempty"` // "21 mi · 400 ft"
-	Site    string  `json:"site"`
-	Problem string  `json:"-"`           // why it can't show on a ride, on My routes
-	Path    string  `json:"d,omitempty"` // its shape (routeshape.go)
-	SX      float64 `json:"x,omitempty"`
-	SY      float64 `json:"y,omitempty"`
+	CanRename bool    `json:"-"`
+	ID        string  `json:"-"`
+	URL       string  `json:"url"`
+	Name      string  `json:"name"`
+	Stats     string  `json:"stats,omitempty"` // "21 mi · 400 ft"
+	Site      string  `json:"site"`
+	Problem   string  `json:"-"`           // why it can't show on a ride, on My routes
+	Path      string  `json:"d,omitempty"` // its shape (routeshape.go)
+	SX        float64 `json:"x,omitempty"`
+	SY        float64 `json:"y,omitempty"`
 }
 
 func choiceOf(r Route) routeChoice {
@@ -197,19 +218,20 @@ func (c routeChoice) Shape() template.HTML {
 // ---- Pages ----
 
 type myRoutesData struct {
-	Name     string
-	RWGPSOn  bool          // the club's Ride with GPS app is set up: Connect shows
-	RWGPS    *RWGPSMember  // their connection
-	GarminOn bool          // the club's Garmin app is set up (garmin.go)
-	Garmin   *GarminMember // their Garmin connection
-	Flash    string
-	Error    string
-	Routes   []routeChoice
-	Link     string // the box, typed again after a problem
-	Message  string
-	Added    bool
-	Removed  bool
-	Back     string // the form that sent them here (the Route box's My routes link), to go back to
+	ChangedID string
+	Name      string
+	RWGPSOn   bool          // the club's Ride with GPS app is set up: Connect shows
+	RWGPS     *RWGPSMember  // their connection
+	GarminOn  bool          // the club's Garmin app is set up (garmin.go)
+	Garmin    *GarminMember // their Garmin connection
+	Flash     string
+	Error     string
+	Routes    []routeChoice
+	Link      string // the box, typed again after a problem
+	Message   string
+	Added     bool
+	Removed   bool
+	Back      string // the form that sent them here (the Route box's My routes link), to go back to
 }
 
 // myRoutesBack is the page My routes was opened from, when it's one of
@@ -227,6 +249,13 @@ func (d myRoutesData) BackName() string {
 		return "My Membership"
 	}
 	return "Back"
+}
+
+func (d myRoutesData) UseRoute(id string) string {
+	if strings.HasPrefix(d.Back, "/calendar/new") || strings.HasPrefix(d.Back, "/calendar/ride/") {
+		return formWithRoute(d.Back, id)
+	}
+	return ""
 }
 
 // myRoutesHere is My routes' own address, keeping where it was opened from.
@@ -277,6 +306,7 @@ var myRoutesFlash = map[string]string{
 	"rwgps-off":  "Ride with GPS disconnected.",
 	"garmin":     "Garmin connected.",
 	"garmin-off": "Garmin disconnected.",
+	"renamed":    "Route renamed.",
 }
 
 var myRoutesError = map[string]string{

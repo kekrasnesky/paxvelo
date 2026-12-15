@@ -292,7 +292,8 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /my-routes/gpx", a.uploadMyRoute) // routefile.go
 	mux.HandleFunc("POST /my-routes/remove", a.removeMyRoute)
 	mux.HandleFunc("GET /my-routes/pick", a.routePick)
-	mux.HandleFunc("POST /my-routes/rwgps", a.connectRWGPS) // rwgpsconnect.go
+	mux.HandleFunc("POST /my-routes/rename", a.renameMyRoute) // routefile.go
+	mux.HandleFunc("POST /my-routes/rwgps", a.connectRWGPS)   // rwgpsconnect.go
 	mux.HandleFunc("GET /my-routes/rwgps/back", a.rwgpsBack)
 	mux.HandleFunc("POST /my-routes/rwgps/disconnect", a.disconnectRWGPS)
 	mux.HandleFunc("POST /my-routes/garmin", a.connectGarmin) // garmin.go

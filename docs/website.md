@@ -160,7 +160,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 - Ctrl/Cmd+Enter posts from either composer. Both accept normal forms. With scripts, posting or deleting replaces only the comment list and counts. Typing while the post is on its way starts the next draft.
 - Signed-in viewers can like or unlike from the page or card. The heart updates immediately, then takes the server's count or rolls back on failure. The comment author can delete on the full ride page.
-- Same-page actions use delegated form handlers, including RSVPs, ride management, My routes and the kit cart. Forms that lead somewhere else, including sign-in, payment and adding a route for a ride draft, still navigate.
+- Same-page actions use delegated form handlers, including RSVPs, ride management, My routes and the kit cart. Forms that lead somewhere else, including sign-in, payment and adding a route by link for a ride draft, still navigate.
 
 ### Admin app (`adminapp.go`, `admin-app` template, `.app-*` in admin.css)
 

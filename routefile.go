@@ -216,8 +216,15 @@ func (a *App) uploadMyRoute(w http.ResponseWriter, r *http.Request) {
 		fail("That isn’t a GPX route file.")
 		return
 	}
+	// Identical files from different uploaders must remain independently editable.
+	sum := sha256.Sum256([]byte(strconv.Itoa(m.ID) + ":" + rt.ID))
+	rt.ID = gpxPrefix + hex.EncodeToString(sum[:8])
+	rt.Uploader = m.ID
 	if err := a.saveGPXRoute(rt, clean); err != nil || a.store.SaveRoute(m.ID, rt.ID, false) != nil {
 		fail("Couldn’t save it. Try again.")
+		return
+	}
+	if a.routeListReply(w, r, m.ID, rt.ID) {
 		return
 	}
 	if d.Back != "" {
@@ -227,8 +234,105 @@ func (a *App) uploadMyRoute(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/my-routes?ok=added", http.StatusSeeOther)
 }
 
+// renameMyRoute is My routes' Rename on one of the member's uploaded
+// routes: their name for it, wherever the route shows, and in the kept
+// copy so its download says the same.
+func (a *App) renameMyRoute(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	m, ok := a.signedIn(r)
+	switch {
+	case !sameOrigin(r):
+		http.Error(w, "Blocked a request from another website.", http.StatusForbidden)
+		return
+	case !ok:
+		http.Redirect(w, r, "/signin?next=/my-routes", http.StatusSeeOther)
+		return
+	}
+	back := myRoutesBack(r)
+	id := r.PostFormValue("id")
+	name := cleanName(r.PostFormValue("name"))
+	if name == "" || !a.renameGPX(m.ID, id, name) {
+		d := myRoutesData{Name: m.Name, Back: back, Error: "Couldn’t rename it."}
+		a.rwgpsView(&d, m)
+		d.Routes = a.store.SavedRoutes(m.ID)
+		a.renderMyRoutes(w, http.StatusBadRequest, d)
+		return
+	}
+	gpxDrop(id)
+	if a.routeListReply(w, r, m.ID, id) {
+		return
+	}
+	http.Redirect(w, r, myRoutesHere(back, "renamed"), http.StatusSeeOther)
+}
+
+// Enhanced forms only replace the list, keeping the file picker, route
+// link draft and return link mounted. Plain forms still redirect.
+func (a *App) routeListReply(w http.ResponseWriter, r *http.Request, member int, id string) bool {
+	if r.Header.Get("X-Route-List") != "1" {
+		return false
+	}
+	d := myRoutesData{ChangedID: id, Back: myRoutesBack(r), Routes: a.store.SavedRoutes(member)}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	var buf bytes.Buffer
+	if err := a.site.dynamic["myroutes"].ExecuteTemplate(&buf, "route-list", d); err != nil {
+		http.Error(w, "Couldn’t display routes.", http.StatusInternalServerError)
+		return true
+	}
+	w.Write(buf.Bytes())
+	return true
+}
+
+func (a *App) renameGPX(member int, id, name string) bool {
+	s := a.store
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rt := s.d.Routes[id]
+	if !s.canRenameGPX(member, rt) {
+		return false
+	}
+	own := false
+	for _, sr := range s.d.SavedRoutes {
+		if sr.Member == member && sr.Route == id && !sr.Hidden {
+			own = true
+			break
+		}
+	}
+	if !own {
+		return false
+	}
+	p := a.routeFile(id)
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return false
+	}
+	pts, err := gpxPoints(b)
+	if err != nil || os.WriteFile(p+".rename", cleanGPX(name, pts), 0o644) != nil {
+		return false
+	}
+	defer os.Remove(p + ".rename")
+	if os.Rename(p+".rename", p) != nil {
+		return false
+	}
+	old := *rt
+	rt.Name, rt.Uploader = name, member
+	if s.save() != nil {
+		*rt = old
+		if os.WriteFile(p+".rename", b, 0o644) == nil {
+			os.Rename(p+".rename", p)
+		}
+		return false
+	}
+	return true
+}
+
 // saveGPXRoute keeps the clean copy, then the route.
 func (a *App) saveGPXRoute(rt Route, clean []byte) error {
+	if old := a.store.route(rt.ID); old != nil {
+		if _, err := os.Stat(a.routeFile(rt.ID)); err == nil {
+			return nil // a repeat upload keeps the edited name
+		}
+	}
 	if err := os.MkdirAll(a.routeFilesDir(), 0o755); err != nil {
 		return err
 	}

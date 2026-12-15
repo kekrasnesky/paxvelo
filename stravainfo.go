@@ -39,6 +39,7 @@ type StravaInfo struct {
 
 // Route is a Strava route the club rides.
 type Route struct {
+	Uploader   int       `json:"uploader,omitempty"` // GPX uploads only
 	ID         string    `json:"id"`
 	Name       string    `json:"name"`
 	Distance   float64   `json:"distance"`       // meters

@@ -42,6 +42,13 @@ var gpxCache = struct {
 	m map[string]gpxFile
 }{m: map[string]gpxFile{}}
 
+// gpxDrop forgets a route's kept download, so a rename serves the new copy.
+func gpxDrop(id string) {
+	gpxCache.Lock()
+	delete(gpxCache.m, id)
+	gpxCache.Unlock()
+}
+
 func (a *App) routeGPX(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	rt := a.store.route(id)
@@ -77,7 +84,11 @@ func (a *App) routeGPX(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/gpx+xml")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+gpxName(rt.Name)+`"`)
-	w.Header().Set("Cache-Control", "public, max-age=3600")
+	if isGPX(id) {
+		w.Header().Set("Cache-Control", "no-cache")
+	} else {
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+	}
 	w.Write(f.body)
 }
 

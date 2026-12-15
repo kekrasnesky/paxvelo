@@ -1196,7 +1196,7 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .ride-manage-who{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;font-size:.9rem;font-weight:600}
 /* My routes and the Route box's picker (myroutes.go, site.js) */
 .route-add{margin-bottom:.6rem}
-.route-file{display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1.2rem}
+.route-file{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;margin:0 0 1.2rem}
 .route-file label{position:relative;cursor:pointer}
 .route-file label:has(input:focus-visible){box-shadow:var(--ring)}
 .route-add .msg:empty{display:none}
@@ -1221,6 +1221,17 @@ p.ride-manage-mail{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;fo
 .route-text small{color:var(--muted);font-size:.82rem}
 .route-remove{display:inline-flex;padding:.45rem;border:0;border-radius:var(--r-sm);background:none;color:var(--muted);cursor:pointer}
 @media (hover:hover){.route-remove:hover{background:var(--tint-2);color:var(--ink)}.route-pick-list button.route-row:hover{background:var(--tint-2)}}
+.route-acts{display:flex;align-items:center;gap:.1rem}
+.route-use{grid-column:1/-1;justify-self:end}
+.route-item:has(.route-rename[open]) .route-acts{grid-column:1/-1}
+.route-rename[open]{display:flex;align-items:center;flex:1;min-width:0}
+.route-rename[open] + form{display:none}
+.route-rename summary{list-style:none}
+.route-rename summary::-webkit-details-marker{display:none}
+.route-rename[open]>summary{background:var(--tint-2);color:var(--ink)}
+.route-rename form{display:flex;gap:.35rem;min-width:0;margin-left:.35rem;flex:1}
+.route-rename form input{min-width:0;flex:1}
+.route-rename[open]::details-content{flex:1;min-width:0}
 .route-pick{display:grid;gap:.5rem}
 .route-pick-open{justify-self:start}
 .route-pick-panel{display:grid;gap:.5rem;padding:.6rem;border:1px solid var(--edge);border-radius:var(--r-md);background:var(--card)}

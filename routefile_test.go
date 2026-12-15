@@ -2,7 +2,10 @@ package main
 
 import (
 	"bytes"
+	"io"
 	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"strings"
@@ -174,5 +177,107 @@ func TestUploadMyRoute(t *testing.T) {
 	}
 	if len(a.store.SavedRoutes(m.ID)) != 1 {
 		t.Error("nothing else should be saved")
+	}
+}
+
+func TestGPXListReply(t *testing.T) {
+	a, h, _, _, m, c, other, c2 := commentApp(t)
+	post := func(cookie *http.Cookie, action, ct string, body io.Reader) string {
+		t.Helper()
+		r := httptest.NewRequest("POST", "/my-routes/"+action, body)
+		r.AddCookie(cookie)
+		r.Header.Set("Content-Type", ct)
+		r.Header.Set("X-Route-List", "1")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		list := w.Body.String()
+		if w.Code != 200 || w.Header().Get("Location") != "" || !strings.Contains(list, "data-changed") || !strings.Contains(list, "/calendar/new?route=") || !strings.Contains(list, "/my-routes/rename") || strings.Contains(list, "<article") {
+			t.Fatalf("expected only the updated route list, got %d: %.300s", w.Code, list)
+		}
+		return list
+	}
+	upload := func(cookie *http.Cookie) string {
+		ct, b := gpxUpload(t, "course.gpx", garminExport, "/calendar/new")
+		return post(cookie, "gpx", ct, b)
+	}
+	upload(c)
+	id := a.store.SavedRoutes(m.ID)[0].ID
+	ct, b := form(url.Values{"id": {id}, "name": {"Harbor Loop"}, "back": {"/calendar/new"}})
+	if !strings.Contains(post(c, "rename", ct, b), "Harbor Loop") || !strings.Contains(upload(c), "Harbor Loop") {
+		t.Error("repeat upload lost the new name")
+	}
+	if strings.Contains(upload(c2), "Harbor Loop") || a.store.SavedRoutes(other.ID)[0].ID == id {
+		t.Error("identical files need independent names")
+	}
+}
+
+func TestRenameMyRoute(t *testing.T) {
+	a, h, _ := rideApp(t)
+	m, _, _ := a.store.Join(memberDetails{Name: "Pat Rider", Email: "pat@example.com", Plan: "individual"}, 2026)
+	ct, body := gpxUpload(t, "course.gpx", garminExport, "")
+	if loc := do(t, h, nil, "POST", "/my-routes/rename", ct, body).Header().Get("Location"); !strings.HasPrefix(loc, "/signin") {
+		t.Errorf("not signed in: %q", loc)
+	}
+	c := signIn(t, a, h, m, "")
+	if loc := do(t, h, c, "POST", "/my-routes/gpx", ct, body).Header().Get("Location"); loc != "/my-routes?ok=added" {
+		t.Fatalf("upload: %q", loc)
+	}
+	id := a.store.SavedRoutes(m.ID)[0].ID
+	// A download is kept in memory; the renamed copy must replace it.
+	if w := do(t, h, nil, "GET", "/calendar/route/"+id+"/gpx", "", nil); !strings.Contains(w.Body.String(), "Hollywood &amp; Back") {
+		t.Fatalf("first download: %d", w.Code)
+	}
+
+	// The route keeps its ID and takes the member's name, tidied.
+	fm, fb := form(url.Values{"id": {id}, "name": {"  Morning   Spin  "}})
+	if loc := do(t, h, c, "POST", "/my-routes/rename", fm, fb).Header().Get("Location"); loc != "/my-routes?ok=renamed" {
+		t.Fatalf("rename: %q", loc)
+	}
+	if rt := a.store.route(id); rt == nil || rt.Name != "Morning Spin" || !isGPX(rt.ID) {
+		t.Fatalf("route after rename: %+v", rt)
+	}
+	if b, err := os.ReadFile(a.routeFile(id)); err != nil || !strings.Contains(string(b), "<name>Morning Spin</name>") {
+		t.Errorf("kept copy: %v", b)
+	}
+	if w := do(t, h, nil, "GET", "/calendar/route/"+id+"/gpx", "", nil); w.Code != 200 || !strings.Contains(w.Body.String(), "Morning Spin") || !strings.Contains(w.Header().Get("Content-Disposition"), "Morning-Spin.gpx") {
+		t.Errorf("download after rename: %d %v", w.Code, w.Header())
+	}
+	page := do(t, h, c, "GET", "/my-routes", "", nil).Body.String()
+	if !strings.Contains(page, "Morning Spin") || strings.Contains(page, "Hollywood") || !strings.Contains(page, `action="/my-routes/rename"`) {
+		t.Error("My routes should show the new name and the Rename control")
+	}
+	if pick := do(t, h, c, "GET", "/my-routes/pick", "", nil).Body.String(); !strings.Contains(pick, "Morning Spin") {
+		t.Error("the picker should show the new name")
+	}
+	if flash := do(t, h, c, "GET", "/my-routes?ok=renamed", "", nil).Body.String(); !strings.Contains(flash, "Route renamed.") {
+		t.Error("the renamed flash should show")
+	}
+
+	// Refused: someone else's route, a route not on the shelf, no name.
+	other, _, _ := a.store.Join(memberDetails{Name: "Ben Hill", Email: "ben@example.com", Plan: "individual"}, 2026)
+	c2 := signIn(t, a, h, other, "")
+	refused := []struct {
+		cookie *http.Cookie
+		id     string
+		name   string
+		what   string
+	}{
+		{c2, id, "Some Name", "someone else's route"},
+		{c, "gpx-0123456789abcdef", "Some Name", "a route not on the shelf"},
+		{c, id, "   ", "no name"},
+	}
+	for _, try := range refused {
+		if ct, body := form(url.Values{"id": {try.id}, "name": {try.name}}); do(t, h, try.cookie, "POST", "/my-routes/rename", ct, body).Code != 400 {
+			t.Errorf("renaming %s should be refused", try.what)
+		}
+	}
+	if rt := a.store.route(id); rt.Name != "Morning Spin" {
+		t.Errorf("a refused rename changed it: %+v", rt)
+	}
+
+	// From a ride form, it goes back there.
+	fm, fb = form(url.Values{"id": {id}, "name": {"Sunday Loop"}, "back": {"/calendar/new"}})
+	if loc := do(t, h, c, "POST", "/my-routes/rename", fm, fb).Header().Get("Location"); loc != "/my-routes?back=%2Fcalendar%2Fnew&ok=renamed" {
+		t.Errorf("back to the form: %q", loc)
 	}
 }

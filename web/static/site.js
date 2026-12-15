@@ -75,8 +75,8 @@
 
   // Same-page actions reuse the server's rendered controls and validation.
   // Keep real forms for browsers without scripts. Never retry a POST on error.
-  async function postPage(f,body,url){
-    var r=await fetch(url||f.action,{method:'POST',body:body||new URLSearchParams(new FormData(f))});
+  async function postPage(f,body,url,headers){
+    var r=await fetch(url||f.action,{method:'POST',headers:headers,body:body||new URLSearchParams(new FormData(f))});
     var page=new DOMParser().parseFromString(await r.text(),'text/html');
     var error=page.querySelector('.cal-err,.msg.err');
     if(error&&error.textContent.trim()&&!error.closest('#dues'))throw new Error(error.textContent.trim());
@@ -385,17 +385,39 @@
     });
   });
 
-  // Adding from a ride form still navigates back to that form with its route.
-  inPlace('.route-add,.route-file,.route-item form,.route-conns form[action$="/disconnect"]',async function(f){
-    var file=f.matches('.route-file'),route=d.querySelector('.route-add input[name=route]');
-    var page=await postPage(f,file?new FormData(f):null);
+  // Keep the route-link draft and the ride's return link while editing GPX files.
+  d.addEventListener('toggle',function(e){
+    if(e.target.open&&e.target.matches('.route-rename'))e.target.querySelector('[name=name]').select();
+  },true);
+  d.addEventListener('keydown',function(e){
+    var editor=e.target.closest('.route-rename[open]');
+    if(editor&&e.key==='Escape'){editor.open=false;editor.querySelector('summary').focus()}
+  });
+  inPlace('.route-file,.route-rename form',async function(f){
+    var file=f.elements.gpx,body=new FormData(f),status=f.querySelector('[role=status]');
+    if(file){file.disabled=true;status.textContent='Uploading…'}
+    try{
+      var page=await postPage(f,file?body:new URLSearchParams(body),null,{'X-Route-List':'1'});
+      var row=page.querySelector('.route-list [data-changed]');
+      if(!row)throw new Error('Sign in again to change your routes.');
+      d.querySelector('.my-page .route-list,.my-page > .cal-none').replaceWith(page.querySelector('.route-list'));
+      row.querySelector('summary,.route-use')?.focus({preventScroll:true});
+      row.scrollIntoView({block:'nearest'});
+      toast(file?'Route added.':'Route renamed.');
+    }finally{
+      if(file){file.value='';file.disabled=false;status.textContent=''}
+    }
+  });
+  inPlace('.route-add,.route-item form[action="/my-routes/remove"],.route-conns form[action$="/disconnect"]',async function(f){
+    var route=d.querySelector('.route-add input[name=route]');
+    var page=await postPage(f);
     if(!page.querySelector('.route-add'))throw new Error('Sign in again to change your routes.');
     var area=page.querySelector('.my-page');
     if(!f.matches('.route-add'))area.querySelector('input[name=route]').value=route.value;
     var msg=area.querySelector('.cal-msg');
     if(msg){toast(msg.textContent.trim());msg.remove()}
     swap(page,'.my-page');
-  },function(f){return f.matches('.route-add,.route-file')&&f.elements.back});
+  },function(f){return f.matches('.route-add')&&f.elements.back});
 
   // The Route box's picker (myroutes.go): the member's own routes, most
   // recent first, each with its shape. Picking one fills the box,
