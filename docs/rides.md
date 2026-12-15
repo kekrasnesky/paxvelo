@@ -44,8 +44,9 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 #### The `/calendar/new` form (`ride-new.html`)
 
 - kind and "PaxVelo event?" are pill radios; Virtual sits right under them.
-- Start (Location for an event) and Pace groups always show
-- the optional boxes (Pace or distance (Description for an event), Route with its picker, Hosted by, Event website, Club PIN: `data-more`) are hidden behind `+` buttons in `.more-row` (site.js) until picked, or shown when they already hold something (an error re-shown, a restored draft, `?route=`); without the script all show.
+- Both creation forms (`/calendar/new` and `/admin/rides/new`) use `rideOptions` in `ridestarts.js`. Matching `data-more` and `data-more-for` controls reveal optional fields. Values restored after a validation error or a trip to My routes open relevant fields. Without scripts the fields stay accessible. Editing existing rides keeps its original controls.
+- An in-person group ride starts with Route, Pace groups, Bike and Pace or distance options. Admins also have Level, Description and Strava event. Choosing a route, returning with a GPX route, or entering a supported link or ID enables Start location and admin Ride leaders. No external lookup is needed. Removing the route hides those fields and excludes them from submission. Virtual rides can have leaders without a route.
+- Meetings and socials offer Location and Description, plus Host for admins. Clinics and Other events also allow a route. Changing between rides and events keeps separate location and leader/host drafts. Virtual events omit physical details and Zwift controls.
 - No Strava event link (Karl, 2026-12-11: asking for one made leaders post on Strava first; the hourly import links a matching Strava event to the website ride by itself, see Strava import's No doubles, and admins or a leader's panel can still set one).
 - Hosted by and Event website (box and button, `.community-only`) show only once No is picked, and `addRide` drops them for a PaxVelo event;
 - ticking Virtual hides Start and Route (`.in-person`) and `addRide` drops both.

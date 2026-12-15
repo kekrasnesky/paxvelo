@@ -362,26 +362,55 @@
   <div class="repeat-opts" data-repeat-opts{{if not $f.Weekly}} hidden{{end}}>
     <label>Last date (optional) <input type="date" name="repeat_until" value="{{$f.Until}}"></label>
   </div>{{end}}
+  {{if not $f.New}}
   <label>Start location (optional) <input name="place" value="{{$f.Place}}" maxlength="100" placeholder="Leonardtown Square"></label>
   <label>Map pin (optional) <input name="map_pin" value="{{pinLink $f.Place}}" maxlength="400" inputmode="url" autocomplete="off" placeholder="Google Maps link" title="Where this start is: every ride from it gets the pin"></label>
-  <label>Description (optional) <textarea name="details" rows="3" maxlength="1000" placeholder="Route, pace, coffee stop, what to bring…">{{$f.Details}}</textarea></label>
+  {{end}}
+  <label{{if $f.New}} data-more="details"{{end}}>Description (optional) <textarea name="details" rows="3" maxlength="1000" placeholder="Route, pace, coffee stop, what to bring…">{{$f.Details}}</textarea></label>
   {{template "virtual-check" $f}}
   </div><div class="ride-col">
-  <div class="ride-only" data-ride-only>
-    {{$pace := $f.Pace}}<label>Pace groups <select name="pace" data-leaders>{{range paceChoices}}<option value="{{.Value}}"{{if eq .Value $pace}} selected{{end}}>{{.Label}}</option>{{end}}{{if eq $pace "keep"}}<option value="keep" selected>Keep: {{join $f.Groups ", "}}</option>{{end}}</select></label>
-    {{template "level-select" $f.Level}}
-    {{template "bike-select" $f.Bike}}
+  {{if $f.New}}
+  <div data-more="route">
+  {{template "route-field" $f.RouteURL}}
+  {{with $f.RouteProblem}}<p class="flash warn">{{.}}</p>{{end}}
   </div>
-  <fieldset class="leaders">
+  <div class="ride-col" data-more="place">
+  <label><span data-ride-text="Start location" data-event-text="Location">Start location</span> <input name="place" value="{{$f.Place}}" maxlength="100" placeholder="Leonardtown Square"></label>
+  <label>Map pin (optional) <input name="map_pin" value="{{pinLink $f.Place}}" maxlength="400" inputmode="url" autocomplete="off" placeholder="Google Maps link" title="Where this start is: every ride from it gets the pin"></label>
+
+  </div>
+  {{end}}
+  <div class="ride-only" data-ride-only>
+    {{$pace := $f.Pace}}<label{{if $f.New}} data-more="pace"{{end}}>Pace groups <select name="pace" data-leaders>{{range paceChoices}}<option value="{{.Value}}"{{if eq .Value $pace}} selected{{end}}>{{.Label}}</option>{{end}}{{if eq $pace "keep"}}<option value="keep" selected>Keep: {{join $f.Groups ", "}}</option>{{end}}</select></label>
+    {{if $f.New}}<div data-more="level">{{end}}{{template "level-select" $f.Level}}{{if $f.New}}</div>{{end}}
+    {{if $f.New}}<div data-more="bike">{{end}}{{template "bike-select" $f.Bike}}{{if $f.New}}</div>{{end}}
+  </div>
+  <fieldset class="leaders"{{if $f.New}} data-more="leaders"{{end}}>
     <legend data-ride-text="Ride leaders" data-event-text="Who’s running it">Ride leaders</legend>
     {{range $f.Leaders}}<label class="leader-row" data-group="{{.Group}}"{{if and (ne .Group "") (ne .Group "A group") (ne .Group "B group") (ne .Group "C group")}} data-keep="1"{{end}}><span{{if not .Group}} data-host-label{{end}}>{{or .Group "Leader"}}</span>
       <input name="{{.Field}}" value="{{.Name}}" placeholder="Needs a leader" maxlength="60"{{if not .Group}} data-ride-text="Needs a leader" data-event-text="Optional"{{end}}>
       {{with .Note}}<span class="muted small">{{.}}</span>{{end}}</label>{{end}}
   </fieldset>
+  {{if $f.New}}<div class="ride-col" data-more="strava">{{end}}
   {{template "strava-link" $f.StravaURL}}
+  {{if $f.New}}</div><div class="ride-col" data-more="host">{{end}}
   {{template "host-fields" $f}}
+  {{if $f.New}}</div>
+  <div class="wrap-row more-row" hidden>
+    <button class="ghost" type="button" data-more-for="route">{{icon "plus"}}Route</button>
+    <button class="ghost" type="button" data-more-for="place">{{icon "plus"}}<span data-ride-text="Start location" data-event-text="Location">Start location</span></button>
+    <button class="ghost" type="button" data-more-for="leaders">{{icon "plus"}}<span data-host-label="Ride leaders">Ride leaders</span></button>
+    <button class="ghost" type="button" data-more-for="pace">{{icon "plus"}}Pace groups</button>
+    <button class="ghost" type="button" data-more-for="level">{{icon "plus"}}Level</button>
+    <button class="ghost" type="button" data-more-for="bike">{{icon "plus"}}Bike</button>
+    <button class="ghost" type="button" data-more-for="details">{{icon "plus"}}Description</button>
+    <button class="ghost" type="button" data-more-for="strava">{{icon "plus"}}Strava event</button>
+    <button class="ghost" type="button" data-more-for="host">{{icon "plus"}}Event links</button>
+  </div>
+  {{else}}
   {{template "route-field" $f.RouteURL}}
   {{with $f.RouteProblem}}<p class="flash warn">{{.}}</p>{{end}}
+  {{end}}
   </div></div>
   <button>{{if $f.New}}{{icon "plus"}}Add to the calendar{{else}}{{icon "save"}}Save changes{{end}}</button>
 </form>

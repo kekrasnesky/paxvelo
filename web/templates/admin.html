@@ -434,10 +434,12 @@ document.querySelectorAll('form[data-kinds]').forEach(function(form){
   function show(){var k=form.querySelector('input[name=kind]:checked'),ride=!k||k.value==='';
     form.querySelectorAll('[data-ride-only]').forEach(function(e){e.hidden=!ride});
     form.querySelectorAll('[data-ride-text]').forEach(function(e){var t=ride?e.dataset.rideText:e.dataset.eventText;if(e.tagName==='INPUT')e.placeholder=t;else e.textContent=t});
-    form.querySelectorAll('[data-host-label]').forEach(function(e){e.textContent=ride?'Leader':k.dataset.host});
+    form.querySelectorAll('[data-host-label]').forEach(function(e){e.textContent=ride?(e.dataset.hostLabel||'Leader'):k.dataset.host});
     var want=!ride?['']:pace&&{'':[''],'2':['A group','B group'],'3':['A group','B group','C group']}[pace.value];
     form.querySelectorAll('[data-group]').forEach(function(b){b.hidden=want?want.indexOf(b.dataset.group)<0:b.dataset.keep!=='1'})}
-  form.addEventListener('change',function(e){if(e.target.name==='kind'||e.target.name==='pace')show()});show()});
+  form.addEventListener('change',function(e){if(e.target.name==='kind'||e.target.name==='pace')show()});show();
+  if(form.querySelector('.more-row'))rideOptions(form);
+});
 
 // "Repeat every week" shows its last date, and needs a start time.
 document.querySelectorAll('[data-repeat]').forEach(function(box){

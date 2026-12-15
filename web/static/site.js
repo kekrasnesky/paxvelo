@@ -371,21 +371,8 @@
     });
   });
 
-  // Optional boxes on Add to the Calendar wait behind their buttons; one
-  // with something in it shows.
-  d.querySelectorAll('.more-row').forEach(function(row){
-    var f=row.closest('form');row.hidden=false;
-    f.querySelectorAll('[data-more]').forEach(function(box){
-      var k=box.getAttribute('data-more'),btn=row.querySelector('[data-more-for="'+k+'"]');
-      var filled=[].some.call(box.querySelectorAll('input:not([type=hidden]):not([type=search]),select,textarea'),function(i){return i.value.trim()!==''});
-      if(filled||!btn){if(btn)btn.hidden=true;return}
-      box.hidden=true;
-      btn.addEventListener('click',function(){
-        box.hidden=false;btn.hidden=true;
-        var i=box.querySelector('input,select,textarea');if(i)i.focus();
-      });
-    });
-  });
+  // Restore any draft before deciding which optional fields to show.
+  d.querySelectorAll('form[data-draft]').forEach(rideOptions);
 
   // Keep the route-link draft and the ride's return link while editing GPX files.
   d.addEventListener('toggle',function(e){
@@ -463,7 +450,7 @@
       list.textContent='';
       data.mine.filter(function(c){return !q||c.name.toLowerCase().indexOf(q)>=0}).forEach(function(c){
         var b=row(c,'button');b.type='button';b.setAttribute('aria-pressed',box.value.trim()===c.url?'true':'false');
-        b.addEventListener('click',function(){box.value=c.url;toggle(false);showChosen();open.focus()});
+        b.addEventListener('click',function(){box.value=c.url;toggle(false);box.dispatchEvent(new Event('input',{bubbles:true}));open.focus()});
         list.appendChild(b);
       });
       if(!list.firstChild){var p=d.createElement('p');p.className='cal-none';p.textContent=q?'No routes match.':'No routes yet.';list.appendChild(p)}

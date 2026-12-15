@@ -14,7 +14,7 @@
       <label><input type="radio" name="official" value="yes" required{{if eq .FormOfficial "yes"}} checked{{end}}><span>Yes</span></label>
       <label><input type="radio" name="official" value="no"{{if eq .FormOfficial "no"}} checked{{end}}><span>No</span></label>
     </fieldset>
-    <label class="check-row virtual-pick"><input type="checkbox" name="virtual"{{if .Form.IsVirtual}} checked{{end}}> <span>Virtual: on Zwift, another app or an indoor trainer</span></label>
+    <label class="check-row virtual-pick"><input type="checkbox" name="virtual"{{if .Form.IsVirtual}} checked{{end}}> <span class="ride-word">Virtual ride</span><span class="event-word">Online event</span></label>
     <input type="hidden" name="virtual_was" value="{{if .Form.IsVirtual}}1{{else}}0{{end}}"><input type="hidden" name="virtual_set" value="{{.Form.Virtual}}">
     <label class="check-row zwift-pick" title="Untick it for another app, like Rouvy or Zoom"><input type="checkbox" name="zwift"{{if or .Form.OnZwift (not .Form.IsVirtual)}} checked{{end}}> <span>{{template "zwift"}} Show the Zwift logo</span></label>
     <input type="hidden" name="zwift_was" value="{{if or .Form.OnZwift (not .Form.IsVirtual)}}1{{else}}0{{end}}"><input type="hidden" name="zwift_set" value="{{.Form.ZwiftLogo}}">
@@ -25,23 +25,26 @@
       <label>Start time <input type="time" name="time" value="{{.Form.Time}}"></label>
     </div>
     <label>Name <input name="name" value="{{.Form.Name}}" required maxlength="80" placeholder="Saturday coffee ride, or Holiday party"></label>
-    <label class="in-person"><span><span class="ride-word">Start</span><span class="event-word">Location</span> <span class="opt">optional</span></span> <input name="place" value="{{.Form.Place}}" maxlength="100" placeholder="Leonardtown Square"></label>
-    <label class="ride-only" title="Each group gets its own leader"><span>Pace groups</span> <select name="pace">{{$pace := paceOf .Form.Groups}}{{range paceChoices}}<option value="{{.Value}}"{{if eq .Value $pace}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
-    <fieldset class="kind-pick bike-pick ride-only in-person"><legend>Bike</legend>
-      {{$bike := .Form.Bike}}{{range bikeTypes}}<label><input type="radio" name="bike" value="{{.Key}}"{{if eq .Key $bike}} checked{{end}}><span>{{.Svg}}{{.Name}}</span></label>{{end}}
-    </fieldset>
-    {{/* Optional boxes: hidden behind the buttons under them until picked (site.js) */}}
+    {{/* rideOptions in ridestarts.js shows fields that fit this event. */}}
     <label data-more="details"><span><span class="ride-word">Pace or distance</span><span class="event-word">Description</span></span> <input name="details" value="{{.Form.Details}}" maxlength="100" placeholder="Casual · 30 mi"></label>
     <div class="more-box in-person" data-more="route">
       <label><span>Route</span> <input name="route" value="{{.Form.RouteURL}}" list="club-routes" inputmode="url" autocomplete="off" placeholder="Strava or Ride with GPS link"></label>
       {{template "route-picker" .}}{{template "club-routes" .ClubRoutes}}
     </div>
+    <label class="in-person" data-more="place"><span><span class="ride-word">Start location</span><span class="event-word">Location</span> <span class="opt">optional</span></span> <input name="place" value="{{.Form.Place}}" maxlength="100" placeholder="Leonardtown Square"></label>
+    <label class="ride-only" data-more="pace" title="Each group gets its own leader"><span>Pace groups</span> <select name="pace">{{$pace := paceOf .Form.Groups}}{{range paceChoices}}<option value="{{.Value}}"{{if eq .Value $pace}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+    <fieldset class="kind-pick bike-pick ride-only in-person" data-more="bike"><legend>Bike</legend>
+      {{$bike := .Form.Bike}}{{range bikeTypes}}<label><input type="radio" name="bike" value="{{.Key}}"{{if eq .Key $bike}} checked{{end}}><span>{{.Svg}}{{.Name}}</span></label>{{end}}
+    </fieldset>
     <label class="community-only" data-more="host"><span>Hosted by</span> <input name="hosted_by" value="{{.Form.HostedBy}}" maxlength="80" placeholder="Southern Maryland Gran Fondo"></label>
     <label class="community-only" data-more="site"><span>Event website</span> <input name="event_url" value="{{.Form.EventURL}}" maxlength="400" inputmode="url" autocomplete="off" placeholder="https://…"></label>
     {{if and .PINOn (not .Trusted)}}<label data-more="pin" title="With the PIN, it goes on the calendar right away. Without it, an admin approves it first."><span>Club PIN</span> <input name="pin" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     {{end}}<p class="more-row" hidden>
-      <button type="button" class="btn btn-quiet btn-sm" data-more-for="details">{{icon "plus"}}<span class="ride-word">Pace or distance</span><span class="event-word">Description</span></button>
       <button type="button" class="btn btn-quiet btn-sm in-person" data-more-for="route">{{icon "plus"}}Route</button>
+      <button type="button" class="btn btn-quiet btn-sm" data-more-for="place">{{icon "plus"}}<span class="ride-word">Start location</span><span class="event-word">Location</span></button>
+      <button type="button" class="btn btn-quiet btn-sm" data-more-for="pace">{{icon "plus"}}Pace groups</button>
+      <button type="button" class="btn btn-quiet btn-sm" data-more-for="bike">{{icon "plus"}}Bike</button>
+      <button type="button" class="btn btn-quiet btn-sm" data-more-for="details">{{icon "plus"}}<span class="ride-word">Pace or distance</span><span class="event-word">Description</span></button>
       <button type="button" class="btn btn-quiet btn-sm community-only" data-more-for="host">{{icon "plus"}}Hosted by</button>
       <button type="button" class="btn btn-quiet btn-sm community-only" data-more-for="site">{{icon "plus"}}Event website</button>
       {{if and .PINOn (not .Trusted)}}<button type="button" class="btn btn-quiet btn-sm" data-more-for="pin">{{icon "plus"}}Club PIN</button>{{end}}

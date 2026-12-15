@@ -46,7 +46,7 @@ func TestRouteGPX(t *testing.T) {
 		t.Error("the ride page should have the GPX button")
 	}
 	p, _ := a.store.AddRide(CalRide{Date: o.Date, Time: "09:00", Name: "Hidden Ride", RouteID: "rwgps-47"})
-	if page := do(t, h, nil, "GET", "/calendar/ride/"+p.Key, "", nil).Body.String(); strings.Contains(page, "/gpx") {
+	if page := do(t, h, nil, "GET", "/calendar/ride/"+p.Key, "", nil).Body.String(); strings.Contains(page, "/calendar/route/rwgps-47/gpx") {
 		t.Error("no GPX for a private route")
 	}
 

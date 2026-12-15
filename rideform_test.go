@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +18,27 @@ func adminCookie(a *App) *http.Cookie {
 	w := httptest.NewRecorder()
 	a.setSession(w, "Board Member", 3600)
 	return w.Result().Cookies()[0]
+}
+
+// The creation scripts pair each optional field with exactly one add button.
+func TestRideCreationOptions(t *testing.T) {
+	_, h, admin := testApp(t)
+	for _, path := range []string{"/calendar/new", "/admin/rides/new"} {
+		page := do(t, h, admin, "GET", path, "", nil).Body.String()
+		for _, key := range []string{"route", "place", "pace", "bike", "details", "host"} {
+			if !strings.Contains(page, `data-more="`+key+`"`) {
+				t.Errorf("%s missing %s", path, key)
+			}
+		}
+		if strings.Contains(page, `data-more="leaders"`) != strings.HasPrefix(path, "/admin/") {
+			t.Errorf("%s: only admins assign leaders", path)
+		}
+		for _, match := range regexp.MustCompile(`data-more="([^"]+)"`).FindAllStringSubmatch(page, -1) {
+			if strings.Count(page, `data-more-for="`+match[1]+`"`) != 1 {
+				t.Errorf("%s: missing or duplicate control for %s", path, match[1])
+			}
+		}
+	}
 }
 
 func TestAddEventThatIsntARide(t *testing.T) {
