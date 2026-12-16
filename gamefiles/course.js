@@ -83,18 +83,28 @@ function heading(d){
  const a=clamp(d,0,bearings.length-2),i=Math.floor(a);
  return bearings[i]+(bearings[i+1]-bearings[i])*(a-i)
 }
-function roadCurve(d,width){
- const base=heading(d-9);
- // Integrate over the visible road. Saturate tight corners so the road
- // remains drivable in the arcade perspective.
- const offsets=[0];let arc=0;
- for(let j=1;j<=120;j++){
-  arc+=heading(d+j)-base;
-  offsets[j]=width*.40*Math.tanh(arc*2.15/(j+14))
- }
- return z=>{
-  z=clamp(z,0,119);const i=Math.floor(z);
-  return offsets[i]+(offsets[i+1]-offsets[i])*(z-i)
+// Soften the surveyed grade breaks over a short rolling window. Sample
+// the resulting elevation spline for every mesh attached to the road.
+const heights=Float32Array.from({length:Math.ceil(finish)+32},(_,i)=>{
+ let sum=0;
+ for(let j=-10;j<=10;j++)sum+=elevation(i-15+j)*(11-Math.abs(j));
+ return sum/121
+});
+function roadHeight(d){
+ const t=clamp(d+15,1,heights.length-3),i=Math.floor(t),u=t-i;
+ const a=heights[i],b=heights[i+1],m=(b-heights[i-1])*.5,n=(heights[i+2]-a)*.5;
+ return a+u*(m+u*(3*(b-a)-2*m-n+u*(2*(a-b)+m+n)))
+}
+// Integrate the tangent both behind and ahead of the rider. Previously the
+// camera-side ten metres were straight even in the middle of a bend.
+function roadCurve(d){
+ const origin=heading(d),samples=new Float32Array(261);
+ function slope(x){return .68*Math.tanh((heading(d+x)-origin)/.77)}
+ for(let i=25;i<samples.length;i++)samples[i]=samples[i-1]+.5*slope((i-24.5)*.5);
+ for(let i=23;i>=0;i--)samples[i]=samples[i+1]-.5*slope((i-23.5)*.5);
+ return x=>{
+  const t=clamp(24+x*2,0,samples.length-2),i=Math.floor(t);
+  return samples[i]+(samples[i+1]-samples[i])*(t-i)
  }
 }
 const mapPts=trace.map(([s,x,y])=>[49+x*.205,11+y*.205]);

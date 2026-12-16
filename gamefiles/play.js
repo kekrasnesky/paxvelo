@@ -226,7 +226,7 @@ function start(){
  state='running';clock=-3;until=0;banner='';bursts=[];let lane=0;
  rows=roster.map((r,i)=>{
  let l=i===chosen?1:[0,2,3][lane++];
- return {...r,id:i,lane:l,x:l,d:0,v:0,energy:100,phase:i*2,attack:0,tuck:0,cadence:0,contact:0,lean:0,throwBike:0,salute:0,done:0,fumble:0,hits:0,feeds:0,target:0,thinking:0,locked:false,draft:false,charge:0,sling:0,launches:0,draftSeconds:0,
+ return {...r,id:i,lane:l,x:l,lateral:0,follow:l,d:0,v:0,energy:100,phase:i*2,attack:0,tuck:0,cadence:0,contact:0,lean:0,throwBike:0,salute:0,done:0,fumble:0,hits:0,feeds:0,target:0,thinking:0,locked:false,draft:false,charge:0,sling:0,launches:0,draftSeconds:0,
   item:null,lastItem:null,used:0,pool:0,gel:0,tow:0,socks:0,bakery:0,immune:0,chasing:0,wheel:-1,onWheel:0,punch:0,recover:0,hillStart:-1}
  });
  player=rows[chosen];resetRadio();
@@ -508,13 +508,22 @@ function contact(r,side){
 }
 function moveAcross(r,dt){
  r.contact=Math.max(0,r.contact-dt);
- const next=r.x+clamp(r.lane-r.x,-dt*3.8,dt*3.8);
+ // Critically damped steering preserves momentum when the target changes.
+ // A neighbouring road lane takes about half a real second at 1.5x.
+ const rate=roadMode?8:14,delta=r.x-r.lane,decay=Math.exp(-rate*dt);
+ const impulse=r.lateral+rate*delta;
+ const velocity=clamp((r.lateral-rate*impulse*dt)*decay,-3.2,3.2);
+ const next=clamp(r.lane+(delta+impulse*dt)*decay,Math.max(0,r.x-3.2*dt),Math.min(3,r.x+3.2*dt));
  const blocked=rows.some(b=>b!==r&&!b.done&&Math.abs(r.d-b.d)<bikeLength&&
   Math.abs(next-b.x)<bikeWidth&&Math.abs(next-b.x)<Math.abs(r.x-b.x));
  if(blocked){
   r.lane=next>r.x?Math.floor(r.x):Math.ceil(r.x);r.thinking=0;
-  contact(r,true)
- }else r.x=next
+  r.lateral=0;contact(r,true)
+ }else{
+  r.x=next;r.lateral=velocity;
+  if(Math.abs(r.lane-r.x)<.002&&Math.abs(velocity)<.02){r.x=r.lane;r.lateral=0}
+ }
+ r.follow+=(r.x-r.follow)*(1-Math.exp(-dt*7))
 }
 // Resolve the front bike first so contact propagates along a paceline.
 function resolvePack(order){
@@ -569,7 +578,8 @@ function tick(dt){
  r.d+=r.v*dt;
  const blend=1-Math.exp(-dt*8);
  const corner=[270,603,turnaround].reduce((v,d,i)=>v+[.15,-.16,.24][i]*Math.max(0,1-Math.abs(r.d-d)/18),0);
- r.lean+=(corner+.14*(r.lane-r.x)-r.lean)*blend;
+ const banking=roadMode?clamp((heading(r.d+5)-heading(r.d-5))*.53,-.31,.31):corner;
+ r.lean+=(banking+.058*r.lateral-r.lean)*blend;
  r.throwBike=clamp(1-(remain-1)/3,0,1);
  r.attack+=(Number(!!r.sprinting)-r.attack)*blend;
  r.tuck+=(Number(!!r.draft&&!r.sprinting)-r.tuck)*blend;
