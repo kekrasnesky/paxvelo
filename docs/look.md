@@ -109,6 +109,7 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 - `ftr-links` columns (Rides, Club = the Club menu's `infoLinks`, Members; `.ftr-head`) left, `.sponsors` (white logos) right
 - `.ftr-end` bottom line: "PaxVelo, a 501(c)(3) nonprofit" with the club's mailing address and email under it (`address`; the email on its own line on phones), the social icons, and the small Admin link (`.ftr-admin`, only here, never the top bar)
 - phones: links in two columns, sponsors under them.
+- Desktop sponsor logos scale with their footer column from 42px to 60px high. Columns up to 278px wide use two pairs. Phones keep 42px logos.
 
 #### Smaller rules
 
