@@ -82,6 +82,6 @@ func kitReceipt(o KitOrder, m Member, site string) (string, string) {
 	}
 	b.WriteString("\n\n")
 	b.WriteString("We’ll email you when it’s ready to pick up.\n\n")
-	b.WriteString("[[See my order](" + site + "/kit/checkout?t=" + url.QueryEscape(m.Token) + ")]\n")
+	b.WriteString("[[See my order](" + site + "/kit/checkout?order=" + strconv.Itoa(o.ID) + "&t=" + url.QueryEscape(m.Token) + ")]\n")
 	return "Your club kit order #" + strconv.Itoa(o.ID), b.String()
 }

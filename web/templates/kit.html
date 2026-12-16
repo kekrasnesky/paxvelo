@@ -26,8 +26,12 @@
 {{else if .SurveyApplied}}<p class="kit-survey kit-survey-done"><span>Thanks for the survey response, {{.Member.FirstName}}!</span> <strong>{{money .SurveyOff}} off · Discount applied when you check out</strong></p>{{end}}{{end}}
 
 {{/* A piece's price: the member price (less the survey thank-you on the first piece), the regular price struck through, and the saving. */}}
-{{define "kit-price"}}{{$v := .V}}{{$it := .It}}<p class="kit-price">{{if and $v.SurveyApplied ($v.First $it)}}<strong>{{money ($v.SurveyPrice $it)}}</strong> <span class="muted">for you</span>{{else}}<strong>{{money $it.MemberPrice}}</strong> <span class="muted">members</span>{{end}}{{if $it.Saving}} <s title="Regular price">{{money $it.Price}}</s>{{end}}</p>
+{{define "kit-price"}}{{$v := .V}}{{$it := .It}}<p class="kit-price">{{if and $v.SurveyApplied ($v.First $it)}}<strong>{{money .SurveyPrice}}</strong> <span class="muted">for you</span>{{else}}<strong>{{money $it.MemberPrice}}</strong> <span class="muted">{{if .Regular}}regular price{{else}}members{{end}}</span>{{end}}{{if $it.Saving}} <s title="Regular price">{{money $it.Price}}</s>{{end}}</p>
 {{if $it.Saving}}<p class="kit-save-row"><span class="kit-save"{{if $it.LimitLabel}}{{with $v.Shop.SharedWith $it}} title="Counts with {{.}}"{{end}}{{end}}>Save {{money $it.Saving}}{{with $it.LimitLabel}} {{.}}{{end}}</span>{{if and $v.SurveyApplied ($v.First $it)}} <span class="kit-save kit-save-survey">Save {{money $v.SurveyOff}} from Survey</span>{{end}}</p>{{end}}{{end}}
+
+{{define "kit-history"}}{{$v := .}}{{range .Orders}}{{if .Paid}}
+  <p class="kit-placed-line"><span class="kit-paid">Paid</span> {{with .StageLine $v.Shop.PickupPlace}}{{.}}.{{else}}Your order is in.{{end}} <a href="{{$v.U (printf "/kit/checkout?order=%d" .ID)}}">See order #{{.ID}}</a> · {{money .Total}}</p>
+{{end}}{{end}}{{end}}
 
 {{/* ---- The storefront: /kit ---- */}}
 {{define "kit-store"}}{{$v := .}}
@@ -42,17 +46,17 @@
     {{template "kit-who" .}}
     {{template "kit-survey" .}}
     {{with .Message}}<p class="cal-msg cal-err" role="alert">{{.}}</p>{{end}}
-    {{if and .Order .Order.Paid}}<p class="kit-placed-line"><span class="kit-paid">Paid</span> {{with .Order.StageLine .Shop.PickupPlace}}{{.}}.{{else}}Your order is in.{{end}} <a href="{{$v.U "/kit/checkout"}}">See my order</a></p>{{end}}
+    {{template "kit-history" .}}
     {{template "kit-missed" .}}
 
     {{if .Items}}
     <ul class="kit-grid">
-      {{range .Items}}<li class="kit-card" id="item-{{.ID}}">
+      {{range .Items}}{{$piece := $v.Piece .}}<li class="kit-card" id="item-{{.ID}}">
         <a class="kit-card-link" href="{{$v.U (printf "/kit/p/%d" .ID)}}">
-          <span class="kit-media">{{with .Photo}}<img src="{{.}}" alt="" loading="lazy" decoding="async">{{end}}{{if and .Photo .Back}}<img class="kit-alt" src="{{.Back}}" alt="" loading="lazy" decoding="async">{{end}}{{if .Saving}}<span class="kit-badge">Save {{money .Saving}}</span>{{end}}</span>
+          <span class="kit-media">{{with .Photo}}<img src="{{.}}" alt="" loading="lazy" decoding="async">{{end}}{{if and .Photo .Back}}<img class="kit-alt" src="{{.Back}}" alt="" loading="lazy" decoding="async">{{end}}{{with $piece.It.Saving}}<span class="kit-badge">Save {{money .}}</span>{{end}}</span>
           <span class="kit-card-name">{{.Name}}</span>
         </a>
-        {{template "kit-price" ($v.Piece .)}}
+        {{template "kit-price" $piece}}
         {{with $v.InOrder .ID}}<p class="kit-in">✓ {{.}} in your cart</p>{{end}}
       </li>{{end}}
     </ul>
@@ -65,7 +69,7 @@
 {{end}}
 
 {{/* ---- A piece's page: /kit/p/<id> ---- */}}
-{{define "kit-product"}}{{$v := .}}{{$it := .Item}}
+{{define "kit-product"}}{{$v := .}}{{$piece := .Piece .Item}}{{$it := $piece.It}}
 <article class="page kit kit-pdp">
   {{template "kit-bar" .}}
   <nav class="kit-crumbs" aria-label="Breadcrumb"><a href="{{.U "/kit"}}">Club Kit</a> <span aria-hidden="true">/</span> <span aria-current="page">{{$it.Name}}</span></nav>
@@ -73,7 +77,7 @@
     <div class="kit-media kit-pdp-media">{{with $it.Photo}}<img src="{{.}}" alt="{{$it.Name}}" decoding="async">{{end}}{{if $it.Saving}}<span class="kit-badge">Save {{money $it.Saving}}</span>{{end}}{{if $it.Has3D}}<button type="button" class="kit-3d-btn" data-kit3d="{{$it.Model}}" data-print="{{$it.Print}}" aria-pressed="false" title="Turn it around">3D</button>{{end}}</div>
     <div class="kit-pdp-info">
       <h1>{{$it.Name}}</h1>
-      {{template "kit-price" ($v.Piece $it)}}
+      {{template "kit-price" $piece}}
       {{template "kit-survey" .}}
       {{template "kit-who" .}}
       {{with .Message}}<p class="cal-msg cal-err" role="alert">{{.}}</p>{{end}}
@@ -92,11 +96,11 @@
           <button class="btn kit-add">Add to cart</button>
         </div>
       </form>
-      {{else if and .Order .Order.Paid}}<p class="kit-placed-line"><span class="kit-paid">Paid</span> {{with .Order.StageLine .Shop.PickupPlace}}{{.}}.{{else}}Your order is in.{{end}} <a href="{{.U "/kit/checkout"}}">See my order</a></p>
       {{else if not .Open}}<p><button class="btn kit-add" disabled>Closed right now</button></p>
       {{else if and .Member .Lapsed}}<p><a class="btn kit-add" href="{{.MyLink}}">Renew to order</a></p>
       {{else if not .Member}}<p><a class="btn kit-add" href="{{.SignInURL}}">Sign in to order</a></p>{{end}}
 
+      {{template "kit-history" .}}
       {{with $it.Desc}}<div class="kit-desc"><h2>Details</h2><p>{{.}}</p></div>{{end}}
       {{if not .CanOrder}}<p class="kit-size-link"><a href="{{.SizeURL}}" target="_blank" rel="noopener">Find my size</a></p>{{end}}
     </div>
@@ -131,7 +135,7 @@
       <a class="kit-x" href="{{$here}}" data-close aria-label="Close">×</a></div>
     {{if and .Order .Order.Lines}}
     <ul class="kit-dlines">{{range .Order.Picks}}<li>{{template "kit-line-what" ($v.Line .)}}
-      <span class="kit-dline-end"><span>{{if gt .Qty 1}}×{{.Qty}} {{end}}{{money .Total}}</span>{{if $v.CanOrder}}<form method="post" action="/kit/remove"><input type="hidden" name="t" value="{{$v.Token}}"><input type="hidden" name="item" value="{{.Item}}"><input type="hidden" name="opts" value="{{.Opts}}"><input type="hidden" name="size" value="{{.Size}}"><input type="hidden" name="back" value="{{if $v.Item}}/kit/p/{{$v.Item.ID}}{{else}}/kit{{end}}"><button class="kit-x" title="Remove" aria-label="Remove {{.Name}}, {{.Choice}}">×</button></form>{{end}}</span></li>{{end}}</ul>
+      <span class="kit-dline-end"><span>{{if gt .Qty 1}}×{{.Qty}} {{end}}{{money .Total}}</span>{{if $v.CanOrder}}<form method="post" action="/kit/remove"><input type="hidden" name="t" value="{{$v.Token}}"><input type="hidden" name="order" value="{{$v.Order.ID}}"><input type="hidden" name="item" value="{{.Item}}"><input type="hidden" name="opts" value="{{.Opts}}"><input type="hidden" name="size" value="{{.Size}}"><input type="hidden" name="back" value="{{if $v.Item}}/kit/p/{{$v.Item.ID}}{{else}}/kit{{end}}"><button class="kit-x" title="Remove" aria-label="Remove {{.Name}}, {{.Choice}}">×</button></form>{{end}}</span></li>{{end}}</ul>
     <div class="kit-drawer-foot">
       {{template "kit-sums" .}}
       <p class="kit-total kit-grand"><span>Total</span> <strong>{{money .Order.Total}}</strong></p>
@@ -151,7 +155,7 @@
   {{template "kit-who" .}}
   {{with .Message}}<p class="cal-msg cal-err" role="alert">{{.}}</p>{{end}}
   {{if .Saved}}<p class="cal-msg">Cart updated</p>{{end}}
-  {{if and .Order .Order.Paid}}<p class="kit-placed-line"><span class="kit-paid">Paid</span> {{with .Order.StageLine .Shop.PickupPlace}}{{.}}.{{else}}Your order is in.{{end}} <a href="{{.U "/kit/checkout"}}">See my order</a></p>{{end}}
+  {{template "kit-history" .}}
   {{template "kit-missed" .}}
 
   {{if and .Order .Order.Lines}}
@@ -159,10 +163,10 @@
     <ul class="kit-clines">
       {{range .Order.Picks}}<li class="kit-cline">
         {{template "kit-line-what" ($v.Line .)}}
-        <span class="kit-cline-qty">{{if $v.CanOrder}}<form method="post" action="/kit/qty" class="kit-qty-form"><input type="hidden" name="t" value="{{$v.Token}}"><input type="hidden" name="item" value="{{.Item}}"><input type="hidden" name="opts" value="{{.Opts}}"><input type="hidden" name="size" value="{{.Size}}">
+        <span class="kit-cline-qty">{{if $v.CanOrder}}<form method="post" action="/kit/qty" class="kit-qty-form"><input type="hidden" name="t" value="{{$v.Token}}"><input type="hidden" name="order" value="{{$v.Order.ID}}"><input type="hidden" name="item" value="{{.Item}}"><input type="hidden" name="opts" value="{{.Opts}}"><input type="hidden" name="size" value="{{.Size}}">
           <button class="link-button kit-update">Update</button>
           <span class="kit-qty"><button name="qty" value="{{.Less}}" aria-label="One fewer">−</button><input type="number" name="n" value="{{.Qty}}" min="0" max="5" inputmode="numeric" aria-label="How many"><button name="qty" value="{{.More}}" aria-label="One more">+</button></span></form>
-          <form method="post" action="/kit/remove"><input type="hidden" name="t" value="{{$v.Token}}"><input type="hidden" name="item" value="{{.Item}}"><input type="hidden" name="opts" value="{{.Opts}}"><input type="hidden" name="size" value="{{.Size}}"><button class="link-button kit-remove" aria-label="Remove {{.Name}}, {{.Choice}}">Remove</button></form>
+          <form method="post" action="/kit/remove"><input type="hidden" name="t" value="{{$v.Token}}"><input type="hidden" name="order" value="{{$v.Order.ID}}"><input type="hidden" name="item" value="{{.Item}}"><input type="hidden" name="opts" value="{{.Opts}}"><input type="hidden" name="size" value="{{.Size}}"><button class="link-button kit-remove" aria-label="Remove {{.Name}}, {{.Choice}}">Remove</button></form>
           {{else}}×{{.Qty}}{{end}}</span>
         <span class="kit-cline-total">{{money .Total}}</span>
       </li>{{end}}
@@ -175,7 +179,7 @@
       {{range .Order.Cards}}{{if .Refund.Completed}}<p class="kit-small">Refunded {{money .Cents}} to your card.</p>{{end}}{{end}}
       {{if .CanCheckout}}<a class="btn kit-checkout-btn" href="{{.U "/kit/checkout"}}">{{icon "lock"}}Check out</a>{{end}}
       <a class="kit-continue" href="{{.U "/kit"}}">Continue shopping</a>
-      {{if .CanOrder}}<form method="post" action="/kit/order" class="kit-note-form"><input type="hidden" name="t" value="{{.Token}}">
+      {{if .CanOrder}}<form method="post" action="/kit/order" class="kit-note-form"><input type="hidden" name="t" value="{{.Token}}"><input type="hidden" name="order" value="{{$v.Order.ID}}">
         <label class="kit-note-box"><span>Anything we should know? <span class="opt">optional</span></span> <textarea name="note" rows="2" maxlength="300">{{.Order.Note}}</textarea></label>
         <button class="btn btn-quiet btn-sm">Save note</button></form>
       {{else}}{{with .Order.Note}}<p class="kit-small">{{.}}</p>{{end}}{{end}}
@@ -218,7 +222,7 @@
         <h2>Payment</h2>
         {{if and .Card $o.Due}}
           <p class="kit-co-method">{{icon "lock"}}Card</p>
-          <form method="post" action="/kit/pay"><input type="hidden" name="t" value="{{.Token}}"><button class="btn kit-pay">Pay {{money $o.CardTotal}} by card</button></form>
+          <form method="post" action="/kit/pay"><input type="hidden" name="t" value="{{.Token}}"><input type="hidden" name="order" value="{{$o.ID}}"><button class="btn kit-pay">Pay {{money $o.CardTotal}} by card</button></form>
         {{else}}{{with .PayLink}}<p><a class="btn kit-pay" href="{{.}}" target="_blank" rel="noopener">Pay {{money $o.Total}} with PayPal</a></p>
         {{else}}<p class="kit-small">We’ll email you how to pay.</p>{{end}}{{end}}
       </section>
@@ -254,7 +258,7 @@
         <p><strong>{{.Member.Name}}</strong>{{with .Member.Email}}<br><span class="muted">{{.}}</span>{{end}}</p>
       </section>
       {{with $o.Note}}<section class="kit-co-box"><h2>Note</h2><p>{{.}}</p></section>{{end}}
-      <p class="kit-co-acts"><a class="btn" href="{{.U "/kit"}}">Back to the shop</a> <a class="btn btn-quiet" href="/membership#kit">My Membership</a></p>
+      <p class="kit-co-acts"><a class="btn" href="{{.U "/kit"}}">{{if .CanOrder}}Order more kit{{else}}Back to the shop{{end}}</a> <a class="btn btn-quiet" href="/membership#kit">My Membership</a></p>
     </div>
     <aside class="kit-co-side" aria-label="Order summary">
       {{template "kit-co-lines" .}}

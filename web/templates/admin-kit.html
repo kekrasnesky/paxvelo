@@ -79,7 +79,7 @@
   <div class="table-wrap"><table class="stack">
     <thead><tr><th>Member</th><th>Order</th><th class="right">Total</th><th>Paid</th></tr></thead>
     <tbody>{{range $k.Orders}}<tr id="o{{.ID}}">
-      <td class="lead"><strong>{{.Name}}</strong><br><span class="muted small">{{.Email}}</span></td>
+      <td class="lead"><strong>{{.Name}}</strong> <span class="muted small">#{{.ID}}</span><br><span class="muted small">{{.Email}}</span></td>
       <td class="kit-picks">{{range .Picks}}{{.Name}} {{.Choice}}{{if gt .Qty 1}} ×{{.Qty}}{{end}}<br>{{end}}{{with .Note}}<span class="muted small">“{{.}}”</span>{{end}}</td>
       <td class="right nowrap">{{money .Total}}{{with .Discount}}<br><span class="muted small" title="Survey thank-you">−{{money .}}</span>{{end}}</td>
       <td class="nowrap acts-cell"><form method="post" action="/admin/kit/orders/{{.ID}}/paid" class="inline">

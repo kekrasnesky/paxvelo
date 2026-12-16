@@ -110,6 +110,9 @@ func (a *App) kitPay(w http.ResponseWriter, r *http.Request) {
 	t := r.PostFormValue("t")
 	v := a.kitViewFor(r, t)
 	v.View = "checkout"
+	if id := r.PostFormValue("order"); id != "" {
+		v.Order = v.Orders.byID(id)
+	}
 	switch {
 	case v.Test:
 		a.renderKit(w, http.StatusOK, v)
@@ -128,7 +131,7 @@ func (a *App) kitPay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	o, m := *v.Order, *v.Member
-	back := a.cfg.SiteURL + "/kit/checkout?t=" + url.QueryEscape(t)
+	back := a.cfg.SiteURL + "/kit/checkout?t=" + url.QueryEscape(t) + "&order=" + strconv.Itoa(o.ID)
 	f := url.Values{
 		"mode":                                   {"payment"},
 		"success_url":                            {back + "&session={CHECKOUT_SESSION_ID}"},

@@ -375,9 +375,9 @@ func (a *App) kitEmail(w http.ResponseWriter, r *http.Request) {
 		}
 		b.WriteString(line + "\n")
 	}
-	b.WriteString("\nPick your pieces and sizes here. The link is just for you, and you can change your order until it closes:\n\n")
+	b.WriteString("\nUse your personal link to pick your pieces and sizes. You can edit your cart until you pay and place another order while the shop is open.\n\n")
 	b.WriteString("[[Reserve my kit]({kit_link})]\n\n")
-	if sv, off, ok := a.store.KitSurvey(); ok && sv.IsOpen(time.Now()) {
+	if sv, off, ok := a.store.KitSurvey(0); ok && sv.IsOpen(time.Now()) {
 		b.WriteString("Answer the [" + sv.Title + " survey](" + a.cfg.SiteURL + sv.Path() + ") and get " + money(off) + " more off your order.\n\n")
 	}
 	if a.kitCardOn() {

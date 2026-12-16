@@ -112,10 +112,13 @@ page's messages. */}}
         {{with .Household}}<ul class="mm-people">{{range .}}<li><span>{{.Adult.Name}}<small>{{.Adult.Email}}</small>{{if .Waiver}}<small class="ok">{{.Waiver.Year}} waiver signed {{date .Waiver.Signed}}</small>{{else}}<small class="todo">{{$d.Year}} waiver not signed</small>{{end}}</span>
           <form method="post" action="/membership/household#household"><input type="hidden" name="t" value="{{$d.Token}}"><input type="hidden" name="do" value="remove"><input type="hidden" name="email" value="{{.Adult.Email}}"><button class="link-button" type="submit">Remove<span class="sr"> {{.Adult.Name}}</span></button></form></li>{{end}}</ul>{{end}}
         {{if .HouseholdRoom}}<a href="{{$to}}#add-adult" data-open>Add an adult</a>{{end}}</dd></div>{{end}}
-      {{with .KitOrder}}<div id="kit"><dt>Club kit</dt><dd>{{if .Paid}}<span class="ok">Paid</span><small>Order #{{.ID}}: {{.Summary}}</small>{{with .StageLine $d.KitPickup}}<small>{{.}}</small>{{end}}
+      {{range $i, $o := .KitOrders}}<div{{if not $i}} id="kit"{{end}}><dt>Club kit</dt><dd>{{if .Paid}}<span class="ok">Paid</span><small>Order #{{.ID}}: {{.Summary}}</small>{{with .StageLine $d.KitPickup}}<small>{{.}}</small>{{end}}
         {{else if $d.KitOpen}}<span class="todo">Not paid</span><small>{{.Summary}} · {{money .Due}}</small>
         {{else}}<span class="todo">Not in the order</span><small>Not paid before it closed</small>{{end}}
-        <a href="/kit/{{if or .Paid $d.KitOpen}}checkout{{else}}cart{{end}}?t={{$d.Token}}">{{if .Paid}}See my order{{else if $d.KitOpen}}Check out{{else}}See my cart{{end}}</a></dd></div>{{end}}
+        {{if .Paid}}<a href="/kit/checkout?order={{.ID}}&amp;t={{$d.Token}}">See my order</a>
+        {{if and (not $i) $d.KitOpen}}<a href="/kit?t={{$d.Token}}">Order more kit</a>{{end}}
+        {{else if $d.KitOpen}}<a href="/kit/checkout?t={{$d.Token}}{{if $i}}&amp;order={{.ID}}{{end}}">Check out</a>
+        {{else}}<a href="/kit/cart?t={{$d.Token}}">See my cart</a>{{end}}</dd></div>{{end}}
       <div id="minors"><dt>Riders under 18</dt><dd>
         {{with .Minors}}<ul class="mm-people">{{range .}}<li><span>{{.Rider}}, age {{.RiderAge}}<small class="ok">{{.Year}} waiver signed {{date .Signed}}</small></span></li>{{end}}</ul>{{end}}
         <a href="{{$to}}#minor-sign" data-open>Sign for a rider under 18</a></dd></div>

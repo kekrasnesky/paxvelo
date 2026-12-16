@@ -10,8 +10,8 @@ Ride in club colors. Our kit is custom-made by Jakroo. Once a year we put in one
 ## How the Yearly Order Works
 
 1. **The order opens.** Members get an email with a link to order, or sign in on the website with their email. No password needed.
-2. **Pick your pieces and sizes.** You can change your order until it closes.
-3. **Pay by card.** Your order goes in once it's paid.
+2. **Pick your pieces and sizes.** You can edit your cart until you pay.
+3. **Pay by card.** Your order goes in once it's paid. Want more kit? You can place another order while the shop is open. Member price limits apply across all your orders.
 4. **We order from Jakroo.** Each piece is made to order, so kit arrives a few weeks after the order closes. We'll email you when it's ready to pick up at Old Line Cycles.
 
 ## Finding Your Size

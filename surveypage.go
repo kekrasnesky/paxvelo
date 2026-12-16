@@ -78,16 +78,18 @@ func (a *App) surveyView(r *http.Request, id int) (surveyView, bool) {
 		return surveyView{}, false
 	}
 	v := surveyView{Survey: sv, Open: sv.IsOpen(time.Now()), FormToken: a.formToken(), Path: sv.Path()}
-	if ks, off, ok := a.store.KitSurvey(); ok && ks.ID == sv.ID && a.store.KitWindow().IsOpen(time.Now()) {
-		v.KitOff = off
-	}
+	member := 0
 	var ans SurveyAnswer
 	found := false
 	if m, ok := a.signedIn(r); ok {
 		v.Member = &m
+		member = m.ID
 		ans, found = sv.AnswerByMember(m.ID)
 	} else if !sv.MembersOnly {
 		ans, found = sv.AnswerByDevice(a.surveyDevice(r))
+	}
+	if ks, off, ok := a.store.KitSurvey(member); ok && ks.ID == sv.ID && a.store.KitWindow().IsOpen(time.Now()) {
+		v.KitOff = off
 	}
 	if found {
 		v.Answer, v.Picks, v.Name = &ans, ans.Picks, ans.Name

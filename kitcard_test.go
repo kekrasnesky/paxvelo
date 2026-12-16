@@ -244,7 +244,7 @@ func TestKitReceipt(t *testing.T) {
 	if len(got) != 1 || !strings.HasPrefix(got[0], "pat@example.com|Your club kit order #1|Hi Pat,") ||
 		!strings.Contains(got[0], "- **Club jersey** M: $40.00") || !strings.Contains(got[0], "**Total: $40.00**") ||
 		!strings.Contains(got[0], "Paid by card: $41.51, card fee included") || !strings.Contains(got[0], "We’ll email you when it’s ready to pick up.") || strings.Contains(got[0], "Old Line Cycles") ||
-		!strings.Contains(got[0], "[[See my order](https://www.paxvelo.club/kit/checkout?t="+pat.Token+")]") {
+		!strings.Contains(got[0], "[[See my order](https://www.paxvelo.club/kit/checkout?order=1&t="+pat.Token+")]") {
 		t.Fatalf("receipts: %q", got)
 	}
 	if o, _ := a.store.KitOrderFor(pat.ID); o.Receipt == "" {
@@ -254,7 +254,7 @@ func TestKitReceipt(t *testing.T) {
 	for _, want := range []string{
 		`<small class="ok">Paid</small>`,
 		`<div id="kit"><dt>Club kit</dt><dd><span class="ok">Paid</span><small>Order #1: Club jersey M</small>`,
-		`href="/kit/checkout?t=` + pat.Token + `">See my order</a>`,
+		`href="/kit/checkout?order=1&amp;t=` + pat.Token + `">See my order</a>`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("My Membership should have %s", want)
@@ -268,6 +268,84 @@ func TestKitReceipt(t *testing.T) {
 	}
 	if strings.Contains(page, `class="mm-glow"`) {
 		t.Error("the Club kit tile still glows once the order is paid")
+	}
+}
+
+// A second checkout pays only for the new cart. The original receipt,
+// Stripe return and pickup status all stay with the first purchase.
+func TestKitRepeatCardPurchase(t *testing.T) {
+	a, h, admin, f, pat, jersey := kitCardApp(t)
+	jersey.Limit = 1
+	a.store.SaveKitItem(jersey)
+	kitPayStart(t, h, pat)
+	f.pay("cs_test_1")
+	if kitWebhook(t, h, pat, "cs_test_1") != http.StatusOK {
+		t.Fatal("first payment failed")
+	}
+	if err := a.store.SetKitStage(1, "ready"); err != nil {
+		t.Fatal(err)
+	}
+	get := func(path string) string {
+		return do(t, h, nil, "GET", path+"?t="+pat.Token, "", nil).Body.String()
+	}
+	product := get("/kit/p/1")
+	if !strings.Contains(product, "Add to cart") || !strings.Contains(product, "Cart, 0 pieces") ||
+		!strings.Contains(product, "<strong>$90.00</strong>") || strings.Contains(product, "Save $50.00") || strings.Contains(product, "in your cart") {
+		t.Errorf("the next jersey should be available at regular price: %s", product)
+	}
+	ct, body := form(url.Values{"t": {pat.Token}, "item": {"1"}, "size": {"L"}})
+	if w := do(t, h, nil, "POST", "/kit/add", ct, body); w.Code != http.StatusSeeOther {
+		t.Fatalf("adding the next jersey: %d", w.Code)
+	}
+	cart, _ := a.store.KitOrderFor(pat.ID)
+	if cart.ID != 2 || cart.Summary() != "Club jersey L" || cart.Due() != 9000 || cart.Paid() || len(cart.Cards) != 0 || cart.Receipt != "" || cart.Stage != "" {
+		t.Fatalf("new cart: %+v", cart)
+	}
+	if page := get("/membership"); !strings.Contains(page, "Order #1: Club jersey M") || !strings.Contains(page, "Ready to pick up") ||
+		!strings.Contains(page, "In your cart · $90.00") || !strings.Contains(page, `data-todo="kit"`) {
+		t.Error("My Membership needs both the paid order and a reminder for the new cart")
+	}
+	for _, query := range []string{"order=1", "session=cs_test_1"} {
+		page := do(t, h, nil, "GET", "/kit/checkout?t="+pat.Token+"&"+query, "", nil).Body.String()
+		if !strings.Contains(page, "Order #1") || !strings.Contains(page, "Ready to pick up") || strings.Contains(page, "/kit/pay") {
+			t.Errorf("%s opened the wrong order", query)
+		}
+	}
+	ct, body = form(url.Values{"t": {pat.Token}, "order": {"1"}, "item": {"1"}, "size": {"L"}})
+	if w := do(t, h, nil, "POST", "/kit/remove", ct, body); w.Code != http.StatusConflict {
+		t.Error("an old tab could change the new cart")
+	}
+	ct, body = form(url.Values{"t": {pat.Token}, "order": {"1"}})
+	do(t, h, nil, "POST", "/kit/pay", ct, body)
+	if len(f.started) != 1 {
+		t.Fatal("a stale checkout started another payment")
+	}
+	kitPayStart(t, h, pat)
+	if len(f.started) != 2 || f.started[1].Get("metadata[order]") != "2" || f.started[1].Get("metadata[credit]") != "9000" {
+		t.Fatalf("second checkout: %v", f.started)
+	}
+	f.pay("cs_test_2")
+	page := do(t, h, nil, "GET", "/kit/checkout?t="+pat.Token+"&session=cs_test_2", "", nil).Body.String()
+	if !strings.Contains(page, "Order #2") || !strings.Contains(page, "Order more kit") || strings.Contains(page, "Ready to pick up") {
+		t.Error("second order confirmation is wrong")
+	}
+	kitWebhook(t, h, pat, "cs_test_2")
+	k := a.store.Kit()
+	orders := k.RoundOrders(k.Round)
+	if len(orders) != 2 || k.Ordering() != 1 || a.store.KitUnpaid() != 0 || k.Tally(orders)[0].Paid != 2 {
+		t.Fatalf("totals after two payments: %+v", orders)
+	}
+	for i, o := range orders {
+		if !o.Paid() || o.Receipt == "" || len(o.Cards) != 1 || o.Cards[0].Session != "cs_test_"+strconv.Itoa(i+1) {
+			t.Errorf("payment or receipt: %+v", o)
+		}
+	}
+	if page := get("/membership"); strings.Count(page, `id="kit"`) != 1 || !strings.Contains(page, "Order #2: Club jersey L") ||
+		!strings.Contains(page, "Order #1: Club jersey M") || strings.Contains(page, `data-todo="kit"`) {
+		t.Error("My Membership should show both paid orders")
+	}
+	if page := do(t, h, admin, "GET", "/admin/kit", "", nil).Body.String(); !strings.Contains(page, "<strong>$130.00</strong>") {
+		t.Error("the board should see both payments")
 	}
 }
 

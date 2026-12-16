@@ -149,15 +149,24 @@ func TestKitOrder(t *testing.T) {
 		t.Errorf("tally: %+v", tally)
 	}
 
-	// Paid: it can't change from the member's link any more.
+	// Paid: the same link starts a fresh cart with its own PayPal total.
 	ct, body = form(url.Values{"paid": {"1"}})
 	do(t, h, admin, "POST", "/admin/kit/orders/"+strconv.Itoa(o.ID)+"/paid", ct, body)
 	ct, body = form(url.Values{"t": {pat.Token}, "item": {"1"}, "size": {"M"}, "qty": {"3"}})
-	if w := do(t, h, nil, "POST", "/kit/add", ct, body); w.Code != http.StatusConflict {
-		t.Errorf("changing a paid order: %d", w.Code)
+	if w := do(t, h, nil, "POST", "/kit/add", ct, body); w.Code != http.StatusSeeOther {
+		t.Fatalf("ordering again: %d", w.Code)
 	}
-	if o, _ := a.store.KitOrderFor(pat.ID); !o.Paid() || o.Total() != 23000 {
-		t.Errorf("the paid order should stay: %+v", o)
+	cart, _ := a.store.KitOrderFor(pat.ID)
+	if cart.ID == o.ID || cart.Paid() || cart.Note != "" || cart.Total() != 21000 || cart.Summary() != "Club jersey M ×3" {
+		t.Fatalf("new cart: %+v", cart)
+	}
+	if page := do(t, h, nil, "GET", "/kit/checkout?t="+pat.Token, "", nil).Body.String(); !strings.Contains(page, "https://paypal.me/paxvelo/210.00USD") {
+		t.Error("checkout should only charge for the new pieces")
+	}
+	ct, body = form(url.Values{"t": {pat.Token}, "item": {"1"}, "size": {"M"}, "order": {strconv.Itoa(cart.ID)}})
+	do(t, h, nil, "POST", "/kit/remove", ct, body)
+	if paid, _ := a.store.KitOrderFor(pat.ID); paid.ID != o.ID || !paid.Paid() || paid.Total() != 23000 || paid.Note != "Long legs" {
+		t.Errorf("emptying the new cart changed the paid order: %+v", paid)
 	}
 
 	// The email: each member's own link.
@@ -282,9 +291,64 @@ func TestKitSurveyThankYou(t *testing.T) {
 
 	// Kim answers first, then orders: off from the start, once only.
 	a.store.SetKitShop("Kit", true, tomorrow, "", true, sv, 1000)
+	if o, err := a.store.PlaceKitOrder(pat, map[int]map[string]int{jersey.ID: {"L": 1}}, "", time.Now()); err != nil || o.Discount() != 0 || o.Total() != 5000 {
+		t.Errorf("Pat's second order got the thank-you again: %+v, %v", o, err)
+	}
+	if page := do(t, h, nil, "GET", "/kit?t="+pat.Token, "", nil).Body.String(); strings.Contains(page, "Thanks for the survey") || strings.Contains(page, "Save $10.00 from Survey") {
+		t.Error("the shop still offers a used thank-you")
+	}
 	a.store.AnswerSurvey(sv, kim, "", SurveyAnswer{Picks: map[int][]string{1: {"B"}}}, time.Now())
 	if o, _ := a.store.PlaceKitOrder(kim, map[int]map[string]int{jersey.ID: {"M": 1}}, "", time.Now()); o.Total() != 4000 {
 		t.Errorf("Kim's order: %d", o.Total())
+	}
+}
+
+func TestKitRepeatSharedLimit(t *testing.T) {
+	a, h, _, pat, ada, jersey, bibs := kitQA(t)
+	s := a.store
+	now := time.Now()
+	jersey.Limit = 2
+	s.SaveKitItem(jersey)
+	bibs.Shares = jersey.ID
+	s.SaveKitItem(bibs)
+	first, err := s.PlaceKitOrder(pat, map[int]map[string]int{jersey.ID: {kitKey("Men, Slim", "M"): 1}}, "", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.SetKitPaid(first.ID, true, now)
+	want := map[int]map[string]int{bibs.ID: {"L": 2}}
+	second, err := s.PlaceKitOrder(pat, want, "", now)
+	if err != nil || second.Total() != 8000+11000 || second.Picks()[0].AtFull != 1 {
+		t.Fatalf("one shared saving left: %+v, %v", second, err)
+	}
+	// Changing the limit reprices the cart, keeping the paid order intact.
+	jersey.Limit = 1
+	s.SaveKitItem(jersey)
+	if cart, _ := s.KitOrderFor(pat.ID); cart.ID != second.ID || cart.Total() != 22000 {
+		t.Errorf("after repricing: %+v", cart)
+	}
+	// Reopening the earlier reservation shouldn't replace the new cart
+	// or let both orders claim the same member-price piece.
+	s.SetKitPaid(first.ID, false, now)
+	if cart, err := s.PlaceKitOrder(pat, want, "New order", now); err != nil || cart.ID != second.ID || cart.Total() != 22000 {
+		t.Fatalf("editing the cart with the first order reopened: %+v, %v", cart, err)
+	}
+	s.SetKitPaid(first.ID, true, now)
+	s.SetKitPaid(second.ID, true, now)
+	if o, _ := s.PlaceKitOrder(ada, want, "", now); o.Total() != 19000 {
+		t.Error("another member lost their saving")
+	}
+	if w := do(t, h, nil, "GET", "/kit/checkout?order=1&t="+ada.Token, "", nil); w.Code != http.StatusSeeOther {
+		t.Error("a member should only see their own receipts")
+	}
+	s.SetKitShop("Kit", false, "", "", false, 0, 0)
+	if page := do(t, h, nil, "GET", "/kit/p/2?t="+pat.Token, "", nil).Body.String(); strings.Contains(page, "Add to cart") || !strings.Contains(page, "See order #1") || !strings.Contains(page, "See order #2") {
+		t.Error("closing the shop should keep both receipts and stop further orders")
+	}
+	s.NewKitRound("Next kit")
+	s.SetKitShop("Next kit", true, "", "", false, 0, 0)
+	if o, _ := s.PlaceKitOrder(pat, want, "", now); o.Total() != 19000 {
+		t.Error("a new round should reset the shared limit")
 	}
 }
 

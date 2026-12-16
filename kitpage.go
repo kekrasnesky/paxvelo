@@ -16,8 +16,7 @@ import (
 // own page (photo, price, options, size, Add to cart), /kit/cart the cart
 // and /kit/checkout the checkout, which pays by card through Stripe
 // (kitcard.go) and then shows the order as placed. The cart is the member's
-// KitOrder for this year's bulk order (kit.go), so prices, the member-price
-// limit and the survey thank-you work as they always have. From a member's
+// unpaid KitOrder, separate from their paid orders this round. From a member's
 // own link (/kit?t=) or signed in, Add to cart reserves pieces; the link is
 // remembered in a cookie on /kit (and the pages under it), like
 // /membership's, so the store opens their cart next time. Signed in, nothing
@@ -37,10 +36,12 @@ type kitView struct {
 	Token     string
 	SignedIn  bool // the token is the signed-in member's: links need no ?t=
 	Member    *Member
-	Lapsed    bool // their dues ran out: no member prices until they renew
-	Test      bool // the link in a test email
-	Invalid   bool // a link that isn't anyone's (any more)
-	Order     *KitOrder
+	Lapsed    bool        // their dues ran out: no member prices until they renew
+	Test      bool        // the link in a test email
+	Invalid   bool        // a link that isn't anyone's (any more)
+	Order     *KitOrder   // the cart, or the specific order on the checkout page
+	Orders    kitOrders   // this member's orders this round
+	used      map[int]int // member-price pieces already bought, by group
 	Saved     bool
 	Message   string
 	MyLink    string  // their membership page
@@ -55,10 +56,6 @@ type kitView struct {
 
 // SurveyApplied: they've answered the survey, so the thank-you comes off.
 func (v kitView) SurveyApplied() bool { return v.Survey != nil && v.Answered }
-
-// SurveyPrice is a piece's member price less the survey thank-you, for the
-// first piece of a member who has it.
-func (v kitView) SurveyPrice(it KitItem) int64 { return max(0, it.MemberPrice-v.SurveyOff) }
 
 // InOrder is how many of a piece are in the member's order, 0 for none.
 func (v kitView) InOrder(item int) int {
@@ -95,7 +92,7 @@ func (v kitView) Photo(item int) string {
 }
 
 // First says whether it is the first piece on show: the survey thank-you
-// shows on its price, since it comes off once per order.
+// shows on its price, since it comes off once per member per round.
 func (v kitView) First(it KitItem) bool { return len(v.Items) > 0 && v.Items[0].ID == it.ID }
 
 // Others are the pieces on show besides the one on its own page.
@@ -137,12 +134,24 @@ func (v kitView) SignInURL() string {
 
 // kitPiece is a piece with the page it's on, for the price template.
 type kitPiece struct {
-	V  kitView
-	It KitItem
+	V       kitView
+	It      KitItem
+	Regular bool
 }
 
-// Piece pairs a piece with the page, for {{template "kit-price"}}.
-func (v kitView) Piece(it KitItem) kitPiece { return kitPiece{v, it} }
+// Piece shows only the savings still available after earlier purchases.
+func (v kitView) Piece(it KitItem) kitPiece {
+	regular := false
+	if it.Limit > 0 && it.Saving() > 0 {
+		it.Limit = max(0, it.Limit-v.used[v.Shop.group(it.ID)])
+		if it.Limit == 0 {
+			it.MemberPrice, regular = it.Price, true
+		}
+	}
+	return kitPiece{v, it, regular}
+}
+
+func (p kitPiece) SurveyPrice() int64 { return max(0, p.It.MemberPrice-p.V.SurveyOff) }
 
 // kitLineView is a cart line with the page it's on.
 type kitLineView struct {
@@ -179,7 +188,7 @@ func (v kitView) Missed() bool {
 
 // AskSurvey: the survey thank-you is on offer and they haven't had it yet.
 func (v kitView) AskSurvey() bool {
-	return v.Survey != nil && v.Open && !v.Answered && v.Survey.IsOpen(time.Now()) && (v.Order == nil || !v.Order.Paid())
+	return v.Survey != nil && v.Open && !v.Answered && v.Survey.IsOpen(time.Now())
 }
 
 // kitSizeURL is Jakroo's fit and sizing guide, for Find my size.
@@ -198,7 +207,7 @@ func (v kitView) OrderingLabel() string {
 
 // CanOrder: the form shows.
 func (v kitView) CanOrder() bool {
-	return v.Open && v.Member != nil && !v.Lapsed && (v.Order == nil || !v.Order.Paid())
+	return v.Open && v.Member != nil && !v.Lapsed
 }
 
 // PayLink is where they pay their order's total.
@@ -249,6 +258,7 @@ func (a *App) kitView(token string) kitView {
 			v.Items = append(v.Items, *it)
 		}
 	}
+	member := 0
 	switch {
 	case token == "":
 	case token == testToken:
@@ -260,11 +270,12 @@ func (a *App) kitView(token string) kitView {
 			break
 		}
 		v.Member, v.Lapsed, v.MyLink = &m, !m.Paid(), a.cfg.membershipURL(m.Token)
-		if o, ok := a.store.KitOrderFor(m.ID); ok {
-			v.Order = &o
-		}
+		member = m.ID
+		v.Orders = shop.memberOrders(member)
+		v.Order = v.Orders.cart()
+		v.used = shop.reservedLimits(member, v.Order)
 	}
-	if sv, off, ok := a.store.KitSurvey(); ok {
+	if sv, off, ok := a.store.KitSurvey(member); ok {
 		v.Survey, v.SurveyOff = &sv, off
 		if v.Member != nil {
 			_, v.Answered = sv.AnswerByMember(v.Member.ID)
@@ -344,6 +355,17 @@ func (a *App) kitCart(w http.ResponseWriter, r *http.Request) {
 	a.renderKit(w, http.StatusOK, v)
 }
 
+// byID resolves receipt links and payment forms only against the member's
+// own orders for this round.
+func (orders kitOrders) byID(id string) *KitOrder {
+	for _, o := range orders {
+		if strconv.Itoa(o.ID) == id {
+			return o
+		}
+	}
+	return nil
+}
+
 // kitCheckout is the checkout: who it's for, how it's paid and the order's
 // sums; back from Stripe (?session=) it records the payment and shows the
 // order as placed. Nothing to pay goes back to the cart.
@@ -366,6 +388,20 @@ func (a *App) kitCheckout(w http.ResponseWriter, r *http.Request) {
 	}
 	v := a.kitViewFor(r, t)
 	v.View = "checkout"
+	// A receipt or a Stripe return still belongs to that order, even if
+	// the member has since filled another cart.
+	if id := r.URL.Query().Get("order"); id != "" {
+		v.Order = v.Orders.byID(id)
+	} else if session := r.URL.Query().Get("session"); session != "" {
+		for _, o := range v.Orders {
+			if slices.ContainsFunc(o.Cards, func(c KitCard) bool { return c.Session == session }) {
+				v.Order = o
+				break
+			}
+		}
+	} else if v.Order == nil && len(v.Orders) > 0 {
+		v.Order = v.Orders[0] // the most recent paid order
+	}
 	if v.Member == nil || v.Order == nil || len(v.Order.Lines) == 0 || (!v.Order.Paid() && (v.Lapsed || !v.Open)) {
 		http.Redirect(w, r, v.U("/kit/cart"), http.StatusSeeOther)
 		return
@@ -428,7 +464,8 @@ func (a *App) kitChange(w http.ResponseWriter, r *http.Request, view string, nex
 		return
 	}
 	ok := true
-	_, err := a.store.ChangeKitOrder(*v.Member, func(want map[int]map[string]int, note *string) {
+	orderID, _ := strconv.Atoi(r.PostFormValue("order"))
+	_, err := a.store.ChangeKitOrder(*v.Member, orderID, func(want map[int]map[string]int, note *string) {
 		ok = change(v, want, note)
 	}, time.Now())
 	switch {
@@ -440,8 +477,8 @@ func (a *App) kitChange(w http.ResponseWriter, r *http.Request, view string, nex
 		v.Message, v.Open = "The kit order just closed, so nothing changed. Email the club if you still need something.", false
 		a.renderKit(w, http.StatusConflict, v)
 		return
-	case errors.Is(err, errKitPaid):
-		v.Message = "Your order is paid, so it can’t change here. Email the club and we’ll sort it out."
+	case errors.Is(err, errKitChanged):
+		v.Message = "Your cart has changed. Refresh the page and try again."
 		a.renderKit(w, http.StatusConflict, v)
 		return
 	case err != nil:

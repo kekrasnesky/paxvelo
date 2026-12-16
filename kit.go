@@ -21,8 +21,8 @@ import (
 //
 // The store is a list of items the board builds (photo, name, prices,
 // sizes), so a new piece (gloves, a vest) is a new card, not new code. Each
-// bulk order is a round: starting next year's keeps the old orders, and a
-// member has one order per round, changeable until it closes or is paid.
+// bulk order is a round. Members can start another cart after paying.
+// Each paid order keeps its own prices, payments and pickup status.
 
 type KitShop struct {
 	Name     string      `json:"name,omitempty"`    // "2027 club kit order"
@@ -406,13 +406,63 @@ func (k KitShop) SharedWith(it KitItem) string {
 
 // Ordering is how many members have ordered in the current round.
 func (k KitShop) Ordering() int {
-	n := 0
+	members := map[int]bool{}
 	for _, o := range k.Orders {
 		if o.Round == k.Round {
-			n++
+			members[o.Member] = true
 		}
 	}
-	return n
+	return len(members)
+}
+
+// memberOrders lists this round's orders, cart first, then newest paid
+// first. A refund or an admin undo can reopen an older order.
+func (k KitShop) memberOrders(member int) kitOrders {
+	var unpaid, paid kitOrders
+	for _, o := range slices.Backward(k.Orders) {
+		if o.Round != k.Round || o.Member != member {
+			continue
+		}
+		if o.Paid() {
+			paid = append(paid, o)
+		} else {
+			unpaid = append(unpaid, o)
+		}
+	}
+	return append(unpaid, paid...)
+}
+
+type kitOrders []*KitOrder
+
+func (orders kitOrders) cart() *KitOrder {
+	if len(orders) > 0 && !orders[0].Paid() {
+		return orders[0]
+	}
+	return nil
+}
+
+// reservedLimits counts member-price pieces in the member's other orders.
+// A refund or an undo can reopen one while a newer cart is in progress.
+// Its pieces still count until they're removed.
+func (k KitShop) reservedLimits(member int, cart *KitOrder) map[int]int {
+	used := map[int]int{}
+	for _, o := range k.Orders {
+		if o.Round != k.Round || o.Member != member || o == cart {
+			continue
+		}
+		for _, l := range o.Lines {
+			if !l.Full && l.Reg > l.Each {
+				used[k.group(l.Item)] += l.Qty
+			}
+		}
+	}
+	return used
+}
+
+func (k KitShop) surveyUsed(member int) bool {
+	return slices.ContainsFunc(k.Orders, func(o *KitOrder) bool {
+		return o.Round == k.Round && o.Member == member && o.Paid() && o.Discount() > 0
+	})
 }
 
 // kitSizes are a new item's sizes until the board changes them.
@@ -598,7 +648,7 @@ func (s *Store) kitOff(o *KitOrder) {
 	}
 	o.Off = 0
 	k := &s.d.Kit
-	if o.Round != k.Round || !k.SurveyOn || k.SurveyOff <= 0 {
+	if o.Round != k.Round || !k.SurveyOn || k.SurveyOff <= 0 || k.surveyUsed(o.Member) {
 		return
 	}
 	if sv := s.survey(k.SurveyID); sv != nil {
@@ -608,13 +658,13 @@ func (s *Store) kitOff(o *KitOrder) {
 	}
 }
 
-// KitSurvey is the survey that takes money off the kit order, if any, and
-// how much.
-func (s *Store) KitSurvey() (Survey, int64, bool) {
+// KitSurvey is the survey offer still available to a member this round.
+// Member 0 gets the general offer for visitors and the club email.
+func (s *Store) KitSurvey(member int) (Survey, int64, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	k := &s.d.Kit
-	if !k.SurveyOn || k.SurveyOff <= 0 {
+	if !k.SurveyOn || k.SurveyOff <= 0 || (member != 0 && k.surveyUsed(member)) {
 		return Survey{}, 0, false
 	}
 	sv := s.survey(k.SurveyID)
@@ -723,25 +773,25 @@ func (s *Store) RestoreKitItem() error {
 	return s.save()
 }
 
-// KitOrderFor is a member's order in the current round, if they have one.
+// KitOrderFor returns the cart for reminders, or the latest paid order
+// when the member has already checked out.
 func (s *Store) KitOrderFor(member int) (KitOrder, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, o := range s.d.Kit.Orders {
-		if o.Member == member && o.Round == s.d.Kit.Round {
-			c := *o
-			c.Cards = slices.Clone(o.Cards)
-			c.Lines = slices.Clone(o.Lines)
-			s.kitOff(&c)
-			return c, true
-		}
+	orders := s.d.Kit.memberOrders(member)
+	if len(orders) == 0 {
+		return KitOrder{}, false
 	}
-	return KitOrder{}, false
+	c := *orders[0]
+	c.Cards = slices.Clone(c.Cards)
+	c.Lines = slices.Clone(c.Lines)
+	s.kitOff(&c)
+	return c, true
 }
 
 var (
-	errKitClosed = errors.New("the kit order is closed")
-	errKitPaid   = errors.New("this order is paid")
+	errKitClosed  = errors.New("the kit order is closed")
+	errKitChanged = errors.New("the cart changed")
 )
 
 // PlaceKitOrder sets a member's order in the current round to want (item ID
@@ -750,33 +800,39 @@ var (
 func (s *Store) PlaceKitOrder(m Member, want map[int]map[string]int, note string, now time.Time) (KitOrder, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.placeKitOrder(m, want, note, now)
+	return s.placeKitOrder(m, s.d.Kit.memberOrders(m.ID).cart(), want, note, now)
 }
 
 // ChangeKitOrder changes a member's order in the current round: change gets
 // what they have now (item ID → kitKey → how many) and their note, to change
 // in place. Prices are worked out again, as in PlaceKitOrder.
-func (s *Store) ChangeKitOrder(m Member, change func(want map[int]map[string]int, note *string), now time.Time) (KitOrder, error) {
+func (s *Store) ChangeKitOrder(m Member, orderID int, change func(want map[int]map[string]int, note *string), now time.Time) (KitOrder, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	want, note := map[int]map[string]int{}, ""
-	for _, o := range s.d.Kit.Orders {
-		if o.Member == m.ID && o.Round == s.d.Kit.Round {
-			want, note = kitWant(o.Lines), o.Note
-		}
+	o := s.d.Kit.memberOrders(m.ID).cart()
+	if orderID != 0 && (o == nil || o.ID != orderID) {
+		return KitOrder{}, errKitChanged
+	}
+	if o != nil {
+		want, note = kitWant(o.Lines), o.Note
 	}
 	change(want, &note)
-	return s.placeKitOrder(m, want, note, now)
+	return s.placeKitOrder(m, o, want, note, now)
 }
 
 // kitLines prices what a member wants (item ID → kitKey → how many) as the
 // store stands: each member-price limit counted once across the pieces that
 // share it. Pieces the store no longer offers as they were ordered (hidden,
-// removed, a size or option changed) stay as they were in was, fewer if asked.
-func (k *KitShop) kitLines(want map[int]map[string]int, was []KitLine) []KitLine {
+// removed, a size or option changed) stay as they were, fewer if asked.
+func (k *KitShop) kitLines(member int, want map[int]map[string]int, cart *KitOrder) []KitLine {
+	var was []KitLine
+	if cart != nil {
+		was = cart.Lines
+	}
 	// Pieces kept at the member price (no longer offered as ordered) still
 	// use their share of it.
-	reserved := map[int]int{}
+	reserved := k.reservedLimits(member, cart)
 	for _, l := range was {
 		if l.Full || l.Reg <= l.Each {
 			continue
@@ -848,39 +904,31 @@ func (s *Store) repriceKitOrders() {
 		if o.Round != k.Round || o.Paid() || len(o.Cards) > 0 {
 			continue
 		}
-		if lines := k.kitLines(kitWant(o.Lines), o.Lines); len(lines) > 0 {
+		if lines := k.kitLines(o.Member, kitWant(o.Lines), o); len(lines) > 0 {
 			o.Lines = lines
 		}
 	}
 }
 
-func (s *Store) placeKitOrder(m Member, want map[int]map[string]int, note string, now time.Time) (KitOrder, error) {
+func (s *Store) placeKitOrder(m Member, o *KitOrder, want map[int]map[string]int, note string, now time.Time) (KitOrder, error) {
 	k := &s.d.Kit
 	if !k.IsOpen(now) {
 		return KitOrder{}, errKitClosed
 	}
-	i := slices.IndexFunc(k.Orders, func(o *KitOrder) bool { return o.Member == m.ID && o.Round == k.Round })
-	if i >= 0 && k.Orders[i].Paid() {
-		return *k.Orders[i], errKitPaid
-	}
-	var was []KitLine
-	if i >= 0 {
-		was = k.Orders[i].Lines
-	}
-	lines := k.kitLines(want, was)
-	if len(lines) == 0 && (i < 0 || len(k.Orders[i].Cards) == 0) { // one with card payments stays, for the treasurer
-		if i >= 0 {
+	lines := k.kitLines(m.ID, want, o)
+	if len(lines) == 0 && (o == nil || len(o.Cards) == 0) { // one with card payments stays, for the treasurer
+		if o != nil {
+			i := slices.Index(k.Orders, o)
 			k.Orders = slices.Delete(k.Orders, i, i+1)
 			return KitOrder{}, s.save()
 		}
 		return KitOrder{}, nil
 	}
-	if i < 0 {
+	if o == nil {
 		k.NextOrd++
-		k.Orders = append(k.Orders, &KitOrder{ID: k.NextOrd, Round: k.Round, Member: m.ID, Created: now.UTC()})
-		i = len(k.Orders) - 1
+		o = &KitOrder{ID: k.NextOrd, Round: k.Round, Member: m.ID, Created: now.UTC()}
+		k.Orders = append(k.Orders, o)
 	}
-	o := k.Orders[i]
 	o.Name, o.Email, o.Lines, o.Note, o.Updated = m.Name, m.Email, lines, note, now.UTC()
 	if len(o.Cards) > 0 { // part paid by card: paid once what's left is covered
 		s.kitOff(o)

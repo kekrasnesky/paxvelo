@@ -29,7 +29,8 @@ type membershipData struct {
 	KitOpen     bool
 	KitCloses   string // the last day to order, "Tuesday, December 22"
 	KitName     string
-	KitOrder    *KitOrder
+	KitOrder    *KitOrder // cart or latest paid order for the tile and To do
+	KitOrders   kitOrders
 	KitPickup   string     // where paid kit is picked up
 	Surveys     []mySurvey // open surveys (survey.go), newest first
 	Year        int
@@ -124,8 +125,9 @@ func (a *App) membershipView(m Member, token string) membershipData {
 			d.KitOpen = true
 			d.KitName += " is open"
 		}
-		if o, ok := a.store.KitOrderFor(m.ID); ok {
-			d.KitOrder = &o
+		d.KitOrders = shop.memberOrders(m.ID)
+		if len(d.KitOrders) > 0 {
+			d.KitOrder = d.KitOrders[0]
 		}
 	}
 	if !d.NewsOnly {
