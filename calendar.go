@@ -48,6 +48,8 @@ type calView struct {
 	Series     bool
 	Past       bool
 	CanManage  bool          // open, with a leader, so a leader can step down or cancel with the club PIN
+	CanLead    bool          // some spot can be taken now
+	LeadPIN    bool          // taking a community ride's spot asks for the club PIN (not signed in and paid up)
 	Loaners    []bikeChoice  // ready loaner bikes, while the ride takes requests (loaners.go)
 	RSVP       *rsvpView     // the event's invitation, when it has one (rsvpcal.go)
 	Directions string        // the event's Directions button, with an invitation
@@ -545,15 +547,21 @@ type spotView struct {
 }
 
 // rideRights works out what the visitor can do. Anyone can take an empty
-// spot by typing their name. A leader steps down, cancels, or adds the
-// Strava link by typing their name and the club PIN; anything else about a
-// filled spot is for the admin portal.
+// spot on a club ride by typing their name; on a community ride only a club
+// member can (signed in with dues paid, or with the club PIN). A leader
+// steps down, cancels, or adds the Strava link by typing their name and the
+// club PIN; anything else about a filled spot is for the admin portal.
 func (a *App) rideRights(v *calView, o RideOcc) {
 	v.Ride, v.Series = o, o.SeriesID != 0
 	v.Past = o.Date < a.today().Format("2006-01-02")
-	open := !v.Past && !o.Cancelled
+	open := !v.Past && !o.Cancelled && !o.Held && o.IsRide()
+	if o.Unofficial {
+		open = open && (v.Trusted || v.PINOn)
+		v.LeadPIN = !v.Trusted
+	}
 	for _, s := range o.Slots() {
-		v.Spots = append(v.Spots, spotView{Slot: s, CanLead: open && s.Leader == nil && o.IsRide()})
+		v.Spots = append(v.Spots, spotView{Slot: s, CanLead: open && s.Leader == nil})
+		v.CanLead = v.CanLead || (open && s.Leader == nil)
 	}
 	v.CanManage = !v.Past && len(o.Leaders) > 0 && o.IsRide() // an event's host is set on the admin portal
 	if a.loanerOpen(o) {
@@ -636,12 +644,27 @@ func (a *App) leadRide(w http.ResponseWriter, r *http.Request) {
 	}
 	group := strings.TrimSpace(r.FormValue("group"))
 	me, _ := a.signedIn(r)
+	if o, ok := a.store.Ride(key); ok && o.Unofficial && !me.Paid() { // a community ride: club members only
+		used, problem := a.checkPIN(r, r.FormValue("pin"))
+		switch {
+		case !used:
+			code = "pinneeded"
+		case problem == pinLimit:
+			code = "pinlimit"
+		case problem != "":
+			code = "pin"
+		}
+		if code != "" {
+			rideBack(w, r, key, "err="+code)
+			return
+		}
+	}
 	_, err := a.store.UpdateRide(key, func(c *CalRide) error {
 		current := c.leaderFor(group)
 		switch {
 		case c.Date < a.today().Format("2006-01-02"):
 			return errPastRide
-		case c.Cancelled || c.Held || !c.IsRide() || c.Unofficial || !c.hasGroup(group):
+		case c.Cancelled || c.Held || !c.IsRide() || !c.hasGroup(group):
 			return errNoRide
 		case current != nil && sameLeader(*current, name):
 			return nil

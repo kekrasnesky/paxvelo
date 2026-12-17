@@ -29,7 +29,8 @@ Detailed notes moved from CLAUDE.md. Read the section for the feature you are ch
 
 - `/calendar/new` asks "Is this a PaxVelo event?" (required, `official=yes|no`)
 - No (or the admin forms' "Community (not a PaxVelo event)" box, or the API's read-only `community`) shows a green "Community" tag on the calendar, next rides and admin lists, its chip on the ride page (no notice box), a line in the feed,
-  - never asks for a leader and its page has no Ride leaders list (only "Leading this ride?" for status/cancel; `leadRide` refuses it) (`Status` "community", `LeaderSummary` = its leaders or blank, left off Needs you; the admin ride list and the club inbox's "Leaders now" lines leave out its empty leader spots),
+  - never asks for a leader and its page has no Ride leaders list (only "Leading this ride?" for status/cancel),
+  - but a club member can lead it (Karl 2026-12-16): an empty spot shows a quiet I'll lead (`CanLead`, no "No leader yet") to a paid-up member signed in, or with name + a Club PIN box (`LeadPIN`) when the PIN is on; `leadRide` checks the PIN for anyone not signed in and paid up, and they can then cancel it like any leader (`Status` "community", `LeaderSummary` = its leaders or blank, left off Needs you; the admin ride list and the club inbox's "Leaders now" lines leave out its empty leader spots),
   - and drops loaner bikes (`loanerOpen`), the Waiver code button and the First club ride tick.
 
 #### Hosted by someone else

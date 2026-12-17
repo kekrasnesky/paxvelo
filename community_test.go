@@ -46,7 +46,7 @@ func TestCommunityRide(t *testing.T) {
 		t.Error("loaner bikes are for club rides only")
 	}
 	page := do(t, h, nil, "GET", "/calendar/ride/"+mtb.Key, "", nil).Body.String()
-	for _, bad := range []string{"Borrow a club bike", "/qr/ride-waiver", "First club ride", "<h2>Ride leader", "/lead\""} {
+	for _, bad := range []string{"Borrow a club bike", "/qr/ride-waiver", "First club ride", "<h2>Ride leader"} {
 		if strings.Contains(page, bad) {
 			t.Errorf("community ride page has %q", bad)
 		}
@@ -149,5 +149,76 @@ func TestCommunityRideNeverNeedsALeader(t *testing.T) {
 	}
 	if !found {
 		t.Error("the newsletter should still list it")
+	}
+}
+
+// A club member can lead a community ride: someone with the club PIN, or a
+// paid-up member signed in, takes its empty spot, and can then cancel it.
+// Without the PIN, nobody can.
+func TestLeadCommunityRide(t *testing.T) {
+	a, h, _ := testApp(t)
+	date := a.today().AddDate(0, 0, 2).Format(time.DateOnly)
+	ride, _ := a.store.AddRide(CalRide{Date: date, Time: "18:00", Name: "Thursday Night MTB", Unofficial: true})
+	post := func(c *http.Cookie, path string, v url.Values) string {
+		v.Set("ft", oldToken(a))
+		ct, body := form(v)
+		return do(t, h, c, "POST", "/calendar/ride/"+ride.Key+path, ct, body).Header().Get("Location")
+	}
+	page := func(c *http.Cookie) string {
+		return do(t, h, c, "GET", "/calendar/ride/"+ride.Key, "", nil).Body.String()
+	}
+
+	if strings.Contains(page(nil), `/lead"`) {
+		t.Error("with no club PIN, a visitor can't lead a community ride")
+	}
+	if loc := post(nil, "/lead", url.Values{"leader_name": {"Mike O'Grady"}}); !strings.Contains(loc, "err=pinneeded") {
+		t.Errorf("no PIN set: %q", loc)
+	}
+
+	a.store.SetClubPIN("1144")
+	if p := page(nil); !strings.Contains(p, `/lead"`) || !strings.Contains(p, `placeholder="Club PIN"`) {
+		t.Error("with the PIN on, the page offers I'll lead with a PIN box")
+	}
+	if loc := post(nil, "/lead", url.Values{"leader_name": {"Mike O'Grady"}}); !strings.Contains(loc, "err=pinneeded") {
+		t.Errorf("no PIN typed: %q", loc)
+	}
+	if loc := post(nil, "/lead", url.Values{"leader_name": {"Mike O'Grady"}, "pin": {"9999"}}); !strings.Contains(loc, "err=pin") {
+		t.Errorf("wrong PIN: %q", loc)
+	}
+	if loc := post(nil, "/lead", url.Values{"leader_name": {"Mike O'Grady"}, "pin": {"1144"}}); !strings.Contains(loc, "ok=led") {
+		t.Fatalf("leading with the PIN: %q", loc)
+	}
+	if o, _ := a.store.Ride(ride.Key); o.LeaderSummary() != "Mike O'Grady" || o.Status() != "community" {
+		t.Errorf("after leading: %q %q", o.LeaderSummary(), o.Status())
+	}
+	if p := page(nil); strings.Contains(p, `/lead"`) || !strings.Contains(p, "Leading this ride?") {
+		t.Error("once led, no I'll lead, and the leader can manage it")
+	}
+	if loc := post(nil, "/status", url.Values{"leader_name": {"mike o'grady"}, "pin": {"1144"}, "status": {"cancel"}}); !strings.Contains(loc, "ok=cancelled") {
+		t.Errorf("the new leader cancels: %q", loc)
+	}
+	if o, _ := a.store.Ride(ride.Key); !o.Cancelled {
+		t.Error("the ride should be cancelled")
+	}
+
+	// A paid-up member signed in needs no PIN; one whose dues lapsed does.
+	other, _ := a.store.AddRide(CalRide{Date: date, Time: "09:00", Name: "Saturday Trails", Unofficial: true})
+	ride = other
+	year := a.cfg.ThisYear()
+	lapsed, _, _ := a.store.Join(memberDetails{Name: "Lee Lapsed", Email: "lee@example.com", Plan: "individual"}, year)
+	paid, _, _ := a.store.Join(memberDetails{Name: "Pat Paid", Email: "pat@example.com", Plan: "individual"}, year)
+	a.store.SetPaid(paid.ID, year, true)
+	lc, pc := signIn(t, a, h, lapsed, "/calendar"), signIn(t, a, h, paid, "/calendar")
+	if !strings.Contains(page(lc), `placeholder="Club PIN"`) || strings.Contains(page(pc), `placeholder="Club PIN"`) {
+		t.Error("the PIN box is for anyone not signed in with dues paid")
+	}
+	if loc := post(lc, "/lead", url.Values{}); !strings.Contains(loc, "err=pinneeded") {
+		t.Errorf("lapsed member without the PIN: %q", loc)
+	}
+	if loc := post(pc, "/lead", url.Values{}); !strings.Contains(loc, "ok=led") {
+		t.Errorf("paid-up member: %q", loc)
+	}
+	if o, _ := a.store.Ride(ride.Key); o.LeaderSummary() != "Pat Paid" {
+		t.Errorf("leader %q", o.LeaderSummary())
 	}
 }

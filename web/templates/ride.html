@@ -151,7 +151,7 @@
 {{end}}{{end}}
 
 {{/* Hosted by: the club and the ride leaders, with I’ll lead and the leader’s tools; an event's is event-host. */}}
-{{define "ride-host"}}{{if not $.Ride.IsRide}}{{template "event-host" .}}{{else if (or (not $.Ride.Unofficial) .Past (and .CanManage (or .PINOn .LeadAs)))}}<section class="cal-act lead-act">
+{{define "ride-host"}}{{if not $.Ride.IsRide}}{{template "event-host" .}}{{else if (or (not $.Ride.Unofficial) .Past .CanLead (and .CanManage (or .PINOn .LeadAs)))}}<section class="cal-act lead-act">
     {{if not $.Ride.Unofficial}}<h2>Hosted by</h2>
     <p class="host-club"><img src="/static/img/app-192.png" width="40" height="40" alt=""><strong>PaxVelo</strong></p>
     <ul class="spots">
@@ -169,6 +169,19 @@
           </form>{{end}}
         </div>
       </li>{{end}}
+    </ul>{{else if .CanLead}}<ul class="spots spots-community">
+      {{range .Spots}}{{if .CanLead}}<li class="spot open">
+        {{with .Group}}<div class="spot-who"><span class="spot-group">{{.}}</span></div>{{end}}
+        <div class="spot-act">
+          <form class="lead-form" method="post" action="/calendar/ride/{{$.Ride.Key}}/lead">
+            <input type="hidden" name="ft" value="{{$.Token}}"><input type="hidden" name="group" value="{{.Group}}">
+            <span class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></span>
+            {{if not $.SignedName}}<input name="leader_name" required maxlength="60" autocomplete="name" placeholder="Your name" aria-label="Your name{{with .Group}}, to lead {{.}}{{end}}">{{end}}
+            {{if $.LeadPIN}}<input name="pin" required maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Club PIN" aria-label="Club PIN">{{end}}
+            <button type="submit" class="btn btn-quiet">I’ll lead</button>
+          </form>
+        </div>
+      </li>{{end}}{{end}}
     </ul>{{end}}
     {{if .Past}}<p class="cal-note">This ride has already happened.</p>{{end}}
 
