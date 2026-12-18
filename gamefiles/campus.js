@@ -580,6 +580,73 @@ vec3 limbPaint(vec3 p,vec3 n,vec3 skin){
    batch(p);return {p,at}
   });
   const cyclists=new Map();
+  // Road hazards: a lifted diesel pickup, walkers, squirrels and coal smoke.
+  const capsule=new T.CapsuleGeometry(1,1,4,10);
+  // A capsule hanging from its pivot (hip or shoulder).
+  function limb(p,c,x,y,z,r,len){const m=add(p,new T.Mesh(capsule,material(c)),x,y-len/2,z);m.scale.set(r,len/3,r);return m}
+  function pickup(){
+   const p=bundle(world),body=bundle(p),paint=0x9c1a1f,chrome=0xd5dae3,glass=0x141b24;
+   // Lifted: tall tyres, visible frame, then the body.
+   const tyres=[];
+   for(const x of [-1.75,1.6])for(const k of [-1,1]){
+    const w=bundle(p,x,.48,k*.86);
+    bar(w,0x1a1b1f,[0,0,-.17],[0,0,.17],.48);bar(w,chrome,[0,0,k*.15],[0,0,k*.19],.27);
+    for(let j=0;j<6;j++)box(w,0x101114,.47*cos(j*1.047),.47*sin(j*1.047),0,.09,.09,.38).rotation.z=j*1.047;
+    tyres.push(w)
+   }
+   box(p,0x15161a,0,.78,0,4.6,.16,1.3);
+   box(body,paint,0,1.25,0,5.6,.62,1.96);
+   box(body,paint,1.98,1.66,0,1.6,.24,1.9);
+   box(body,paint,.42,1.99,0,1.56,.86,1.9);
+   box(body,glass,.42,2.08,0,1.4,.6,1.94);
+   box(body,glass,1.2,2.02,0,.08,.5,1.7).rotation.z=-.5;
+   box(body,glass,-.36,2.06,0,.06,.52,1.7);
+   for(const k of [-1,1]){
+    box(body,paint,-1.62,1.72,k*.93,2.36,.32,.1);
+    box(body,chrome,2.83,1.0,k*.62,.06,.14,.5);
+    box(body,0xfff3c2,2.82,1.42,k*.72,.06,.16,.32,false,true);
+    box(body,0xd2202c,-2.82,1.48,k*.82,.06,.28,.2,false,true);
+    // Twin stacks behind the cab.
+    bar(body,chrome,[-.5,1.5,k*.72],[-.5,2.95,k*.72],.075);
+    bar(body,0x141414,[-.5,2.95,k*.72],[-.62,3.06,k*.72],.08);
+    box(body,0x111,.9,2.0,k*1.0,.18,.1,.06)
+   }
+   box(body,0x2a2a2a,2.84,1.3,0,.08,.4,1.3);
+   for(let j=-2;j<=2;j++)box(body,chrome,2.86,1.3+j*.07,0,.04,.025,1.24);
+   box(body,chrome,2.95,.9,0,.22,.2,2.04);box(body,chrome,-2.9,.92,0,.18,.18,2.0);
+   box(body,paint,-2.8,1.62,0,.08,.46,1.9);
+   decal(body,'BIG DIESEL',-2.85,1.62,0,1.3,.28,'#e8e8e8').rotation.y=-Math.PI/2;
+   for(let j=-2;j<=2;j++)box(body,0xffb41f,.5,2.46,j*.24,.16,.08,.14,false,true);
+   const rant=decal(p,'#@!%!',0,3.6,0,1.6,.5,'#ff3b30','#111',true);
+   p.traverse(m=>{if(m.isMesh){m.castShadow=true}});
+   return {p,body,tyres,rant}
+  }
+  const shirts=[0x3d7bd9,0xe0533a,0x48a868,0xf0c040,0x8a4fc0,0xeeeeee],trousers=[0x2a3550,0x3b3b3b,0x6b5a45,0x1d2633];
+  function walker(i){
+   const p=bundle(world),body=bundle(p),skin=[0xe9a170,0x8d5a3b,0xf3c49c,0xc68642][i%4];
+   const legs=[-1,1].map(k=>{const hip=bundle(body,0,.92,k*.1);limb(hip,trousers[i%4],0,0,0,.075,.9);box(hip,0x222,.05,-.88,0,.26,.08,.11);return hip});
+   const torso=new T.Mesh(capsule,material(shirts[i%6]));add(body,torso,0,1.25,0);torso.scale.set(.17,.2,.21);
+   orb(body,skin,0,1.68,0,.11,.13,.11);orb(body,[0x2a1b12,0x111,0x7a5530,0x3a2414][i%4],-.02,1.74,0,.12,.1,.12);
+   const arms=[-1,1].map(k=>{const sh=bundle(body,0,1.47,k*.25);limb(sh,shirts[i%6],0,0,0,.055,.62);return sh});
+   const phone=box(arms[1],0x111,.12,-.58,0,.03,.14,.08);
+   p.traverse(m=>{if(m.isMesh)m.castShadow=true});
+   return {p,body,legs,arms,phone}
+  }
+  function squirrel(){
+   const p=bundle(world),body=bundle(p),fur=0x8a7462,belly=0xd9c7a8;
+   orb(body,fur,0,.13,0,.15,.09,.08);orb(body,belly,.03,.1,0,.11,.06,.065);
+   orb(body,fur,.15,.2,0,.07,.065,.06);orb(body,0x111,.21,.21,.035,.012);orb(body,0x111,.21,.21,-.035,.012);
+   for(const k of [-1,1])orb(body,fur,.13,.27,k*.035,.02,.035,.015);
+   const tail=bundle(body,-.13,.15,0);
+   [[-.05,.06,.07],[-.08,.16,.08],[-.05,.26,.085],[.02,.32,.075]].forEach(([x,y,r])=>orb(tail,0x9a8572,x,y,0,r,r*1.15,r*.8));
+   p.traverse(m=>{if(m.isMesh)m.castShadow=true});
+   return {p,body,tail}
+  }
+  const puff=document.createElement('canvas');puff.width=puff.height=64;
+  {const g=puff.getContext('2d'),grad=g.createRadialGradient(32,32,2,32,32,31);grad.addColorStop(0,'rgba(30,28,26,.95)');grad.addColorStop(.55,'rgba(25,24,22,.55)');grad.addColorStop(1,'rgba(20,20,20,0)');g.fillStyle=grad;g.fillRect(0,0,64,64)}
+  const puffMap=new T.CanvasTexture(puff);
+  const puffs=Array.from({length:90},()=>{const m=new T.Sprite(new T.SpriteMaterial({map:puffMap,color:0x3a3632,transparent:true,depthWrite:false}));m.visible=false;world.add(m);return m});
+  const trucks=[],walkers=[],squirrels=[];
   return ()=>{
    const d=player.d,aspect=innerWidth/innerHeight;
    const bend=roadCurve(d),base=roadHeight(d);
@@ -636,6 +703,40 @@ vec3 limbPaint(vec3 p,vec3 n,vec3 skin){
     obj.p.rotation.y-=Math.atan2(r.lateral*1.44,Math.max(6,r.v))*.64;
     obj.move(r)
    }
+   // Hazards follow the same road anchor as the riders.
+   let ti=0,wi=0,si=0;
+   for(const pool of [trucks,walkers,squirrels])for(const o of pool)o.p.visible=false;
+   for(const h of hazards){
+    if(h.state==='done'||h.state==='waiting')continue;
+    const x=h.d-d;
+    if(x<-8||x>100)continue;
+    const z=(h.x-1.5)*1.44;
+    if(h.type==='truck'){
+     const o=trucks[ti]??=pickup();ti++;
+     o.p.visible=true;anchor(o.p,x,z);
+     o.body.rotation.x=h.state==='cutting'?.04*sin(h.t*3):0;o.body.position.y=.015*sin(clock*31);
+     for(const w of o.tyres)w.rotation.z=-h.d/.48;
+     o.rant.visible=h.honk&&h.state!=='gone';o.rant.position.y=3.6+.06*sin(clock*12)
+    }else if(h.type==='walker'){
+     const o=walkers[wi]??=walker(wi+h.at%4|0);wi++;
+     o.p.visible=true;anchor(o.p,x,z);o.p.rotation.y+=h.dir>0?-Math.PI/2:Math.PI/2;
+     const swing=h.moving?.45*sin(h.t*5.6):0;
+     o.legs.forEach((l,k)=>l.rotation.z=k?swing:-swing);o.arms.forEach((a,k)=>a.rotation.z=k?(h.moving?-swing*.7:1.1):swing*.7);
+     o.body.position.y=h.moving?.025*Math.abs(sin(h.t*5.6)):0
+    }else{
+     const o=squirrels[si]??=squirrel();si++;
+     o.p.visible=true;anchor(o.p,x,z);o.p.rotation.y+=h.dir>0?-Math.PI/2:Math.PI/2;
+     o.body.position.y=.09*Math.abs(sin(h.t*16));o.tail.rotation.z=.35*sin(h.t*9)
+    }
+   }
+   puffs.forEach((m,i)=>{
+    const s=smoke[smoke.length-1-i];
+    m.visible=!!s&&s.d-d>-8&&s.d-d<100;
+    if(!m.visible)return;
+    const x=s.d-d,fade=1-s.t/s.life;
+    m.position.set(x,height(x)+s.h,(s.x-1.5)*1.44+side(x));m.scale.setScalar(s.r*2.2);
+    m.material.opacity=Math.min(1,s.t*4)*fade*.85
+   });
    const lane=(player.follow-1.5)*1.44;
    cam.aspect=aspect;cam.fov=aspect<.9?66:51;
    const back=(aspect<.9?5.7:5.35)+player.attack*.37;

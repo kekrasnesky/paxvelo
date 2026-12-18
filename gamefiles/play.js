@@ -47,10 +47,10 @@ function splitCheck(previous){
    if(crossed.length){
     const winner=crossed.sort((a,b)=>(b.d-at)/b.v-(a.d-at)/a.v)[0];
     primes[i]=winner.id;
-    winner.wbal=Math.min(winner.wPrime,winner.wbal+.25*winner.wPrime);
+    if(!winner.cracked)winner.wbal=Math.min(winner.wPrime,winner.wbal+.25*winner.wPrime);
     $('#split'+i).className=winner===player?'won':'';
     effects.push({type:'prime',id:winner.id});if(winner===player)shake=Math.max(shake,.35);
-    if(winner===player){beep(590,.45,'triangle',1450,.11);say(name.toUpperCase()+' WON! +25% FRESH',2)}
+    if(winner===player){beep(590,.45,'triangle',1450,.11);say(name.toUpperCase()+' WON!'+(winner.cracked?'':' +25% FRESH'),2)}
     else say(winner.name.toUpperCase()+' TAKES THE '+name.toUpperCase(),1.8)
    }
   }
@@ -122,10 +122,11 @@ function start(){
    cadence:0,contact:0,lean:0,throwBike:0,salute:0,done:0,thinking:0,draft:false,shelter:0,wheel:-1,onWheel:0,
    sling:0,slingShelter:0,launches:0,sprinting:false,plan:'ride',planUntil:0,planPower:0,attacks:0,finalGo:false,
    draftSeconds:0,climbNote:'',seek:-1,pull:0,easeUntil:-9,planTo:0,waiting:false,waitUntil:0,breakaway:false,
+   burn:0,cracked:false,cracks:0,dodge:null,crackUntil:0,cover:-1,cough:0,wobble:0,
    nerve:(Math.random()-.5)*70,mood:(Math.random()-.5)*.05}
  });
  player=rows[chosen];
- primes=[];
+ primes=[];planHazards();
  for(let i=0;i<2;i++)$('#split'+i).className='';
  beep(350);last=performance.now();paint();raf=requestAnimationFrame(frame)
 }
@@ -201,7 +202,12 @@ function updateFreshness(r,P,dt){
  if(r.tucked&&!r.draft)r.wbal-=70*dt;
  r.wbal=Math.max(0,Math.min(r.wPrime,r.wbal));
  r.fresh=r.wbal/r.wPrime;
- r.ceiling=r.cp+(r.p5-r.cp)*Math.pow(r.fresh,.6)
+ // Nearly empty, you can't even hold threshold. A sprint fades after about
+ // eight seconds; coal smoke chokes you for a moment.
+ const burn=r.burn||0,low=Math.min(1,.7+1.5*r.fresh),fade=burn<9?1:Math.max(.5,1-.07*(burn-9));
+ // Every crack costs 12% of your top end for the rest of the race.
+ r.ceiling=(r.cp*low+(r.p5-r.cp)*Math.pow(r.fresh,.6))*fade*(r.cough>0?.8:1)*.88**(r.cracks||0);
+ if(r.cracked)r.ceiling=Math.min(r.ceiling,.68*r.cp)
 }
 // Rolling 15 s, 1 min and 2 min averages in 0.1 s buckets.
 const windows=[[150,'p15'],[600,'p60'],[1200,'p120']];
@@ -290,8 +296,21 @@ function think(r,grade,remain){
   // After contesting a line, sit up and wait for the bunch.
   if(r.planTo){r.waiting=true;r.waitUntil=clock+45}r.planTo=0
  }
+ if(r.cracked){r.plan='ride';return}
+ if(r.plan==='cover'){
+  const b=rows[r.cover],settled=r.draft&&r.wheel===b.id&&!b.sprinting&&r.onWheel>2;
+  // Give up a bridge that is cooking the legs: the group will chase instead.
+  if(clock>r.planUntil||r.fresh<.25||r.burn>9||b.done||b.cracked||settled){r.plan='ride';r.cover=-1}
+ }
  const jump=(r.id===3&&climb?120:finalAt[r.id])+r.nerve;
  if(!r.finalGo&&remain<jump&&r.fresh>.12){r.finalGo=true;r.plan='final';return}
+ // Cover a move. One fresh rider jumps on the wheel straight away; in the
+ // finale everyone who can follows.
+ if(r.plan==='ride'){
+  const mover=rows.find(b=>b!==r&&!b.done&&(b.sprinting||b.plan==='final'||b.plan==='attack'||b.pwr>1.5*b.cp)&&b.plan!=='cover'&&!b.cracked&&b.d-r.d>-1&&b.d-r.d<30&&b.v>r.v+.8);
+  const covered=mover&&rows.some(c=>c!==r&&c.plan==='cover'&&c.cover===mover.id);
+  if(mover&&(r.fresh>.4&&!covered||remain<600&&r.fresh>.25)){r.plan='cover';r.cover=mover.id;r.planUntil=clock+14;r.thinking=0;return}
+ }
  if(r.plan!=='ride'||remain<jump+40)return;
  const ahead=rows.filter(b=>b!==r&&!b.done&&b.d>r.d-1&&b.d-r.d<35);
  const tired=ahead.length>0&&ahead.every(b=>b.fresh<.5);
@@ -304,9 +323,13 @@ function think(r,grade,remain){
  else if(r.id===0&&r.fresh>.75&&primes[1]===undefined&&gates[1].at>r.d&&gates[1].at-r.d<70){len=10;level=r.p15;r.planTo=gates[1].at+6}
  if(len){r.plan='attack';r.planUntil=clock+len;r.planPower=level;r.attacks++}
 }
+// Tim, the powerhouse, can open his sprint earliest.
+function sprintFrom(r){return Math.max(90,r.v*(r.id===0?12.5:10.5))}
 function cpuDemand(r,lead){
- if(r.plan==='final')return r.id===2&&finish-r.d>140?Math.max(r.p60*1.2,r.cp):r.ceiling;
+ // Wind up on 1-minute power, then sprint the last ten seconds or so.
+ if(r.plan==='final')return finish-r.d>sprintFrom(r)?Math.max(r.p60*(r.id===2?1.1:r.id===0?1.15:1),r.cp):r.ceiling;
  if(r.plan==='attack')return r.planPower;
+ if(r.plan==='cover'){const b=rows[r.cover];return b.d-r.d>3||b.sprinting?r.ceiling:Math.max(r.cp,b.pwr)}
  if(r.waiting){
   if(rows.some(b=>b!==r&&!b.waiting&&r.d-b.d<15)||finish-r.d<420)r.waiting=false;
   else return .62*r.cp
@@ -316,7 +339,11 @@ function cpuDemand(r,lead){
  if(!lead){
   const [front,gap]=groupFront(r);
   // At the front of a group, chase anyone clear up the road. A clear leader rides a time trial.
-  if(front-r.d<3&&gap>12&&gap<300&&r.fresh>.4)return chaseAt[r.id]*r.cp;
+  if(front-r.d<3&&gap>12&&gap<800&&r.fresh>.35){
+   // A real gap gets a real chase: up to 2-minute power while there's something left.
+   const base=chaseAt[r.id]*(gap>25?1.12:1.04)*r.cp;
+   return gap>25&&r.fresh>.5?Math.max(base,r.p120):base
+  }
   if(r.breakaway){
    if(!behind.length||r.d-Math.max(...behind.map(b=>b.d))<8||finish-r.d<finalAt[r.id])r.breakaway=false;
    else return (r.fresh>.5?.97:.88)*r.cp
@@ -347,6 +374,17 @@ function laneFree(r,lane){
 function steerCpu(r){
  r.seek=-1;
  if(r.glide<1)return;
+ // Dodge what's in the road (most of the time), and get out of the truck's way.
+ const danger=hazardAhead(r);
+ if(danger&&Math.abs(danger.x-r.x)<.8&&r.dodge!==danger.h){
+  r.dodge=danger.h;
+  if(Math.random()<.8){
+   const away=[r.lane-1,r.lane+1].filter(l=>l>=0&&l<4&&laneFree(r,l)).sort((a,b)=>Math.abs(b-danger.x)-Math.abs(a-danger.x))[0];
+   if(away!==undefined){r.lane=away;return}
+  }
+ }
+ const truck=hazards.find(h=>h.type==='truck'&&(h.state==='coming'||h.state==='cutting')&&r.d-h.d<45&&h.d-r.d<6);
+ if(truck&&r.lane===0&&laneFree(r,1)){r.lane=1;return}
  if(clock<r.easeUntil){
   const sat=rows.some(b=>b.draft&&b.wheel===r.id);
   if(sat)for(const lane of [r.lane+1,r.lane-1])if(lane>=0&&lane<4&&laneFree(r,lane)){r.lane=lane;break}
@@ -354,12 +392,18 @@ function steerCpu(r){
  }
  const grade=stage(r.d)[2];
  const pace=steadySpeed(r,cruise[r.id]*r.cp,grade);
+ if(r.plan==='cover'){
+  const b=rows[r.cover],lane=Math.round(b.x),step=r.lane+Math.sign(lane-r.lane);
+  r.seek=b.id;
+  if(lane!==r.lane&&b.d-r.d>2.6&&laneFree(r,step))r.lane=step;
+  return
+ }
  if(r.plan!=='ride'){
   const clear=lane=>!rows.some(b=>b!==r&&!b.done&&Math.abs(b.x-lane)<.6&&b.d-r.d>-1&&b.d-r.d<12);
   if(!clear(r.lane))for(const lane of [r.lane-1,r.lane+1])if(lane>=0&&lane<4&&laneFree(r,lane)&&clear(lane)){r.lane=lane;break}
   return
  }
- const [front,away]=groupFront(r),chase=away>12&&away<300&&r.fresh>.6&&finish-r.d>finalAt[r.id]+60;
+ const [front,away]=groupFront(r),chase=away>12&&away<800&&r.fresh>.6&&finish-r.d>finalAt[r.id]+60;
  const freshest=rows.filter(b=>b!==player&&!b.done&&Math.abs(b.d-r.d)<15).every(b=>b.fresh<=r.fresh);
  let best=null,score=-Infinity;
  for(const b of rows){
@@ -429,6 +473,7 @@ function raceDelta(seconds){
  const countdown=Math.min(seconds,Math.max(0,-clock));
  return countdown+(seconds-countdown)*raceRate
 }
+const burnLimit=16;
 function ride(r,dt){
  const me=r===player&&!autopilot,grade=stage(r.d)[2],remain=finish-r.d;
  if(!me){r.thinking-=dt;if(r.thinking<=0){r.thinking=.22+Math.random()*.12;think(r,grade,remain);steerCpu(r)}}
@@ -436,44 +481,74 @@ function ride(r,dt){
  r.sling=Math.max(0,r.sling-dt);
  const lead=slipstream(r,dt);
  // Sprinting into the back of a wheel only holds it. Pull out to use the power.
- r.boxed=me&&keys.boost&&!!lead&&lead.d-r.d<3.4;
- const attacking=me?keys.boost&&!r.boxed:r.plan!=='ride';
+ const boost=me&&keys.boost&&!r.cracked&&r.wobble<=0;
+ r.boxed=boost&&!!lead&&lead.d-r.d<3.4;
+ const attacking=me?boost&&!r.boxed:r.plan!=='ride'&&!(r.plan==='cover'&&lead);
  // Take a pull on the front, then ease off and swing over to let the line through.
  if(!me){
   const sitters=rows.some(b=>b.draft&&b.wheel===r.id);
   r.pull=!lead&&sitters&&!attacking?r.pull+dt:0;
   if(r.pull>pullFor[r.id]+r.mood*40||sitters&&!lead&&!attacking&&r.fresh<.45&&clock>r.easeUntil+6){r.pull=0;r.easeUntil=clock+3.5;r.thinking=0}
  }
- r.sprinting=me?keys.boost:r.plan==='final'||r.plan==='attack'&&r.planPower>=r.p60;
- r.tucked=!!r.tuckCda&&!r.sprinting&&(me?effort>=3:r.draft);
- let want=me?(keys.boost?r.ceiling:effortShare[effort]*r.cp):cpuDemand(r,lead);
+ // CPU riders feel their legs going and sit down before they crack.
+ const spent=!me&&r.burn>burnLimit-2.5;
+ r.sprinting=!r.cracked&&!spent&&(me?boost:r.plan==='final'&&remain<sprintFrom(r)||r.plan==='attack'&&r.planPower>=r.p60||r.plan==='cover'&&!lead);
+ r.tucked=!!r.tuckCda&&!r.sprinting&&!r.cracked&&(me?effort>=2:r.draft);
+ let want=me?(boost?r.ceiling:effortShare[effort]*r.cp):cpuDemand(r,lead);
+ if(spent)want=Math.min(want,Math.max(r.cp,.95*r.p60));
+ // Everyone rolls off the line together.
+ if(clock<5&&!r.sprinting)want=Math.max(want,(r.p60+r.cp)/2);
  // On a wheel you soft-pedal to hold the gap, unless you're attacking.
  if(lead&&!attacking){
   // CPU riders fight to hold a wheel, uphill too, while they have something left.
   // Late in the race, follow a wheel that jumps.
   // Everyone surges up to their 2-minute power to stay on a wheel while fresh.
   const surge=r.fresh>.5?Math.max(1.15*r.cp,r.p120):(r.fresh>.25?1.15:1)*r.cp;
-  if(!me)want=Math.max(want,lead.sprinting&&remain<500&&r.fresh>.3?r.ceiling:surge);
+  if(!me)want=Math.max(want,lead.sprinting&&(remain<500||r.plan==='cover')&&r.fresh>.3?r.ceiling:surge);
   else want=Math.max(want+.25*r.cp,surge);
   const vt=lead.v+clamp((lead.d-r.d-2.7)*.7,-1.5,1.5);
   want=Math.min(want,Math.max(0,(resist(r,vt,grade)+(r.mass+bikeMass)*(vt-r.v)/.8)*Math.max(vt,1)))
  }
  const bend=cornerSpeed(r.d);
  if(r.v>bend)want=0;
- // Reach near-peak sprint power in about 0.3 s of real time.
- r.pwr+=(want-r.pwr)*(1-Math.exp(-dt/(want>r.pwr&&r.sprinting?kickRise[r.id]:.45)));
+ // Cracked: back to Z2 until you've recovered, and you can't answer anything.
+ if(r.cracked)want=Math.min(want,.68*r.cp);
+ // A hit leaves you freewheeling for a moment.
+ if(r.wobble>0){r.wobble-=dt;want=0}
+ // Reach near-peak sprint power in about 0.3 s of real time. Easing off
+ // fades over a couple of seconds instead of stopping dead.
+ const easing=want<r.pwr&&!lead&&r.v<=bend&&r.wobble<=0;
+ r.pwr+=(want-r.pwr)*(1-Math.exp(-dt/(want>r.pwr&&r.sprinting?kickRise[r.id]:easing?1.5:.45)));
  r.pwr=capPower(r,r.pwr);
+ // Sprint burn builds about 1.2 a second at 15-second power and faster near
+ // peak power, so an all-out sprint lasts 12 to 14 s before you crack. It
+ // drains slowly, so a second effort soon after costs more.
+ r.burn=r.sprinting||r.pwr>1.1*r.p60?r.burn+dt*(.5+.7*(r.pwr/r.p15)**2):Math.max(0,r.burn-dt*.35);
+ r.cough=Math.max(0,r.cough-dt);
  logPower(r,r.pwr,dt);
  updateFreshness(r,r.pwr,dt);
+ if(!r.cracked&&(r.wbal<=.02*r.wPrime||r.burn>burnLimit)){
+  // Going too deep empties the tank, not just the legs.
+  if(r.burn>burnLimit){r.wbal=Math.min(r.wbal,.1*r.wPrime);r.fresh=r.wbal/r.wPrime;r.burn=6}
+  r.cracked=true;r.cracks++;r.crackUntil=clock+10;r.plan='ride';r.cover=-1;
+  if(me){say('CRACKED! · BACK TO Z2 TO RECOVER',2.6);beep(180,.5,'sawtooth',70,.03)}
+  else if(Math.abs(r.d-player.d)<40)say(r.name.toUpperCase()+' HAS CRACKED!',1.8)
+ }
+ if(r.cracked&&clock>r.crackUntil&&r.fresh>.4){r.cracked=false;if(me)say('RECOVERED',1.2)}
  r.energy=100*r.fresh;
  r.avg+=(r.pwr-r.avg)*(1-Math.exp(-dt/2));
  r.peak=Math.max(r.peak,r.pwr);
  if(r.v>bend)r.v=Math.max(bend,r.v-3.2*dt);
  else{
   const force=Math.min(650,r.pwr/Math.max(r.v,1.5));
-  r.v=clamp(r.v+dt*(force-resist(r,r.v,grade))/((r.mass+bikeMass)*1.04),0,maxSpeed)
+  let accel=(force-resist(r,r.v,grade))/((r.mass+bikeMass)*1.04);
+  // A bike carries its speed: on the flat, slowing down is gentler than the bare sums.
+  if(accel<0&&grade<.02)accel*=.7;
+  r.v=clamp(r.v+dt*accel,0,maxSpeed)
  }
  r.d+=r.v*dt;
+ for(const h of hazards)if(h.state!=='done'&&h.state!=='waiting'&&hazardHit(r,h)&&me)hitStop=.07;
+ if(inSmoke(r)){if(me&&r.cough<=0)say('COAL ROLLED! *COUGH*',1.8);r.cough=2.2}
  const blend=1-Math.exp(-dt*8);
  const banking=clamp((heading(r.d+5)-heading(r.d-5))*.53,-.31,.31);
  r.lean+=(banking+.058*r.lateral-r.lean)*blend;
@@ -495,6 +570,7 @@ function tick(dt){
  const before=clock;clock+=dt;
  if(before<0){if(Math.floor(before)!==Math.floor(clock))beep(clock<0?350:840,.28);if(clock>=0)say('GO!',.9);return}
  for(let a of bursts)a.t+=dt;bursts=bursts.filter(a=>a.t<.68);
+ stepHazards(dt);
  const previous=player.d;
  const order=rows.filter(r=>!r.done).sort((a,b)=>b.d-a.d);
  for(const r of order)ride(r,dt);
@@ -509,7 +585,8 @@ function tick(dt){
   if(previous<at&&player.d>=at&&clock>=until)say(message,1.6)
  }
  // Point out the sprint window once you've sat on a wheel.
- if(previous<finish-250&&player.d>=finish-250&&clock>=until)say('250 m · SLINGSHOT WINDOW',1.8);
+ if(previous<finish-250&&player.d>=finish-250&&clock>=until)say('250 m · GET ON A WHEEL',1.8);
+ if(previous<finish-150&&player.d>=finish-150)say('150 m · SPRINT!',1.6);
  splitCheck(previous);
  if(player.d>finish-36){
   finishFrames.push({time:clock,pack:rows.map(r=>({...r}))});

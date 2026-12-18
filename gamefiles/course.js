@@ -119,62 +119,120 @@ function drawRoute(d){
 }
 $('#mapRoad').setAttribute('points',mapPts.join(' '));
 drawRoute(0);
+// Road hazards, placed fresh each race: a coal-rolling pickup that passes on the
+// left and cuts in, people at the crosswalks, and a squirrel or two. Positions
+// are course metres (d) and lanes (x): riders use lanes 0–3 and the road runs
+// from about −1.3 to 4.3.
 const crossings=[72,332,507,1202,1395];
-function traffic(){
- const list=[];
- function add(type,z,lane,speed=0){
-  const dir=Math.random()<.5?-1:1;
-  list.push({type,z,lane,d:z,home:lane,speed,dir,phase:Math.random()*6.28,live:false,seen:new Set(),id:list.length,age:0,lean:0})
- }
- for(const z of crossings)add('p',z,0);
- for(const z of [156,420,684,824,1010,1275,1462])add('t',z,Math.floor(Math.random()*4),-9);
- for(const z of [229,772,1126,1340])add('k',z,1.5,2.5);
- // The scooter changes both entry point and direction each race.
- for(const z of [365,603,940])add('s',z+Math.random()*25,1.5,3.25);
- for(const z of [285,552,1065])add('b',z,3,2.1);
- for(const z of [115,730,1310,1430])add('c',z,Math.floor(Math.random()*4));
- for(const z of [98,194,310,463,572,649,796,908,1088,1177,1245,1365,1492])add('+',z,Math.floor(Math.random()*4));
- return list
+let hazards=[],smoke=[];
+function planHazards(){
+ hazards=[];smoke=[];
+ const shuffled=crossings.slice().sort(()=>Math.random()-.5);
+ const trucks=[260+Math.random()*260];
+ if(Math.random()<.45)trucks.push(930+Math.random()*220);
+ for(const at of trucks)hazards.push({type:'truck',at,d:0,x:-.68,v:0,state:'waiting',t:0,honk:false,rolled:false});
+ for(const at of shuffled.slice(0,2+(Math.random()<.5)))
+  hazards.push({type:'walker',at,d:at,x:0,dir:0,state:'waiting',t:0,stall:Math.random()<.4,look:Math.random()*6,warned:false,hit:new Set()});
+ for(let i=0;i<1+(Math.random()<.6);i++)
+  hazards.push({type:'squirrel',at:140+Math.random()*1250,d:0,x:0,dir:1,state:'waiting',t:0,turn:0,hops:0,hit:new Set()});
 }
-const warnings={p:'CROSSING!',t:'TRUCK!',s:'SCOOTER!',k:'SKATER!',b:'BUGGY!',c:'CRAB!'};
-function laneAt(o,age){
- if(o.type==='p')return 1.5+o.dir*clamp((age-o.center)*.88,-2.32,2.32);
- if(o.type==='t'){
-  const t=clamp((age-o.center+2.65)/1.65,0,1);
-  return o.from+(o.home-o.from)*t*t*(3-2*t)+sin(t*2*Math.PI)*.32*o.dir
+// The truck runs 7 m/s faster than you, swings in after passing, then guns it.
+function stepTruck(h,dt){
+ if(h.state==='waiting'){
+  if(player.d<h.at)return;
+  h.state='coming';h.d=player.d-75;h.v=player.v+7;h.t=0
  }
- if(o.type==='s')return 1.5+o.dir*1.48*Math.tanh(1.9*sin(age*1.27+o.phase));
- if(o.type==='k')return 1.5+o.dir*1.36*sin(age*1.02+o.phase);
- return o.home
+ h.t+=dt;
+ const gap=h.d-player.d;
+ if(h.state==='coming'&&!h.honk&&gap>-38){
+  h.honk=true;say('TRUCK BACK! ◀ MOVE RIGHT',2.2);beep(136,.55,'sawtooth',86);beep(178,.5,'square',153)
+ }
+ if(h.state==='coming'&&gap>4){h.state='cutting';h.t=0}
+ if(h.state==='cutting'){
+  const t=clamp(h.t/1.6,0,1);
+  h.x=-.68+.4*Math.sin(Math.PI*t);
+  if(t>=1){h.state='gone';h.t=0}
+ }
+ h.v=Math.max(h.v,(h.state==='gone'?Math.min(30,player.v+7+h.t*4):player.v+7));
+ h.d+=h.v*dt;
+ // Coal: a black plume from the stacks while it passes the bunch.
+ const near=rows.some(r=>!r.done&&h.d-r.d>-8&&h.d-r.d<22);
+ if(near&&h.state!=='waiting'&&Math.random()<dt*26){
+  if(!h.rolled&&gap>-6){h.rolled=true;beep(70,.7,'sawtooth',40,.05)}
+  smoke.push({d:h.d-1.4+(Math.random()-.5),x:h.x+(Math.random()-.5)*.3,h:2.7,r:.45,t:0,life:3.2+Math.random()*1.4,drift:.35+Math.random()*.35})
+ }
+ if(h.state==='gone'&&h.d-player.d>160)h.state='done'
 }
-function approach(o,r){
- const gap=o.d-r.d;
- return gap/Math.max(2,r.v-o.speed)
+function stepWalker(h,dt){
+ if(h.state==='waiting'){
+  if(player.d<h.at-58)return;
+  h.state='crossing';h.dir=Math.random()<.5?1:-1;h.x=h.dir>0?-1.7:4.7;h.t=0
+ }
+ h.t+=dt;
+ // Some stop mid-road to read their phone.
+ const stopped=h.stall&&h.x>.2&&h.x<2.8&&h.t%5>2.5&&h.t<9;
+ h.moving=!stopped;
+ if(!stopped)h.x+=h.dir*.95*dt;
+ if(!h.warned&&player.d>h.at-48){h.warned=true;say('PEDESTRIAN AHEAD!',1.6)}
+ if(h.x<-2||h.x>5)h.state='done'
 }
-function hitWidth(o){return o.type==='t'?.81:o.type==='p'?.44:.54}
-function advanceTraffic(o,front,dt){
- if(!o.live&&front>=o.z-78*raceRate){
-  o.live=true;
-  o.center=clamp((o.z-player.d)/Math.max(8,player.v),3.6,8.5);
-  o.from=o.home<2?3:0;
-  o.d=o.z-o.speed*o.center
+function stepSquirrel(h,dt){
+ if(h.state==='waiting'){
+  if(player.d<h.at-26)return;
+  h.state='darting';h.d=h.at;h.dir=Math.random()<.5?1:-1;h.x=h.dir>0?-1.5:4.5;h.t=0;h.turn=.2
  }
- if(!o.live)return;
- o.age+=dt;o.d+=o.speed*dt;
- if(o.type==='t'&&!o.honk)o.center=o.age+approach(o,player);
- if(o.type==='t'&&!o.honk&&o.d-player.d<Math.max(67,(player.v+9)*3.25)){
-  o.honk=true;o.center=o.age+approach(o,player);
-  beep(136,.48,'sawtooth',86);beep(178,.44,'square',153)
- }
- if(o.type==='p'&&!o.walking){
-  o.center=o.age+Math.max(2.55,approach(o,player))+.65*sin(o.phase);
-  if(approach(o,player)<=warningLead+.05)o.walking=true
- }
- o.lane=laneAt(o,o.age);
- o.lean=clamp((laneAt(o,o.age+.08)-o.lane)*5,-1,1)
+ h.t+=dt;h.turn-=dt;
+ // Skittish: reverse at random, sometimes bolt back where it came from.
+ if(h.turn<=0){h.turn=.22+Math.random()*.45;if(Math.random()<.55)h.dir*=-1;h.hops++}
+ h.x+=h.dir*2.4*dt;h.d+=(Math.random()-.4)*1.5*dt;
+ if(h.t>1&&(h.x<-1.6||h.x>4.6)||h.t>6)h.state='done'
 }
-function predictedLane(o,r){return laneAt(o,o.age+approach(o,r))}
-
-
-const reachByType={t:2.55,b:2.2,c:1.15,p:1.04,k:1.32,s:1.32};
-function hazardReach(o){return reachByType[o.type]||.35}
+function stepHazards(dt){
+ for(const h of hazards){
+  if(h.state==='done')continue;
+  if(h.type==='truck')stepTruck(h,dt);else if(h.type==='walker')stepWalker(h,dt);else stepSquirrel(h,dt)
+ }
+ for(const p of smoke){p.t+=dt;p.r+=dt*.75;p.h+=dt*.25;p.x+=p.drift*dt}
+ smoke=smoke.filter(p=>p.t<p.life);
+}
+// Where a hazard will be when a rider reaches it, and how wide it is in lanes.
+function hazardReach(h){return h.type==='truck'?[2.9,.86]:h.type==='walker'?[.7,.42]:[.45,.3]}
+function hazardAhead(r){
+ let worst=null;
+ for(const h of hazards){
+  if(h.state==='done'||h.state==='waiting'||h.type==='truck')continue;
+  const gap=h.d-r.d;
+  if(gap<-.5||gap>r.v*1.6+5)continue;
+  const t=gap/Math.max(r.v,3),x=h.type==='walker'&&h.moving!==false?h.x+h.dir*.95*t:h.x;
+  if(x>-.8&&x<3.8&&(!worst||gap<worst.gap))worst={h,gap,x}
+ }
+ return worst
+}
+// Contact with a hazard: what it costs and what you hear about it.
+const hazardLines={
+ truck:['RUN OFF THE ROAD!','THAT MIRROR WAS CLOSE!','HE DIDN’T EVEN SLOW DOWN!'],
+ walker:['CROSSWALK! YOU YIELD!','SORRY! SORRY!','EYES UP, BOTH OF YOU!'],
+ squirrel:['SQUIRREL!','IT WENT LEFT. THEN RIGHT. THEN LEFT.','NUTS!']
+};
+function hazardHit(r,h){
+ const [reach,width]=hazardReach(h);
+ if(Math.abs(h.d-r.d)>reach||Math.abs(h.x-r.x)>width)return false;
+ if(h.type==='truck'){if(h.state!=='cutting'&&h.state!=='coming')return false}
+ else{if(h.hit.has(r.id))return false;h.hit.add(r.id)}
+ if(r.wobble>0)return false;
+ const keep={truck:.62,walker:.55,squirrel:.8}[h.type];
+ r.v*=keep;r.wobble={truck:1,walker:1.1,squirrel:.5}[h.type];r.sling=0;r.onWheel=0;
+ if(h.type==='truck'&&r.x<.8){r.lane=Math.max(r.lane,1)}
+ if(h.type==='squirrel')h.dir*=-1,h.turn=.3;
+ effects.push({type:'contact',id:r.id});
+ if(r===player){
+  shake=Math.max(shake,.8);
+  const lines=hazardLines[h.type];say(lines[Math.floor(Math.random()*lines.length)],2);beep(110,.35,'sawtooth',50)
+ }else if(Math.abs(r.d-player.d)<30)say(r.name.toUpperCase()+(h.type==='squirrel'?' NEARLY HIT A SQUIRREL!':h.type==='walker'?' HAD TO STOP FOR A WALKER!':' GOT RUN OFF THE ROAD!'),1.6);
+ return true
+}
+// Coal smoke: riders inside a plume choke for a couple of seconds.
+function inSmoke(r){
+ for(const p of smoke)if(Math.abs(p.d-r.d)<p.r&&Math.abs(p.x-r.x)*1.44<p.r&&p.h-p.r<1.7)return true;
+ return false
+}

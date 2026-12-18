@@ -35,10 +35,11 @@ function paint(){
  update('#timeRoad',format(Math.max(0,clock)));
  update('#nearby',pack.map(r=>r===p?'● YOU':r.name+'   '+(r.d>d?'+':'')+round(r.d-d)+' m').join('\n'));
  const lead=p.wheel>=0?rows[p.wheel]:null,charge=clamp(p.onWheel/6,0,1);
- update('#draft',p.boxed?'BOXED IN · PULL OUT TO SPRINT':p.sling>0?'SLINGSHOT!':lead?(charge>.33&&!p.sprinting?'SLINGSHOT READY · PULL OUT':'DRAFTING '+lead.name.toUpperCase())+'  ·  '+round(100*p.shelter)+'% LESS DRAG':'');
+ $('#smog').style.opacity=Math.min(.62,p.cough/2.2*.62).toFixed(2);
+ update('#draft',p.cracked?'CRACKED · RECOVERING IN Z2':p.burn>9&&p.sprinting?'LEGS FADING · EASE OFF OR CRACK':p.boxed?'BOXED IN · PULL OUT TO SPRINT':p.sling>0?'SLINGSHOT!':lead?(charge>.33&&!p.sprinting?'SLINGSHOT READY · PULL OUT':'DRAFTING '+lead.name.toUpperCase())+'  ·  '+round(100*p.shelter)+'% LESS DRAG':'');
  $('#draft').style.setProperty('--charge',(p.sling>0?100:charge*100)+'%');
  const z=zone(p.avg/p.cp);
- update('#mode',p.sprinting?'SPRINT · '+z[1]:z[1]+' · '+z[2]);$('#mode').style.color=z[3];
+ update('#mode',p.cracked?'CRACKED':p.sprinting?'SPRINT · '+z[1]:z[1]+' · '+z[2]);$('#mode').style.color=p.cracked?'#ff4d4d':z[3];
  update('#percent','FRESH '+round(100*p.fresh)+'%');
  const sitter=rows.find(r=>r!==p&&!r.done&&r.draft&&r.wheel===p.id&&r.shelter>.1);
  update('#wheelOn',sitter&&clock>0?'▼ '+sitter.name.toUpperCase()+' ON YOUR WHEEL':'');
