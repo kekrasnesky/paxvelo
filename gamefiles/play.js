@@ -134,7 +134,7 @@ function start(){
    nerve:(Math.random()-.5)*70,mood:(Math.random()-.5)*.05}
  });
  player=rows[chosen];
- primes=[];planHazards();
+ primes=[];planHazards();chase=null;
  for(let i=0;i<2;i++)$('#split'+i).className='';
  beep(350);last=performance.now();paint();raf=requestAnimationFrame(frame)
 }
@@ -332,6 +332,19 @@ function think(r,grade,remain){
  if(len){r.plan='attack';r.planUntil=clock+len;r.planPower=level;r.attacks++}
 }
 // Tim, the powerhouse, can open his sprint earliest.
+// Team chase. When a rider is clear, the CPU riders behind regroup and take
+// turns on the front. A CPU rider up the road with you won't pull for you.
+let chase=null;
+function planChase(){
+ const live=rows.filter(b=>!b.done).sort((a,b)=>b.d-a.d);
+ if(live.length<2){chase=null;return}
+ const front=[live[0]];
+ for(let i=1;i<live.length&&live[i-1].d-live[i].d<=8;i++)front.push(live[i]);
+ const members=live.filter(b=>!front.includes(b)&&b!==player&&!b.cracked&&b.fresh>.2&&b.plan!=='final'&&live[0].d-b.d<400);
+ chase=members.length&&front.length<live.length&&finish-live[0].d>40?{front,members,gap:front.at(-1).d-members[0].d}:null
+}
+function chaser(r){return chase&&chase.members.includes(r)}
+function sitter(r){return chase&&!autopilot&&chase.front.includes(player)&&chase.front.includes(r)&&r!==player}
 function sprintFrom(r){return Math.max(90,r.v*(r.id===0?12.5:10.5))}
 function cpuDemand(r,lead){
  // Wind up on 1-minute power, then sprint the last ten seconds or so.
@@ -342,6 +355,21 @@ function cpuDemand(r,lead){
   if(rows.some(b=>b!==r&&!b.waiting&&r.d-b.d<15)||finish-r.d<420)r.waiting=false;
   else return .62*r.cp
  }
+ if(chaser(r)){
+  if(clock<r.easeUntil)return .85*r.cp;
+  const mate=chase.members.filter(b=>b!==r&&b.d>r.d&&b.d-r.d<40).sort((a,b)=>a.d-b.d)[0];
+  // Bridge up to a teammate, or wait a moment on the front for one closing in.
+  if(!lead&&mate&&mate.d-r.d>3)return r.fresh>.35?Math.max(r.p120,1.1*r.cp):1.05*r.cp;
+  if(!lead){
+   // Late in the race a gap that isn't closing gets everything that's left.
+   const urgent=chase.gap>12&&finish-r.d<650;
+   const coming=chase.members.some(b=>b!==r&&r.d-b.d>4&&r.d-b.d<30&&!b.draft&&b.fresh>.4&&b.v>r.v+.3);
+   if(coming&&!urgent&&chase.gap<60)return 1.0*r.cp;
+   return r.fresh>.45||urgent&&r.fresh>.2?Math.max(1.2*r.cp,.9*r.p60):r.fresh>.25?1.08*r.cp:.95*r.cp
+  }
+ }
+ // Up the road with you: sit on, never tow you to the line.
+ if(sitter(r)&&!lead&&player.d<r.d&&r.d-player.d<6&&clock>r.easeUntil+3){r.easeUntil=clock+2.5;r.thinking=0}
  if(clock<r.easeUntil)return .7*r.cp;
  const ahead=rows.filter(b=>b!==r&&!b.done&&b.d>r.d),behind=rows.filter(b=>b!==r&&!b.done&&b.d<=r.d);
  if(!lead){
@@ -363,7 +391,8 @@ function cpuDemand(r,lead){
   const gap=seek.d-r.d;
   if(gap<2.6&&Math.abs(seek.x-r.x)>.32)return .6*r.cp;
   if(seek.sprinting&&finish-r.d<500&&r.fresh>.3)return r.ceiling;
-  if(gap>4&&r.fresh>.3)return (gap>12?chaseAt[r.id]:1.04)*r.cp
+  // Losing a wheel is expensive to fix: get back on hard while it's still close.
+  if(gap>4&&r.fresh>.3)return gap>12?chaseAt[r.id]*r.cp:Math.max(1.1*r.cp,r.p120*.95)
  }
  return (!lead&&r.fresh<.5?.8:cruise[r.id]+r.mood)*r.cp
 }
@@ -393,6 +422,16 @@ function steerCpu(r){
  }
  const truck=hazards.find(h=>h.type==='truck'&&(h.state==='coming'||h.state==='cutting')&&r.d-h.d<45&&h.d-r.d<6);
  if(truck&&r.lane===0&&laneFree(r,1)){r.lane=1;return}
+ // In a chase, line up behind the next teammate up the road.
+ if(chaser(r)&&clock>=r.easeUntil&&r.plan==='ride'){
+  const mate=chase.members.filter(b=>b!==r&&b.d>r.d+.5&&b.d-r.d<30).sort((a,b)=>a.d-b.d)[0];
+  if(mate){
+   r.seek=mate.id;
+   const lane=Math.round(mate.x),step=r.lane+Math.sign(lane-r.lane);
+   if(lane!==r.lane&&mate.d-r.d>2.6&&laneFree(r,step))r.lane=step;
+   return
+  }
+ }
  if(clock<r.easeUntil){
   const sat=rows.some(b=>b.draft&&b.wheel===r.id);
   if(sat)for(const lane of [r.lane+1,r.lane-1])if(lane>=0&&lane<4&&laneFree(r,lane)){r.lane=lane;break}
@@ -411,7 +450,7 @@ function steerCpu(r){
   if(!clear(r.lane))for(const lane of [r.lane-1,r.lane+1])if(lane>=0&&lane<4&&laneFree(r,lane)&&clear(lane)){r.lane=lane;break}
   return
  }
- const [front,away]=groupFront(r),chase=away>12&&away<800&&r.fresh>.6&&finish-r.d>finalAt[r.id]+60;
+ const [front,away]=groupFront(r),bridge=away>12&&away<800&&r.fresh>.6&&finish-r.d>finalAt[r.id]+60;
  const freshest=rows.filter(b=>b!==player&&!b.done&&Math.abs(b.d-r.d)<15).every(b=>b.fresh<=r.fresh);
  let best=null,score=-Infinity;
  for(const b of rows){
@@ -419,7 +458,7 @@ function steerCpu(r){
   if(b===r||b.done||gap<.5||gap>30)continue;
   if((clock<b.easeUntil||b.waiting)&&gap<14)continue;
   // With a rider clear up the road, the freshest rider comes through to chase.
-  if(chase&&b.d>=front-1&&b.pwr<b.cp&&freshest)continue;
+  if(bridge&&b.d>=front-1&&b.pwr<b.cp&&freshest)continue;
   // Come through when the wheel is clearly soft-pedalling.
   if(gap<14&&r.fresh>.55&&finish-r.d>500&&b.v<.88*pace)continue;
   let s=8*shelterTable[r.id][b.id]-.12*Math.abs(gap-3)-.5*Math.abs(b.x-r.x)+(r.wheel===b.id?1.5:0);
@@ -496,7 +535,7 @@ function ride(r,dt){
  if(!me){
   const sitters=rows.some(b=>b.draft&&b.wheel===r.id);
   r.pull=!lead&&sitters&&!attacking?r.pull+dt:0;
-  if(r.pull>pullFor[r.id]+r.mood*40||sitters&&!lead&&!attacking&&r.fresh<.45&&clock>r.easeUntil+6){r.pull=0;r.easeUntil=clock+3.5;r.thinking=0}
+  if(r.pull>(chaser(r)?5:pullFor[r.id]+r.mood*40)||sitters&&!lead&&!attacking&&r.fresh<.45&&clock>r.easeUntil+6){r.pull=0;r.easeUntil=clock+3.5;r.thinking=0}
  }
  // CPU riders feel their legs going and sit down before they crack.
  const spent=!me&&r.burn>burnLimit-2.5;
@@ -578,7 +617,7 @@ function tick(dt){
  const before=clock;clock+=dt;
  if(before<0){if(Math.floor(before)!==Math.floor(clock))beep(clock<0?350:840,.28);if(clock>=0)say('GO!',.9);return}
  for(let a of bursts)a.t+=dt;bursts=bursts.filter(a=>a.t<.68);
- stepHazards(dt);
+ stepHazards(dt);planChase();
  const previous=player.d;
  const order=rows.filter(r=>!r.done).sort((a,b)=>b.d-a.d);
  for(const r of order)ride(r,dt);

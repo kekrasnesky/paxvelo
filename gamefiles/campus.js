@@ -5,14 +5,57 @@ function makeStage(renderer){
  const ink=0x14132c,white=0xffffff,gold=0xffce22,ruby=0xeb2043,steel=0x8798be,cyan=0x28f8ff;
  const vec=(...a)=>new T.Vector3(...a),Y=vec(0,1,0);
  const colors=new Map(),shapes=new Map();
- // A warm sunset rim on lit surfaces separates riders from the road.
- function rim(m){
-  m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n float rimLight=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);\n totalEmissiveRadiance+=vec3(1.,.62,.36)*rimLight*.36;')};
+ // Surface detail in object space, so it stays put as scenery is re-anchored
+ // each frame: colour variation plus a fine bump. Styles: 0 worn paint,
+ // 1 wood grain, 2 board siding, 3 crop rows, -1 none. It fades with distance.
+ const detailCommon=`varying vec3 vDetail;
+float dh(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
+float dn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(mix(dh(i),dh(i+vec3(1,0,0)),f.x),mix(dh(i+vec3(0,1,0)),dh(i+vec3(1,1,0)),f.x),f.y),
+  mix(mix(dh(i+vec3(0,0,1)),dh(i+vec3(1,0,1)),f.x),mix(dh(i+vec3(0,1,1)),dh(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){return .5*dn(p)+.25*dn(p*2.03)+.125*dn(p*4.1)+.0625*dn(p*8.3);}
+float detailHeight(vec3 p){
+#if DETAIL_STYLE==1
+ return .6*fbm(p*vec3(2.,16.,16.))+.4*fbm(p*vec3(16.,2.,16.));
+#elif DETAIL_STYLE==2
+ float f=fract(p.y/.24);
+ return .5+.22*dh(vec3(floor(p.y/.24),0.,0.))+.25*fbm(p*vec3(2.,24.,2.))-.45*(1.-smoothstep(0.,.1,f));
+#elif DETAIL_STYLE==3
+ return .45+.25*sin(p.z*22.+3.*fbm(p*1.5))+.35*fbm(p*vec3(26.,3.,26.));
+#else
+ return .7*fbm(p*3.)+.3*dn(p*40.);
+#endif
+}`;
+ function rim(m,style=0,amount=1,glow=true){
+  m.customProgramCacheKey=()=>'detail'+style+amount+glow;
+  m.onBeforeCompile=s=>{
+   if(style>=0){
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vDetail;')
+     .replace('#include <begin_vertex>',`#include <begin_vertex>
+#ifdef USE_INSTANCING
+ mat4 detailM=modelMatrix*instanceMatrix;
+#else
+ mat4 detailM=modelMatrix;
+#endif
+ vDetail=position*vec3(length(detailM[0].xyz),length(detailM[1].xyz),length(detailM[2].xyz));`);
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n#define DETAIL_STYLE '+style+'\n'+detailCommon)
+     .replace('#include <color_fragment>',`#include <color_fragment>
+ float detailFade=${amount.toFixed(2)}*clamp(1.-length(vViewPosition)/45.,0.,1.);
+ float detailH=detailHeight(vDetail);
+ diffuseColor.rgb*=mix(1.,mix(.66,1.12,detailH),detailFade);`)
+     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+ {vec3 dpx=dFdx(-vViewPosition),dpy=dFdy(-vViewPosition);
+  vec3 r1=cross(dpy,normal),r2=cross(normal,dpx);float det=dot(dpx,r1);
+  vec3 grad=sign(det)*(dFdx(detailH)*r1+dFdy(detailH)*r2)*.06*detailFade;
+  normal=normalize(abs(det)*normal-grad);}`)
+   }
+   if(glow)s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n float rimLight=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);\n totalEmissiveRadiance+=vec3(1.,.62,.36)*rimLight*.36;')
+  };
   return m
  }
  function material(c,flat=false){
   const id=c+'-'+flat;
-  if(!colors.has(id))colors.set(id,flat?new T.MeshBasicMaterial({color:c}):rim(new T.MeshStandardMaterial({color:c,roughness:c===steel?.25:c===ink?.58:.73,metalness:c===steel?.58:.04})));
+  if(!colors.has(id))colors.set(id,flat?new T.MeshBasicMaterial({color:c}):rim(new T.MeshStandardMaterial({color:c,roughness:c===steel?.25:c===ink?.58:.73,metalness:c===steel?.58:.04}),c===steel?-1:c===0x67432a||c===0x9e7347?1:0,c===0x67432a||c===0x9e7347?1.3:.55));
   return colors.get(id)
  }
  const light=new T.DirectionalLight(0xffedd8,2.15);light.position.set(-4,8,4);scene.add(light,new T.HemisphereLight(0xfff5ff,0xb080eb,1.65));
@@ -68,6 +111,8 @@ function makeStage(renderer){
   const rear=wheel(p,-.43,R,kind),front=wheel(p,F,R,kind),bb=[0,.28,0],head=[F-.16,mt?.93:.87,0],low=[F-.115,.704,0],seat=[-.149,mt?.636:.79,0];
   const shade=shadow(p,1.16,.24);shade.position.x=-.19;
   shade.material=new T.MeshBasicMaterial({color:0x170f1d,transparent:true,opacity:.56,depthWrite:false});
+  // On the road the sun casts the real shadow; the painted one is only for the victory stage.
+  shade.visible=breakable;
   // Derailleur cage, jockey wheels and chain return.
   bar(p,ink,[-.43,R,.09],[-.375,.185,.09],.017);
   for(const [x,y] of [[-.425,.27],[-.375,.185]])ring(p,steel,x,y,.091,.027,.007);
@@ -467,7 +512,7 @@ vec3 limbPaint(vec3 p,vec3 n,vec3 skin){
   ribbon(0,.12,0xfff4d8,.014);ribbon(leftEdge+.32,leftEdge+.43,0xfff4d8,.014);
   ribbon(4,4.36,0xb8a07b,.005);ribbon(leftEdge-.36,leftEdge,0xb8a07b,.005);
   // Bake rigid scenery into one vertex-coloured mesh per reusable object.
-  function bake(root){
+  function bake(root,style=0,amount=1){
    root.updateMatrixWorld(true);
    const points=[],shades=[],normals=[],v=vec(),matrix=new T.Matrix3();
    root.traverse(m=>{
@@ -483,9 +528,9 @@ vec3 limbPaint(vec3 p,vec3 n,vec3 skin){
    });
    const geo=new T.BufferGeometry();
    for(const [key,data] of [['position',points],['normal',normals],['color',shades]])geo.setAttribute(key,new T.Float32BufferAttribute(data,3));
-   return new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
+   return new T.Mesh(geo,rim(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),style,amount,false))
   }
-  function model(draw){const p=new T.Group();draw(p);return bake(p)}
+  function model(draw,style=0,amount=1){const p=new T.Group();draw(p);return bake(p,style,amount)}
   const bark=0x67432a,cream=0xffefce,roof=0x403947;
   const foliage=photo('#treePhoto');
   const oak=[0xffffff,0xd9eecc,0xffddb4].map((color,i)=>{
@@ -503,11 +548,11 @@ vec3 limbPaint(vec3 p,vec3 n,vec3 skin){
   const fence=model(p=>{
    for(let j=0;j<3;j++)box(p,bark,j*2,.51,0,.135,1.04,.135);
    for(const y of [.42,.82])box(p,0x9e7347,3,y,0,6.06,.105,.105)
-  });
+  },1,1.4);
   const pier=model(p=>{
    box(p,bark,0,.06,0,1.96,.16,10);
    for(let i=-4;i<=4;i+=2)for(let k of [-1,1])bar(p,bark,[k*.9,-1,i],[k*.9,.61,i],.086)
-  });
+  },1);
   const boat=model(p=>{
    orb(p,cream,0,0,0,2.8,.48,.94);
    bar(p,ink,[0,0,0],[0,6.1,0],.046);
@@ -536,11 +581,11 @@ vec3 limbPaint(vec3 p,vec3 n,vec3 skin){
     for(const k of [-1,1])box(p,ink,-3.3,6.59,k*1.045,.62,1.14,.06);
     box(p,ink,-4.34,6.59,0,.06,1.14,.62)
    }
-  })}
+  },2,1.3)}
   const chapel=farm(true),barn=farm(false);
   const field=model(p=>{
    for(let j=0;j<12;j++)box(p,j%2?0xa4913a:0x978637,0,.06,j*1.6,12,.27,.84)
-  });
+  },3);
   const grass=model(p=>{
    for(let i=0;i<140;i++){
     const x=rand()*5,z=rand()*1.1-.55,h=.1+rand()*.35;
