@@ -93,60 +93,73 @@ float detailHeight(vec3 p){
   m.scale.set(w,h,1);if(bill)m.renderOrder=10;return m
  }
  function shadow(p,w,d){return orb(p,0x303049,0,.016,0,w,.014,d,false,true)}
- function wheel(p,x,r,kind){
-  const m=bundle(p,x,r,0),t=[.021,.03,.047][kind];
-  ring(m,ink,0,0,0,r-t,t);ring(m,kind?0xc68950:0x374064,0,0,0,r-t*2,.009);
-  ring(m,ink,0,0,0,r-t*2-.023,kind?.015:.025);
-  const spokes=[];
-  for(let i=0;i<18;i++){const a=i*Math.PI/9;spokes.push(0,0,i%2?.028:-.028,(r-2*t-.03)*cos(a),(r-2*t-.03)*sin(a),0)}
+ // A wheel: the game's spinning spokes and hub around the Meshy tyre and rim.
+ function wheel(p,x,r,tyre){
+  const m=bundle(p,x,r,0),spokes=[];
+  for(let i=0;i<20;i++){const a=i*Math.PI/10;spokes.push(0,0,i%2?.024:-.024,.262*cos(a+(i%2)*.08),.262*sin(a+(i%2)*.08),0)}
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(spokes,3));
-  add(m,new T.LineSegments(geo,new T.LineBasicMaterial({color:0x252642})));
-  ring(m,steel,0,0,-.046,.072,.008);bar(m,steel,[0,0,-.067],[0,0,.067],.027);
-  for(let k of [-1,1])box(m,white,0,k*(r-2*t-.02),.022,.092,.018,.006);
+  add(m,new T.LineSegments(geo,new T.LineBasicMaterial({color:0x1d1e26})));
+  bar(m,0x2a2b31,[0,0,-.05],[0,0,.05],.022);
+  for(const k of [-1,1])bar(m,0x2a2b31,[0,0,k*.022],[0,0,k*.028],.034);
+  m.add(tyre);
   return m
  }
+ // Meshy bike: decode the baked parts once, then give each rider a material
+ // whose blue paint is recoloured to their own frame colour (Karl keeps the blue).
+ const bikeTex=(id,srgb)=>{
+  const image=document.querySelector(id),tex=new T.Texture(image);
+  tex.flipY=false;tex.anisotropy=4;if(srgb)tex.colorSpace=T.SRGBColorSpace;
+  if(image.complete)tex.needsUpdate=true;else image.addEventListener('load',()=>tex.needsUpdate=true);
+  return tex
+ };
+ let bikeShapes,bikeMaps;
+ function bikeShape(data){
+  const bin=Uint8Array.from(atob(data),c=>c.charCodeAt(0)),head=new DataView(bin.buffer);
+  const n=head.getUint32(0,true),t=head.getUint32(4,true);let at=8;
+  const take=(Type,count)=>{const bytes=count*Type.BYTES_PER_ELEMENT,a=new Type(bin.buffer.slice(at,at+bytes));at+=bytes;return a};
+  const pos=take(Int16Array,n*3),nor=take(Int8Array,n*3),uv=take(Uint16Array,n*2),tri=take(Uint16Array,t*3);
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(Float32Array.from(pos,v=>v/16000),3));
+  g.setAttribute('normal',new T.Float32BufferAttribute(Float32Array.from(nor,v=>v/127),3));
+  g.setAttribute('uv',new T.Float32BufferAttribute(Float32Array.from(uv,v=>v/65535),2));
+  g.setIndex(new T.BufferAttribute(tri,1));g.computeBoundingSphere();
+  return g
+ }
+ function bikeParts(id){
+  bikeShapes??=Object.fromEntries(Object.entries(bikeMesh).map(([k,v])=>[k,bikeShape(v.data)]));
+  bikeMaps??={map:bikeTex('#bikeColor',true),normalMap:bikeTex('#bikeNormal'),mr:bikeTex('#bikeMR')};
+  const paint=new T.Color([0xf93338,0x00bb99,0xff9723,0x118bff][id]);
+  const m=new T.MeshStandardMaterial({map:bikeMaps.map,normalMap:bikeMaps.normalMap,roughnessMap:bikeMaps.mr,metalnessMap:bikeMaps.mr,roughness:1,metalness:1});
+  m.customProgramCacheKey=()=>'bike'+(id===3);
+  m.onBeforeCompile=s=>{
+   s.uniforms.paint={value:paint};
+   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 paint;')
+    .replace('#include <map_fragment>',`#include <map_fragment>
+ ${id===3?'':`{vec3 c=diffuseColor.rgb;float hi=max(c.r,max(c.g,c.b)),lo=min(c.r,min(c.g,c.b));
+  float blue=smoothstep(.25,.5,(hi-lo)/(hi+1e-4))*smoothstep(.0,.06,c.b-max(c.r,c.g));
+  float lum=dot(c,vec3(.2126,.7152,.0722));
+  diffuseColor.rgb=mix(c,paint*lum/max(dot(paint,vec3(.2126,.7152,.0722)),.04),blue);}`}`)
+    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n float rimLight=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);\n totalEmissiveRadiance+=vec3(1.,.62,.36)*rimLight*.3;')
+  };
+  const parts={};
+  for(const [k,v] of Object.entries(bikeMesh)){
+   const mesh=new T.Mesh(bikeShapes[k],m);
+   if(k.startsWith('frame'))mesh.position.set(...v.origin);
+   parts[k]=mesh
+  }
+  return parts
+ }
  function cyclist(id,kind,breakable=false){
-  const p=bundle(scene),frame=[0xf93338,0x00bb99,0xff9723,0x118bff][id],helmet=[0xe32138,0x21ceee,0xffbb16,0x6246f2][id];
-  const mt=kind===2, aero=id===3&&!kind,R=mt?.373:.344,F=mt?.645:kind?.594:.56;
-  const rear=wheel(p,-.43,R,kind),front=wheel(p,F,R,kind),bb=[0,.28,0],head=[F-.16,mt?.93:.87,0],low=[F-.115,.704,0],seat=[-.149,mt?.636:.79,0];
+  const p=bundle(scene);
+  // The bike is the Meshy model (art/bike.py): two frame halves and two tyre-and-rim
+  // meshes that spin on the game's own spokes and hubs.
+  const R=.344,F=.56,frameParts=bikeParts(id);
+  const rear=wheel(p,bikeMesh.rear.origin[0],R,frameParts.rear),front=wheel(p,bikeMesh.front.origin[0],R,frameParts.front);
   const shade=shadow(p,1.16,.24);shade.position.x=-.19;
   shade.material=new T.MeshBasicMaterial({color:0x170f1d,transparent:true,opacity:.56,depthWrite:false});
   // On the road the sun casts the real shadow; the painted one is only for the victory stage.
   shade.visible=breakable;
-  // Derailleur cage, jockey wheels and chain return.
-  bar(p,ink,[-.43,R,.09],[-.375,.185,.09],.017);
-  for(const [x,y] of [[-.425,.27],[-.375,.185]])ring(p,steel,x,y,.091,.027,.007);
-  bar(p,steel,[-.375,.16,.09],[0,.18,.09],.004);
-  if(!breakable)bar(p,white,[.032,.357,.041],[low[0]-.04,.69,.041],.005);
-  const spider=bundle(p,0,.28,.085);
-  for(let i=0;i<5;i++)bar(spider,ink,[0,0,0],[.094*cos(i*1.257),.094*sin(i*1.257),0],.012);
-
-  bar(p,frame,bb,[-.193,.916,0],aero?.044:.032,true,.022);
-  bar(p,ink,[-.175,.838,0],[-.21,.98,0],.022);
-  orb(p,ink,-.217,.974,0,.136,.024,.068);
-  function frameTube(a,b,r,depth=r){
-   if(!breakable)return bar(p,frame,a,b,r,true,depth);
-   const cut=[.12,a[1]+(b[1]-a[1])*(.12-a[0])/(b[0]-a[0]),0];
-   bar(p,frame,a,cut,r,true,depth);bar(p,frame,cut,b,r,true,depth)
-  }
-  frameTube(seat,head,.025);frameTube(bb,low,aero?.055:.043,.024);
-  bar(p,frame,low,head,.042,true);
-  if(!breakable)decal(p,aero?'FACTOR':'PV',.213,.497,.035,.41,.083,'#11152b').rotation.z=.76;
-  for(let k of [-1,1]){
-   const ax=[-.43,R,k*.055],toe=[F,R,k*.052];
-   bar(p,frame,ax,bb,.016);bar(p,frame,ax,[-.12,mt?.63:.661,k*.015],.014);
-   bar(p,frame,toe,[low[0],low[1],k*.029],mt?.032:.021,true);
-   if(mt)bar(p,steel,[F-.08,.57,k*.049],[F-.13,.75,k*.04],.021);
-   bar(p,ink,[F-.035,.917,0],[F-.035,.917,k*.195],.014);
-   if(!mt){
-    const hook=[[F-.035,.917],[F+.057,.904],[F+.08,.846],[F+.047,.79],[F-.026,.782]];
-    for(let j=1;j<hook.length;j++)bar(p,ink,[...hook[j-1],k*.195],[...hook[j],k*.195],.015)
-   }
-  }
-  bar(p,ink,head,[F-.035,.917,0],.02);
-  bar(p,white,[.012,.434,0],[.144,.577,0],.039);bar(p,ruby,[.125,.557,0],[.154,.592,0],.031);
-  ring(p,ink,0,.28,.079,.096,.014);ring(p,steel,-.43,R,.073,.052,.014);
-  for(let k of [-1,1])bar(p,ink,[-.43,R+k*.056,.08],[0,.28+k*.1,.08],.005);
+  for(const half of [frameParts.frameRear,frameParts.frameFront])p.add(half);
   const parts=breakable?p.children.slice():null;
   const body=riderBody(id);p.add(body.mesh);
   const torso=body.torso,face=body.head;
@@ -161,7 +174,6 @@ float detailHeight(vec3 p){
   return {p,move(r){
    const fatigue=clamp(1-r.energy/35,0,1);
    const drive=r.attack, sway=drive*cos(r.phase), forward=.103*drive-.09*r.throwBike;
-   spider.rotation.z=-r.phase;
    tag.position.y=1.93-.12*drive;
    sitterTag.visible=r!==player&&r.draft&&r.wheel===player.id&&r.shelter>.1&&!r.done;
    shade.scale.x=1.15+.14*drive;
