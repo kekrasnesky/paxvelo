@@ -96,20 +96,28 @@ function resize(){
 window.addEventListener('resize',resize);resize();
 const keys={boost:false};
 function release(){for(let k in keys){keys[k]=false;$('#'+k).classList.remove('pressed')}}
-let finishFrames=[],windGain;
+let finishFrames=[];
+// Wind: a faint rush at riding speed, and a soft, gusty roar that fades in
+// from about 26 mph, so it's there at sprint speed and gone otherwise.
+let windNodes;
 function wind(){
  if(!audioCtx)return;
- if(!windGain){
-  const buffer=audioCtx.createBuffer(1,audioCtx.sampleRate,audioCtx.sampleRate);
-  const samples=buffer.getChannelData(0);
-  let value=0;
-  for(let i=0;i<samples.length;i++)samples[i]=value=.91*value+.09*(2*Math.random()-1);
+ if(!windNodes){
+  const rate=audioCtx.sampleRate,buffer=audioCtx.createBuffer(1,rate*2,rate),samples=buffer.getChannelData(0);
+  for(let i=0;i<samples.length;i++)samples[i]=2*Math.random()-1;
   const loop=audioCtx.createBufferSource();loop.buffer=buffer;loop.loop=true;
-  windGain=audioCtx.createGain();windGain.gain.value=0;
-  loop.connect(windGain).connect(audioCtx.destination);loop.start()
+  const low=audioCtx.createBiquadFilter();low.type='lowpass';low.frequency.value=380;
+  const band=audioCtx.createBiquadFilter();band.type='bandpass';band.Q.value=.6;band.frequency.value=700;
+  const base=audioCtx.createGain(),rush=audioCtx.createGain();base.gain.value=rush.gain.value=0;
+  loop.connect(low).connect(base).connect(audioCtx.destination);
+  loop.connect(band).connect(rush).connect(audioCtx.destination);
+  loop.start();windNodes={base,rush,band}
  }
- const level=state==='running'&&!muted?.19*Math.min(1.6,(player.v/15.6)**2)*(1+player.attack):0;
- windGain.gain.setTargetAtTime(level,audioCtx.currentTime,.15)
+ const on=state==='running'&&!muted,mph=player.v*mphPerMps,now=audioCtx.currentTime;
+ const sprint=clamp((mph-26)/10,0,1),gust=1+.2*Math.sin(clock*1.3)+.1*Math.sin(clock*3.7);
+ windNodes.base.gain.setTargetAtTime(on?.04*Math.min(1,(mph/25)**2):0,now,.25);
+ windNodes.rush.gain.setTargetAtTime(on?.08*sprint*sprint*gust:0,now,.3);
+ windNodes.band.frequency.setTargetAtTime(550+mph*24,now,.3)
 }
 function start(){
  finishFrames=[];effort=3;changeEffort(0);

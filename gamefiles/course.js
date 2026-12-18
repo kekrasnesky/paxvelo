@@ -121,8 +121,8 @@ $('#mapRoad').setAttribute('points',mapPts.join(' '));
 drawRoute(0);
 // Road hazards, placed fresh each race: a coal-rolling pickup that passes on the
 // left and cuts in, people at the crosswalks, and a squirrel or two. Positions
-// are course metres (d) and lanes (x): riders use lanes 0–3 and the road runs
-// from about −1.3 to 4.3.
+// are course metres (d) and lanes (x): riders use lanes 0–3 on the right-hand
+// side. The double yellow is at about −0.8 and the road runs from −3.3 to 4.3.
 const crossings=[72,332,507,1202,1395];
 let hazards=[],smoke=[];
 function planHazards(){
@@ -130,13 +130,14 @@ function planHazards(){
  const shuffled=crossings.slice().sort(()=>Math.random()-.5);
  const trucks=[260+Math.random()*260];
  if(Math.random()<.45)trucks.push(930+Math.random()*220);
- for(const at of trucks)hazards.push({type:'truck',at,d:0,x:-.68,v:0,state:'waiting',t:0,honk:false,rolled:false});
+ for(const at of trucks)hazards.push({type:'truck',at,d:0,x:-1,v:0,state:'waiting',t:0,honk:false,rolled:false});
  for(const at of shuffled.slice(0,2+(Math.random()<.5)))
   hazards.push({type:'walker',at,d:at,x:0,dir:0,state:'waiting',t:0,stall:Math.random()<.4,look:Math.random()*6,warned:false,hit:new Set()});
  for(let i=0;i<1+(Math.random()<.6);i++)
   hazards.push({type:'squirrel',at:140+Math.random()*1250,d:0,x:0,dir:1,state:'waiting',t:0,turn:0,hops:0,hit:new Set()});
 }
-// The truck runs 7 m/s faster than you, swings in after passing, then guns it.
+// The truck runs 7 m/s faster than you, passes over the double yellow, swings
+// in after passing, then guns it.
 function stepTruck(h,dt){
  if(h.state==='waiting'){
   if(player.d<h.at)return;
@@ -150,7 +151,7 @@ function stepTruck(h,dt){
  if(h.state==='coming'&&gap>4){h.state='cutting';h.t=0}
  if(h.state==='cutting'){
   const t=clamp(h.t/1.6,0,1);
-  h.x=-.68+.4*Math.sin(Math.PI*t);
+  h.x=-1+.42*Math.sin(Math.PI*t);
   if(t>=1){h.state='gone';h.t=0}
  }
  h.v=Math.max(h.v,(h.state==='gone'?Math.min(30,player.v+7+h.t*4):player.v+7));
@@ -166,7 +167,7 @@ function stepTruck(h,dt){
 function stepWalker(h,dt){
  if(h.state==='waiting'){
   if(player.d<h.at-58)return;
-  h.state='crossing';h.dir=Math.random()<.5?1:-1;h.x=h.dir>0?-1.7:4.7;h.t=0
+  h.state='crossing';h.dir=Math.random()<.5?1:-1;h.x=h.dir>0?-3.6:4.7;h.t=0
  }
  h.t+=dt;
  // Some stop mid-road to read their phone.
@@ -174,18 +175,18 @@ function stepWalker(h,dt){
  h.moving=!stopped;
  if(!stopped)h.x+=h.dir*.95*dt;
  if(!h.warned&&player.d>h.at-48){h.warned=true;say('PEDESTRIAN AHEAD!',1.6)}
- if(h.x<-2||h.x>5)h.state='done'
+ if(h.x<-3.9||h.x>5)h.state='done'
 }
 function stepSquirrel(h,dt){
  if(h.state==='waiting'){
   if(player.d<h.at-26)return;
-  h.state='darting';h.d=h.at;h.dir=Math.random()<.5?1:-1;h.x=h.dir>0?-1.5:4.5;h.t=0;h.turn=.2
+  h.state='darting';h.d=h.at;h.dir=Math.random()<.5?1:-1;h.x=h.dir>0?-3.1:4.5;h.t=0;h.turn=.2
  }
  h.t+=dt;h.turn-=dt;
  // Skittish: reverse at random, sometimes bolt back where it came from.
  if(h.turn<=0){h.turn=.22+Math.random()*.45;if(Math.random()<.55)h.dir*=-1;h.hops++}
  h.x+=h.dir*2.4*dt;h.d+=(Math.random()-.4)*1.5*dt;
- if(h.t>1&&(h.x<-1.6||h.x>4.6)||h.t>6)h.state='done'
+ if(h.t>1&&(h.x<-3.2||h.x>4.6)||h.t>7)h.state='done'
 }
 function stepHazards(dt){
  for(const h of hazards){

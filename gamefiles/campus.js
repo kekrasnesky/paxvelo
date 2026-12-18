@@ -441,11 +441,14 @@ vec3 limbPaint(vec3 p,vec3 n,vec3 skin){
    mesh.frustumCulled=false;
    strips.push({pos,left,right,lift})
   }
-  ribbon(-4,4,0xb9bfd0,0,asphaltMap);
+  // The riders take the right-hand side: the shoulder (fog line to the edge) and
+  // the right half of the car lane. Oncoming traffic would use the left lane.
+  const yellow=-3.3,leftEdge=-6.9,shift=leftEdge+4;
+  ribbon(leftEdge,4,0xb9bfd0,0,asphaltMap);
   // Use moving, narrow sky reflections across the tidal water.
   const waterTexture=asphaltMap.clone();
   waterTexture.repeat.set(.54,5);
-  ribbon(-85,-6,0x6d9cb0,-.23,waterTexture);
+  ribbon(-85+shift,-6+shift,0x6d9cb0,-.23,waterTexture);
   const river=world.children[world.children.length-1];
   river.material.onBeforeCompile=shader=>{
    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
@@ -457,13 +460,12 @@ vec3 limbPaint(vec3 p,vec3 n,vec3 skin){
    `);
   };
   // Close the shoreline between the turf and water.
-  ribbon(-6.35,-5.87,0x756348,-.19);
-  ribbon(-6,-4,0xe9efc2,-.04,grassMap);ribbon(4,86,0xe9efc2,-.04,grassMap);
-  for(const k of [-1,1]){
-   ribbon(3.68*k,3.79*k,0xfff4d8,.014);
-   ribbon(.055*k,.118*k,0xeeb94a,.015);
-   ribbon(4*k,4.36*k,0xb8a07b,.005)
-  }
+  ribbon(-6.35+shift,-5.87+shift,0x756348,-.19);
+  ribbon(-6+shift,leftEdge,0xe9efc2,-.04,grassMap);ribbon(4,86,0xe9efc2,-.04,grassMap);
+  for(const k of [-1,1])ribbon(yellow+.055*k,yellow+.118*k,0xeeb94a,.015);
+  // Fog line between the car lane and the shoulder, and the far edge line.
+  ribbon(0,.12,0xfff4d8,.014);ribbon(leftEdge+.32,leftEdge+.43,0xfff4d8,.014);
+  ribbon(4,4.36,0xb8a07b,.005);ribbon(leftEdge-.36,leftEdge,0xb8a07b,.005);
   // Bake rigid scenery into one vertex-coloured mesh per reusable object.
   function bake(root){
    root.updateMatrixWorld(true);
@@ -562,21 +564,22 @@ vec3 limbPaint(vec3 p,vec3 n,vec3 skin){
     props[props.length-1].period=spacing*count
    }
   }
-  scatterLine(oak,11,6.9,12);scatterLine(oak,22,-5.65,6);
-  scatterLine([boat],32,-22,5);scatterLine([pier],41,-10.8,4);
-  scatterLine([grass],5,-5.12,21);scatterLine([fence],6,5.15,21);
+  scatterLine(oak,11,6.9,12);scatterLine(oak,22,-5.65+shift,6);
+  scatterLine([boat],32,-22+shift,5);scatterLine([pier],41,-10.8+shift,4);
+  scatterLine([grass],5,-5.12+shift,21);scatterLine([fence],6,5.15,21);
   scatterLine([field],12,8.4,11);
   scatterLine(oak,13,25,10);
   const arches=[...gates,{at:finish,name:'FINISH'}].map(({at,name},i)=>{
    const p=bundle(world);
+   const mid=(leftEdge+4)/2,half=(4-leftEdge)/2+.08;
    for(const k of [-1,1]){
-    box(p,ink,0,2.52,k*4.08,.56,5.04,.48);
-    box(p,i===1?gold:ruby,0,1.3,k*4.08,.58,2.5,.5)
+    box(p,ink,0,2.52,mid+k*half,.56,5.04,.48);
+    box(p,i===1?gold:ruby,0,1.3,mid+k*half,.58,2.5,.5)
    }
-   box(p,ink,0,4.91,0,.54,1.16,8.7);
-   const sign=decal(p,name.toUpperCase(),-.29,4.9,0,5.12,.88);
+   box(p,ink,0,4.91,mid,.54,1.16,2*half+.6);
+   const sign=decal(p,name.toUpperCase(),-.29,4.9,mid,5.12,.88);
    sign.rotation.y=-Math.PI/2;
-   for(let j=0;j<24;j++)box(p,j%2?white:ink,0,.031,j/3-3.83,.31,.028,.333);
+   for(let j=0;j<33;j++)box(p,j%2?white:ink,0,.031,leftEdge+.17+j/3,.31,.028,.333);
    batch(p);return {p,at}
   });
   const cyclists=new Map();
@@ -670,14 +673,14 @@ vec3 limbPaint(vec3 p,vec3 n,vec3 skin){
    for(const {m,at,z,period} of props){
     const x=period?((at-d+12)%period+period)%period-12:at-d;
     const tidal=d+x<290||d+x>1150;
-    m.visible=x>=-10&&x<108&&(z>-8||tidal);
+    m.visible=x>=-10&&x<108&&(z>-8+shift||tidal);
     if(!m.visible)continue;
     anchor(m,x,z);
     if(m.isGroup){
      m.rotation.z=0;
      m.rotation.y=Math.atan2(m.position.z-cam.position.z,m.position.x+5.5)
     }
-    if(z===-22){m.position.y-=.23+.08*sin(clock+at);m.rotation.y-=.83}
+    if(z===-22+shift){m.position.y-=.23+.08*sin(clock+at);m.rotation.y-=.83}
 
 
     if(z===5.15)m.rotation.y=-Math.atan((side(x+6)-side(x))/6)
