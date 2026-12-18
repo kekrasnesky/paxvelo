@@ -323,15 +323,22 @@ dialog{background:#222325}dialog p,#guide p{color:#f0efec}
 #champion{position:fixed;top:6%;left:50%;transform:translateX(-50%) rotate(-4deg);font:italic 700 clamp(26px,min(9vw,9vh),88px) race;color:white;text-shadow:3px 4px #1d142b;white-space:nowrap;pointer-events:none}
 #champion:not([hidden])+#returnRace{bottom:3%;padding:8px 12px}
 body:has(main:not([hidden])) #sky{display:none}#sky{position:fixed;inset:0;background:#f4d6ab url(horizon.webp) center top no-repeat;pointer-events:none}
+
+#race #profile{position:absolute;inset:-12px 0 0;width:100%;height:calc(100% + 12px);pointer-events:none}
+#race #profileFill{fill:#ffffff55}
+#race #track{overflow:visible}
+#race #track i{position:relative;opacity:.85}
+#wheelOn{position:absolute;top:calc(24% + 52px);left:50%;transform:translateX(-50%) skew(-6deg);font:clamp(16px,2.2vw,24px) race;font-weight:700;color:#1a1206;background:#ffcf3a;padding:3px 12px;border-radius:4px;pointer-events:none}
+#wheelOn:empty{display:none}
+#levels small{display:block;font:9px dm;opacity:.8;letter-spacing:.04em}
+#race #slope{font-weight:700}
+@media(max-width:760px){#wheelOn{top:calc(29% + 40px);font-size:14px}}
 </style></head>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg"><defs>
 <symbol id="sound" viewBox="0 0 24 24"><path d="M2 8h4l6-5v18l-6-5H2z"/><path d="M15 8q4 4 0 8m3-11q7 7 0 14" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
 <symbol id="off" viewBox="0 0 24 24"><path d="M2 8h4l6-5v18l-6-5H2z"/><path d="M15 9l6 6m0-6l-6 6" stroke="currentColor" stroke-width="2"/></symbol>
 <symbol id="flag" viewBox="0 0 24 24"><path d="M4 2h2v20H4zM6 2h4v4H6zm8 0h4v4h-4zM10 6h4v4h-4zm8 0h4v4h-4zM6 10h4v4H6zm8 0h4v4h-4z" transform="skewX(-9) translate(2 0)"/></symbol>
-<symbol id="bike-road" viewBox="0 0 24 24"><g fill="none" stroke="currentColor"><g stroke-width="1.3" stroke-linecap="butt" stroke-linejoin="miter"><mask id="bk-road"><rect x="-1" y="-1" width="26" height="26" fill="#fff"/><path d="M5 14.5 8.1 7.3H15.7L12.2 14.5ZM6.4 4.3 12.2 14.5M14.65 5.15 19 14.5M4.4 4.3H9M14.2 5.15H16.9A1.1 1.1 0 0 1 16.9 7.35H16.3" fill="none" stroke="#000" stroke-width="3.3"/></mask><g mask="url(#bk-road)"><circle cx="5" cy="14.5" r="4.25"/><circle cx="19" cy="14.5" r="4.25"/></g><path d="M5 14.5 8.1 7.3H15.7L12.2 14.5ZM6.4 4.3 12.2 14.5M14.65 5.15 19 14.5M4.4 4.3H9M14.2 5.15H16.9A1.1 1.1 0 0 1 16.9 7.35H16.3"/></g></g></symbol>
-<symbol id="bike-gravel" viewBox="0 0 24 24"><g fill="none" stroke="currentColor"><g stroke-width="1.3" stroke-linecap="butt" stroke-linejoin="miter"><mask id="bk-gravel"><rect x="-1" y="-1" width="26" height="26" fill="#fff"/><path d="M5 14.5 8.1 7.3H15.7L12.2 14.5ZM6.4 4.3 12.2 14.5M14.65 5.15 19 14.5M4.4 4.3H9M14.2 5.15H16.9A1.1 1.1 0 0 1 16.9 7.35H16.3" fill="none" stroke="#000" stroke-width="3.3"/></mask><g mask="url(#bk-gravel)"><circle cx="5" cy="14.5" r="4.25"/><circle cx="19" cy="14.5" r="4.25"/></g><path d="M5 14.5 8.1 7.3H15.7L12.2 14.5ZM6.4 4.3 12.2 14.5M14.65 5.15 19 14.5M4.4 4.3H9M14.2 5.15H16.9A1.1 1.1 0 0 1 16.9 7.35H16.3"/><path d="M1.5 21.6h1.5M6 21.6h1.5M10.5 21.6h1.5M15 21.6h1.5M19.5 21.6h1.5"/></g></g></symbol>
-<symbol id="bike-mtb" viewBox="0 0 24 24"><g fill="none" stroke="currentColor"><g stroke-width="1.3" stroke-linecap="butt" stroke-linejoin="miter"><mask id="bk-mtb"><rect x="-1" y="-1" width="26" height="26" fill="#fff"/><path d="M8.6 9 5 14.5H12.2L15.65 6.9 9.13 9.8M6.2 5.3 12.2 14.5M14.9 5.2 19 14.5M4.2 5.3H8.8M13.6 5.2H17.6" fill="none" stroke="#000" stroke-width="3.3"/></mask><g mask="url(#bk-mtb)"><circle cx="5" cy="14.5" r="3.8"/><circle cx="19" cy="14.5" r="3.8"/><g stroke-width=".75" stroke-dasharray=".6 .5"><circle cx="5" cy="14.5" r="4.45"/><circle cx="19" cy="14.5" r="4.45"/></g></g><path d="M8.6 9 5 14.5H12.2L15.65 6.9 9.13 9.8M6.2 5.3 12.2 14.5M14.9 5.2 19 14.5M4.2 5.3H8.8M13.6 5.2H17.6"/><path d="M.5 22.8 4 20.8 7.5 22.4 11.5 20.4 15.5 22.2 19 20.8 23.5 22.8"/></g></g></symbol>
 </defs></svg>
 <img hidden id="treePhoto" src="oak.webp" alt=""><img hidden id="roadPhoto" src="pavement.webp" alt="">
 <div id="sky" hidden></div>
@@ -356,21 +363,14 @@ body:has(main:not([hidden])) #sky{display:none}#sky{position:fixed;inset:0;backg
 <section class="grid inner">
 <div class="roster-heading"><h2>Choose your rider</h2><span id="pb"></span></div>
 <div id="roster"></div>
-<div class="formats"><button id="roadChoice" aria-pressed="true">Road Race</button><button id="arcadeChoice" aria-pressed="false">Arcade</button></div>
 <div class="setup">
 
-<button id="bikePick" aria-haspopup="dialog"><svg aria-hidden="true"><use id="bikeIcon" href="#bike-road"/></svg><span id="bikeName">Road bike</span><svg class="down" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
 <button id="start" class="action"><svg><use href="#flag"/></svg>Start race</button>
 </div>
 </section>
 </main>
-<dialog id="bikes"><h2>Choose your bike</h2>
-<button class="bikeOpt" data-bike="0"><svg><use href="#bike-road"/></svg><span><b>Road bike</b>Fastest sprint. Save it for the riverfront.</span></button>
-<button class="bikeOpt" data-bike="1"><svg><use href="#bike-gravel"/></svg><span><b>Gravel bike</b>Quicker out of corners. Lose less speed on a hit.</span></button>
-<button class="bikeOpt" data-bike="2"><svg><use href="#bike-mtb"/></svg><span><b>Mountain bike</b><span id="mtbNote">Recover faster in the draft.</span></span></button>
-<button id="closeBike" class="back">Back to the start</button></dialog>
-<section id="race" hidden>
-<div class="hudrow"><div class="place"><b id="pos">1st</b>/4</div><div class="course"><div class="trackname"><span id="town"></span><small id="left"></small></div><div id="track"><i></i><em id="split0" style="left:16.39%"></em><em id="split1" style="left:51.14%"></em></div></div>
+<section id="race" class="roadRace" hidden>
+<div class="hudrow"><div class="place"><b id="pos">1st</b>/4</div><div class="course"><div class="trackname"><span id="town"></span><small id="left"></small></div><div id="track"><svg id="profile" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="profileFill"/></svg><i></i><em id="split0" style="left:16.39%"></em><em id="split1" style="left:51.14%"></em></div></div>
 <div class="tools"><button class="sound"></button><button id="pause" class="sound" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg></button></div></div>
 <div id="map"><svg viewBox="0 0 120 128" role="img" aria-label="St. Mary’s City course and your position">
 <path d="M0 0H41L34 10 27 14 11 32 0 49Z" fill="#2279ab"/><path d="M0 5h23M5 12h10M0 19h7" stroke="#66d4f8" stroke-width="2"/>
@@ -380,14 +380,13 @@ body:has(main:not([hidden])) #sky{display:none}#sky{position:fixed;inset:0;backg
 <text x="88" y="23" text-anchor="middle">MD 5</text>
 <circle cx="108" cy="116" r="4" fill="#ff7744" stroke="#fff4cc" stroke-width="2"/>
 <g id="mapRider"><circle r="7.2" fill="#101a35"/><circle r="4.7" fill="#ffdc29" stroke="white" stroke-width="2"/></g>
-</svg></div><canvas id="ostro" width="176" height="90" aria-label="Karl’s blue Factor Ostro VAM" hidden></canvas><aside id="chat" role="status" hidden><span id="headshot" aria-hidden="true"></span><div><strong id="speaker"></strong><span id="quip"></span></div></aside><div id="gap"></div><div id="notice" role="status"></div>
+</svg></div><div id="gap"></div><div id="notice" role="status"></div><div id="wheelOn" role="status"></div>
 <div id="rideStats"><span id="rpm"></span><span id="slope"></span><span id="timeRoad"></span></div>
 <div id="nearby"></div><div class="controls">
 <div class="wheel"><button id="prev" aria-label="Move up"><svg viewBox="0 0 24 24"><path d="M16 2L5 12l11 10v-6l-5-4 5-4z"/></svg></button><button id="next" aria-label="Move down"><svg viewBox="0 0 24 24"><path d="M8 2l11 10L8 22v-6l5-4-5-4z"/></svg></button></div>
-<div class="data"><div class="metric"><span id="mph"></span><span id="clubClock"></span><span id="grade"></span></div><div class="energy"><span id="mode"></span><span id="percent"></span></div><div id="fuel"><i></i></div><div id="draft"></div><div id="effects"></div></div>
-<div class="actions"><div id="levels"><button id="softer" aria-label="Decrease effort">−</button><span>EFFORT<b id="effortLevel">3/5</b></span><button id="harder" aria-label="Increase effort">+</button></div><button id="use" disabled><span id="itemName">? BAG</span><small id="itemHint">Empty</small></button><button id="ease">EASE</button><button id="boost">SPRINT</button></div></div></section>
-<dialog id="guide"><h2>HOW TO PLAY</h2><div id="roadGuide"><p>Race the 1,525 m loop in St. Mary’s City. The bike follows the bends. Steer left or right to sit on a wheel or pass.</p><p>Tap − or + to set effort. Levels 1–2 recover energy, 3 holds tempo, and 4–5 push the pace. Draft close behind a rider to save energy. Hold Sprint for a short attack.</p><p>Keyboard · ← → steer, ↑ ↓ adjust effort, Space sprints. Swipe in the same directions on a phone.</p></div><div id="arcadeGuide" hidden><p><strong>Tuesday Night Race</strong> covers 1,525 m in St. Mary’s City. Climb Trinity Church Road, swing left onto Old State House Road, then take MD 5 out and back to the river. You pedal and corner automatically.</p><p><strong>Steer</strong> with ↑ ↓ or A / D. Tap once per lane, or swipe up or down. Follow a wheel closely to draft. A thin turquoise line shows the gap. Your energy bar shows whose wheel you’re on. Once charged, move into a free lane to slingshot past. Hitting a rear wheel slows you down.</p><p><strong>Hold Sprint</strong> or Space to attack. Hold Ease or S to recover. Let go to ride at your regular pace.</p><p><strong>Win the hill and sprint.</strong> Be first across the striped lines at 250 m and 780 m for extra energy. The finish still decides the race.</p><p>Grab yellow bottles for energy. Watch for pedestrians on striped crossings, swerving trucks, Scooter Bro and a skateboarder. Red lane markers mark danger ahead. Clear three hazards in a row for a shield. Steer clear of buggies and crabs, too.</p><p><strong>Grab a pink ? bag.</strong> Tap the item or press E to use it. You can hold one at a time. Riders who fall behind can get a tow. The other three also get a chase boost until the final 100 m.</p>
-<details><summary id="itemHelp">What’s in the bags?</summary><p>Espresso gel gives you four seconds of free sprinting. Aero socks cut drag for six seconds. A pool noodle gives you a shield against one mishap. Bakery bait distracts the nearest rider ahead, or the chaser if you’re first. A sticky bottle pulls you toward the pack.</p></details></div><p id="advice"></p><p><a href="https://www.paxvelo.club/rides" target="_blank" rel="noopener">Ride with PaxVelo</a></p><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Course data © OpenStreetMap contributors</a><button class="action" id="ready">GOT IT</button></dialog>
-<dialog id="break"><h2>RACE PAUSED</h2><p id="tip"></p><p id="pauseGuide"></p><button id="resume" class="action">RESUME</button><button class="back retry">Restart race</button><button class="back home">Choose rider</button></dialog>
+<div class="data"><div class="metric"><span id="mph"></span><span id="clubClock"></span><span id="grade"></span></div><div class="energy"><span id="mode"></span><span id="percent"></span></div><div id="fuel"><i></i></div><div id="draft"></div></div>
+<div class="actions"><div id="levels"><button id="softer" aria-label="Decrease effort">−</button><span>EFFORT<b id="effortLevel">3/5</b><small id="effortName"></small></span><button id="harder" aria-label="Increase effort">+</button></div><button id="boost">SPRINT</button></div></div></section>
+<dialog id="guide"><h2>HOW TO PLAY</h2><div id="roadGuide"><p>Race 1,525 m through St. Mary’s City. The bike follows the bends. Steer left or right to sit on a wheel or come past.</p><p>Set your effort from 1 to 5. Riding hard above threshold spends your freshness, and it comes back slowly when you ease off. Sitting on a wheel saves a lot, and some wheels shelter you more than others. The rider on the front always pays.</p><p>Hold Sprint to stand and attack. Pull out of a wheel you have sat on to slingshot past. The best window is 150–250 m from the line.</p><p>Keyboard · ← → steer, ↑ ↓ adjust effort, Space sprints, P pauses. On a phone, swipe left or right to steer and up or down for effort.</p></div><p id="advice"></p><p><a href="https://www.paxvelo.club/rides" target="_blank" rel="noopener">Ride with PaxVelo</a></p><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Course data © OpenStreetMap contributors</a><button class="action" id="ready">GOT IT</button></dialog>
+<dialog id="break"><h2>RACE PAUSED</h2><p id="tip"></p><p id="pauseGuide">Steer with ← →. Set effort with ↑ ↓. Hold Space to sprint.</p><button id="resume" class="action">RESUME</button><button class="back retry">Restart race</button><button class="back home">Choose rider</button></dialog>
 <div id="champion" hidden></div><button hidden id="returnRace">SLOW MOTION · Back to results</button><dialog id="results"><h2></h2><p id="summary"></p><div id="order"></div><div id="primelist"></div><p id="effort"></p><p id="record"></p><p id="duel"></p><button class="back" id="celebrate">Replay victory</button><button class="back" id="replay">Watch finish</button><button class="action retry">RACE AGAIN</button><button class="back home">Choose rider</button></dialog>
-<script src="three.min.js"></script><script src="art.js"></script><script src="course.js"></script><script src="campus.js"></script><script src="play.js"></script></body></html>
+<script src="three.min.js"></script><script src="art.js"></script><script src="course.js"></script><script src="rider.js"></script><script src="campus.js"></script><script src="play.js"></script></body></html>
